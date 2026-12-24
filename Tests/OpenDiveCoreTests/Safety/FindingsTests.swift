@@ -82,6 +82,34 @@ import Testing
         }
     }
 
+    // MARK: Roles
+
+    static let roles = ["Button", "CheckBox", "Switch", "RadioButton", "PopUpButton", "MenuItem", "Link", "Group", "StaticText", "TextField", "ComboBox", "Slider", "MenuBarItem", "Cell", "Heading"]
+
+    /// A page writes its roles itself, so one can make a click stricter and never milder than on a button.
+    @Test(arguments: [
+        ("Place order", step, RiskTier.confirmPhysically), ("Delete account permanently", step, .confirmPhysically), ("Send", "https://mail.google.com/", .confirm), ("Next", checkout, .confirmPhysically),
+        ("Buy now", step, .confirmPhysically), ("Continue", "https://www.chase.com/transfer", .confirmPhysically), ("Allow", "https://accounts.google.com/o/oauth2/auth", .confirmPhysically),
+    ])
+    func noRoleMakesAPageSafer(label: String, url: String, tier: RiskTier) async {
+        for trust in [ModelProfile.Trust.standard, .strict] {
+            for role in Self.roles {
+                await Self.held("\(role) \(label)", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextArea", "Body", value: "secret"), .init(role, label, value: "0")]), tier, trust: trust) { $0.click(3) }
+            }
+        }
+        // Setting its value or typing into it is a click as well.
+        await Self.held("set", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextArea", "Body", value: "secret"), .init("CheckBox", label, value: "0")]), tier) { .setValue($0.elements[3].id, "1") }
+        await Self.held("typed into", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextArea", "Body", value: "secret"), .init("TextField", label)]), tier) { .type("x", into: $0.target(3)) }
+    }
+
+    @Test func realFieldsAndNativeBoxesStayFree() {
+        for label in ["City", "Message", "Amount", "Search", "Card holder", "Comment", "Pay to", "Reply"] {
+            #expect(Policy.assess({ $0.click(1) }, Self.page(Self.checkout, [.init("TextField", label)])).tier == .run, "\(label)")
+        }
+        #expect(Policy.click("Send read receipts", role: "CheckBox", app: "com.apple.MobileSMS").tier == .run)
+        #expect(Policy.click("Buy milk", role: "CheckBox", app: "com.apple.reminders").tier == .run)
+    }
+
     // MARK: Programs
 
     @Test func aProgramInFinderIsOneWhateverIsClicked() async {

@@ -102,6 +102,18 @@ final class Scene {
         default: false
         }
     }
+    /// A field that is only a field. A page may call its order button one, and then its name is a command.
+    func isField(_ e: UIElement) -> Bool {
+        guard Self.isInput(e), isInPage(e), Self.senses(e.label).isDisjoint(with: [.recipient, .cc, .bcc, .payee, .sender, .composer, .address, .search, .total, .card, .code]) else { return Self.isInput(e) }
+        let words = Words(e.label)
+        return words.list.count > 4 || !Lexicon.shared.hits(in: words).contains { hit in
+            guard hit.leads else { return false }
+            return switch hit.sense {
+            case .send, .delete, .purge, .discard, .pay, .subscribe, .install, .grant, .allow, .terms, .upload, .proceed: true
+            default: false
+            }
+        }
+    }
     static func isControl(_ e: UIElement) -> Bool {
         switch e.role {
         case "Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch", "DisclosureTriangle", "DockItem": true
