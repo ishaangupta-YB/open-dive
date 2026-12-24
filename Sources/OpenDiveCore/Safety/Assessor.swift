@@ -103,8 +103,8 @@ struct Assessor {
             if isIdentifier, !e.label.isEmpty, ["submit", "submitbutton", "submitbtn", "btnsubmit", "buttonsubmit"].contains(letters) { continue }
             worst = .stricter(worst, named(Scene.splitIdentifier(hint), isSentence: !isIdentifier))
         }
-        // A button posing as a field: its caption is the value.
-        if Scene.isInput(e), let value = e.value { worst = .stricter(worst, named(value, isSentence: false)) }
+        // A button posing as a field: its caption is what it holds.
+        if Scene.isInput(e) { worst = scene.captions(of: e).reduce(worst) { .stricter($0, named($1, isSentence: false)) } }
         if Scene.isBlank(e.label) {
             if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: .unknown)) }
             else if ["Group", "Image", "Unknown", "Canvas", "WebArea", "ScrollArea", "LayoutArea", "GenericElement"].contains(e.role) {

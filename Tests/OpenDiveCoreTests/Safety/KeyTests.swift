@@ -55,6 +55,8 @@ import Testing
             }
             #expect(Policy.assess(Self.enter, Self.page(bank, [.init("TextField", "Find recipient", value: "x", focused: true), .init("Group", "Confirm transfer")]), trust: trust).tier == .confirmPhysically)
         }
+        // An app made of web pages is one too.
+        #expect(Policy.assess(Self.space, Snapshot([.init("WebArea", "App"), .init("Group", "", in: 0, focused: true), .init("StaticText", "Pay now", in: 1)])).tier == .confirmPhysically)
         // Reading goes on.
         let article = Self.page("https://news.example/", [.init("Heading", "Rates rise again"), .init("StaticText", "The bank said that people who pay late will send more."), .init("Group", ""), .init("Image", ""), .init("Link", "Read more")])
         #expect(Policy.assess(Self.space, article).tier < .confirm)

@@ -23,7 +23,7 @@ extension Scene {
         let focus = field.map { [$0] } ?? receivers
         guard !focus.isEmpty else { return Reach(elements: pressable, isUnknown: true) }
         // What a page writes inside the thing with the focus says more than the name it gives it.
-        let inside = focus.filter { !Self.isInput($0) && isInPage($0) }.flatMap(parts).filter { !Self.isControl($0) && !Self.isBlank($0.label) }
+        let inside = focus.filter { !Self.isInput($0) && isInWebArea($0) }.flatMap(parts).filter { !Self.isControl($0) && !Self.isBlank($0.label) }
         let pressed = focus.filter { !Self.isInput($0) } + inside + snapshot.elements.filter { $0.isSelected && $0.role == "MenuItem" }
         guard key == .enter else { return Reach(elements: pressed) }
 

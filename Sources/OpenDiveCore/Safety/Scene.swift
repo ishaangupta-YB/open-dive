@@ -124,16 +124,20 @@ final class Scene {
         if Self.isCommand(e.label, anywhere: isAboutMoney) { return false }
         // Such a button shows its caption as its value, even when its name says "City".
         // Elsewhere that may be a draft, so there only a payment counts.
-        if isAboutMoney, let value = e.value, Self.isCommand(value, isMoneyPlace ? Self.strong : [.pay, .subscribe], anywhere: isMoneyPlace) { return false }
+        if isAboutMoney, captions(of: e).contains(where: { Self.isCommand($0, isMoneyPlace ? Self.strong : [.pay, .subscribe], anywhere: isMoneyPlace) }) { return false }
         let words = Words(e.label), asks: Senses = [.recipient, .cc, .bcc, .payee, .sender, .composer, .address, .search, .total, .card, .code, .field]
         return words.list.count > 4 || !Self.senses(e.label).isDisjoint(with: asks) || !Lexicon.shared.hits(in: words).contains { hit in
             guard hit.leads else { return false }
             return switch hit.sense {
             case .discard, .install, .grant, .allow, .terms, .upload, .proceed: true
+            case .commit: isAboutMoney
             default: false
             }
         }
     }
+
+    /// What can be read in a field: what it holds, and texts inside it.
+    func captions(of field: UIElement) -> [String] { [field.value ?? ""] + parts(of: field).map(\.label) }
 
     var isMoneyPlace: Bool { !pages.isDisjoint(with: [.checkout, .bank]) || hasCardFields || apps.contains(.money) }
     private var isAboutMoney: Bool { isMoneyPlace || !totals.isEmpty }
@@ -154,7 +158,7 @@ final class Scene {
     }
 
     /// Everything a page lets somebody press may look like anything, so there its texts and groups count as well.
-    private(set) lazy var pressable: [UIElement] = snapshot.elements.filter { Self.isControl($0) || $0.role != "WebArea" && !Self.isBlank($0.label) && isInPage($0) }
+    private(set) lazy var pressable: [UIElement] = snapshot.elements.filter { Self.isControl($0) || $0.role != "WebArea" && !Self.isBlank($0.label) && isInWebArea($0) }
 
     static func isControl(_ e: UIElement) -> Bool {
         switch e.role {
@@ -189,8 +193,11 @@ final class Scene {
     func isInPage(_ e: UIElement) -> Bool {
         guard isBrowser else { return false }
         guard hasWebArea, e.role != "WebArea" else { return true }
-        return pageParts.indices.contains(e.id.index) && pageParts[e.id.index]
+        return isInsideWebArea(e)
     }
+    /// The same in apps that are made of pages.
+    func isInWebArea(_ e: UIElement) -> Bool { isInPage(e) || isInsideWebArea(e) }
+    private func isInsideWebArea(_ e: UIElement) -> Bool { pageParts.indices.contains(e.id.index) && pageParts[e.id.index] }
 
     /// For every element whether a page is around it. Each is looked at once, however deep the tree is.
     private lazy var pageParts: [Bool] = {

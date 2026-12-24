@@ -108,7 +108,7 @@ struct ApprovalDetails {
             for e in form where e.isSelected && !Scene.isControl(e) { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
             // Buttons too: a page may draw its own drop-down as one that shows what was chosen.
             let set = Set(scene.choices.map(\.id))
-            let text = form.filter { $0.id != element?.id && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [Self.tidy($0.label), Self.tidy($0.value ?? "")] }.filter { !$0.isEmpty }
+            let text = form.filter { $0.id != element?.id && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [Self.tidy(Scene.isBlank($0.label) ? $0.hints.joined(separator: " ") : $0.label), Self.tidy($0.value ?? "")] }.filter { !$0.isEmpty }
             append(Detail.Name.shown, text.joined(separator: " · "), .screen)
         }
         if let element {
@@ -170,8 +170,9 @@ struct ApprovalDetails {
             if !own.isEmpty { return (name, own) }
             if Scene.isControl(elements[i]) { return nil }
             if let value = elements[i].value, !value.isEmpty { return (name, value) }
-            guard i + 1 < elements.count, elements[i + 1].id != pressed?.id, !Scene.isInput(elements[i + 1]), !elements[i + 1].label.isEmpty else { return nil }
-            return (name, elements[i + 1].label)
+            // Past a picture or an empty box, but not far.
+            guard let next = elements[(i + 1)...].prefix(4).first(where: { $0.role != "Image" && !Scene.isBlank($0.label) || Scene.isInput($0) }), next.id != pressed?.id, !Scene.isInput(next) else { return nil }
+            return (name, next.label)
         }
     }
 

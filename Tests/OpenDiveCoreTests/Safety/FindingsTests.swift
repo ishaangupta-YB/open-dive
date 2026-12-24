@@ -149,6 +149,11 @@ import Testing
         }
         // A button posing as a field with a harmless name still shows its caption, as its value.
         await Self.held("caption", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", "City", value: label)]), .confirmPhysically) { $0.click(2) }
+        await Self.held("caption inside", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", "City", value: ""), .init("StaticText", label, in: 2)]), .confirmPhysically) { $0.click(2) }
+    }
+
+    @Test func onAPaymentPageAFieldCalledGetItNowIsAButton() async {
+        for role in Self.roles { await Self.held(role, Self.page(Self.checkout, [.init(role, "Get it now")]), .confirmPhysically) { $0.click(1) } }
     }
 
     @Test func longCommandsToDeleteAndSendCountToo() async {
@@ -159,7 +164,7 @@ import Testing
     }
 
     @Test func realFieldsAndNativeBoxesStayFree() {
-        for label in ["City", "Message", "Amount", "Search", "Card holder", "Comment", "Pay to", "Reply", "Send to", "Transfer to", "Transfer amount", "Transfer date", "Amount to pay", "Amount to transfer", "Delivery address", "Payment reference", "Send a message", "Write a message"] {
+        for label in ["City", "Message", "Amount", "Search", "Card holder", "Comment", "Pay to", "Reply", "Send to", "Transfer to", "Transfer amount", "Transfer date", "Start date", "Deposit amount", "Amount to pay", "Amount to transfer", "Delivery address", "Payment reference", "Send a message", "Write a message"] {
             for url in [Self.checkout, Self.bank, Self.step] {
                 for value in ["", "Ann", "500"] { #expect(Policy.assess({ $0.click(2) }, Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", label, value: value)])).tier == .run, "\(label) \(url)") }
             }
