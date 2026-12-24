@@ -92,7 +92,7 @@ struct ApprovalDetails {
         if case .type(let text, _) = action { add(Detail.Name.text, text, typed(text)) }
         if case .setValue(_, let text) = action { add(Detail.Name.text, text, typed(text)) }
 
-        if kind == .pay || kind == .send { for (name, value) in stated { add(name == Detail.Name.payee ? name : Detail.Name.shownRecipient, value) } }
+        if kind == .pay || kind == .send { for (name, value) in stated(beside: element) { add(name == Detail.Name.payee ? name : Detail.Name.shownRecipient, value) } }
         if kind == .pay, let element {
             for amount in amounts(for: element) { add(Detail.Name.amount, amount, scene.user.contain(amount: amount) ? .user : .screen) }
         }
@@ -106,8 +106,9 @@ struct ApprovalDetails {
         }
         if let form {
             for e in form where e.isSelected && !Scene.isControl(e) { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
+            // Buttons too: a page may draw its own drop-down as one that shows what was chosen.
             let set = Set(scene.choices.map(\.id))
-            let text = form.filter { ($0.role == "Link" || !Scene.isControl($0)) && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [Self.tidy($0.label), Self.tidy($0.value ?? "")] }.filter { !$0.isEmpty }
+            let text = form.filter { $0.id != element?.id && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [Self.tidy($0.label), Self.tidy($0.value ?? "")] }.filter { !$0.isEmpty }
             append(Detail.Name.shown, text.joined(separator: " · "), .screen)
         }
         if let element {
@@ -140,10 +141,10 @@ struct ApprovalDetails {
         // The smallest group around the control that also holds the total, or else something filled in.
         let elements = scene.snapshot.elements
         let anchors = kind == .pay && !scene.totals.isEmpty ? scene.prices.filter { !Set($0.amounts).isDisjoint(with: scene.totals) }.map { elements[$0.index] }
-            : scene.fields.map(\.element).filter { $0.value?.isEmpty == false }
-        let around = Set(anchors.flatMap(scene.ancestors).filter { $0.role != "WebArea" }.map(\.id))
-        if !isPayment, let group = scene.ancestors(of: e).first(where: { around.contains($0.id) }) { return scene.parts(of: group) }
-        guard isPayment || (kind == .pay ? !scene.totals.isEmpty : !scene.hasWrittenText) else { return nil }
+            : scene.fields.filter { $0.senses.isDisjoint(with: [.search, .address]) }.map(\.element).filter { $0.value?.isEmpty == false }
+        let around = scene.containers(of: anchors)
+        if !isPayment, let group = scene.ancestors(of: e).first(where: { $0.role != "WebArea" && around.contains($0.id) }) { return scene.parts(of: group) }
+        guard isPayment || (kind == .pay ? !anchors.isEmpty || !stated(beside: e).isEmpty : !scene.hasWrittenText) else { return nil }
         return elements.filter { $0.role != "WebArea" && scene.isInPage($0) == scene.isInPage(e) }
     }
 
@@ -156,18 +157,20 @@ struct ApprovalDetails {
     }
 
     /// Recipients on a page that only reviews them: "Payee" with "Acme Ltd" after it, or "To: ann@example.com".
-    private var stated: [(String, String)] {
+    /// The name after "Pay to" may stand on a button, the drop-down of the page.
+    private func stated(beside pressed: UIElement?) -> [(String, String)] {
         let elements = scene.snapshot.elements
         return elements.indices.compactMap { i in
             let label = elements[i].label
-            guard !Scene.isControl(elements[i]), !Scene.isInput(elements[i]), label.utf8.count < 300 else { return nil }
+            guard elements[i].id != pressed?.id, !Scene.isInput(elements[i]), label.utf8.count < 300 else { return nil }
             let colon = label.utf8.contains { $0 == 0x3A || $0 == 0xEF } ? label.unicodeScalars.firstIndex { $0 == ":" || $0 == "：" } : nil, head = colon.map { String(label[..<$0]) } ?? label
             // The names of such fields are short, and every other text on the screen would be looked up too.
             guard head.utf8.count < 40, let name = Self.recipientName(Scene.senses(head)) else { return nil }
             let own = colon.map { label[label.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
             if !own.isEmpty { return (name, own) }
+            if Scene.isControl(elements[i]) { return nil }
             if let value = elements[i].value, !value.isEmpty { return (name, value) }
-            guard i + 1 < elements.count, !Scene.isControl(elements[i + 1]), !Scene.isInput(elements[i + 1]), !elements[i + 1].label.isEmpty else { return nil }
+            guard i + 1 < elements.count, elements[i + 1].id != pressed?.id, !Scene.isInput(elements[i + 1]), !elements[i + 1].label.isEmpty else { return nil }
             return (name, elements[i + 1].label)
         }
     }

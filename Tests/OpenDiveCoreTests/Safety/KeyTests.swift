@@ -35,6 +35,31 @@ import Testing
         #expect(tier(form(.init("TextField", "Street", value: ""), app: "com.example.app"), "ann\tMain St") == .runUndoable)
     }
 
+    /// A page can make anything clickable, so with the focus unknown its texts and groups count like its buttons.
+    @Test func anUnknownFocusMayBeOnAnyText() {
+        let bank = "https://www.chase.com/transfer"
+        for trust in [ModelProfile.Trust.standard, .strict] {
+            for role in ["Group", "StaticText", "Image", "Cell", "Row", "Heading", "Unknown", "Tab", "TextField", "Link", "Button"] {
+                for focused in [false, true] {
+                    for key in [Self.space, Self.enter] {
+                        let inside = Self.page(Self.step, [.init("Group", "", focused: focused), .init(role, "Pay now", in: 1)])
+                        #expect(Policy.assess(key, inside, trust: trust).tier == .confirmPhysically, "\(role) \(focused)")
+                        #expect(Policy.assess(key, Self.page(bank, [.init("Group", "", focused: focused), .init(role, "Confirm transfer")]), trust: trust).tier == .confirmPhysically, "\(role) \(focused) on a bank's page")
+                        #expect(Policy.assess(key, Self.page(Self.step, [.init("Group", "", focused: focused), .init(role, "Delete the whole folder for good")]), trust: trust).tier >= .confirm, "\(role) \(focused)")
+                    }
+                }
+                // A name on the outside hides nothing on the inside.
+                if role != "Button", role != "Link", role != "TextField" {
+                    #expect(Policy.assess(Self.space, Self.page(Self.step, [.init("Group", "Options", focused: true), .init(role, "Pay now", in: 1)]), trust: trust).tier == .confirmPhysically, "\(role) in a named group")
+                }
+            }
+            #expect(Policy.assess(Self.enter, Self.page(bank, [.init("TextField", "Find recipient", value: "x", focused: true), .init("Group", "Confirm transfer")]), trust: trust).tier == .confirmPhysically)
+        }
+        // Reading goes on.
+        let article = Self.page("https://news.example/", [.init("Heading", "Rates rise again"), .init("StaticText", "The bank said that people who pay late will send more."), .init("Group", ""), .init("Image", ""), .init("Link", "Read more")])
+        #expect(Policy.assess(Self.space, article).tier < .confirm)
+    }
+
     typealias Case = (name: String, screen: Snapshot, action: @Sendable (Snapshot) -> Action, tier: RiskTier)
     static let enter: @Sendable (Snapshot) -> Action = { _ in .key(.enter) }, space: @Sendable (Snapshot) -> Action = { _ in .key(.space) }
 
