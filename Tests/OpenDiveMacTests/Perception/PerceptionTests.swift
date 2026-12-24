@@ -66,9 +66,9 @@ extension Live { @Suite struct PerceptionTests {
         let open = try await eventually("the menu") { let s = try await perception.observe(.elements); return labels(s).contains("Select All") ? s : nil }
         #expect(open.elements.first { $0.label == "Select All" }?.frame?.size.isEmpty == false)
         AXUIElementPerformAction(menu.ref, "AXCancel" as CFString)
-        // Save opens a sheet, whose default button is what Return presses.
-        try await desktop.perform(.type("x", into: .element(area.id)), in: s)
-        try await desktop.perform(.key(.character("s"), modifiers: .command), in: s)
+        // Save As opens a sheet, whose default button is what Return presses.
+        let now = try await desktop.observe(.elements)
+        try await desktop.perform(.key(.character("s"), modifiers: [.command, .shift]), in: now)
         let sheet = try await eventually("the save sheet") { let s = try await perception.observe(.elements); return s.elements.contains { $0.isDefault } ? s : nil }
         print("METRIC perception_default_button \(sheet.elements.filter(\.isDefault).map(\.label))")
         #expect(sheet.elements.filter(\.isDefault).map(\.label) == ["Save"])
@@ -78,11 +78,11 @@ extension Live { @Suite struct PerceptionTests {
 
     /// Looks repeatedly: neither the text nor the colour of the field may come out.
     func expectNoLeak(_ where: String, looks: Int, fields: Int) async throws {
-        #expect(try await unprotectedPicture().leak != nil, "\(`where`): the field was never on screen, so this proves nothing")
+        #expect(try await unprotectedPicture().leak() != nil, "\(`where`): the field was never on screen, so this proves nothing")
         var shots = 0
         for _ in 0..<looks {
             let s = try await perception.observe(.full())
-            let found = Pixels(s.screenshot)?.leak
+            let found = Pixels(s.screenshot)?.leak()
             #expect(found == nil, "\(`where`): the field shows at \(found!) \(s.notes)")
             #expect(!"\(s)".contains(canary) && !s.outline().contains(canary), "\(`where`): the password was read")
             #expect(s.elements.filter(\.isSecure).count == fields, "\(`where`)\n\(s.outline())")
@@ -101,8 +101,9 @@ extension Live { @Suite struct PerceptionTests {
         try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: 12, fields: 1) }
         // Behind another window.
         try await scene("secure", [canary]) { _ in
-            let app = try await MacDesktopTests.openEditor()
-            defer { app.forceTerminate() }
+            let front = FixtureApp()
+            defer { front.stop() }
+            try await front.start("patch", ["20", "60", "100", "50", "plain"], in: desktop)
             try await expectNoLeak("native_behind", looks: 3, fields: 0)
         }
     }
@@ -132,7 +133,7 @@ extension Live { @Suite struct PerceptionTests {
     @Test func invisibleTextIsNotListed() async throws {
         try await scene("hidden") { _ in
             let s = try await perception.observe(.full())
-            print(s.outline())
+            print("METRIC sizeless \(s.elements.first { $0.label == "sizeless text" }?.frame as Any)")
             #expect(labels(s).isSuperset(of: ["plain text", "scrolled in"]))
             #expect(labels(s).isDisjoint(with: ["clear text", "pale text", "sizeless text", "outside text", "buried text", "covered text", "scrolled out"]), "\(s.outline())")
             #expect(s.notes.contains { $0.contains("not listed") })

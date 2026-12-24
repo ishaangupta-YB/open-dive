@@ -116,17 +116,23 @@ import AppKit
     retained.append(cover)
 }
 
-/// `patch <x> <y> <width> <height>`: a borderless leak-coloured window at global top-left points, the
+/// Stays exactly where it is put. AppKit moves ordinary windows into the main display's visible part.
+private final class Fixed: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+/// `patch <x> <y> <width> <height> [plain]`: a window in the leak colour at global top-left points, the
 /// coordinates our own code uses. AppKit counts from the bottom left of the primary display.
 @MainActor private func patchScene(_ arguments: [String]) {
     let n = arguments.compactMap(Double.init)
     let main = CGDisplayBounds(CGMainDisplayID()).height
-    let made = NSPanel(contentRect: NSRect(x: n[0], y: main - n[1] - n[3], width: n[2], height: n[3]),
-                       styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+    let made = Fixed(contentRect: NSRect(x: n[0], y: main - n[1] - n[3], width: n[2], height: n[3]), styleMask: .borderless, backing: .buffered, defer: false)
     made.title = "Patch"
-    made.titleVisibility = .hidden
-    made.titlebarAppearsTransparent = true
-    made.backgroundColor = leak
+    made.backgroundColor = arguments.contains("plain") ? .white : leak
+    made.contentView?.addSubview(NSTextField(labelWithString: "Patch"))
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { log("screens \(NSScreen.screens.map { "\($0.frame) @\($0.backingScaleFactor)" })") }
     made.hidesOnDeactivate = false
     made.makeKeyAndOrderFront(nil)
     retained.append(made)

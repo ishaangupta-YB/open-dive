@@ -34,7 +34,7 @@ struct Picture {
             context.addRect(viewport.toImage(window))
             context.clip(using: .evenOdd)
         }
-        context.setFillColor(CGColor(gray: gray, alpha: 1))
+        context.setFillColor(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: 1))
         context.fill(viewport.toImage(area).insetBy(dx: -1, dy: -1))
     }
 
@@ -42,11 +42,15 @@ struct Picture {
     func isFlat(_ area: Rect<ScreenSpace>) -> Bool {
         let r = viewport.toImage(area).intersection(CGRect(x: 0, y: 0, width: context.width, height: context.height)).integral
         guard r.width >= 4, r.height >= 4, let data = context.data else { return false }
-        func channels(_ x: Int, _ y: Int) -> [Int] { (0..<3).map { Int(data.load(fromByteOffset: y * context.bytesPerRow + x * 4 + $0, as: UInt8.self)) } }
-        let first = channels(Int(r.minX), Int(r.midY))
-        for step in 1...7 {
-            let y = Int(r.minY) + Int(r.height) * step / 8
-            for x in Int(r.minX)..<Int(min(r.maxX, r.minX + 400)) where zip(channels(x, y), first).contains(where: { abs($0 - $1) > 6 }) { return false }
+        let columns = Int(min(r.width, 400)), first = data.load(fromByteOffset: Int(r.midY) * context.bytesPerRow + Int(r.minX) * 4, as: UInt32.self)
+        func differs(_ pixel: UInt32) -> Bool { [0, 8, 16].contains { abs(Int(pixel >> $0 & 255) - Int(first >> $0 & 255)) > 6 } }
+        // The middle first: that is where letters are, and one difference is enough.
+        for step in [4, 5, 3, 6, 2, 7, 1] {
+            let line = data + (Int(r.minY) + Int(r.height) * step / 8) * context.bytesPerRow + Int(r.minX) * 4
+            for x in 0..<columns {
+                let pixel = line.load(fromByteOffset: x * 4, as: UInt32.self)
+                if pixel != first, differs(pixel) { return false }
+            }
         }
         return true
     }

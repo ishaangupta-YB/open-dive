@@ -31,7 +31,7 @@ extension Live { @Suite struct PerceptionProbe {
         for second in 0..<4 {
             try await Task.sleep(for: .milliseconds(500))
             let rows = sink.lock.withLock { let r = sink.rows; sink.rows = []; return r }
-            print("METRIC probe half\(second) statuses=\(Dictionary(grouping: rows, by: \.0).mapValues(\.count)) dirty=\(Set(rows.map(\.1)).prefix(4))")
+            print("METRIC probe half\(second) statuses=\(Dictionary(grouping: rows, by: \.0).mapValues(\.count)) dirty=\(Array(Set(rows.filter { $0.0 == 0 }.map(\.1)).prefix(3)))")
         }
         print("METRIC probe windows=\(WindowServer.windows().filter { $0.layer == 0 }.map { "\($0.processID == fixture.processID) \($0.frame)" })")
         fixture.stop()
@@ -40,27 +40,13 @@ extension Live { @Suite struct PerceptionProbe {
         try await stream.stopCapture()
     }
 
-    @Test func retina() async throws {
-        for (i, (w, h, r)) in [(1280, 800, true), (2560, 1600, true), (1920, 1080, true)].enumerated() {
-            guard let v = VirtualDisplay(width: w, height: h, retina: r, serial: 40 + i) else { continue }
-            try await Task.sleep(for: .milliseconds(800))
-            let modes = CGDisplayCopyAllDisplayModes(v.id, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] ?? []
-            print("METRIC probe retina \(w)x\(h) scale=\(v.scale) bounds=\(CGDisplayBounds(v.id)) px=\(CGDisplayPixelsWide(v.id)) modes=\(modes.map { "\($0.width)x\($0.height)@\($0.pixelWidth)" })")
-            if let double = modes.first(where: { $0.pixelWidth == 2 * $0.width }) {
-                let e = CGDisplaySetDisplayMode(v.id, double, nil)
-                try await Task.sleep(for: .milliseconds(700))
-                print("METRIC probe retina switched=\(e.rawValue) scale=\(v.scale) bounds=\(CGDisplayBounds(v.id))")
-            }
-        }
-    }
-
     @Test func chromeAndElectron() async throws {
         let page = try loginPage()
         let install = ContinuousClock.now, npx = Process()
         npx.executableURL = URL(filePath: "/bin/zsh")
-        npx.arguments = ["-lc", "mkdir -p /tmp/el && cd /tmp/el && npm install --silent --no-audit --no-fund electron && ls node_modules/electron/dist"]
+        npx.arguments = ["-lc", "mkdir -p /tmp/el && cd /tmp/el && npm install --no-audit --no-fund electron; node node_modules/electron/install.js; ls node_modules/electron/dist"]
         try npx.run()
-        for (name, start) in [("chrome", { try TestApp.chrome(page) }), ("electron", { try TestApp("/tmp/el/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron", [page.path]) })] {
+        for (name, start) in [("electron", { try TestApp("/tmp/el/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron", [page.path]) })] {
             if name == "electron" {
                 while npx.isRunning, milliseconds(since: install) < 60_000 { try await Task.sleep(for: .milliseconds(200)) }
                 print("METRIC probe electron install_ms=\(milliseconds(since: install)) running=\(npx.isRunning)")

@@ -14,11 +14,12 @@ func p50(_ times: [Double]) -> Double { times.sorted()[times.count / 2] }
 /// Waits until `check` returns something. Real apps answer late.
 func eventually<T: Sendable>(_ what: String, within limit: Duration = .seconds(10), _ check: () async throws -> T?) async throws -> T {
     let deadline = ContinuousClock.now + limit
+    var last = "it was not so"
     while ContinuousClock.now < deadline {
-        if let found = try await check() { return found }
+        do { if let found = try await check() { return found } } catch { last = "\(error)" }
         try await Task.sleep(for: .milliseconds(50))
     }
-    throw ConformanceFailure("never happened: \(what)")
+    throw ConformanceFailure("never happened: \(what): \(last)")
 }
 
 /// An image as rows of RGB, for looking for colours.
@@ -48,11 +49,12 @@ struct Pixels {
         return (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
     }
 
-    /// Where the leak colour of the fixtures shows, in pixels.
-    var leak: CGRect? {
+    /// Where the leak colour of the fixtures shows, in pixels. The last rows are not looked at when they may
+    /// show the Dock, because one of its icons has the same colour.
+    func leak(aboveDock: Bool = true) -> CGRect? {
         var box: CGRect?
         bytes.withUnsafeBufferPointer { b in
-            for y in 0..<height {
+            for y in 0..<(aboveDock ? height - 75 : height) {
                 for x in 0..<width where b[(y * width + x) * 4] > 180 && b[(y * width + x) * 4 + 1] < 90 && b[(y * width + x) * 4 + 2] > 180 {
                     let dot = CGRect(x: x, y: y, width: 1, height: 1)
                     box = box?.union(dot) ?? dot

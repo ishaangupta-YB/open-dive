@@ -24,11 +24,13 @@ extension Live { @Suite struct DisplayTests {
         for (dx, dy) in [(40.0, 60.0), (area.size.width - 260, area.size.height - 180)] {
             let wanted = Rect<ScreenSpace>(x: area.minX + dx, y: area.minY + dy, width: 200, height: 100)
             try await fixture.start("patch", [wanted.minX, wanted.minY, 200, 100].map { "\($0)" }, in: MacDesktop())
+            try await Task.sleep(for: .milliseconds(1_100))
+            print("METRIC screens \(fixture.log) mode_scale=\(display.scale)")
             for limits in [ImageLimits(maxLongEdge: 10_000, maxPixels: 1e9), .standard] {
                 let s = try await perception.observe(.full(limits)), shot = try #require(s.screenshot, "\(s.notes)")
                 #expect(shot.viewport.screen == area)
                 #expect(s.elements.first?.frame == wanted, "accessibility says \(String(describing: s.elements.first?.frame))")
-                let box = try #require(Pixels(shot)?.leak), seen = shot.viewport.toScreen(box)
+                let box = try #require(Pixels(shot)?.leak(aboveDock: false)), seen = shot.viewport.toScreen(box)
                 scale = max(scale, shot.viewport.image.width / area.size.width)
                 // Window corners are round, but every side has a straight part.
                 worst = [worst, abs(seen.minX - wanted.minX), abs(seen.minY - wanted.minY), abs(seen.maxX - wanted.maxX), abs(seen.maxY - wanted.maxY)].max()!

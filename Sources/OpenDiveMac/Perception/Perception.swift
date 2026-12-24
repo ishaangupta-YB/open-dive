@@ -22,6 +22,10 @@ actor Perception {
     private var handles: [Int: [AXHandle]] = [:]
     private var last: Scene?
     private var privacy: [pid_t: Bool] = [:]
+    /// Text that the last picture proved invisible. Readings without a picture leave it out too, so that the
+    /// same screen is described in the same way.
+    private var unseen: Set<Text> = []
+    private struct Text: Hashable { var handle: AXHandle, label: String, frame: Rect<ScreenSpace>? }
 
     init(excluded: Set<String>) {
         self.excluded = excluded
@@ -52,7 +56,9 @@ actor Perception {
     private nonisolated static func frontProcess() -> pid_t? {
         var pid: pid_t = 0
         if let app = AXTree.element(AXUIElementCreateSystemWide(), "AXFocusedApplication"), AXUIElementGetPid(app, &pid) == .success { return pid }
-        return NSWorkspace.shared.frontmostApplication?.processIdentifier
+        // When the last app quits, nothing has the keyboard, and the desktop is what a person sees.
+        return NSWorkspace.shared.frontmostApplication.flatMap { $0.isTerminated ? nil : $0.processIdentifier }
+            ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier
     }
 
     // MARK: Looking
@@ -64,14 +70,17 @@ actor Perception {
             do {
                 let picture: Picture
                 (scene, picture) = try await photograph(scene, limits: limits)
-                let isUnseen = { (e: UIElement) in e.role == "StaticText" && !e.isFocused && e.frame.map(picture.isFlat) ?? false }
-                if scene.tree.elements.contains(where: isUnseen) {
-                    scene.tree.elements.removeAll(where: isUnseen)
-                    scene.tree.hasHidden = true
-                }
+                unseen = Set(scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(picture.isFlat) ?? false }.map { text($0, in: scene) })
+                let t = Moment.now
                 shot = picture.screenshot()
+                print("TRACE total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000) jpeg=\((Moment.now.nanoseconds - t.nanoseconds) / 100_000)")
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
+        }
+        if !unseen.isEmpty {
+            let count = scene.tree.elements.count
+            scene.tree.elements.removeAll { $0.role == "StaticText" && unseen.contains(text($0, in: scene)) }
+            if scene.tree.elements.count < count { scene.tree.hasHidden = true }
         }
         last = scene
         handles[scene.generation] = scene.tree.handles
@@ -80,6 +89,8 @@ actor Perception {
         return Snapshot(generation: scene.generation, app: scene.app, elements: scene.tree.elements, screenshot: shot,
                         isSecureInputActive: IsSecureEventInputEnabled(), notes: scene.notes)
     }
+
+    private func text(_ e: UIElement, in scene: Scene) -> Text { Text(handle: scene.tree.handles[e.id.index], label: e.label, frame: e.frame) }
 
     func fingerprint() async throws -> Fingerprint? {
         guard let front = Self.front() else { return nil }
@@ -180,6 +191,7 @@ actor Perception {
             let frame = try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: scene.hidden, windows: excludedWindows, after: after)
             let behind = await others
             let input = try secureInput(in: scene)
+            print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) frame=\((Moment.now.nanoseconds - scene.end.nanoseconds) / 100_000) attempt=\(attempt) changes=\(frame.changes(since: known.start).map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.size.width))x\(Int($0.size.height))" }.prefix(6))")
 
             let secrets = scene.tree.secure.map(\.frame) + behind.fields + input.map(Optional.some)
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
