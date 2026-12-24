@@ -80,7 +80,7 @@
    "id": "P1-C",
    "phase": 1,
    "title": "Model adapters, keys and cost",
-   "status": "doing",
+   "status": "review",
    "depends": [],
    "owns": [
     "Sources/OpenDiveModels/",
@@ -151,7 +151,7 @@
    "id": "P1-E",
    "phase": 1,
    "title": "Evaluation: fixture app, remote driver, statistics",
-   "status": "doing",
+   "status": "review",
    "depends": [],
    "owns": [
     "Sources/OpenDiveEval/",
