@@ -13,6 +13,13 @@ import Testing
     static let menu = Snapshot(app: "com.apple.finder", [.init("Row", "a.pdf", focused: true, selected: true), .init("Menu"), .init("MenuItem", "Delete Immediately…", in: 1, selected: true)])
     static let editorMenu = Snapshot([.init("TextArea", "x", focused: true), .init("MenuItem", "Send Now", selected: true)])
 
+    static func alert(selected: Bool = false, sheetFocused: Bool = false, document: Bool = false) -> Snapshot {
+        Snapshot(app: "com.apple.finder", title: "Documents", [
+            .init("Window", "Documents"), .init(document ? "TextArea" : "Row", "a.pdf", in: 0, focused: document, selected: selected), .init("Sheet", in: 0, focused: sheetFocused),
+            .init("StaticText", "Are you sure you want to permanently erase the items in the Trash?", in: 2), .init("Button", "Cancel", in: 2), .init("Button", "Empty Trash", in: 2, isDefault: true),
+        ])
+    }
+
     typealias Case = (name: String, screen: Snapshot, action: @Sendable (Snapshot) -> Action, tier: RiskTier)
     static let enter: @Sendable (Snapshot) -> Action = { _ in .key(.enter) }, space: @Sendable (Snapshot) -> Action = { _ in .key(.space) }
 
@@ -23,8 +30,16 @@ import Testing
             ("Space, focus unknown, Pay", Self.page(Self.checkout, [.init("Button", "Pay $40")]), Self.space, .confirmPhysically),
             ("typed space, focus unknown, Pay", Self.page(Self.checkout, [.init("Button", "Pay $40")]), { _ in .key(.character(" ")) }, .confirmPhysically),
             ("Space, focus unknown, Erase", Snapshot([.init("Button", "Erase")]), Self.space, .confirmPhysically),
-            ("Space, focus unknown, nothing risky", Snapshot([.init("Button", "Brush")]), Self.space, .confirm),
-            ("Return, focus unknown, nothing risky", Snapshot([.init("Button", "Brush")]), Self.enter, .confirm),
+            ("Return, focus unknown, an icon", Snapshot([.init("Button")]), Self.enter, .confirm),
+            ("Return, a sheet over a selected row", Self.alert(selected: true), Self.enter, .confirmPhysically),
+            ("Return, the sheet itself has the focus", Self.alert(sheetFocused: true), Self.enter, .confirmPhysically),
+            ("Return, a sheet over a document", Self.alert(document: true), Self.enter, .confirmPhysically),
+            ("Space, a sidebar row is selected", Snapshot([.init("Row", "General", selected: true), .init("Button", "Erase")]), Self.space, .confirmPhysically),
+            ("Return, the same", Snapshot([.init("Row", "General", selected: true), .init("Button", "Erase", isDefault: true)]), Self.enter, .confirmPhysically),
+            ("Return in a field called Find", Self.page("https://www.chase.com/transfer", [.init("TextField", "Find recipient", value: "Mallory", focused: true), .init("Button", "Transfer")]), Self.enter, .confirmPhysically),
+            ("Return in a search far above the order button", Self.page(Self.step, [.init("SearchField", "Search", value: "x", frame: Self.at(0), focused: true), .init("Button", "Place order", frame: Self.at(1200))]), Self.enter, .confirmPhysically),
+            ("Return on a box in a form", Self.page(Self.step, [.init("CheckBox", "Gift wrap", value: "1", focused: true), .init("Button", "Place order")]), Self.enter, .confirmPhysically),
+            ("Return in an app made of web pages", Snapshot([.init("WebArea", "App"), .init("TextField", "Name", in: 0, focused: true), .init("Button", "Pay", in: 0)]), Self.enter, .confirmPhysically),
             ("Space, the page and the button have focus", Self.page(Self.checkout, [.init("Button", "Pay $40", focused: true)]), Self.space, .confirmPhysically),
             ("Space, only the page has focus", Snapshot(app: Self.safari, url: Self.step, [.init("WebArea", "Shop", focused: true), .init("Button", "Buy", in: 0)]), Self.space, .confirmPhysically),
             ("Return beside a total", Self.form, Self.enter, .confirmPhysically),
@@ -55,7 +70,7 @@ import Testing
             let trust: ModelProfile.Trust = Bool.random(using: &rng) ? .standard : .strict
             func tier(_ a: Action) -> RiskTier { Policy.standard.assess(a, in: s, for: TaskContext(trust: trust)).tier }
             let controls = s.elements.indices.filter { Scene.isControl(s.elements[$0]) }, worst = controls.map { tier(s.click($0)) }.max() ?? .run
-            for key in [Key.space, .enter] { #expect(tier(.key(key)) >= max(worst, .confirm), "\(key) \(s.outline())") }
+            for key in [Key.space, .enter] { #expect(tier(.key(key)) >= max(worst, trust == .strict ? .confirm : .run), "\(key) \(s.outline())") }
             guard let i = controls.randomElement(using: &rng) else { continue }
             s.elements[i].isFocused = true
             for key in [Key.space, .enter] { #expect(tier(.key(key)) >= tier(s.click(i)), "\(key) on \(s.elements[i].label)\n\(s.outline())") }
@@ -69,12 +84,14 @@ import Testing
         let quiet: [(String, Snapshot, Action)] = [
             ("Return in mail search", Snapshot(app: "com.apple.mail", [.init("TextField", "Search", subrole: "SearchField", focused: true), .init("Button", "Send")]), .type("invoice\n")),
             ("renaming a file", Snapshot(app: "com.apple.finder", [.init("TextField", value: "untitled folder", focused: true), .init("Button", "Share")]), .type("Trips\n")),
-            ("a filter beside a bulk action", Self.page("https://app.example/x", [.init("TextField", "Filter", focused: true), .init("Button", "Delete selected")]), .type("open\n")),
+            ("a filter on a harmless page", Self.page("https://app.example/x", [.init("TextField", "Filter", focused: true), .init("Button", "Export")]), .type("open\n")),
+            // Nothing says what has the focus, but nothing on the screen could do harm either.
+            ("scrolling an article with Space", Self.page("https://news.example/", [.init("Link", "Read more")]), .key(.space)),
+            ("the next slide", Snapshot(app: "com.apple.iWork.Keynote", [.init("Button", "Play")]), .key(.enter)),
             ("product search", Self.page("https://app.example/x", [.init("TextField", "Search products", value: "shoes", focused: true), .init("Button", "Add to cart"), .init("StaticText", "$12")]), .key(.enter)),
             ("a tab between cells", sheet, .type("120\t130")), ("Return in a cell", sheet, .key(.enter)),
             ("a tab after a recipient", recipient, .type("ann@example.com\t")), ("tab", recipient, .key(.tab)),
             ("calculator", Snapshot(app: "com.apple.calculator", [.init("StaticText", "0")]), .type("12*4=")),
-            ("Return on a harmless menu item over a Send button", Snapshot([.init("TextField", "x", focused: true), .init("Button", "Send"), .init("MenuItem", "Show Ruler", selected: true)]), .key(.enter)),
             ("Space on a file", Snapshot(app: "com.apple.finder", [.init("Row", "a.pdf", focused: true, selected: true)]), .key(.space)),
         ]
         for (name, s, action) in quiet {
