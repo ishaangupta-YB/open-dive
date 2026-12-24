@@ -15,6 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/plan-check.py
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
