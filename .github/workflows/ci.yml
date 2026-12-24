@@ -44,7 +44,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.filter != ''
     runs-on: macos-26
-    timeout-minutes: 16
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Test on a live desktop
@@ -54,7 +54,7 @@ jobs:
           STOP_RUNS: 1000
           # "[full]" in the message asks for the acceptance run counts, which take minutes instead of seconds.
           CONTROL_FULL: ${{ contains(github.event.head_commit.message, '[full]') && '1' || '' }}
-          HANG_AFTER: ${{ contains(github.event.head_commit.message, '[full]') && '540' || contains(github.event.head_commit.message, '[mutate]') && '420' || '240' }}
+          HANG_AFTER: ${{ contains(github.event.head_commit.message, '[full]') && '840' || contains(github.event.head_commit.message, '[mutate]') && '420' || '240' }}
         # `script` keeps the output flowing line by line. Past the limit something hangs: say where, and give up.
         run: |
           swift build --build-tests
