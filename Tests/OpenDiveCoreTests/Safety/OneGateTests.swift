@@ -4,7 +4,9 @@ import Testing
 /// S-01: every effect passes one gate. The compiler cannot say so, so this reads the source of the app.
 ///
 /// Not read: `Fixtures` and `Tests`, which are never shipped and have to misbehave, and `OpenDiveTestKit`,
-/// whose conformance suite exists to call drivers directly. `OpenDiveRemote` is read like the rest: it posts
+/// whose conformance suite exists to call drivers directly. `OpenDiveEval` and its command line tool may call
+/// a driver, which there is always a sandbox, and ask git for the version; the other rules hold for them too.
+/// A test below makes sure that none of these is ever linked into the app. `OpenDiveRemote` is read like the rest: it posts
 /// HTTP requests to a sandbox, and none of these names occur there.
 @Suite struct OneGateTests {
     struct Rule: Sendable {
@@ -23,10 +25,11 @@ import Testing
         Rule(what: "opens apps or addresses", pattern: #"NSWorkspace[^\n]*\.open\b|\bopenApplication\b|\bLSOpen"#,
              allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/", "OpenDiveMac/Permissions.swift"]),
         Rule(what: "runs programs or scripts", pattern: #"\bProcess\s*(\(|\.run|\.init)|\bNSTask\b|posix_spawn|(?<![.\w])system\s*\(\s*(?!\w+:)|\bpopen\s*\(|\bexec[vl][pe]*\s*\(|(?<![.\w])fork\s*\(|NSAppleScript|OSAScript|NSUser\w*(Script|Automator)Task|SBApplication|ScriptingBridge|AESend|sendEvent\s*\(\s*options"#,
-             allowed: []),
-        // One private function, named in full, tells which window an element belongs to.
-        Rule(what: "looks up functions by name", pattern: #"\bdl(sym|open)\b|NSClassFromString|NSSelectorFromString|CFBundleGetFunctionPointer"#, allowed: [], except: #"dlsym\([^\n]*"_AXUIElementGetWindow"\)"#),
-        Rule(what: "acts without asking the policy", pattern: #"\.perform\b"#, allowed: ["OpenDiveCore/TaskRunner.swift"]),
+             allowed: ["OpenDiveEvalCLI/"]),
+        // The exceptions: one private function, named in full, that tells which window an element belongs to, and
+        // the text of constants that only newer systems have, which nothing can call.
+        Rule(what: "looks up functions by name", pattern: #"\bdl(sym|open)\b|NSClassFromString|NSSelectorFromString|CFBundleGetFunctionPointer"#, allowed: [], except: #"dlsym\([^\n]*("_AXUIElementGetWindow"\)|\?\.load\(as: Unmanaged<CFString>\.self\))"#),
+        Rule(what: "acts without asking the policy", pattern: #"\.perform\b"#, allowed: ["OpenDiveCore/TaskRunner.swift", "OpenDiveEval/"]),
     ]
 
     /// Violations in files given by their path below Sources.
@@ -78,6 +81,12 @@ import Testing
         for name in ["InputPoster", "TakeoverMonitor", "MacDesktop", "TaskRunner"] {
             #expect(Self.violations(in: ungated.filter { $0.key.hasSuffix(name + ".swift") }) != [], "\(name)")
         }
+    }
+
+    @Test func theAppDoesNotContainTheExceptions() throws {
+        let package = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../Package.swift").standardizedFileURL, encoding: .utf8)
+        let app = package.split(separator: "\n").filter { line in ["OpenDiveApp", "OpenDiveMac", "OpenDiveCore", "OpenDiveModels"].contains { name in line.contains("arget(name: \"\(name)\"") } }
+        #expect(app.count == 4 && !app.contains { line in ["Eval", "TestKit", "Remote", "Fixture"].contains { line.contains($0) } })
     }
 
     @Test(arguments: [

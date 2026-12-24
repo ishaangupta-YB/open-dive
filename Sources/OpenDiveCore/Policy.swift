@@ -85,7 +85,7 @@ public struct StandardPolicy: ActionPolicy {
         if risk.tier == .confirm || risk.tier == .confirmPhysically {
             risk.details = ApprovalDetails(scene: scene).details(of: action, kind: risk.kind)
             if let stranger = risk.details.first(where: { $0.isRecipient && $0.origin != .user }) {
-                risk.reason += "; you did not mention \(ScreenText.clean(stranger.value, limit: 80))"
+                risk.reason += "; \(ScreenText.clean(stranger.value, limit: 80)) comes from the screen, not from you"
             }
         }
         return risk

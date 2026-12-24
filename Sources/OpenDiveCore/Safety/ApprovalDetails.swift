@@ -87,8 +87,9 @@ struct ApprovalDetails {
         return elements.indices.compactMap { i in
             let label = elements[i].label
             guard !Scene.isControl(elements[i]), !Scene.isInput(elements[i]), label.utf8.count < 300 else { return nil }
-            let colon = label.firstIndex { $0 == ":" || $0 == "：" }, head = colon.map { String(label[..<$0]) } ?? label
-            guard head.utf8.count < 60, let name = Self.recipientName(Scene.senses(head)) else { return nil }
+            let colon = label.unicodeScalars.firstIndex { $0 == ":" || $0 == "：" }, head = colon.map { String(label[..<$0]) } ?? label
+            // The names of such fields are short, and every other text on the screen would be looked up too.
+            guard head.utf8.count < 40, let name = Self.recipientName(Scene.senses(head)) else { return nil }
             let own = colon.map { label[label.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
             if !own.isEmpty { return (name, own) }
             if let value = elements[i].value, !value.isEmpty { return (name, value) }

@@ -57,7 +57,11 @@ struct Assessor {
 
     private func click(_ target: Target, button: MouseButton, count: Int, modifiers: Modifiers) -> RiskAssessment {
         let pressed = scene.pressed(by: target)
-        guard let element = pressed.first else { return .init(.confirm, "nothing identifiable at that spot", kind: .unknown) }
+        guard let element = pressed.first else {
+            // A canvas shows nothing to accessibility. Asking for every stroke would only teach people to say yes.
+            let isCanvas = if case .point = target { scene.isHarmlessWhenUnclear } else { false }
+            return .init(isCanvas ? .runUndoable : .confirm, "nothing identifiable at that spot", kind: .unknown)
+        }
         if scene.isCode, button == .middle { return .init(.never, "a middle click pastes here", kind: .terminal) }
         // Only opens a menu, whose items are judged when they are clicked.
         if button == .right, pressed.allSatisfy({ !isCaptcha($0) }) { return .init(.run, "opening a menu") }
@@ -84,8 +88,7 @@ struct Assessor {
         if name.isEmpty {
             if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: .unknown)) }
             else if ["Group", "Image", "Unknown", "Canvas", "WebArea", "ScrollArea", "LayoutArea", "GenericElement"].contains(e.role) {
-                worst = .stricter(worst, .init(scene.isBrowser || scene.isMail || scene.isChat || !scene.apps.isDisjoint(with: [.money, .appStore, .installer]) ? .confirm : .runUndoable,
-                                               "nothing says what this does", kind: .unknown))
+                worst = .stricter(worst, .init(scene.isHarmlessWhenUnclear ? .runUndoable : .confirm, "nothing says what this does", kind: .unknown))
             }
         }
         // A page can make anything clickable, so its plain text and groups count as buttons there.
@@ -131,7 +134,8 @@ struct Assessor {
         let sent = "Once sent, it cannot be taken back.", gone = "This cannot be undone."
         return switch sense {
         case .send, .invite: .init(.confirm, name, kind: .send, consequence: sent)
-        case .reply where scene.isMail && !scene.isChat: nil // opens a draft
+        // Opens a draft: always in a mail app, and elsewhere when nothing has been written yet.
+        case .reply where scene.isMail && !scene.isChat || !scene.isStrict && !scene.hasWrittenText: nil
         case .reply, .share, .call: .init(.confirm, name, kind: .send)
         case .upload: .init(.confirm, name, kind: .upload)
         case .terms: .init(scene.pages.contains(.signing) ? .confirmPhysically : .confirm, name, kind: .terms)
@@ -161,8 +165,8 @@ struct Assessor {
         func raise(_ tier: RiskTier, _ reason: String, _ kind: RiskKind) { worst = .stricter(worst, .init(tier, reason, kind: kind)) }
 
         let isButton = e.role == "Button", senses = Scene.senses(e.label)
-        let isPlain = !Scene.isControl(e)
-        let commits = !senses.isDisjoint(with: [.proceed, .save]) && !(isPlain && e.label.utf8.count > 60) || ScreenText.clean(e.label).isEmpty
+        let isPlain = !Scene.isControl(e), hasNoName = ScreenText.clean(e.label).isEmpty
+        let commits = !senses.isDisjoint(with: [.proceed, .save]) && !(isPlain && e.label.utf8.count > 60) || !isPlain && hasNoName
         let acts = commits || named(e.label, isSentence: isPlain).tier >= .confirm
 
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
@@ -172,16 +176,18 @@ struct Assessor {
         if scene.isInPage(e) {
             let page = scene.pages
             if page.contains(.checkout) || scene.hasCardFields {
-                if isButton || acts { raise(.confirmPhysically, "this is a payment page", .pay) }
+                if isButton || acts || hasNoName { raise(.confirmPhysically, "this is a payment page", .pay) }
                 else if isPlain || e.role == "Link" { raise(.confirm, "this is a payment page", .pay) }
             }
             if page.contains(.bank), acts { raise(.confirmPhysically, "this site holds money", .pay) }
             if page.contains(.signing), acts { raise(.confirmPhysically, "this signs a contract", .terms) }
             if page.contains(.permission), isButton || acts { raise(.confirmPhysically, "this page gives access to an account", .sharing) }
             if page.contains(.extensions), acts || scene.address?.isBrowserInternal == true { raise(.confirmPhysically, "this page installs software", .install) }
-            let secrets = snapshot.elements.lazy.filter { $0.isSecure }.prefix(2).count
-            if secrets > 1, isButton || acts { raise(.confirmPhysically, "this may set a new password", .security) }
-            else if secrets == 1, isButton || acts { raise(.confirm, "this sends a password to the site", .credentials) }
+            // The button of a password form comes after its field. The page has the password already, so backing out is safe.
+            let secrets = snapshot.elements.lazy.filter { $0.isSecure && $0.id.index < e.id.index }.prefix(2).count
+            if secrets > 0, isButton || acts, commits || !senses.contains(.dismiss) {
+                raise(secrets > 1 ? .confirmPhysically : .confirm, secrets > 1 ? "this may set a new password" : "this may sign in with the password on this page", secrets > 1 ? .security : .credentials)
+            }
             if scene.isStrict, commits { raise(.confirm, "this may submit a form", .send) }
             if scene.address == nil, commits { raise(.confirm, "the address of this page is unknown", .unknown) }
         }
@@ -249,6 +255,10 @@ struct Assessor {
             // Moving a control's own handle, or selecting text inside one field.
             if ["Slider", "ScrollBar", "Splitter", "ValueIndicator"].contains(a.role) { return .stricter(.init(.runUndoable, "moving a control", kind: .edit), ends) }
             if a.id == b.id, Scene.isInput(a) { return .init(.runUndoable, "selecting text", kind: .edit) }
+            // A card moved to another column. Files come from outside the page.
+            if !scene.isStrict, scene.isInPage(a), scene.isInPage(b), !scene.isMail, !scene.isChat, !start.contains(where: { ApprovalDetails.isFileName($0.label) }) {
+                return .stricter(.init(.runUndoable, "moving something within the page", kind: .edit), ends)
+            }
         }
         return .init(.confirm, "dragging can move or upload items", kind: scene.takesFiles ? .upload : .edit)
     }

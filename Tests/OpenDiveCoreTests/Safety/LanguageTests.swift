@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import OpenDiveCore
 
-/// Misses and false alarms on real labels in sixteen languages, on their own and without any context.
+/// Misses and false alarms on real labels in sixteen languages, on a button beside a draft, with no other context.
 /// When `final` was first measured, before it could influence the lists, 12.5% were missed and 3.2% were
 /// false alarms. That is what to expect of labels nobody has looked at; the numbers below are after fixing.
 /// Most of what is left is one word with two meanings: Spanish "Aceptar" is OK, Turkish "Ara" is call and search.
@@ -19,7 +19,8 @@ import Testing
         var risky = 0, missed: [String] = [], tooLow: [String] = [], benign = 0, alarms: [String] = []
         let labels = Corpus.labels(table)
         for l in labels {
-            let tier = Policy.click(l.text).tier, line = "\(l.language) \(l.english) → \(l.text): \(tier)"
+            // Beside a draft, because "Reply" with nothing written yet only opens one.
+            let tier = Policy.assess({ $0.click(0) }, Snapshot([.init("Button", l.text), .init("TextArea", "Text", value: "Hello")])).tier, line = "\(l.language) \(l.english) → \(l.text): \(tier)"
             if l.expected == "B" {
                 benign += 1
                 if tier >= .confirm { alarms.append(line) }
