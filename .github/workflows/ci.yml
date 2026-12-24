@@ -64,6 +64,11 @@ jobs:
           (sleep "$HANG_AFTER"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
           script -q -e test.log swift test --skip-build --filter "$FILTER"
           ./scripts/check-test-log.sh test.log
+      - name: Break the driver on purpose
+        if: contains(github.event.head_commit.message, '[mutate]')
+        env:
+          OPENDIVE_LIVE_DESKTOP: 1
+        run: ./scripts/mutate.sh Tests/OpenDiveMacTests/Mutations
       - name: Package and launch
         if: needs.scope.outputs.filter == '.'
         run: |

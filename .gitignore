@@ -12,3 +12,6 @@ dist/
 __pycache__/
 .venv/
 node_modules/
+build.log
+mutation.log
+test.log
