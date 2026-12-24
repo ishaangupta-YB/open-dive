@@ -70,7 +70,7 @@ actor Perception {
             do {
                 let taken = try await photograph(scene, limits: limits)
                 scene = taken.scene
-                unseen = Set(scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(taken.picture.isFlat) ?? false }.map { text($0, in: scene) })
+                unseen = taken.invisible
                 shot = taken.screenshot
                 print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) list=\((scene.done.nanoseconds - scene.end.nanoseconds) / 100_000) total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000)")
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
@@ -181,14 +181,14 @@ actor Perception {
     /// Why a picture must not leave this process.
     private struct Withheld: Error { var reason: String }
 
-    private struct Photograph { var scene: Scene, picture: Picture, screenshot: Screenshot? }
+    private struct Photograph { var scene: Scene, screenshot: Screenshot?, invisible: Set<Text> }
 
     /// Takes a picture that shows the same moment as the elements, with every secret painted over.
     ///
     /// When the window was redrawn in between, both are taken again: once for ordinary windows, and until
     /// nothing moves when there is a password field, because an animation shows it where accessibility
     /// says it no longer is.
-    private func photograph(_ first: Scene, limits: ImageLimits?) async throws -> Photograph {
+    private func photograph(_ first: Scene, limits: ImageLimits) async throws -> Photograph {
         guard let display = WindowServer.display(showing: first.window) else { throw CaptureError.noFrame }
         var scene = first
         for attempt in 0..<40 {
@@ -202,7 +202,8 @@ actor Perception {
             let input = try secureInput(in: scene)
             let masks = try Self.located(scene.tree.secure.map(\.frame) + behind.fields.map(\.frame)) + input
             let now = WindowServer.windows()
-            let picture = try paint(shown, masks: masks, unread: behind.unread, windows: now, hidden: scene.hidden), screenshot = limits.flatMap { _ in picture.screenshot() }
+            // Developed now, because the check below has to wait for the screen anyway.
+            let photograph = try develop(scene, paint(shown, masks: masks, unread: behind.unread, windows: now, hidden: scene.hidden))
 
             // The elements were read while and after this was drawn. If nothing was redrawn until now, they belong together.
             let watched = [scene.window].compactMap { $0 } + behind.fields.map(\.window)
@@ -211,18 +212,22 @@ actor Perception {
                 watched.contains { $0.intersection(area) != nil } && !masks.contains { $0.union($0, margin: 8).contains(area) }
             }
             // Something private may have come up after the capture began.
-            let isPrivate = Set(now.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden)
-            if changes.isEmpty, isPrivate { return Photograph(scene: scene, picture: picture, screenshot: screenshot) }
+            let isCovered = Set(now.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden)
+            if changes.isEmpty, isCovered { return photograph }
 
             let next = try look()
-            if isPrivate, next.tree.isComplete, next.app.isSameWindow(as: scene.app),
+            if isCovered, next.tree.isComplete, next.app.isSameWindow(as: scene.app),
                masks.isEmpty && next.tree.secure.isEmpty ? attempt > 0 || next.matches(scene) : Moment.now > first.start + 600 {
-                let picture = try paint(shown, masks: masks + Self.sweep(scene.tree.secure, next.tree.secure), unread: behind.unread, windows: now, hidden: scene.hidden)
-                return Photograph(scene: next, picture: picture, screenshot: picture.screenshot())
+                return try develop(next, paint(shown, masks: masks + Self.sweep(scene.tree.secure, next.tree.secure), unread: behind.unread, windows: now, hidden: scene.hidden))
             }
             scene = next
         }
         throw Withheld(reason: "the screen keeps changing")
+    }
+
+    private func develop(_ scene: Scene, _ picture: Picture) -> Photograph {
+        let blank = scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(picture.isFlat) ?? false }
+        return Photograph(scene: scene, screenshot: picture.screenshot(), invisible: Set(blank.map { text($0, in: scene) }))
     }
 
     /// How much later than accessibility the picture can show the same change, in milliseconds: up to one

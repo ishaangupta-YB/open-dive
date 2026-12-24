@@ -25,8 +25,7 @@ extension Live { @Suite struct PerceptionProbe {
             return (p50(times) * 10).rounded() / 10
         }
         print("METRIC cost nodes=\(all.count) texts=\(texts.count)")
-        for names in [["AXRole"], ["AXSubrole"], ["AXFrame"], ["AXPosition"], ["AXSize"], ["AXChildren"], ["AXTitle"], ["AXDescription"], ["AXEnabled"], ["AXValue"], ["AXHelp"], ["AXIdentifier"],
-                      ["AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription"], ["AXRole", "AXSubrole", "AXFrame", "AXChildren"], ["AXTitle", "AXDescription", "AXEnabled", "AXHelp", "AXIdentifier", "AXValue"]] {
+        for names in [["AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription"], ["AXRole", "AXSubrole", "AXFrame", "AXChildren"], ["AXTitle", "AXDescription", "AXEnabled", "AXHelp", "AXIdentifier", "AXValue"]] {
             print("METRIC cost \(names.map { $0.dropFirst(2) }.joined(separator: "+")) one=\(time(all, names, 1)) three=\(time(all, names, 3)) six=\(time(all, names, 6)) texts3=\(time(texts, names, 3))")
         }
     }
