@@ -39,7 +39,10 @@ enum AXTree {
     }
 
     /// What to look for. `passwords` only finds secure fields, at a third of the cost.
-    enum Purpose: Sendable { case elements(generation: Int), passwords }
+    ///
+    /// With `forPicture`, what cannot be seen is asked last, while the caller waits for a picture anyway.
+    /// That is one more round trip per control, so without a picture everything is asked at once.
+    enum Purpose: Sendable { case elements(generation: Int, forPicture: Bool = false), passwords }
 
     private static let fields: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
     private static let valued: Set<String> = ["CheckBox", "PopUpButton", "Slider", "Incrementor", "Switch"]
@@ -133,7 +136,7 @@ enum AXTree {
             }
             level = next
         }
-        guard case .elements(let generation) = purpose else { return tree }
+        guard case .elements(let generation, _) = purpose else { return tree }
         for i in nodes.indices where picked.contains(nodes[i].handle) {
             nodes[i].item.isSelected = true
             nodes[i].isListed = true
@@ -257,16 +260,22 @@ enum AXTree {
     /// Attribute lists, made once. Making them for every element took as long as asking.
     private struct Names: @unchecked Sendable { // never changed after it is made
         let list: CFArray, count: Int
-        init(_ names: String...) { list = names as CFArray; count = names.count }
+        init(_ names: String...) { self.init(names) }
+        init(_ names: [String]) { list = names as CFArray; count = names.count }
     }
     private static let shape = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren")
     private static let basics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription")
     private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier")
-    private static let choice = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXValue")
-    private static let valuedControl = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXValue")
-    private static let field = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXPlaceholderValue", "AXValue")
+    private static let choice = Questions("AXSelected", "AXValue")
+    private static let valuedControl = Questions("AXTitleUIElement", "AXValue")
+    private static let field = Questions("AXTitleUIElement", "AXPlaceholderValue", "AXValue")
     /// The value of a secure field is never even requested.
-    private static let secureField = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXPlaceholderValue")
+    private static let secureField = Questions("AXTitleUIElement", "AXPlaceholderValue")
+    /// What can be seen of a control, alone or together with what cannot.
+    private struct Questions {
+        let visible: Names, all: Names
+        init(_ names: String...) { visible = Names(names); all = Names(names + ["AXEnabled", "AXHelp", "AXIdentifier"]) }
+    }
     private static let chosen = Names("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells")
     private static let place = Names("AXPosition", "AXSize")
 
@@ -296,14 +305,15 @@ enum AXTree {
         default:
             let isField = fields.contains(item.role), isChoice = choices.contains(item.role)
             guard isField || isChoice || valued.contains(item.role) else { break }
-            guard let more = attributes(e, item.isSecure ? secureField : isField ? field : isChoice ? choice : valuedControl, &error) else {
+            let questions = item.isSecure ? secureField : isField ? field : isChoice ? choice : valuedControl, isAll = !purpose.isForPicture
+            guard let more = attributes(e, isAll ? questions.all : questions.visible, &error) else {
                 return error == .cannotComplete ? .noAnswer : .gone
             }
-            if !item.isSecure { item.value = text(more.last) }
-            if isChoice { item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1") }
-            if item.label.isEmpty, isField { item.label = more[4] as? String ?? "" }
-            if item.label.isEmpty, CFGetTypeID(more[3]) == AXUIElementGetTypeID() { item.label = text(copy(more[3] as! AXUIElement, "AXValue")) ?? "" }
-            describe(&item, Array(more.prefix(3)))
+            if !item.isSecure { item.value = text(more[questions.visible.count - 1]) }
+            if isChoice { item.isSelected = more[0] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1") }
+            if item.label.isEmpty, isField { item.label = more[1] as? String ?? "" }
+            if item.label.isEmpty, CFGetTypeID(more[0]) == AXUIElementGetTypeID() { item.label = text(copy(more[0] as! AXUIElement, "AXValue")) ?? "" }
+            if isAll { describe(&item, Array(more.suffix(3))) }
         }
         item.hints = [title, description] + item.hints
         return .item(item)
@@ -370,4 +380,5 @@ enum AXTree {
 
 extension AXTree.Purpose {
     fileprivate var isPasswords: Bool { if case .passwords = self { true } else { false } }
+    fileprivate var isForPicture: Bool { if case .elements(_, true) = self { true } else { false } }
 }
