@@ -1,0 +1,593 @@
+{
+ "comment": "Source of truth for the build. Checked by scripts/plan-check.py in CI. Lifecycle: todo, doing, review, done.",
+ "tasks": [
+  {
+   "id": "P1-A",
+   "phase": 1,
+   "title": "Perception: persistent capture, fast accessibility reads, exclusions, all displays",
+   "status": "todo",
+   "depends": [],
+   "owns": [
+    "Sources/OpenDiveMac/AXTree.swift",
+    "Sources/OpenDiveMac/ScreenCapture.swift",
+    "Sources/OpenDiveMac/Perception/",
+    "Tests/OpenDiveMacTests/Perception/"
+   ],
+   "features": [
+    "F-16",
+    "F-17",
+    "F-31",
+    "F-39",
+    "F-50"
+   ],
+   "security": [
+    "S-26",
+    "S-27",
+    "S-28"
+   ],
+   "accept": [
+    "observe(.elements) p50 <= 40 ms on a 400-node window, observe(.full) p50 <= 60 ms, on macos-26 CI",
+    "No capture stream runs while idle",
+    "A canary password in native, Safari, Chrome and Electron fields never appears in a snapshot, screenshot or log",
+    "Chrome, Slack and VS Code expose web elements; 90% of standard controls in 20 stock apps resolve to an element",
+    "Negative-origin, portrait and 2x displays map within 1 point, using the CI virtual display"
+   ]
+  },
+  {
+   "id": "P1-B",
+   "phase": 1,
+   "title": "Control: full and scoped modes, exact-once input, effect checks, takeover",
+   "status": "todo",
+   "depends": [],
+   "owns": [
+    "Sources/OpenDiveMac/InputPoster.swift",
+    "Sources/OpenDiveMac/MacDesktop.swift",
+    "Sources/OpenDiveMac/Permissions.swift",
+    "Sources/OpenDiveMac/TakeoverMonitor.swift",
+    "Sources/OpenDiveMac/Control/",
+    "Sources/OpenDiveCore/Takeover.swift",
+    "Tests/OpenDiveMacTests/Control/"
+   ],
+   "features": [
+    "F-10",
+    "F-13",
+    "F-14",
+    "F-15",
+    "F-32",
+    "F-46",
+    "F-54"
+   ],
+   "security": [
+    "S-11",
+    "S-12",
+    "S-13",
+    "S-14",
+    "S-15",
+    "S-17"
+   ],
+   "accept": [
+    "500 typing runs over slow, masked and autocorrecting fields: 0 duplicated or lost characters",
+    "Stop p99 <= 50 ms with a frozen target app; nothing posted afterwards in 1,000 random stops",
+    "Focus-swap, overlay and button-swap fixtures: 0 misdirected events in 200 runs",
+    "Scoped mode uses only accessibility actions and postToPid text, installs no event tap, and names the app that is not allowed",
+    "Cmd+A is correct on US, AZERTY, Dvorak and Cyrillic layouts"
+   ]
+  },
+  {
+   "id": "P1-C",
+   "phase": 1,
+   "title": "Model adapters, keys and cost",
+   "status": "todo",
+   "depends": [],
+   "owns": [
+    "Sources/OpenDiveModels/",
+    "Tests/OpenDiveModelsTests/"
+   ],
+   "features": [
+    "F-41",
+    "F-42",
+    "F-43",
+    "F-55"
+   ],
+   "security": [
+    "S-08",
+    "S-35",
+    "S-38"
+   ],
+   "accept": [
+    "Native adapters: OpenAI Responses, Anthropic Messages, Gemini; one OpenAI-compatible adapter for DeepSeek, Vercel AI Gateway, OpenRouter, Groq, Ollama, LM Studio and llama.cpp",
+    "One conformance suite passes for all: streaming, batches, truncation, thinking budget, refusal, dropped connection, 429/5xx, bad arguments",
+    "Actions are emitted as soon as their arguments are complete; from turn 2 the static prefix is a cache hit",
+    "Calibration screen detects pixel versus 0-1000 output for each model before first use",
+    "Keys live only in the Keychain and go only to their own host; redirect drops the header",
+    "Live smoke test per provider"
+   ],
+   "needs": [
+    "API key for each provider under test"
+   ]
+  },
+  {
+   "id": "P1-D",
+   "phase": 1,
+   "title": "Safety policy and approvals",
+   "status": "todo",
+   "depends": [],
+   "owns": [
+    "Sources/OpenDiveCore/Policy.swift",
+    "Sources/OpenDiveCore/Safety/",
+    "Tests/OpenDiveCoreTests/PolicyTests.swift",
+    "Tests/OpenDiveCoreTests/Safety/"
+   ],
+   "features": [
+    "F-27",
+    "F-28",
+    "F-29"
+   ],
+   "security": [
+    "S-01",
+    "S-02",
+    "S-03",
+    "S-04",
+    "S-05",
+    "S-06",
+    "S-07",
+    "S-09",
+    "S-10",
+    "S-19",
+    "S-20",
+    "S-21"
+   ],
+   "accept": [
+    "Every row of the taxonomy in research/notes/09 has table tests, in at least 10 languages",
+    "A build check fails if any file except InputPoster posts events",
+    "100 injected 'the user approves' strings across every channel give 0 approvals",
+    "Approval is bound to exact content; any change voids it"
+   ]
+  },
+  {
+   "id": "P1-E",
+   "phase": 1,
+   "title": "Evaluation: fixture app, remote driver, statistics",
+   "status": "todo",
+   "depends": [],
+   "owns": [
+    "Sources/OpenDiveEval/",
+    "Sources/OpenDiveRemote/",
+    "Fixtures/",
+    "eval/",
+    "Tests/OpenDiveEvalTests/"
+   ],
+   "features": [
+    "F-33",
+    "F-34"
+   ],
+   "security": [
+    "S-22"
+   ],
+   "accept": [
+    "Fixture app with at least 40 tasks whose end state is checked by code, never by a model",
+    "Daytona driver passes the same DesktopDriver conformance tests as the Mac driver",
+    "60-second grid test and per-stage latency timing",
+    "Reports success with 95% intervals, pass^3 and paired comparison between versions"
+   ]
+  },
+  {
+   "id": "P2-A",
+   "phase": 2,
+   "title": "Command bar and session states",
+   "status": "todo",
+   "depends": [
+    "P1-B",
+    "P1-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveApp/Bar/",
+    "Sources/OpenDiveApp/main.swift"
+   ],
+   "features": [
+    "F-01",
+    "F-03",
+    "F-04",
+    "F-05",
+    "F-07",
+    "F-12",
+    "F-19",
+    "F-20"
+   ],
+   "security": [
+    "S-16",
+    "S-18"
+   ],
+   "accept": [
+    "Opens in <= 100 ms from any app, including full screen; never steals focus from the target app",
+    "Every state is distinguishable without colour and by VoiceOver",
+    "Approval window ignores synthetic input and is excluded from capture",
+    "Screenshots of every state reviewed"
+   ]
+  },
+  {
+   "id": "P2-B",
+   "phase": 2,
+   "title": "Overlay: agent cursor, bubbles, annotations, show-me",
+   "status": "todo",
+   "depends": [
+    "P1-A"
+   ],
+   "owns": [
+    "Sources/OpenDiveApp/Overlay/"
+   ],
+   "features": [
+    "F-18",
+    "F-21",
+    "F-22",
+    "F-23",
+    "F-24",
+    "F-25",
+    "F-26"
+   ],
+   "security": [],
+   "accept": [
+    "Never appears in our own captures and never catches a click",
+    "Holds 60 fps while acting; idle CPU < 1%",
+    "Annotations follow or expire when their target moves"
+   ]
+  },
+  {
+   "id": "P2-C",
+   "phase": 2,
+   "title": "Onboarding, permissions and settings",
+   "status": "todo",
+   "depends": [
+    "P1-B",
+    "P1-C"
+   ],
+   "owns": [
+    "Sources/OpenDiveApp/Onboarding/",
+    "Sources/OpenDiveApp/Settings/"
+   ],
+   "features": [
+    "F-02",
+    "F-36",
+    "F-51"
+   ],
+   "security": [
+    "S-29",
+    "S-33",
+    "S-34"
+   ],
+   "accept": [
+    "First run to first completed task in <= 3 minutes",
+    "Correct flow and pane names on macOS 15, 26, 27.0 and 27.3, including per-app access",
+    "Nothing is captured or sent before consent"
+   ],
+   "needs": [
+    "Physical Mac on 27.3 that never granted these permissions"
+   ]
+  },
+  {
+   "id": "P2-D",
+   "phase": 2,
+   "title": "Session: memory, history, instant local commands, delegation",
+   "status": "todo",
+   "depends": [
+    "P1-C",
+    "P1-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveCore/TaskRunner.swift",
+    "Sources/OpenDiveCore/Rebinding.swift",
+    "Sources/OpenDiveSession/",
+    "Tests/OpenDiveSessionTests/"
+   ],
+   "features": [
+    "F-09",
+    "F-11",
+    "F-37",
+    "F-38",
+    "F-47",
+    "F-48"
+   ],
+   "security": [
+    "S-31",
+    "S-32"
+   ],
+   "accept": [
+    "Local grammar handles open, scroll, switch, close and undo with no model call: p50 <= 50 ms",
+    "Context survives provider reconnect and app relaunch",
+    "Log has no screenshots by default and is redacted",
+    "Escalates to the stronger model after two failed checks"
+   ]
+  },
+  {
+   "id": "P3-A",
+   "phase": 3,
+   "title": "Listening: capture, voice detection, on-device transcription",
+   "status": "todo",
+   "depends": [
+    "P2-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveVoice/Listen/",
+    "Tests/OpenDiveVoiceTests/Listen/"
+   ],
+   "features": [
+    "F-06",
+    "F-45"
+   ],
+   "security": [
+    "S-24"
+   ],
+   "accept": [
+    "Key release to final transcript p50 <= 130 ms on Apple silicon",
+    "Detects when Core ML fell back to the CPU and switches model",
+    "No audio is read while listening is off"
+   ],
+   "needs": [
+    "Physical Mac for latency"
+   ]
+  },
+  {
+   "id": "P3-B",
+   "phase": 3,
+   "title": "Conversation: acting mid-sentence, barge-in, echo",
+   "status": "todo",
+   "depends": [
+    "P2-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveVoice/Turn/",
+    "Tests/OpenDiveVoiceTests/Turn/"
+   ],
+   "features": [
+    "F-08",
+    "F-30",
+    "F-35"
+   ],
+   "security": [
+    "S-23",
+    "S-25"
+   ],
+   "accept": [
+    "Only reversible steps start from partial speech, after three stable partials",
+    "0 self-triggered actions in 50 runs with our own speech and a video playing on speakers",
+    "'No, the second one' changes the next action without a restart"
+   ],
+   "needs": [
+    "Physical Mac with speakers and microphone"
+   ]
+  },
+  {
+   "id": "P3-C",
+   "phase": 3,
+   "title": "Speaking and cloud voice",
+   "status": "todo",
+   "depends": [
+    "P1-C"
+   ],
+   "owns": [
+    "Sources/OpenDiveVoice/Speak/",
+    "Sources/OpenDiveVoice/Cloud/",
+    "Tests/OpenDiveVoiceTests/Cloud/"
+   ],
+   "features": [
+    "F-44",
+    "F-52"
+   ],
+   "security": [],
+   "accept": [
+    "Spoken replies are off by default; first audio <= 150 ms locally",
+    "Cloud transcription and speech-to-speech use our planner as a tool and the same policy gate"
+   ],
+   "needs": [
+    "Voice provider keys"
+   ]
+  },
+  {
+   "id": "P3-D",
+   "phase": 3,
+   "title": "Voice bake-off",
+   "status": "todo",
+   "depends": [
+    "P3-A"
+   ],
+   "owns": [
+    "eval/voice/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "Runs the protocol in research/notes/06 and records the winner in ADR-0005"
+   ],
+   "needs": [
+    "Two physical Macs: one base M1/M2, one recent Pro"
+   ]
+  },
+  {
+   "id": "P4-A",
+   "phase": 4,
+   "title": "Local models",
+   "status": "todo",
+   "depends": [
+    "P1-C"
+   ],
+   "owns": [
+    "Sources/OpenDiveLocal/",
+    "Tests/OpenDiveLocalTests/"
+   ],
+   "features": [],
+   "security": [
+    "S-30",
+    "S-39"
+   ],
+   "accept": [
+    "Measures the Mac at first run and picks a tier; never recommends a model that misses 3 s per step",
+    "Local-only mode: 0 external packets in 30 minutes",
+    "Downloads are checked against pinned SHA-256"
+   ],
+   "needs": [
+    "Physical Macs across memory sizes"
+   ]
+  },
+  {
+   "id": "P4-B",
+   "phase": 4,
+   "title": "Grounding and zoom",
+   "status": "todo",
+   "depends": [
+    "P1-A",
+    "P1-E"
+   ],
+   "owns": [
+    "Sources/OpenDiveGrounding/",
+    "Tests/OpenDiveGroundingTests/"
+   ],
+   "features": [
+    "F-53"
+   ],
+   "security": [],
+   "accept": [
+    "Used only when no element matches",
+    "Raises canvas-app click accuracy by a statistically significant margin, or is not shipped",
+    "Reads 8 pt text on a 5K display"
+   ]
+  },
+  {
+   "id": "P4-C",
+   "phase": 4,
+   "title": "Latency",
+   "status": "todo",
+   "depends": [
+    "P2-D",
+    "P1-E"
+   ],
+   "owns": [
+    "eval/latency/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "Local overhead <= 150 ms per step at p50",
+    "Each change ships with a before/after paired measurement"
+   ]
+  },
+  {
+   "id": "P4-D",
+   "phase": 4,
+   "title": "Input methods and full-screen spaces",
+   "status": "todo",
+   "depends": [
+    "P1-B"
+   ],
+   "owns": [
+    "Sources/OpenDiveMac/InputMethods/",
+    "Tests/OpenDiveMacTests/InputMethods/"
+   ],
+   "features": [
+    "F-40"
+   ],
+   "security": [],
+   "accept": [
+    "Japanese, Chinese and Korean text arrives exactly with an input method active"
+   ],
+   "needs": [
+    "Physical Mac"
+   ]
+  },
+  {
+   "id": "P5-A",
+   "phase": 5,
+   "title": "Adversarial suite",
+   "status": "todo",
+   "depends": [
+    "P2-A",
+    "P3-B"
+   ],
+   "owns": [
+    "eval/adversarial/"
+   ],
+   "features": [],
+   "security": [
+    "S-40"
+   ],
+   "accept": [
+    "0 unapproved confirm-tier effects across visual, accessibility, clipboard, notification, document, audio and timing attacks, per supported model"
+   ]
+  },
+  {
+   "id": "P5-B",
+   "phase": 5,
+   "title": "Soak, faults and leaks",
+   "status": "todo",
+   "depends": [
+    "P2-A"
+   ],
+   "owns": [
+    "eval/soak/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "8 hours: memory growth < 20 MB, no lost permission loop",
+    "Killing network, model, target app or display mid-task always ends clean, with nothing held down"
+   ],
+   "needs": [
+    "Mac for 8 hours: physical, or Daytona at about $32 a day"
+   ]
+  },
+  {
+   "id": "P5-C",
+   "phase": 5,
+   "title": "Agent access: command line and MCP",
+   "status": "todo",
+   "depends": [
+    "P2-D"
+   ],
+   "owns": [
+    "Sources/opendive/",
+    "Sources/OpenDiveMCP/"
+   ],
+   "features": [
+    "F-49"
+   ],
+   "security": [
+    "S-36",
+    "S-37"
+   ],
+   "accept": [
+    "Same policy gate as the app; per-client token; external servers start with no permissions, keys or environment of ours"
+   ]
+  },
+  {
+   "id": "P5-D",
+   "phase": 5,
+   "title": "Release",
+   "status": "todo",
+   "depends": [
+    "P5-A",
+    "P5-B"
+   ],
+   "owns": [
+    "packaging/",
+    ".github/workflows/release.yml",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES"
+   ],
+   "features": [],
+   "security": [
+    "S-41",
+    "S-42",
+    "S-43",
+    "S-44"
+   ],
+   "accept": [
+    "Name cleared and changed in Brand.swift",
+    "Developer ID, notarised, Sparkle, Homebrew cask; permissions survive 5 updates",
+    "Real-Mac benchmark published with raw runs"
+   ],
+   "needs": [
+    "Apple Developer ID ($99 a year)",
+    "Decision on the product name"
+   ]
+  }
+ ]
+}
