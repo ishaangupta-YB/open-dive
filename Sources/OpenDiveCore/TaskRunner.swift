@@ -71,6 +71,8 @@ public actor TaskRunner {
     private var seen: Set<Int> = []
     private var revisits = 0
     private var lastTurnActed = false
+    /// The pixels behind the picture the model decided on. Nil once this turn has changed something itself.
+    private var plannedPixels: Fingerprint?
     /// True from the moment an action may have reached the screen until its outcome is known.
     private var isPosting = false
     private var usage = TokenUsage()
@@ -183,7 +185,8 @@ public actor TaskRunner {
         history += inbox
         inbox = []
         history.append(.observation(planned))
-        revisits = seen.insert(planned.looks(with: await fingerprint())).inserted ? 0 : revisits + 1
+        plannedPixels = await fingerprint()
+        revisits = seen.insert(planned.looks(with: plannedPixels)).inserted ? 0 : revisits + 1
         if revisits >= limits.maxRevisits { return .done(.stalled("going in circles: the screen has been the same \(revisits) times")) }
 
         var allVerified = true
@@ -314,7 +317,13 @@ public actor TaskRunner {
 
         try Task.checkCancellation()
         let target = ready.target.flatMap { now.element(for: $0) }
-        let baseline = watchesPixels ? VisualBaseline(earlier: earlier, now: await fingerprint(), target: target?.frame) : nil
+        let latest = watchesPixels ? await fingerprint() : nil
+        // On a canvas there is no element to compare, so the picture at that spot has to do.
+        if target == nil, case .point(let p)? = ready.target, let latest, latest.hasNewContent(at: p, since: plannedPixels, restlessSince: earlier) {
+            return .failed("the picture changed at that spot; look again")
+        }
+        plannedPixels = nil
+        let baseline = watchesPixels ? VisualBaseline(earlier: earlier, now: latest, target: target?.frame) : nil
         try Task.checkCancellation()
         emit(.acting(ready, label: target?.label))
         isPosting = true

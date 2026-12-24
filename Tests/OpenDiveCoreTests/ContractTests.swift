@@ -119,6 +119,34 @@ import Testing
         }
     }
 
+    /// Nothing but pixels can tell that a drawing changed while the model was thinking.
+    @Test func aCanvasThatChangedMeanwhileIsNotClicked() async {
+        for (changed, clicks) in [([0, 200, 0, 0], 0), ([0, 0, 0, 200], 1), ([0, 0, 0, 0], 1)] as [([UInt8], Int)] {
+            let desk = FakeDesktop()
+            await desk.configure { $0.pixels = [0, 0, 0, 0] }
+            let model = ScriptedModel([{ _ in
+                await desk.configure { $0.pixels = changed }
+                return [.action(.click(.point(Point(x: 1.5, y: 0.5))))]
+            }, { _ in [.finished(summary: "")] }])
+            _ = await Self.runner(desk, model, policy: Anything()).run("x")
+            #expect(await desk.performed.count == clicks, "\(changed)")
+        }
+    }
+
+    struct Anything: ActionPolicy {
+        func assess(_ action: Action, in s: Snapshot, for task: TaskContext) -> RiskAssessment { .init(.run, "") }
+    }
+
+    @Test func keysDoNotFollowTheFocusToALookAlikeField() async {
+        for (moves, performed) in [(true, 0), (false, 1)] {
+            let field: @Sendable (Double, Bool) -> FakeDesktop.Item = { y, focused in .init("TextField", "", value: "", frame: Rect(x: 0, y: y, width: 90, height: 20), isFocused: focused) }
+            let desk = FakeDesktop(items: [field(0, true), field(40, false)])
+            if moves { await desk.before(observation: 2) { $0.items = [field(0, false), field(40, true)] } }
+            _ = await Self.runner(desk, ScriptedModel([{ _ in [.action(.type("x"))] }, { _ in [.finished(summary: "")] }]), policy: Anything()).run("x")
+            #expect(await desk.performed.count == performed)
+        }
+    }
+
     // MARK: Approval
 
     @Test func onlyARealClickOrTouchIDApprovesThePhysicalTier() async {
