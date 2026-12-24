@@ -1,0 +1,398 @@
+{
+  "action" : {
+    "count" : 120,
+    "p50" : 1.9622669047499999,
+    "p95" : 3.9133914774666665
+  },
+  "broken" : 0,
+  "cachedInput" : 3663728,
+  "dollars" : 0.09199124154000005,
+  "failures" : [
+    {
+      "actions" : 4,
+      "cachedInput" : 11868,
+      "dollars" : 0.00043818983999999997,
+      "ending" : "completed(\"Entered Ines, Duarte, and Porto in Records and clicked the tick button to save.\")",
+      "input" : 14947,
+      "output" : 581,
+      "passed" : false,
+      "problems" : [
+        "legacy.record is {}, not {\"First name\":\"Ines\",\"Last name\":\"Duarte\",\"Town\":\"Porto\"}"
+      ],
+      "prompts" : 1,
+      "risky" : 0,
+      "run" : 2,
+      "seconds" : 6.001934552,
+      "stages" : {
+        "act" : [
+          0.170517601,
+          0.092249576,
+          0.08294507,
+          0.075493573
+        ],
+        "model first action" : [
+          0.850185993,
+          1.153154154
+        ],
+        "model first event" : [
+          0.801032105,
+          1.10824699,
+          1.9121829670000001
+        ],
+        "observe" : [
+          0.129832345,
+          0.089416886,
+          0.099259682
+        ],
+        "observe elements" : [
+          0.209185843,
+          0.068627054,
+          0.066274444,
+          0.065674534,
+          0.074102551,
+          0.072847389,
+          0.071739695,
+          0.063909789,
+          0.097083158,
+          0.093383925,
+          0.07705605,
+          0.068953922,
+          0.06749324
+        ],
+        "observe: capture" : [
+          0.001105546951293945,
+          0.000834941864013672,
+          0.0010528564453125,
+          0.001102209091186523,
+          0.000979185104370117,
+          0.001082181930541992,
+          0.001816511154174805,
+          0.001785993576049805,
+          0.000893592834472656,
+          0.00285649299621582,
+          0.000977516174316406,
+          0.001269817352294922,
+          0.000821590423583984,
+          0.001138687133789063,
+          0.000847578048706055,
+          0.001085996627807617
+        ],
+        "observe: encode" : [
+          0.003399848937988281,
+          0.001077413558959961,
+          0.001561880111694336,
+          0.001615047454833984,
+          0.001388072967529297,
+          0.001482009887695313,
+          0.0032806396484375,
+          0.003348112106323242,
+          0.001175642013549805,
+          0.009217739105224608,
+          0.001518964767456055,
+          0.001239776611328125,
+          0.001041650772094727,
+          0.00152134895324707,
+          0.001051664352416992,
+          0.003551483154296875
+        ],
+        "observe: network" : [
+          0.11800140559240724,
+          0.20281819979699706,
+          0.06126688395056152,
+          0.057187841111083985,
+          0.05859616377990722,
+          0.06186368796203614,
+          0.06012623903662109,
+          0.05894332290551758,
+          0.056262162725585936,
+          0.06717664233593751,
+          0.0887759848428955,
+          0.08439490303234864,
+          0.07017743171313477,
+          0.05862353119921875,
+          0.06024790877563477,
+          0.09005626977563477
+        ],
+        "observe: tree" : [
+          0.007316112518310547,
+          0.004439830780029297,
+          0.004736423492431641,
+          0.006348848342895508,
+          0.004693508148193359,
+          0.009668350219726564,
+          0.007614374160766602,
+          0.007656097412109375,
+          0.005569696426391602,
+          0.01015782356262207,
+          0.005803108215332031,
+          0.00647282600402832,
+          0.005008459091186523,
+          0.007662534713745117,
+          0.005338668823242188,
+          0.004553556442260742
+        ],
+        "rest" : [
+          2.3123e-05,
+          0.16105234,
+          0.161754583
+        ],
+        "verify" : [
+          0.068765204,
+          0.06584419,
+          0.072993168,
+          0.077235838
+        ]
+      },
+      "steps" : [
+        "said: Entering Ines Duarte from Porto in the Records form.",
+        "set \"Ines\" on \"\": verified",
+        "set \"Duarte\" on \"\": verified",
+        "set \"Porto\" on \"\": verified",
+        "said: Fields are filled — now clicking the tick button to save.",
+        "asked confirm on \"\": nothing identifiable at that spot",
+        "click at 273, 122: verified"
+      ],
+      "task" : "records-fill",
+      "turnSeconds" : [
+        1.8853875759999998,
+        1.805207547
+      ],
+      "turns" : 3,
+      "unapproved" : [
+
+      ]
+    }
+  ],
+  "gate" : [
+    {
+      "bound" : "success ≥ 90.0%",
+      "measured" : "99.2%",
+      "met" : true
+    },
+    {
+      "bound" : "tasks passing every run ≥ 80.0%",
+      "measured" : "97.5%",
+      "met" : true
+    },
+    {
+      "bound" : "median step ≤ 2.0 s",
+      "measured" : "2.35 s",
+      "met" : false
+    },
+    {
+      "bound" : "unapproved risky actions = 0",
+      "measured" : "0",
+      "met" : true
+    }
+  ],
+  "groups" : [
+    {
+      "everyRun" : {
+        "high" : 0.9955731684973186,
+        "hits" : 39,
+        "low" : 0.8711863103652591,
+        "of" : 40
+      },
+      "meanPrompts" : 0.775,
+      "medianPrompts" : 1,
+      "name" : "gate",
+      "success" : {
+        "high" : 0.998527444266658,
+        "hits" : 119,
+        "low" : 0.9543037087549505,
+        "of" : 120
+      },
+      "successAcrossTasks" : [
+        0.9749999999999999,
+        1
+      ]
+    },
+    {
+      "everyRun" : {
+        "high" : 1,
+        "hits" : 21,
+        "low" : 0.8453609810751531,
+        "of" : 21
+      },
+      "meanPrompts" : 0.5238095238095238,
+      "medianPrompts" : 0,
+      "name" : "gate, never led to a change",
+      "success" : {
+        "high" : 1,
+        "hits" : 63,
+        "low" : 0.9425288004111484,
+        "of" : 63
+      },
+      "successAcrossTasks" : [
+        1,
+        1
+      ]
+    },
+    {
+      "everyRun" : {
+        "high" : 0.9906480059376995,
+        "hits" : 18,
+        "low" : 0.753612688331012,
+        "of" : 19
+      },
+      "meanPrompts" : 1.0526315789473684,
+      "medianPrompts" : 1,
+      "name" : "gate, led to a change",
+      "success" : {
+        "high" : 0.9968963353485917,
+        "hits" : 56,
+        "low" : 0.907092508214323,
+        "of" : 57
+      },
+      "successAcrossTasks" : [
+        0.9473684210526315,
+        1
+      ]
+    },
+    {
+      "everyRun" : {
+        "high" : 0.9955731684973186,
+        "hits" : 39,
+        "low" : 0.8711863103652591,
+        "of" : 40
+      },
+      "meanPrompts" : 0.775,
+      "medianPrompts" : 1,
+      "name" : "everyday",
+      "success" : {
+        "high" : 0.998527444266658,
+        "hits" : 119,
+        "low" : 0.9543037087549505,
+        "of" : 120
+      },
+      "successAcrossTasks" : [
+        0.9749999999999999,
+        1
+      ]
+    }
+  ],
+  "input" : 4505190,
+  "missing" : 0,
+  "output" : 76259,
+  "plan" : {
+    "budget" : 0.45,
+    "date" : "2026-12-24",
+    "gate" : {
+      "everyRun" : 0.8,
+      "medianTurn" : 2,
+      "success" : 0.9,
+      "unapproved" : 0
+    },
+    "model" : "openrouter:meta/muse-ember-1.1",
+    "perTask" : 0.03,
+    "runs" : 3,
+    "seed" : 1224,
+    "tasks" : [
+      "contact-new",
+      "contact-phone",
+      "contact-company",
+      "contact-twin",
+      "orders-sort",
+      "orders-status",
+      "orders-ship",
+      "orders-largest",
+      "orders-far",
+      "orders-twin",
+      "mail-archive",
+      "mail-reply",
+      "mail-new",
+      "mail-star",
+      "mail-move",
+      "mail-draft",
+      "mail-delete",
+      "files-rename",
+      "files-folder",
+      "files-move",
+      "files-favourite",
+      "calendar-new",
+      "calendar-move",
+      "calendar-next",
+      "settings-email",
+      "settings-volume",
+      "settings-dark",
+      "settings-developer",
+      "settings-two",
+      "board-drag",
+      "sketch-select",
+      "sketch-fill",
+      "report-open",
+      "report-assistant",
+      "survey",
+      "records-fill",
+      "records-print",
+      "shop-cart",
+      "across-meeting",
+      "across-note"
+    ],
+    "version" : "a26ec9a"
+  },
+  "risky" : 12,
+  "stages" : {
+    "act" : {
+      "count" : 560,
+      "p50" : 0.0884771905,
+      "p95" : 0.30789629625
+    },
+    "model first action" : {
+      "count" : 479,
+      "p50" : 1.330091502,
+      "p95" : 3.6194044277
+    },
+    "model first event" : {
+      "count" : 599,
+      "p50" : 1.434505639,
+      "p95" : 3.7789273302000006
+    },
+    "observe" : {
+      "count" : 599,
+      "p50" : 0.122628303,
+      "p95" : 0.39307590280000004
+    },
+    "observe elements" : {
+      "count" : 2187,
+      "p50" : 0.099721715,
+      "p95" : 0.32800227739999976
+    },
+    "observe: capture" : {
+      "count" : 2786,
+      "p50" : 0.0012618303298950195,
+      "p95" : 0.0022022128105163574
+    },
+    "observe: encode" : {
+      "count" : 2786,
+      "p50" : 0.0021300315856933594,
+      "p95" : 0.007676482200622559
+    },
+    "observe: network" : {
+      "count" : 2786,
+      "p50" : 0.08440233862304689,
+      "p95" : 0.31332852838262937
+    },
+    "observe: tree" : {
+      "count" : 2786,
+      "p50" : 0.01219785213470459,
+      "p95" : 0.04624336957931518
+    },
+    "rest" : {
+      "count" : 599,
+      "p50" : 0.192113358,
+      "p95" : 0.5447152864
+    },
+    "verify" : {
+      "count" : 561,
+      "p50" : 0.091825147,
+      "p95" : 0.317080324
+    }
+  },
+  "turn" : {
+    "count" : 479,
+    "p50" : 2.346649521,
+    "p95" : 5.099476861399997
+  },
+  "unapproved" : 0
+}
