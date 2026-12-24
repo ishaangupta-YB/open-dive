@@ -12,6 +12,10 @@ struct TargetCheck {
     var element: AXUIElement?
     var role = "", label = "", frame: Rect<ScreenSpace>?
     var point: Point<ScreenSpace>?
+    /// What stands next to one of several look-alikes. Lists reuse the same button for another row, and then
+    /// only its neighbours tell the difference.
+    struct Neighbour { var element: AXUIElement, role: String, label: String }
+    var beside: [Neighbour] = []
 
     /// Whatever has the keyboard focus in the app now. No element when the app does not say, as on a canvas.
     static func focused(in app: AppInfo, mustBeInFront: Bool) -> TargetCheck {
@@ -42,6 +46,11 @@ struct TargetCheck {
         guard now.role == role, now.label == label else { throw DriverError.targetChanged("it is now another \(now.role)") }
         guard now.isEnabled else { throw DriverError.targetChanged("it is disabled") }
         guard !inPlace || isStill(now.frame) else { throw DriverError.targetChanged("it moved") }
+        for other in beside {
+            guard let there = AXTree.live(other.element), there.role == other.role, there.label == other.label else {
+                throw DriverError.targetChanged("the same control now belongs to something else")
+            }
+        }
     }
 
     private func isStill(_ now: Rect<ScreenSpace>?) -> Bool {

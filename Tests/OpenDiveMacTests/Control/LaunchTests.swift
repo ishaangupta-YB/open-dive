@@ -19,7 +19,7 @@ extension Live { @Suite struct LaunchTests {
         }
         #expect(try await desktop.attempt { _ in .openApp("No Such App") } == .appNotFound("No Such App"))
         for name in ["Passwords", "Keychain Access"] {
-            guard case .unsupported? = try await desktop.attempt({ _ in .openApp(name) }) else { Issue.record("\(name) was opened"); continue }
+            guard case .unsupported? = try await desktop.attempt({ _ in .openApp(name) }) else { Issue.record("\(name) was not refused"); continue }
         }
         _ = stage
     }

@@ -38,9 +38,8 @@ extension Live { @Suite struct ScopedTests {
             #expect(try await scoped.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
             #expect(try await scoped.attempt { _ in .key(.delete) } == nil)
             #expect(try await scoped.attempt { .setValue(try $0.id("Plain"), "set") } == nil)
-            try await stage.run("done")
-            #expect(try await stage.value("Masked").shown == "")
-            #expect(try await stage.value("Plain").shown == "set")
+            #expect(try await stage.settled("Masked", at: "") == "")
+            #expect(try await stage.settled("Plain", at: "set") == "set")
         }
         try await Task.sleep(for: .milliseconds(100))
         #expect(tap.own.isEmpty, "\(tap.own.count) events were posted to the session")

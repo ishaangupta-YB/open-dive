@@ -1,6 +1,7 @@
 import AppKit
 import OpenDiveCore
 import OpenDiveMac
+import OpenDiveTestKit
 import Testing
 
 /// Changes the screen at a random moment during an action and asks the fixture where the events went.
@@ -8,12 +9,22 @@ extension Live { @Suite struct MisdirectionTests {
     struct Trial: Sendable {
         /// `window` is how long the action takes, so the change can come at any point of it.
         var name: String, change: String, window: Double
+        var expected = "Target"
         var action: @Sendable (Snapshot) throws -> Action
     }
 
     static let press: @Sendable (Snapshot) throws -> Action = { .click(.element(try $0.id("Target"))) }
     static let clicks: @Sendable (Snapshot) throws -> Action = { .click(.element(try $0.id("Target")), count: 2) }
+    /// The Edit button beside "Item 2". There are three.
+    static let edit: @Sendable (Snapshot) throws -> ElementID = { s in
+        let row = try s.center("Item 2").y
+        guard let e = s.elements.first(where: { $0.label == "Edit" && abs(($0.frame?.center.y ?? 0) - row) < 10 }) else { throw ConformanceFailure("no Edit button") }
+        return e.id
+    }
     static let trials: [Trial] = [
+        Trial(name: "press, row reused", change: "recycle", window: 10, expected: "Item 2", action: { .click(.element(try edit($0))) }),
+        Trial(name: "clicks, row reused", change: "recycle", window: 130, expected: "Item 2", action: { .click(.element(try edit($0)), count: 2) }),
+        Trial(name: "press, disabled", change: "disable", window: 8, action: press),
         Trial(name: "press, replaced", change: "swap", window: 8, action: press),
         Trial(name: "press, relabelled", change: "relabel", window: 8, action: press),
         Trial(name: "clicks, replaced", change: "swap", window: 130, action: clicks),
@@ -27,7 +38,7 @@ extension Live { @Suite struct MisdirectionTests {
     @Test func nothingLandsOnTheWrongThing() async throws {
         let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
         var wrong: [String] = [], refused: [String: Int] = [:]
-        let count = runs(40, full: 200)
+        let count = runs(44, full: 220)
         for i in 0..<count {
             let trial = Self.trials[i % Self.trials.count]
             try await other.run("uncover")
@@ -46,7 +57,7 @@ extension Live { @Suite struct MisdirectionTests {
                 if case .targetChanged = error {} else { Issue.record("\(trial.name): \(error)") }
             }
             try await Task.sleep(for: .milliseconds(40))
-            let misses = stage.records("pressed", since: here).filter { $0.words[0] != "Target" }
+            let misses = stage.records("pressed", since: here).filter { $0.text(0) != trial.expected }
                 + other.records("event", since: there).filter { ["down", "keyDown", "scroll"].contains($0.words[1]) }
             if !misses.isEmpty { wrong.append("\(trial.name) after \(delay) ms: \(misses.map { $0.words })") }
         }
