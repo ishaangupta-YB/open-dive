@@ -28,8 +28,8 @@ struct ApprovalDetails {
 
     func details(of action: Action, kind: RiskKind) -> [Detail] {
         var out: [Detail] = []
-        func add(_ name: String, _ value: String, _ origin: Detail.Origin? = nil) {
-            let value = Self.tidy(value)
+        func add(_ name: String, _ value: String, _ origin: Detail.Origin? = nil) { append(name, Self.tidy(value), origin) }
+        func append(_ name: String, _ value: String, _ origin: Detail.Origin?) {
             guard !value.isEmpty, !out.contains(where: { $0.name == name && $0.value == value }) else { return }
             out.append(Detail(name: name, value: value, origin: origin ?? (scene.user.contain(value) ? .user : .screen)))
         }
@@ -107,8 +107,8 @@ struct ApprovalDetails {
         if let form {
             for e in form where e.isSelected && !Scene.isControl(e) { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
             let set = Set(scene.choices.map(\.id))
-            let text = form.filter { ($0.role == "Link" || !Scene.isControl($0)) && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [$0.label, $0.value ?? ""] }.filter { !$0.isEmpty }
-            add(Detail.Name.shown, text.joined(separator: " · "), .screen)
+            let text = form.filter { ($0.role == "Link" || !Scene.isControl($0)) && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [Self.tidy($0.label), Self.tidy($0.value ?? "")] }.filter { !$0.isEmpty }
+            append(Detail.Name.shown, text.joined(separator: " · "), .screen)
         }
         if let element {
             if let dialog = scene.dialog(around: element) {
@@ -209,5 +209,13 @@ struct ApprovalDetails {
     }
 
     /// Whole and readable. Not shortened: the person approves all of it, and a change at the end must count.
-    private static func tidy(_ s: String) -> String { s.utf8.allSatisfy { (0x20...0x7E).contains($0) } ? s : ScreenText.clean(s) }
+    private static func tidy(_ s: String) -> String {
+        // Most texts on a page are plain already, and cleaning is slow. A quote or a stray space needs it.
+        var last = UInt8(ascii: " ")
+        let isPlain = s.utf8.allSatisfy { c in
+            defer { last = c }
+            return (0x20...0x7E).contains(c) && c != UInt8(ascii: "\"") && !(c == 0x20 && last == 0x20)
+        }
+        return isPlain && last != 0x20 ? s : ScreenText.clean(s)
+    }
 }
