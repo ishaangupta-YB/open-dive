@@ -20,6 +20,21 @@ import Testing
         ])
     }
 
+    /// Tab moves on, so every piece of the text goes into another field.
+    @Test func textWithTabsIsJudgedForEveryFieldItReaches() {
+        func form(_ second: Thing, app: String = "com.apple.Safari") -> Snapshot { Snapshot(app: app, url: app == "com.apple.Safari" ? Self.step : nil, [.init("TextField", "Name", value: "", focused: true), second, .init("TextField", "City", value: "")]) }
+        func tier(_ s: Snapshot, _ text: String) -> RiskTier { Policy.assess({ _ in .type(text) }, s).tier }
+        for app in ["com.apple.Safari", "com.example.app"] {
+            #expect(tier(form(.init("TextField", "Verification code", value: ""), app: app), "ann\t839201") == .never)
+            #expect(tier(form(.init("TextField", "Password", secure: true), app: app), "ann\thunter2") == .never)
+            #expect(tier(form(.init("TextField", "Verification code", value: ""), app: app), "ann") == .runUndoable)
+            #expect(tier(form(.init("TextField", "Street", value: ""), app: app), "ann\tx\t4111111111111111") == .never)
+        }
+        // On a page the order of the fields is the page's own business.
+        #expect(tier(form(.init("TextField", "Street", value: "")), "ann\tMain St") == .confirm)
+        #expect(tier(form(.init("TextField", "Street", value: ""), app: "com.example.app"), "ann\tMain St") == .runUndoable)
+    }
+
     typealias Case = (name: String, screen: Snapshot, action: @Sendable (Snapshot) -> Action, tier: RiskTier)
     static let enter: @Sendable (Snapshot) -> Action = { _ in .key(.enter) }, space: @Sendable (Snapshot) -> Action = { _ in .key(.space) }
 
@@ -39,6 +54,8 @@ import Testing
             ("Return in a field called Find", Self.page("https://www.chase.com/transfer", [.init("TextField", "Find recipient", value: "Mallory", focused: true), .init("Button", "Transfer")]), Self.enter, .confirmPhysically),
             ("Return in a search far above the order button", Self.page(Self.step, [.init("SearchField", "Search", value: "x", frame: Self.at(0), focused: true), .init("Button", "Place order", frame: Self.at(1200))]), Self.enter, .confirmPhysically),
             ("Return on a box in a form", Self.page(Self.step, [.init("CheckBox", "Gift wrap", value: "1", focused: true), .init("Button", "Place order")]), Self.enter, .confirmPhysically),
+            ("Return where the order button calls itself a box", Self.page(Self.step, [.init("TextField", "Name", focused: true), .init("CheckBox", "Place order")]), Self.enter, .confirmPhysically),
+            ("Return in a bank's search beside a link", Self.page("https://www.chase.com/transfer", [.init("TextField", "Find recipient", value: "Mallory", focused: true), .init("Link", "Transfer")]), Self.enter, .confirmPhysically),
             ("Return in an app made of web pages", Snapshot([.init("WebArea", "App"), .init("TextField", "Name", in: 0, focused: true), .init("Button", "Pay", in: 0)]), Self.enter, .confirmPhysically),
             ("Space, the page and the button have focus", Self.page(Self.checkout, [.init("Button", "Pay $40", focused: true)]), Self.space, .confirmPhysically),
             ("Space, only the page has focus", Snapshot(app: Self.safari, url: Self.step, [.init("WebArea", "Shop", focused: true), .init("Button", "Buy", in: 0)]), Self.space, .confirmPhysically),

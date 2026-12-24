@@ -27,10 +27,12 @@ struct WebAddress: Hashable, Sendable {
         }
         let full = hasScheme ? trimmed : "https://" + trimmed
         if full.utf8.count < 4000, let parts = URLComponents(string: full) { self.init(parts); return }
-        // Too long or malformed, which a page can arrange. Where it leads still stands in front of the query.
-        let end = full.firstIndex { $0 == "?" || $0 == "#" } ?? full.endIndex
-        guard var parts = URLComponents(string: String(full[..<end])) else { return nil }
-        parts.percentEncodedQuery = full[end...].dropFirst().prefix(4000).addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+        // Too long or malformed, which a page can arrange. Then every part is taken by itself, and cut.
+        let hash = full.firstIndex(of: "#") ?? full.endIndex, mark = full[..<hash].firstIndex(of: "?") ?? hash
+        guard var parts = URLComponents(string: String(full[..<mark])) else { return nil }
+        func cut(_ part: Substring) -> String? { part.dropFirst().prefix(4000).addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
+        parts.percentEncodedQuery = cut(full[mark..<hash])
+        parts.percentEncodedFragment = cut(full[hash...])
         self.init(parts)
     }
 

@@ -26,7 +26,7 @@ extension Scene {
     }
 
     static func isSearch(_ e: UIElement) -> Bool { isInput(e) && (hasSearchRole(e) || senses(e.label).contains(.search)) }
-    private static func hasSearchRole(_ e: UIElement) -> Bool { e.role == "SearchField" || e.subrole.hasSuffix("SearchField") }
+    static func hasSearchRole(_ e: UIElement) -> Bool { e.role == "SearchField" || e.subrole.hasSuffix("SearchField") }
 
     /// The space bar presses what has the focus. Return presses that, and every default, dialog and form button on
     /// show may take it too: a selected row is no focus, and what a field or a button is called removes nothing.
@@ -37,7 +37,8 @@ extension Scene {
         let pressed = focus.filter { !Self.isInput($0) } + snapshot.elements.filter { $0.isSelected && $0.role == "MenuItem" }
         guard key == .enter else { return Reach(elements: pressed) }
 
-        let buttons = snapshot.elements.filter { $0.role == "Button" }
+        // A page may call its order button a box, but a page full of links is no form.
+        let buttons = snapshot.elements.filter { $0.role == "Button" || Self.isControl($0) && $0.role != "Link" && isInPage($0) }
         // Every icon without a name would ask, so of those only the one that follows the field counts.
         let next = focus.first(where: Self.isInput).flatMap { i in buttons.first { $0.id.index > i.id.index } }
         let isForm = !endsAnEdit(focus, withCommand)

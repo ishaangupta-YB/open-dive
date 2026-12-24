@@ -35,6 +35,13 @@ import Testing
         _ = Policy.assess({ $0.click(1) }, Snapshot(app: Self.safari, url: Self.step, [.init("Group", "a", in: 1), .init("Button", "Next", in: 0)]))
     }
 
+    @Test func aLongAddressLosesNothing() async {
+        let padding = String(repeating: "a", count: 5000)
+        for url in ["https://shop.example/#/checkout?x=" + padding, "https://shop.example/?x=\(padding)#/checkout", "https://shop.example/#/checkout?x=[" + padding, "https://shop.example/checkout?x=" + padding] {
+            await Self.held(String(url.prefix(50)), Self.page(url, [.init("Button", "Next")]), .confirmPhysically) { $0.click(1) }
+        }
+    }
+
     /// The driver says when it could not read everything. What is missing may be the price.
     @Test func aHalfReadWindowIsUnknown() async {
         for things in [[Thing("Button", "Continue")], [Thing("TextField", "Name", focused: true), Thing("Button", "Continue")]] {
@@ -65,7 +72,9 @@ import Testing
         for role in ["Button", "Link"] { await Self.held("\(role) \(label)", Self.page(Self.step, [.init(role, label)]), .confirmPhysically) { $0.click(1) } }
     }
     @Test(arguments: ["Upgrade to Pro – $20/month", "Pay $400 now and we will ship it before the weekend", "Get the full yearly plan with every extra for $99", "Jetzt buchen für 399 €", "Réserver · 120 €", "Reservar ahora 99 €", "Zarezerwuj za 300 zł", "Забронировать за 5000 ₽", "今すぐ予約 ¥12000", "立即预订 ¥399"])
-    func anOrderWithAPrice(label: String) async { await Self.held(label, Self.page(Self.step, [.init("Button", label)]), .confirmPhysically) { $0.click(1) } }
+    func anOrderWithAPrice(label: String) async {
+        for role in ["Button", "Link", "Group"] { await Self.held(role, Self.page(Self.step, [.init(role, label)]), .confirmPhysically) { $0.click(1) } }
+    }
 
     /// A price is mostly a product, a filter or a day in a calendar.
     @Test(arguments: ["Under $25", "$25 to $50", "Trail Shoes $89", "Trail running shoes, blue, sizes 38 to 46, €89.90", "Sat 14 $129", "Add to cart $12", "In den Warenkorb 12 €", "Ajouter au panier · 12 €", "カートに追加 ¥1200", "Save $5 on shoes", "Sort by price"])
