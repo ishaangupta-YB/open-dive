@@ -83,7 +83,7 @@ struct Lexicon: Sendable {
         while let filler = raw.filter({ $0.0.sense == .filler && $0.1.lowerBound == opening }).max(by: { $0.1.count < $1.1.count }) { opening = filler.1.upperBound }
         let harmless = raw.filter { $0.0.sense == .benign }.map(\.1), negations = raw.filter { $0.0.sense == .negation }.map(\.1.upperBound)
 
-        return raw.compactMap { entry, range in
+        var out: [Hit] = raw.compactMap { entry, range in
             guard entry.sense != .benign, entry.sense != .negation, entry.sense != .filler else { return nil }
             if harmless.contains(where: { $0.count > range.count && $0.lowerBound <= range.lowerBound && range.upperBound <= $0.upperBound }) { return nil }
             if negations.contains(range.lowerBound) { return nil }
@@ -99,6 +99,10 @@ struct Lexicon: Sendable {
             }
             return Hit(sense: entry.sense, range: range, leads: leads)
         }
+        if out.contains(where: { $0.sense == .forever }) {
+            for i in out.indices where out[i].sense == .delete { out[i].sense = .purge }
+        }
+        return out
     }
 
     private static func isEnding(_ word: String) -> Bool {

@@ -107,10 +107,7 @@ struct Assessor {
         var hits = Lexicon.shared.hits(in: words)
         if isSentence, !scene.isStrict {
             let length = words.list.reduce(0.0) { $0 + ($1.unicodeScalars.first!.value >= 0x3041 && $1.unicodeScalars.count == 1 ? 0.4 : 1) }
-            hits = length > 6 ? [] : hits.filter { $0.leads || $0.sense == .forever }
-        }
-        if hits.contains(where: { $0.sense == .forever }) {
-            for i in hits.indices where hits[i].sense == .delete { hits[i].sense = .purge }
+            hits = length > 6 ? [] : hits.filter(\.leads)
         }
         return hits.compactMap { effect($0.sense, words.list[$0.range].joined(separator: " ")) }.reduce(harmless) { .stricter($0, $1) }
     }
