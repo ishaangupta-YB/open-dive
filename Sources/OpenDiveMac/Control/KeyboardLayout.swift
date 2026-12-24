@@ -42,7 +42,6 @@ struct KeyStroke: Sendable { var code: CGKeyCode, flags: CGEventFlags }
     /// The same key is tried with ⌘ held first: some layouts, such as Dvorak-QWERTY ⌘ and Russian, change under it.
     /// A character that needs Shift or Option, such as "?", brings them along.
     private static func stroke(producing wanted: String, holding flags: CGEventFlags) -> KeyStroke? {
-        if wanted == "a" { return KeyStroke(code: 0, flags: flags) }
         let command: [CGEventFlags] = flags.contains(.maskCommand) ? [.maskCommand] : []
         // Without Latin letters on the layout, shortcuts use the ASCII one, as macOS does. Plain characters cannot.
         let isShortcut = !flags.intersection([.maskCommand, .maskControl]).isEmpty

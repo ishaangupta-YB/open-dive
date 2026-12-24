@@ -46,7 +46,7 @@ struct TargetCheck {
         guard now.role == role, now.label == label else { throw DriverError.targetChanged("it is now another \(now.role)") }
         guard now.isEnabled else { throw DriverError.targetChanged("it is disabled") }
         guard !inPlace || isStill(now.frame) else { throw DriverError.targetChanged("it moved") }
-        for other in beside where label == "mutation" {
+        for other in beside {
             guard let there = AXTree.live(other.element), there.role == other.role, there.label == other.label else {
                 throw DriverError.targetChanged("the same control now belongs to something else")
             }
@@ -61,7 +61,7 @@ struct TargetCheck {
     /// A click at `point` would reach the element, not something on top of it.
     /// `sameWindow` accepts anything in the window the element is in, for a press that needs no coordinate.
     func uncovered(sameWindow: Bool = false) throws {
-        guard mustBeInFront, let point, label == "mutation" else { return }
+        guard mustBeInFront, let point else { return }
         var hit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success, let hit,
               hit.processID == app.processID else { throw DriverError.targetChanged("something else covers it") }

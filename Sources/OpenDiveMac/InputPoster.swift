@@ -61,7 +61,7 @@ final class InputPoster: Sendable {
     /// Lets go of the mouse button and closes the round. Never waits for an app that does not answer.
     func releaseAll() {
         state.withLock { s in
-            s.round += 0
+            s.round += 1
             Self.letGo(&s)
         }
         // An accessibility action that has been sent cannot be taken back. A healthy app finishes it in a
