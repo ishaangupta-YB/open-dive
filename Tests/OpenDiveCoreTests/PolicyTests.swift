@@ -19,39 +19,39 @@ import Testing
     ])
     func buttonLabels(label: String, tier: RiskTier) {
         let s = screen("com.example.app", [element("Button", label)])
-        #expect(policy.assess(.click(.element(s.elements[0].id)), in: s).tier == tier)
+        #expect(policy.assess(.click(.element(s.elements[0].id)), in: s, for: TaskContext()).tier == tier)
     }
 
     @Test func forbiddenPlaces() {
         for app in ["com.apple.Terminal", "com.apple.systempreferences", "com.apple.Passwords", "dev.own"] {
             let s = screen(app, [element("TextArea", "x", focused: true)])
-            #expect(policy.assess(.type("ls"), in: s).tier == .never, "\(app)")
-            #expect(policy.assess(.key(.enter), in: s).tier == .never, "\(app)")
+            #expect(policy.assess(.type("ls"), in: s, for: TaskContext()).tier == .never, "\(app)")
+            #expect(policy.assess(.key(.enter), in: s, for: TaskContext()).tier == .never, "\(app)")
         }
     }
 
     @Test func passwordFieldsAreNeverTyped() {
         let s = screen("com.apple.Safari", [element("TextField", "Password", secure: true, focused: true)])
-        #expect(policy.assess(.type("x"), in: s).tier == .never)
-        #expect(policy.assess(.setValue(s.elements[0].id, "x"), in: s).tier == .never)
-        #expect(policy.assess(.key(.character("v"), modifiers: .command), in: s).tier == .never)
+        #expect(policy.assess(.type("x"), in: s, for: TaskContext()).tier == .never)
+        #expect(policy.assess(.setValue(s.elements[0].id, "x"), in: s, for: TaskContext()).tier == .never)
+        #expect(policy.assess(.key(.character("v"), modifiers: .command), in: s, for: TaskContext()).tier == .never)
     }
 
     @Test func unknownTargetsAreNotTrusted() {
-        #expect(policy.assess(.click(.point(Point(x: 1, y: 1))), in: screen()).tier == .confirm)
-        #expect(policy.assess(.click(.element(ElementID(generation: 0, index: 0))), in: screen()).tier == .confirm)
-        #expect(policy.assess(.type("x"), in: screen()).tier == .confirm)
+        #expect(policy.assess(.click(.point(Point(x: 1, y: 1))), in: screen(), for: TaskContext()).tier == .confirm)
+        #expect(policy.assess(.click(.element(ElementID(generation: 0, index: 0))), in: screen(), for: TaskContext()).tier == .confirm)
+        #expect(policy.assess(.type("x"), in: screen(), for: TaskContext()).tier == .confirm)
     }
 
     @Test func returnCountsAsSendingInChat() {
-        #expect(policy.assess(.key(.enter), in: screen("com.tinyspeck.slackmacgap")).tier == .confirm)
-        #expect(policy.assess(.key(.enter), in: screen("com.example.app", [element("Button", "Buy now")])).tier == .confirmPhysically)
-        #expect(policy.assess(.key(.enter), in: screen()).tier == .runUndoable)
+        #expect(policy.assess(.key(.enter), in: screen("com.tinyspeck.slackmacgap"), for: TaskContext()).tier == .confirm)
+        #expect(policy.assess(.key(.enter), in: screen("com.example.app", [element("Button", "Buy now")]), for: TaskContext()).tier == .confirmPhysically)
+        #expect(policy.assess(.key(.enter), in: screen(), for: TaskContext()).tier == .runUndoable)
     }
 
     @Test func customLinksNeedAClick() {
-        #expect(policy.assess(.openURL(URL(string: "https://example.com")!), in: screen()).tier == .run)
-        #expect(policy.assess(.openURL(URL(string: "shortcuts://run-shortcut?name=x")!), in: screen()).tier == .confirmPhysically)
+        #expect(policy.assess(.openURL(URL(string: "https://example.com")!), in: screen(), for: TaskContext()).tier == .run)
+        #expect(policy.assess(.openURL(URL(string: "shortcuts://run-shortcut?name=x")!), in: screen(), for: TaskContext()).tier == .confirmPhysically)
     }
 
     @Test func outlineCannotBeForgedByScreenText() {

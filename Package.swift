@@ -5,19 +5,29 @@ import PackageDescription
 // Anything that imports AppKit, ScreenCaptureKit or AVFoundation goes in a macOS-only target.
 var targets: [Target] = [
     .target(name: "OpenDiveCore"),
-    // In-memory desktop and scripted model, shared by every test target.
+    // In-memory desktop, scripted model and the driver conformance suite, shared by every test target.
     .target(name: "OpenDiveTestKit", dependencies: ["OpenDiveCore"]),
     .testTarget(name: "OpenDiveCoreTests", dependencies: ["OpenDiveCore", "OpenDiveTestKit"]),
+    .target(name: "OpenDiveModels", dependencies: ["OpenDiveCore"]),
+    .testTarget(name: "OpenDiveModelsTests", dependencies: ["OpenDiveModels", "OpenDiveTestKit"], resources: [.copy("Recordings")]),
+    // Drives a remote Linux desktop, so whole tasks can run without a Mac.
+    .target(name: "OpenDiveRemote", dependencies: ["OpenDiveCore"]),
+    .target(name: "OpenDiveEval", dependencies: ["OpenDiveCore"]),
+    .testTarget(name: "OpenDiveEvalTests", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveTestKit"]),
+    .executableTarget(name: "OpenDiveEvalCLI", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveModels"]),
 ]
 var products: [Product] = [
     .library(name: "OpenDiveCore", targets: ["OpenDiveCore"]),
+    .executable(name: "opendive-eval", targets: ["OpenDiveEvalCLI"]),
 ]
 
 #if os(macOS)
 targets += [
     .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore"]),
     .executableTarget(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveMac"]),
-    .testTarget(name: "OpenDiveMacTests", dependencies: ["OpenDiveMac", "OpenDiveTestKit"]),
+    // A test app the Mac tests launch. Never shipped.
+    .executableTarget(name: "OpenDiveFixture", path: "Fixtures/Mac"),
+    .testTarget(name: "OpenDiveMacTests", dependencies: ["OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]),
 ]
 products.append(.executable(name: "OpenDiveApp", targets: ["OpenDiveApp"]))
 #endif

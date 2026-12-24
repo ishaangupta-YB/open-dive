@@ -5,12 +5,11 @@
    "id": "P1-A",
    "phase": 1,
    "title": "Perception: persistent capture, fast accessibility reads, exclusions, all displays",
-   "status": "todo",
+   "status": "doing",
    "depends": [],
    "owns": [
-    "Sources/OpenDiveMac/AXTree.swift",
-    "Sources/OpenDiveMac/ScreenCapture.swift",
     "Sources/OpenDiveMac/Perception/",
+    "Fixtures/Mac/Perception/",
     "Tests/OpenDiveMacTests/Perception/"
    ],
    "features": [
@@ -37,7 +36,7 @@
    "id": "P1-B",
    "phase": 1,
    "title": "Control: full and scoped modes, exact-once input, effect checks, takeover",
-   "status": "todo",
+   "status": "doing",
    "depends": [],
    "owns": [
     "Sources/OpenDiveMac/InputPoster.swift",
@@ -46,7 +45,8 @@
     "Sources/OpenDiveMac/TakeoverMonitor.swift",
     "Sources/OpenDiveMac/Control/",
     "Sources/OpenDiveCore/Takeover.swift",
-    "Tests/OpenDiveMacTests/Control/"
+    "Tests/OpenDiveMacTests/Control/",
+    "Fixtures/Mac/Control/"
    ],
    "features": [
     "F-10",
@@ -77,7 +77,7 @@
    "id": "P1-C",
    "phase": 1,
    "title": "Model adapters, keys and cost",
-   "status": "todo",
+   "status": "doing",
    "depends": [],
    "owns": [
     "Sources/OpenDiveModels/",
@@ -110,7 +110,7 @@
    "id": "P1-D",
    "phase": 1,
    "title": "Safety policy and approvals",
-   "status": "todo",
+   "status": "doing",
    "depends": [],
    "owns": [
     "Sources/OpenDiveCore/Policy.swift",
@@ -148,12 +148,14 @@
    "id": "P1-E",
    "phase": 1,
    "title": "Evaluation: fixture app, remote driver, statistics",
-   "status": "todo",
+   "status": "doing",
    "depends": [],
    "owns": [
     "Sources/OpenDiveEval/",
+    "Sources/OpenDiveEvalCLI/",
     "Sources/OpenDiveRemote/",
-    "Fixtures/",
+    "Fixtures/Web/",
+    "Fixtures/Mac/Tasks/",
     "eval/",
     "Tests/OpenDiveEvalTests/"
    ],

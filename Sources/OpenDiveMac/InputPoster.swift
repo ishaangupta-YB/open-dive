@@ -12,6 +12,8 @@ final class InputPoster: Sendable {
     private struct Held { var keys: Set<CGKeyCode> = []; var button: (CGMouseButton, CGPoint)? }
     private let held = Mutex(Held())
 
+    func move(to p: CGPoint) throws { try mouse(.mouseMoved, p, .left, [], 0) }
+
     func click(at p: CGPoint, button: CGMouseButton, count: Int, flags: CGEventFlags) throws {
         let (down, up): (CGEventType, CGEventType) = switch button {
         case .left: (.leftMouseDown, .leftMouseUp)
@@ -58,7 +60,7 @@ final class InputPoster: Sendable {
         for (i, ch) in text.enumerated() {
             if i > 0, i % 8 == 0 { try await Task.sleep(for: .milliseconds(8)) }
             try Task.checkCancellation()
-            guard !IsSecureEventInputEnabled() else { throw DriverError.unsupported("a password field is active") }
+            guard !IsSecureEventInputEnabled() else { throw DriverError.secureInputActive }
             if ch.isNewline { try key(CGKeyCode(kVK_Return), flags: []); continue }
             let units = Array(String(ch).utf16)
             for down in [true, false] {
@@ -72,7 +74,7 @@ final class InputPoster: Sendable {
 
     func key(_ code: CGKeyCode, flags: CGEventFlags) throws {
         try Task.checkCancellation()
-        guard !IsSecureEventInputEnabled() else { throw DriverError.unsupported("a password field is active") }
+        guard !IsSecureEventInputEnabled() else { throw DriverError.secureInputActive }
         guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else { throw DriverError.unsupported("key") }
         down.flags = flags

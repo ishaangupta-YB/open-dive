@@ -4,9 +4,9 @@ on:
   pull_request:
 permissions:
   contents: read
+# Several agents push to one phase branch, so a push must not cancel somebody else's run.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.sha }}
 jobs:
   core:
     runs-on: ubuntu-24.04
@@ -21,31 +21,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/plan-check.py
-  changes:
+  scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
-      app: ${{ steps.f.outputs.app }}
+      filter: ${{ steps.f.outputs.filter }}
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+      # macOS minutes cost ten times more than Linux ones on a private repository, so a commit on a work
+      # branch asks for them: "[mac]" runs everything, "[mac:ControlTests]" only tests matching the name.
       - id: f
-        # macOS minutes cost ten times more than Linux ones on a private repository.
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if git cat-file -e "$base^{commit}" 2>/dev/null && ! git diff --name-only "$base" HEAD | grep -qE '^(Sources|Tests|scripts|Package|\.github/workflows/ci)'; then
-            echo "app=false" >> "$GITHUB_OUTPUT"
-          else echo "app=true" >> "$GITHUB_OUTPUT"; fi
+          filter="$(grep -oE '\[mac(:[A-Za-z0-9_|]+)?\]' <<<"$MESSAGE" | head -1 | tr -d '[]')"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then filter=mac; fi
+          case "$filter" in
+            "") echo "filter=" ;;
+            mac) echo "filter=." ;;
+            *) echo "filter=${filter#mac:}" ;;
+          esac >> "$GITHUB_OUTPUT"
   macos:
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
+    needs: scope
+    if: needs.scope.outputs.filter != ''
     runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Test on a live desktop
-        run: OPENDIVE_LIVE_DESKTOP=1 swift test 2>&1 | tee test.log; exit "${PIPESTATUS[0]}"
+        env:
+          FILTER: ${{ needs.scope.outputs.filter }}
+        run: OPENDIVE_LIVE_DESKTOP=1 swift test --filter "$FILTER" 2>&1 | tee test.log; exit "${PIPESTATUS[0]}"
       - name: Package and launch
+        if: needs.scope.outputs.filter == '.'
         run: |
           ./scripts/make-app.sh
           open "dist/Open Dive.app"

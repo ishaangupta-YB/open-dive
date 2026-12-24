@@ -14,7 +14,7 @@ One **lead** and up to five **task agents** per phase. A cited study of agents e
 
 ## Starting a task
 1. Run `scripts/plan-check.py <task>`. It prints your files, requirements, acceptance tests, handoffs to read and unread messages.
-2. Branch `task/<id>` from the phase branch, in your own worktree.
+2. Work in your own worktree on a local branch `task/<id>`. The remote has one phase branch.
 3. Write the acceptance tests first.
 
 ## While working
@@ -23,8 +23,14 @@ One **lead** and up to five **task agents** per phase. A cited study of agents e
 - Post to the board only what changes someone else's work.
 - Two failed attempts at the same problem: stop and write down what you tried.
 
+## Sharing the phase branch
+- To publish: commit, `git pull --rebase origin <phase branch>`, `swift test`, `git push origin HEAD:<phase branch>`. Files never overlap, so a conflict means somebody edited a file they do not own.
+- macOS code compiles only in CI. Put `[mac]` in the last commit message to run everything there, or `[mac:ControlTests]` to run only the tests matching a name. Minutes are limited, so read your Swift twice before you push and batch your questions into one run.
+- If the macOS build is broken by your file, repairing it comes before everything else.
+- Live desktop tests go in `extension Live { @Suite struct ... }`, which keeps them from fighting over the mouse.
+
 ## Finishing
-1. `swift test` passes, and macOS CI passes on your branch.
+1. `swift test` passes, and macOS CI passes on your commit.
 2. Break your own code on purpose and see the test fail. This has already exposed one test here that passed for the wrong reason.
 3. Write the handoff, close messages addressed to you, and set the status to `review`.
 4. A **different** agent reviews against the acceptance list. It reproduces the results and does not take the handoff's word.

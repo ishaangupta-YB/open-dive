@@ -1,0 +1,52 @@
+import AppKit
+import OpenDiveCore
+import OpenDiveMac
+import OpenDiveTestKit
+import Synchronization
+import Testing
+
+/// Parent of every test that drives the real desktop. Serialized as a whole, because there is one mouse:
+///   extension Live { @Suite struct MyTests { ... } }
+/// Takes over the machine, so it only runs in CI or when asked for:
+///   OPENDIVE_LIVE_DESKTOP=1 swift test --filter OpenDiveMacTests
+@Suite(.serialized, .timeLimit(.minutes(5)), .enabled(if: ProcessInfo.processInfo.environment["OPENDIVE_LIVE_DESKTOP"] != nil))
+enum Live {}
+
+/// Runs one scene of `Fixtures/Mac` in its own process and collects what it logs.
+final class FixtureApp: Sendable {
+    private struct State { var process: Process?; var log = "" }
+    private let state = Mutex(State())
+    static let executable = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../.build/debug/OpenDiveFixture").standardizedFileURL
+
+    /// Lines the scene printed, oldest first.
+    var log: [String] { state.withLock { $0.log.split(separator: "\n").map(String.init) } }
+    var processID: pid_t { state.withLock { $0.process?.processIdentifier ?? 0 } }
+
+    /// Starts the scene afresh and returns once it is in front and `desktop` can see its window.
+    func start(_ scene: String, _ arguments: [String] = [], in desktop: MacDesktop) async throws {
+        stop()
+        let process = Process(), pipe = Pipe()
+        process.executableURL = Self.executable
+        process.arguments = [scene] + arguments
+        process.standardOutput = pipe
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let text = String(decoding: h.availableData, as: UTF8.self)
+            if text.isEmpty { h.readabilityHandler = nil } else { self?.state.withLock { $0.log += text } }
+        }
+        try process.run()
+        let pid = process.processIdentifier
+        nonisolated(unsafe) let started = process
+        state.withLock { $0 = State(process: started) }
+        for _ in 0..<200 {
+            if let s = try? await desktop.observe(.elements), s.app.processID == pid, !s.elements.isEmpty { return }
+            NSRunningApplication(processIdentifier: pid)?.activate()
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        throw ConformanceFailure("scene \(scene) never came to the front")
+    }
+
+    func stop() {
+        let old = state.withLock { s in defer { s.process = nil }; return s.process }
+        if let old, old.isRunning { old.terminate(); old.waitUntilExit() }
+    }
+}

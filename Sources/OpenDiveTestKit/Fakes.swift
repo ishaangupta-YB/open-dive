@@ -6,6 +6,7 @@ import OpenDiveCore
 public actor FakeDesktop: DesktopDriver {
     public struct Item: Sendable {
         public var role: String, label: String, value: String?, frame: Rect<ScreenSpace>?, isSecure: Bool, isFocused: Bool
+        public var subrole = "", hints: [String] = [], isEnabled = true
         public init(_ role: String, _ label: String, value: String? = nil, frame: Rect<ScreenSpace>? = nil,
                     isSecure: Bool = false, isFocused: Bool = false) {
             self.role = role; self.label = label; self.value = value
@@ -18,6 +19,8 @@ public actor FakeDesktop: DesktopDriver {
     public private(set) var performed: [Action] = []
     public private(set) var observations = 0
     public private(set) var releases = 0
+    public var installed: Set<String> = ["Notes", "Mail", "Safari", "Finder"]
+    private var selectedAll = false
     private var generation = 0
     private var onClick: [String: @Sendable (isolated FakeDesktop) -> Void] = [:]
     private var onObserve: [Int: @Sendable (isolated FakeDesktop) -> Void] = [:]
@@ -25,6 +28,13 @@ public actor FakeDesktop: DesktopDriver {
     public var ignoresInput = false
     /// Simulates a hung app: `perform` never returns on its own.
     public var hangs = false
+    /// Thrown by the next `perform`, after which it is cleared.
+    public var nextError: DriverError?
+    /// Brightness values behind `fingerprint()`. Nil means the driver has no pixels.
+    public var pixels: [UInt8]?
+    public var screenshot: Screenshot?
+    /// Pauses between characters, as real typing does, so a test can stop in the middle.
+    public var typingDelay: Duration = .zero
 
     public init(app: AppInfo = AppInfo(bundleID: "com.example.notes", name: "Notes", windowTitle: "Untitled"), items: [Item] = []) {
         self.app = app
@@ -40,28 +50,48 @@ public actor FakeDesktop: DesktopDriver {
         observations += 1
         onObserve[observations]?(self)
         generation += 1
-        return Snapshot(generation: generation, app: app, elements: items.enumerated().map { i, item in
-            UIElement(id: ElementID(generation: generation, index: i), role: item.role, label: item.label, value: item.value,
-                      frame: item.frame, isFocused: item.isFocused, isSecure: item.isSecure)
+        var snapshot = Snapshot(generation: generation, app: app, elements: items.enumerated().map { i, item in
+            UIElement(id: ElementID(generation: generation, index: i), role: item.role, subrole: item.subrole, label: item.label,
+                      hints: item.hints, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
+                      isFocused: item.isFocused, isSecure: item.isSecure)
         })
+        if case .full = detail { snapshot.screenshot = screenshot }
+        return snapshot
+    }
+
+    public func fingerprint() async throws -> Fingerprint? {
+        pixels.flatMap { Fingerprint(area: Rect(x: 0, y: 0, width: Double($0.count), height: 1), columns: $0.count, rows: 1, cells: $0) }
     }
 
     public func perform(_ action: Action, in snapshot: Snapshot) async throws {
         if hangs { try await Task.sleep(for: .seconds(3600)) }
         try Task.checkCancellation()
+        if let error = nextError { nextError = nil; throw error }
         performed.append(action)
         guard !ignoresInput else { return }
         switch action {
         case .click(let target, _, _, _):
+            if case .element(let id) = target, id.generation != snapshot.generation { throw DriverError.staleElement(id) }
             guard let e = snapshot.element(for: target) else { throw DriverError.noSuchTarget }
             onClick[e.label]?(self)
         case .type(let text, let target):
             let label = target.flatMap { snapshot.element(for: $0)?.label }
             guard let i = items.firstIndex(where: { label == nil ? $0.isFocused : $0.label == label }) else { throw DriverError.noSuchTarget }
-            items[i].value = (items[i].value ?? "") + text
+            for n in items.indices { items[n].isFocused = n == i }
+            guard typingDelay > .zero else { items[i].value = (items[i].value ?? "") + text; return }
+            for c in text {
+                try await Task.sleep(for: typingDelay)
+                items[i].value = (items[i].value ?? "") + String(c)
+            }
         case .setValue(let id, let text):
-            guard let e = snapshot.element(id), let i = items.firstIndex(where: { $0.label == e.label }) else { throw DriverError.staleElement(id) }
+            guard id.generation == generation, let e = snapshot.element(id), let i = items.firstIndex(where: { $0.label == e.label }) else { throw DriverError.staleElement(id) }
             items[i].value = text
+        case .key(.delete, let m) where m.isEmpty:
+            guard selectedAll, let i = items.firstIndex(where: \.isFocused) else { break }
+            items[i].value = ""
+            selectedAll = false
+        case .key(.character("a"), .command): selectedAll = true
+        case .openApp(let name) where !installed.contains(name): throw DriverError.appNotFound(name)
         case .openApp(let name):
             app = AppInfo(bundleID: "com.example.\(name.lowercased())", name: name)
         default: break
@@ -74,12 +104,16 @@ public actor FakeDesktop: DesktopDriver {
 /// Replays decisions. Each turn is a closure over the history, so a script can look things up by label.
 public final class ScriptedModel: ModelClient, @unchecked Sendable {
     public typealias Turn = @Sendable ([HistoryItem]) async throws -> [ModelEvent]
+    public let profile: ModelProfile
     private let lock = NSLock()
     private var turns: [Turn]
     private var _calls: [[HistoryItem]] = []
     public var calls: [[HistoryItem]] { lock.withLock { _calls } }
 
-    public init(_ turns: [Turn]) { self.turns = turns }
+    public init(_ turns: [Turn], profile: ModelProfile = ModelProfile(id: "scripted", trust: .standard)) {
+        self.turns = turns
+        self.profile = profile
+    }
 
     public func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> {
         let turn: Turn? = lock.withLock {
@@ -111,9 +145,11 @@ extension [HistoryItem] {
 
 public actor FakeApprover: Approver {
     public private(set) var requests: [ApprovalRequest] = []
-    private let answer: @Sendable (ApprovalRequest) async -> Bool
-    public init(_ answer: @escaping @Sendable (ApprovalRequest) async -> Bool) { self.answer = answer }
-    public func approve(_ request: ApprovalRequest) async -> Bool {
+    private let answer: @Sendable (ApprovalRequest) async -> ApprovalAnswer
+    public init(answer: @escaping @Sendable (ApprovalRequest) async -> ApprovalAnswer) { self.answer = answer }
+    /// Yes means a real click.
+    public init(_ answer: @escaping @Sendable (ApprovalRequest) async -> Bool) { self.answer = { await answer($0) ? .approved(.click) : .denied } }
+    public func approve(_ request: ApprovalRequest) async -> ApprovalAnswer {
         requests.append(request)
         return await answer(request)
     }

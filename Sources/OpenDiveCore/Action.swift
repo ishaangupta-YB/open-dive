@@ -73,6 +73,8 @@ public enum Key: Hashable, Sendable, Codable {
 /// The one vocabulary every model adapter translates into and every desktop driver executes.
 public enum Action: Hashable, Sendable, Codable {
     case click(Target, button: MouseButton = .left, count: Int = 1, modifiers: Modifiers = [])
+    /// Rests the pointer there, for menus and tooltips that open on their own.
+    case hover(Target)
     case drag(from: Target, to: Target)
     case scroll(Target, dx: Double, dy: Double)
     /// Types into `into`, or into whatever has focus when nil.
@@ -85,7 +87,7 @@ public enum Action: Hashable, Sendable, Codable {
 
     public var target: Target? {
         switch self {
-        case .click(let t, _, _, _), .drag(let t, _), .scroll(let t, _, _): t
+        case .click(let t, _, _, _), .hover(let t), .drag(let t, _), .scroll(let t, _, _): t
         case .type(_, let t): t
         case .setValue(let id, _): .element(id)
         case .key, .openApp, .openURL, .wait: nil

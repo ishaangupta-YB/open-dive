@@ -8,11 +8,9 @@ import ScreenCaptureKit
 struct ScreenCapture: Sendable {
     /// Bundle IDs that must never appear in a screenshot. Our own windows are always left out.
     var excluded: Set<String>
-    var maxLongEdge = 1568.0
-    var maxPixels = 1_150_000.0
 
     /// `masks` are secure fields, painted over before the image is encoded.
-    func capture(around focus: Rect<ScreenSpace>?, masks: [Rect<ScreenSpace>]) async throws -> Screenshot {
+    func capture(around focus: Rect<ScreenSpace>?, masks: [Rect<ScreenSpace>], limits: ImageLimits) async throws -> Screenshot {
         let content: SCShareableContent
         do { content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) }
         catch { throw DriverError.permissionLost("Screen Recording") }
@@ -23,7 +21,7 @@ struct ScreenCapture: Sendable {
         let hidden = content.applications.filter { excluded.contains($0.bundleIdentifier) || $0.processID == getpid() }
         let filter = SCContentFilter(display: display, excludingApplications: hidden, exceptingWindows: [])
         let pixels = Size(width: display.frame.width * Double(filter.pointPixelScale), height: display.frame.height * Double(filter.pointPixelScale))
-        let fitted = Viewport.fittedImageSize(for: pixels, maxLongEdge: maxLongEdge, maxPixels: maxPixels)
+        let fitted = Viewport.fittedImageSize(for: pixels, maxLongEdge: limits.maxLongEdge, maxPixels: limits.maxPixels)
         let config = SCStreamConfiguration()
         config.width = Int(fitted.width)
         config.height = Int(fitted.height)

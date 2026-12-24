@@ -5,7 +5,12 @@ public struct UIElement: Hashable, Sendable, Codable {
     public var parent: Int?
     /// Accessibility role without the AX prefix, for example "Button".
     public var role: String
+    /// For example "SearchField". Empty when the app gives none.
+    public var subrole: String
     public var label: String
+    /// Everything else the app says about it: description, help, developer identifier. Not shown to the
+    /// model. The policy reads it, because a button's label may hide what the button does.
+    public var hints: [String]
     /// Always nil for secure fields. The driver must not read the value at all.
     public var value: String?
     public var frame: Rect<ScreenSpace>?
@@ -13,12 +18,14 @@ public struct UIElement: Hashable, Sendable, Codable {
     public var isFocused: Bool
     public var isSecure: Bool
 
-    public init(id: ElementID, parent: Int? = nil, role: String, label: String = "", value: String? = nil,
+    public init(id: ElementID, parent: Int? = nil, role: String, subrole: String = "", label: String = "", hints: [String] = [], value: String? = nil,
                 frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false) {
         self.id = id
         self.parent = parent
         self.role = role
+        self.subrole = subrole
         self.label = label
+        self.hints = hints
         self.value = isSecure ? nil : value
         self.frame = frame
         self.isEnabled = isEnabled
@@ -33,11 +40,21 @@ public struct AppInfo: Hashable, Sendable, Codable {
     public var windowTitle: String
     /// Page address when the app is a browser and exposes it.
     public var url: String?
-    public init(bundleID: String, name: String, windowTitle: String = "", url: String? = nil) {
+    /// Zero when the driver cannot tell.
+    public var processID: Int32
+    public var windowID: UInt32
+    public init(bundleID: String, name: String, windowTitle: String = "", url: String? = nil, processID: Int32 = 0, windowID: UInt32 = 0) {
         self.bundleID = bundleID
         self.name = name
         self.windowTitle = windowTitle
         self.url = url
+        self.processID = processID
+        self.windowID = windowID
+    }
+
+    /// Titles count too: a browser keeps its window when the page behind it is swapped.
+    public func isSameWindow(as other: AppInfo) -> Bool {
+        bundleID == other.bundleID && processID == other.processID && windowID == other.windowID && windowTitle == other.windowTitle
     }
 }
 
@@ -58,12 +75,19 @@ public struct Snapshot: Sendable, Hashable {
     public var app: AppInfo
     public var elements: [UIElement]
     public var screenshot: Screenshot?
+    /// Some process is reading a password, so keys must not be sent anywhere.
+    public var isSecureInputActive: Bool
+    /// What the driver wants the model to know, such as a withheld screenshot. Written by us, never by the screen.
+    public var notes: [String]
 
-    public init(generation: Int, app: AppInfo, elements: [UIElement], screenshot: Screenshot? = nil) {
+    public init(generation: Int, app: AppInfo, elements: [UIElement], screenshot: Screenshot? = nil,
+                isSecureInputActive: Bool = false, notes: [String] = []) {
         self.generation = generation
         self.app = app
         self.elements = elements
         self.screenshot = screenshot
+        self.isSecureInputActive = isSecureInputActive
+        self.notes = notes
     }
 
     public func element(_ id: ElementID) -> UIElement? {
@@ -87,6 +111,7 @@ public struct Snapshot: Sendable, Hashable {
     /// Compact text for the model, one element per line. Everything here is untrusted screen content.
     public func outline(maxElements: Int = 400, maxTextLength: Int = 120) -> String {
         var lines = ["app: \(ScreenText.clean(app.name, limit: maxTextLength)) | window: \(ScreenText.clean(app.windowTitle, limit: maxTextLength))"]
+        lines += notes.map { "note: \($0)" }
         if let url = app.url { lines.append("url: \(ScreenText.clean(url, limit: 300))") }
         for e in elements.prefix(maxElements) {
             var line = "\(e.id) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""

@@ -6,6 +6,8 @@ public struct RunLimits: Sendable {
     /// How long to wait for an action's effect to show.
     public var settle: Duration = .milliseconds(800)
     public var settlePoll: Duration = .milliseconds(25)
+    /// Nil means no cap. A turn whose price is unknown ends a capped task, because the cap cannot be kept.
+    public var maxDollars: Double?
     /// Consecutive steps without a visible effect before asking the person for help.
     public var maxFruitlessSteps = 4
     public init() {}
@@ -22,6 +24,8 @@ public enum TaskResult: Sendable, Hashable {
 public enum RunnerEvent: Sendable, Hashable {
     case observing
     case text(String)
+    /// The model asked for something impossible. Nothing was done.
+    case rejected(String)
     case acting(Action, label: String?)
     case outcome(Action, StepOutcome)
     case paused
@@ -41,6 +45,7 @@ public actor TaskRunner {
     private let model: any ModelClient
     private let policy: any ActionPolicy
     private let approver: any Approver
+    private let judge: (any ActionJudge)?
     private let limits: RunLimits
     private let emit: @Sendable (RunnerEvent) -> Void
 
@@ -49,17 +54,22 @@ public actor TaskRunner {
     private var isStopped = false
     private var isPaused = false
     private var isRunning = false
-    private var hasUnreadSteer = false
+    /// What the person said or did since the last turn began. Kept apart so it cannot land in the
+    /// middle of a turn that is still winding down.
+    private var inbox: [HistoryItem] = []
     private var resumeSignal: CheckedContinuation<Void, Never>?
     private var fruitless = 0
+    /// True from the moment an action may have reached the screen until its outcome is known.
+    private var isPosting = false
     private var usage = TokenUsage()
 
     public init(driver: any DesktopDriver, model: any ModelClient, policy: any ActionPolicy, approver: any Approver,
-                limits: RunLimits = RunLimits(), onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }) {
+                judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }) {
         self.driver = driver
         self.model = model
         self.policy = policy
         self.approver = approver
+        self.judge = judge
         self.limits = limits
         emit = onEvent
     }
@@ -98,16 +108,15 @@ public actor TaskRunner {
     public func resume() {
         guard isPaused else { return }
         isPaused = false
-        history.append(.note("The user took control for a while. The screen may have changed; look again."))
+        inbox.append(.note("The user took control for a while. The screen may have changed; look again."))
         emit(.resumed)
         wake()
     }
 
     /// A correction while working. Replaces the current plan and keeps everything learned so far.
     public func steer(_ text: String) {
-        history.append(.user(text))
+        inbox.append(.user(text))
         fruitless = 0
-        hasUnreadSteer = true
         turn?.cancel()
     }
 
@@ -119,10 +128,14 @@ public actor TaskRunner {
     // MARK: Loop
 
     private func loop() async -> TaskResult {
-        let deadline = ContinuousClock.now + limits.maxDuration
+        var deadline = ContinuousClock.now + limits.maxDuration
         for _ in 0..<limits.maxTurns {
             if isStopped { return .stopped }
-            if isPaused { await withCheckedContinuation { resumeSignal = $0 } }
+            if isPaused {
+                let start = ContinuousClock.now
+                await withCheckedContinuation { resumeSignal = $0 }
+                deadline += ContinuousClock.now - start
+            }
             if isStopped { return .stopped }
             if ContinuousClock.now > deadline { return .limitReached("time limit") }
 
@@ -132,7 +145,8 @@ public actor TaskRunner {
             turn = nil
             if isStopped { return .stopped }
             switch outcome {
-            case .success(.done) where hasUnreadSteer: continue // the correction arrived just as it finished
+            case .success(.done) where inbox.contains(where: { if case .user = $0 { true } else { false } }):
+                continue // the correction arrived just as it finished
             case .success(.done(let result)): return result
             case .success(.next): continue
             case .failure(is CancellationError): continue // steered or paused
@@ -144,25 +158,49 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
-        let planned = try await interruptible { [driver] in try await driver.observe(.full) }
+        let detail = ObservationDetail.full(model.profile.imageLimits)
+        let planned = try await interruptible { [driver] in try await driver.observe(detail) }
+        history += inbox
+        inbox = []
         history.append(.observation(planned))
-        hasUnreadSteer = false
 
         var allVerified = true
         var acted = false
+        var looked = false
         var summary: String?
+        var record: Int?
         events: for try await event in model.next(history) {
             try Task.checkCancellation()
             switch event {
             case .text(let s):
                 history.append(.assistantText(s))
                 emit(.text(s))
+            case .turn(let t):
+                if let record { history[record] = .modelTurn(t) } else {
+                    record = history.count
+                    history.append(.modelTurn(t))
+                }
             case .usage(let u):
                 usage = usage + u
                 emit(.usage(usage))
-            case .action(let action):
+                if let cap = limits.maxDollars, usage.dollars.map({ $0 >= cap }) ?? true {
+                    return .done(.limitReached(usage.dollars == nil ? "spending limit: this model's price is unknown" : "spending limit"))
+                }
+            case .look: looked = true
+            case .rejected(let why):
                 acted = true
-                let outcome = try await step(action, planned: planned)
+                allVerified = false
+                emit(.rejected(why))
+                if let end = stalled() { return end }
+                break events
+            case .action(let action, let warning):
+                acted = true
+                let outcome: StepOutcome
+                do { outcome = try await step(action, warning: warning, planned: planned) } catch {
+                    if isPosting { history.append(.result(action, .interrupted)) }
+                    isPosting = false
+                    throw error
+                }
                 history.append(.result(action, outcome))
                 emit(.outcome(action, outcome))
                 if outcome == .verified {
@@ -170,8 +208,7 @@ public actor TaskRunner {
                 } else {
                     // The rest of the batch assumed this worked.
                     allVerified = false
-                    fruitless += 1
-                    if fruitless >= limits.maxFruitlessSteps { return .done(.stalled("no progress after \(fruitless) attempts")) }
+                    if let end = stalled() { return end }
                     break events
                 }
             case .finished(let s): summary = s
@@ -184,47 +221,82 @@ public actor TaskRunner {
             if allVerified { return .done(.completed(summary)) }
             history.append(.note("Not finished: the last action had no confirmed effect. Look again before finishing."))
         } else if !acted {
-            fruitless += 1
-            if fruitless >= limits.maxFruitlessSteps { return .done(.stalled("the model stopped acting")) }
-            history.append(.note("Continue with an action, or finish."))
+            if let end = stalled() { return end }
+            if !looked { history.append(.note("Continue with an action, or finish.")) }
         }
         return .next
     }
 
+    /// Counts a step that got nowhere. Looking again counts too, so a model cannot look forever.
+    private func stalled() -> Turn? {
+        fruitless += 1
+        return fruitless >= limits.maxFruitlessSteps ? .done(.stalled("no progress after \(fruitless) attempts")) : nil
+    }
+
     // MARK: One action
 
-    private func step(_ action: Action, planned: Snapshot) async throws -> StepOutcome {
+    private var context: TaskContext {
+        TaskContext(userText: history.compactMap { if case .user(let s) = $0 { s } else { nil } }, trust: model.profile.trust)
+    }
+
+    private func step(_ action: Action, warning: String?, planned: Snapshot) async throws -> StepOutcome {
+        let watchesPixels = action.mayActWithoutTrace
+        async let early = watchesPixels ? fingerprint() : nil
         var checked = try await recheck(action, planned: planned)
+        let earlier = await early
         guard var (ready, now) = checked else { return .failed("the target changed or disappeared; look again") }
+        let task = context
         // The planned screen can only make it stricter: relabelling a button must not help.
-        let before = policy.assess(action, in: planned), after = policy.assess(ready, in: now)
-        let risk = before.tier > after.tier ? before : after
+        let live = policy.assess(ready, in: now, for: task)
+        var risk = RiskAssessment.stricter(live, policy.assess(action, in: planned, for: task))
+        if let warning {
+            risk.tier = max(risk.tier, .confirm)
+            risk.reason = "the model's provider flagged this: \(ScreenText.clean(warning, limit: 300)). Also: \(risk.reason)"
+        }
+        if let judge, risk.tier == .runUndoable || risk.tier == .confirm {
+            let label = ready.target.flatMap { now.element(for: $0)?.label }
+            if let opinion = try await interruptible({ [ready, risk] in await judge.review(ready, targetLabel: label, risk: risk, for: task) }) {
+                risk = .stricter(risk, opinion)
+            }
+        }
 
         switch risk.tier {
         case .run, .runUndoable: break
         case .never: return .refused(risk.reason)
         case .confirm, .confirmPhysically:
-            let request = ApprovalRequest(action: ready, tier: risk.tier, reason: risk.reason, app: now.app,
-                                          targetLabel: ready.target.flatMap { now.element(for: $0)?.label })
-            guard try await interruptible({ [approver] in await approver.approve(request) }) else {
+            let request = ApprovalRequest(action: ready, risk: risk, app: now.app, targetLabel: ready.target.flatMap { now.element(for: $0)?.label })
+            guard case .approved(let method, _) = try await interruptible({ [approver] in await approver.approve(request) }) else {
                 return .refused("the user did not approve")
             }
-            // Approval took time. It covers what was shown, not whatever is there now.
-            checked = try await recheck(ready, planned: now)
-            guard let again = checked, policy.assess(again.0, in: again.1).tier <= risk.tier else {
-                return .failed("the screen changed while waiting for approval")
+            if risk.tier == .confirmPhysically, method != .click, method != .touchID {
+                return .refused("this needs a real click or Touch ID from the user")
             }
+        }
+        if risk.tier >= .confirm || judge != nil {
+            // That took time. An approval covers what was shown, not whatever is there now.
+            checked = try await recheck(ready, planned: now)
+            guard let again = checked else { return .failed("the screen changed while waiting for approval") }
+            let fresh = policy.assess(again.0, in: again.1, for: context)
+            guard fresh.tier <= risk.tier, fresh.details == live.details else { return .failed("the screen changed while waiting for approval") }
             (ready, now) = again
         }
 
         try Task.checkCancellation()
-        emit(.acting(ready, label: ready.target.flatMap { now.element(for: $0)?.label }))
+        let target = ready.target.flatMap { now.element(for: $0) }
+        let baseline = watchesPixels ? VisualBaseline(earlier: earlier, now: await fingerprint(), target: target?.frame) : nil
+        try Task.checkCancellation()
+        emit(.acting(ready, label: target?.label))
+        isPosting = true
         do {
             try await interruptible { [driver, ready, now] in try await driver.perform(ready, in: now) }
         } catch let error as DriverError {
+            isPosting = false
+            if case .permissionLost = error { throw error }
             return .failed("\(error)")
         }
-        return try await verify(ready, before: now)
+        let outcome = try await verify(ready, before: now, baseline: baseline)
+        isPosting = false
+        return outcome
     }
 
     private func recheck(_ action: Action, planned: Snapshot) async throws -> (Action, Snapshot)? {
@@ -232,12 +304,21 @@ public actor TaskRunner {
         return now.rebind(action, from: planned).map { ($0, now) }
     }
 
-    private func verify(_ action: Action, before: Snapshot) async throws -> StepOutcome {
-        if case .wait = action { return .verified }
+    /// Only ever a hint, so a failed capture must not fail the step.
+    private func fingerprint() async -> Fingerprint? {
+        (try? await interruptible { [driver] in try await driver.fingerprint() }) ?? nil
+    }
+
+    private func verify(_ action: Action, before: Snapshot, baseline: VisualBaseline?) async throws -> StepOutcome {
+        switch action {
+        case .wait, .hover: return .verified // done once performed; a hover often shows nothing
+        default: break
+        }
         let deadline = ContinuousClock.now + limits.settle
         while true {
             let after = try await interruptible { [driver] in try await driver.observe(.elements) }
             if Self.hasEffect(action, before: before, after: after) { return .verified }
+            if let baseline, baseline.shows(changeIn: await fingerprint()) { return .verified }
             guard ContinuousClock.now < deadline else { return .unverified }
             try await Task.sleep(for: limits.settlePoll)
         }
@@ -276,5 +357,15 @@ public actor TaskRunner {
             return value
         }
         throw CancellationError()
+    }
+}
+
+extension Action {
+    /// Pointer and key actions can change a canvas that accessibility knows nothing about.
+    fileprivate var mayActWithoutTrace: Bool {
+        switch self {
+        case .click, .drag, .scroll, .key: true
+        case .hover, .type, .setValue, .openApp, .openURL, .wait: false
+        }
     }
 }

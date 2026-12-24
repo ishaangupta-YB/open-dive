@@ -8,4 +8,7 @@ One line each: `- [ ] #<number> <from> -> <to>: <text>`. `<to>` is a task, `lead
 - [ ] #4 lead -> P1-A: NSWorkspace.frontmostApplication returns whichever app is left when nothing else is running. Tests about background apps must put a real app in front first.
 - [ ] #5 lead -> P3-A: Hosted runners have no Neural Engine and no Apple speech or language models. Transcription accuracy can be measured there; speed cannot.
 - [ ] #6 lead -> P1-E: Daytona needs `daytona[v0-sdk]` and `Daytona().v0` for the computer-use API. Label sandboxes project=open-dive and delete only your own: the E2B account holds sandboxes of another project.
-- [ ] #7 lead -> P1-C: No provider key is available yet. Build against recordings of the documented formats, and mark live tests as not proven until one arrives.
+- [x] #7 lead -> P1-C: No provider key is available yet. Build against recordings of the documented formats, and mark live tests as not proven until one arrives.
+- [ ] #8 lead -> all: Contracts changed before Phase 1; read Contracts.swift, Policy.swift and docs/adr/0009-contracts-for-parallel-work.md. Ask here for further changes instead of editing them.
+- [ ] #9 lead -> P1-C: Keys are in the environment: OPENROUTER_API_KEY ($3 cap), SANDBASE_API_KEY, VERCEL_API_KEY (AI Gateway, free tier: blocks Haiku 5.5 and GPT-6 Luna). Sandbase passes the native formats through: Anthropic `computer_toolset_20260801` at https://api.sandbase.ai/v1/messages (x-api-key) and OpenAI `{"type":"computer"}` at /v1/responses. OpenRouter rejects the first and silently drops the second.
+- [ ] #10 lead -> P1-E: DAYTONA_API_KEY works through `Daytona().v0`. No E2B key exists. The gate needs 120 runs on a budget of about $2, so start with cheap models and measure the cost per run first.

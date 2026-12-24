@@ -4,10 +4,7 @@ import OpenDiveMac
 import OpenDiveTestKit
 import Testing
 
-/// Drives real apps, so it takes over the machine it runs on: only runs in CI or when asked for.
-///   OPENDIVE_LIVE_DESKTOP=1 swift test --filter OpenDiveMacTests
-@Suite(.serialized, .timeLimit(.minutes(2)), .enabled(if: ProcessInfo.processInfo.environment["OPENDIVE_LIVE_DESKTOP"] != nil))
-struct MacDesktopTests {
+extension Live { @Suite struct MacDesktopTests {
     static func openEditor() async throws -> NSRunningApplication {
         let file = FileManager.default.temporaryDirectory.appending(path: "opendive-\(UUID().uuidString).txt")
         try "".write(to: file, atomically: true, encoding: .utf8)
@@ -25,6 +22,14 @@ struct MacDesktopTests {
 
     static func runner(_ desktop: MacDesktop, _ turns: [ScriptedModel.Turn]) -> TaskRunner {
         TaskRunner(driver: desktop, model: ScriptedModel(turns), policy: StandardPolicy(ownBundleID: Brand.bundleID), approver: FakeApprover { _ in false })
+    }
+
+    @Test func theDriverConforms() async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        let desktop = MacDesktop()
+        let world = ConformanceWorld(driver: desktop) { try await fixture.start("conformance", in: desktop) }
+        #expect(await DriverConformance.failures(in: world) == [])
     }
 
     @Test func permissionsAreFull() {
@@ -53,7 +58,7 @@ struct MacDesktopTests {
     @Test func screenshotMatchesTheElementCoordinates() async throws {
         let app = try await Self.openEditor()
         defer { app.forceTerminate() }
-        let snapshot = try await MacDesktop().observe(.full)
+        let snapshot = try await MacDesktop().observe(.full())
         let shot = try #require(snapshot.screenshot)
         let area = try #require(snapshot.elements.first { $0.role == "TextArea" }?.frame)
         let image = try #require(NSBitmapImageRep(data: shot.data))
@@ -118,7 +123,7 @@ struct MacDesktopTests {
         let app = try await Self.openEditor()
         defer { app.forceTerminate() }
         let desktop = MacDesktop()
-        for detail in [ObservationDetail.elements, .full] {
+        for detail in [ObservationDetail.elements, .full()] {
             var times: [Double] = []
             for _ in 0..<20 {
                 let t = ContinuousClock.now
@@ -126,8 +131,9 @@ struct MacDesktopTests {
                 times.append((ContinuousClock.now - t) / .milliseconds(1))
             }
             times.sort()
-            print("METRIC observe_\(detail)_ms p50=\(times[10]) max=\(times[19])")
+            print("METRIC observe_\(detail == .elements ? "elements" : "full")_ms p50=\(times[10]) max=\(times[19])")
             #expect(times[10] < 1_000) // generous: catches a hang, not a slow runner
         }
     }
+}
 }

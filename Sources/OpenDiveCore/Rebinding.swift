@@ -2,7 +2,7 @@ extension Snapshot {
     /// Finds the same thing in a newer snapshot, or nil when it moved away, changed or was replaced.
     /// This is what stops a click planned on one screen from landing on whatever appeared since.
     func rebind(_ target: Target, from old: Snapshot) -> Target? {
-        guard app.bundleID == old.app.bundleID, app.windowTitle == old.app.windowTitle else { return nil }
+        guard app.isSameWindow(as: old.app) else { return nil }
         switch target {
         case .element(let id):
             guard let was = old.element(id) else { return nil }
@@ -26,6 +26,7 @@ extension Snapshot {
     func rebind(_ action: Action, from old: Snapshot) -> Action? {
         switch action {
         case .click(let t, let b, let n, let m): rebind(t, from: old).map { .click($0, button: b, count: n, modifiers: m) }
+        case .hover(let t): rebind(t, from: old).map { .hover($0) }
         case .drag(let a, let b):
             if let a = rebind(a, from: old), let b = rebind(b, from: old) { .drag(from: a, to: b) } else { nil }
         case .scroll(let t, let dx, let dy): rebind(t, from: old).map { .scroll($0, dx: dx, dy: dy) }
@@ -34,7 +35,7 @@ extension Snapshot {
             if case .element(let new)? = rebind(.element(id), from: old) { .setValue(new, s) } else { nil }
         case .type(_, nil), .key:
             // Goes to the focused element, so the focus itself must not have moved.
-            app.bundleID == old.app.bundleID && focusKey == old.focusKey ? action : nil
+            app.isSameWindow(as: old.app) && focusKey == old.focusKey ? action : nil
         case .openApp, .openURL, .wait: action
         }
     }
