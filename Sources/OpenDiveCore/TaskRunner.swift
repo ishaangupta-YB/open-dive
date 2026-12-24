@@ -10,6 +10,11 @@ public struct RunLimits: Sendable {
     public var maxDollars: Double?
     /// Consecutive steps without a visible effect before asking the person for help.
     public var maxFruitlessSteps = 4
+    /// Consecutive turns that begin on a screen already seen in this task. Catches going in circles and
+    /// waiting forever, where every single step looks fine.
+    public var maxRevisits = 6
+    /// How long to let a scroll or an animation come to rest before showing the screen to the model.
+    public var rest: Duration = .milliseconds(400)
     public init() {}
 }
 
@@ -63,6 +68,9 @@ public actor TaskRunner {
     private var inbox: [HistoryItem] = []
     private var resumeSignal: CheckedContinuation<Void, Never>?
     private var fruitless = 0
+    private var seen: Set<Int> = []
+    private var revisits = 0
+    private var lastTurnActed = false
     /// True from the moment an action may have reached the screen until its outcome is known.
     private var isPosting = false
     private var usage = TokenUsage()
@@ -121,6 +129,7 @@ public actor TaskRunner {
     public func steer(_ text: String) {
         inbox.append(.user(text))
         fruitless = 0
+        revisits = 0
         cancelTurn()
     }
 
@@ -167,11 +176,15 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
+        if lastTurnActed { try await waitUntilStill() }
+        lastTurnActed = false
         let detail = ObservationDetail.full(model.profile.imageLimits)
         let planned = try await interruptible { [driver] in try await driver.observe(detail) }
         history += inbox
         inbox = []
         history.append(.observation(planned))
+        revisits = seen.insert(planned.looks(with: await fingerprint())).inserted ? 0 : revisits + 1
+        if revisits >= limits.maxRevisits { return .done(.stalled("going in circles: the screen has been the same \(revisits) times")) }
 
         var allVerified = true
         var acted = false
@@ -204,6 +217,7 @@ public actor TaskRunner {
                 break events
             case .action(let action, let warning):
                 acted = true
+                lastTurnActed = true
                 let outcome: StepOutcome
                 do { outcome = try await step(action, warning: warning, planned: planned) } catch {
                     if isPosting { history.append(.result(action, .interrupted)) }
@@ -213,7 +227,7 @@ public actor TaskRunner {
                 history.append(.result(action, outcome))
                 emit(.outcome(action, outcome))
                 if outcome == .verified {
-                    fruitless = 0
+                    if !action.isIdle { fruitless = 0 }
                 } else {
                     // The rest of the batch assumed this worked.
                     allVerified = false
@@ -254,6 +268,10 @@ public actor TaskRunner {
         var checked = try await recheck(action, planned: planned)
         let earlier = await early
         guard var (ready, now) = checked else { return .failed("the target changed or disappeared; look again") }
+        // Otherwise whatever the app does next on its own would look like the effect of this.
+        if ready.needsEnabledTarget, let e = ready.target.flatMap({ now.element(for: $0) }), !e.isEnabled {
+            return .failed("that control is disabled")
+        }
         let task = context
         // The planned screen can only make it stricter: relabelling a button must not help.
         let live = policy.assess(ready, in: now, for: task)
@@ -311,16 +329,25 @@ public actor TaskRunner {
         return now.rebind(action, from: planned).map { ($0, now) }
     }
 
+    /// Lists scroll with momentum and pages slide in. A picture taken halfway shows things where they no longer are.
+    private func waitUntilStill() async throws {
+        let deadline = ContinuousClock.now + limits.rest
+        var last = try await interruptible { [driver] in try await driver.observe(.elements) }
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: limits.settlePoll)
+            let next = try await interruptible { [driver] in try await driver.observe(.elements) }
+            if next.looksSame(as: last) { return }
+            last = next
+        }
+    }
+
     /// Only ever a hint, so a failed capture must not fail the step.
     private func fingerprint() async -> Fingerprint? {
         (try? await interruptible { [driver] in try await driver.fingerprint() }) ?? nil
     }
 
     private func verify(_ action: Action, before: Snapshot, baseline: VisualBaseline?) async throws -> StepOutcome {
-        switch action {
-        case .wait, .hover: return .verified // done once performed; a hover often shows nothing
-        default: break
-        }
+        if action.isIdle { return .verified } // done once performed; a hover often shows nothing
         let deadline = ContinuousClock.now + limits.settle
         while true {
             let after = try await interruptible { [driver] in try await driver.observe(.elements) }
@@ -373,6 +400,21 @@ public actor TaskRunner {
 }
 
 extension Action {
+    /// Harmless and always "works", so it proves no progress.
+    fileprivate var isIdle: Bool {
+        switch self {
+        case .wait, .hover: true
+        default: false
+        }
+    }
+
+    fileprivate var needsEnabledTarget: Bool {
+        switch self {
+        case .click, .type, .setValue: true
+        default: false
+        }
+    }
+
     /// Pointer and key actions can change a canvas that accessibility knows nothing about.
     fileprivate var mayActWithoutTrace: Bool {
         switch self {

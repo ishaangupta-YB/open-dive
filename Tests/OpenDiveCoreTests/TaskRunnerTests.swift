@@ -9,6 +9,7 @@ import Testing
         var fast = RunLimits()
         fast.settle = .milliseconds(20)
         fast.settlePoll = .milliseconds(2)
+        fast.rest = .milliseconds(20)
         return TaskRunner(driver: desk, model: model, policy: StandardPolicy(ownBundleID: "dev.own"), approver: approver, limits: limits ?? fast)
     }
 
@@ -49,6 +50,62 @@ import Testing
         let model = ScriptedModel([{ h in [.action(.click(h.find("Open")))] }, { _ in [.finished(summary: "")] }])
         _ = await Self.runner(desk, model).run("open it")
         #expect(await desk.performed.isEmpty)
+    }
+
+    /// Found with a real model: every row has an Edit button, and the list was still scrolling.
+    @Test func aListScrolledByOneRowDoesNotMoveTheClickToAnotherRow() async {
+        let table: @Sendable (Int) -> [FakeDesktop.Item] = { first in
+            (0..<3).flatMap { i -> [FakeDesktop.Item] in
+                let y = Double(i) * 30
+                return [.init("StaticText", "Order \(first + i)", frame: Rect(x: 0, y: y, width: 80, height: 30)),
+                        .init("Button", "Edit", frame: Rect(x: 100, y: y, width: 40, height: 30))]
+            }
+        }
+        for byPoint in [true, false] {
+            for (scrolled, clicks) in [(table(1064), byPoint ? 0 : 1), (table(2000), 0), (table(1063), 1)] {
+                let desk = FakeDesktop(items: table(1063))
+                await desk.before(observation: 2) { $0.items = scrolled }
+                let model = ScriptedModel([{ h in // the Edit button of order 1064
+                    [.action(.click(byPoint ? .point(Point(x: 120, y: 45)) : .element(h.lastSnapshot.elements[3].id)))]
+                }, { _ in [.finished(summary: "")] }])
+                _ = await Self.runner(desk, model).run("edit order 1064")
+                let performed = await desk.performed
+                #expect(performed.count == clicks)
+                // An element follows its row to where it went.
+                if case .click(.element(let id), _, _, _)? = performed.first { #expect(scrolled[id.index - 1].label == "Order 1064") }
+            }
+        }
+    }
+
+    @Test func disabledControlsAreNotPressed() async {
+        let desk = FakeDesktop(items: [.init("Button", "Open report")])
+        await desk.configure { $0.items[0].isEnabled = false }
+        let runner = Self.runner(desk, ScriptedModel([{ h in [.action(.click(h.find("Open report")))] }, { _ in [.finished(summary: "")] }]))
+        _ = await runner.run("x")
+        #expect(await desk.performed.isEmpty)
+    }
+
+    @Test func waitingForeverAndGoingInCirclesBothStall() async {
+        let waiting = ScriptedModel(Array(repeating: { _ in [.action(.wait(milliseconds: 1))] }, count: 40))
+        #expect(await Self.runner(FakeDesktop(items: [.init("Button", "A")]), waiting).run("x") == .stalled("going in circles: the screen has been the same 6 times"))
+
+        let desk = FakeDesktop(items: [.init("Button", "A")])
+        await desk.when(click: "A") { $0.items[0].label = "B" }
+        await desk.when(click: "B") { $0.items[0].label = "A" }
+        let flipping = ScriptedModel(Array(repeating: { h in [.action(.click(.element(h.lastSnapshot.elements[0].id)))] }, count: 40))
+        #expect(await Self.runner(desk, flipping).run("x") == .stalled("going in circles: the screen has been the same 6 times"))
+        #expect(await desk.performed.count < 10)
+    }
+
+    @Test func theModelIsShownAScreenAtRest() async {
+        let desk = FakeDesktop(items: [.init("List", "Orders", value: "top")])
+        // The scroll goes on for three more observations after its effect is first seen.
+        for n in 3...6 { await desk.before(observation: n) { $0.items[0].value = "moving \(n)" } }
+        let model = ScriptedModel([{ h in [.action(.scroll(h.find("Orders"), dx: 0, dy: 100))] }, { _ in [.finished(summary: "ok")] }])
+        var limits = RunLimits()
+        limits.settlePoll = .milliseconds(1)
+        _ = await Self.runner(desk, model, limits: limits).run("x")
+        #expect(model.calls.last?.lastSnapshot.elements[0].value == "moving 6")
     }
 
     @Test func riskyActionNeedsApprovalAndSilenceMeansNo() async {
