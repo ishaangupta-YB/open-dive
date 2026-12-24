@@ -204,10 +204,12 @@ public actor MacDesktop: DesktopDriver {
     private func straightenQuotes(_ text: String, in check: TargetCheck) async throws {
         guard text.contains(where: { $0 == "\"" || $0 == "'" }), let field = check.element, field.canSet("AXValue") else { return }
         func plain(_ s: String) -> String { String(s.map { "“”".contains($0) ? "\"" : "‘’".contains($0) ? "'" : $0 }) }
-        let shown = try await wait { () -> String? in (AXTree.copy(field, "AXValue") as? String).flatMap { plain($0).contains(plain(text)) ? $0 : nil } }
-        guard let shown, !shown.contains(text), let range = plain(shown).range(of: text) else { return }
-        let start = plain(shown).distance(from: plain(shown).startIndex, to: range.lowerBound), end = start + text.count
-        let fixed = String(shown.prefix(start)) + text + String(shown.dropFirst(end))
+        func shown() -> String? { (AXTree.copy(field, "AXValue") as? String).flatMap { plain($0).contains(plain(text)) ? $0 : nil } }
+        guard try await wait(shown) != nil else { return }
+        try await Task.sleep(for: .milliseconds(60)) // the last quote is curled a moment after it appears
+        guard let now = shown(), !now.contains(text), let range = plain(now).range(of: text) else { return }
+        let start = plain(now).distance(from: plain(now).startIndex, to: range.lowerBound)
+        let fixed = String(now.prefix(start)) + text + String(now.dropFirst(start + text.count))
         guard (try? check.readyToType()) != nil else { return } // the page has moved on; the text went in
         _ = try input.effect { AXUIElementSetAttributeValue(field, "AXValue" as CFString, fixed as CFString) }
     }
@@ -283,13 +285,14 @@ public actor MacDesktop: DesktopDriver {
         guard let area = check.element?.ancestors.first(where: { AXTree.copy($0, "AXRole") as? String == "AXScrollArea" }), let size = AXTree.live(area)?.frame?.size else {
             throw DriverError.unsupported("there is nothing to scroll there")
         }
-        for (distance, page, back, on) in [(dy, size.height, "Up", "Down"), (dx, size.width, "Left", "Right")] where distance != 0 {
+        for (name, distance, page) in [("AXVerticalScrollBar", dy, size.height), ("AXHorizontalScrollBar", dx, size.width)] where distance != 0 {
+            let wanted = distance > 0 ? "AXIncrementPage" : "AXDecrementPage"
+            guard let bar = AXTree.element(area, name), let button = (AXTree.copy(bar, "AXChildren") as? [AXUIElement])?.first(where: { AXTree.copy($0, "AXSubrole") as? String == wanted }) else {
+                throw DriverError.unsupported("this cannot be scrolled without access to all apps")
+            }
             for _ in 0..<max(1, Int((abs(distance) / page).rounded())) {
                 try check.unchanged()
-                let error = try input.effect { AXUIElementPerformAction(area, "AXScroll\(distance < 0 ? back : on)ByPage" as CFString) }
-                guard error != .success, error != .cannotComplete else { continue }
-                try TargetCheck.refuse(error, check.app)
-                throw DriverError.unsupported("this cannot be scrolled without access to all apps")
+                try TargetCheck.refuse(input.effect { AXUIElementPerformAction(button, "AXPress" as CFString) }, check.app)
             }
         }
     }
