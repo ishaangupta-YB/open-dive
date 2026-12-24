@@ -229,11 +229,12 @@ struct Assessor {
 
     private var handingOver: RiskAssessment { .init(.confirm, "this hands a file to \(ScreenText.clean(snapshot.app.name, limit: 60))", kind: .upload) }
 
-    /// Opening whatever is selected in Finder. The selection is only visible as focus, and not always.
+    /// Opening whatever is selected in Finder. Without a known selection every file on show may be it.
     private var openingSelection: RiskAssessment {
-        let names = { (e: UIElement) in [e.label, e.value ?? ""] }
-        guard snapshot.elements.contains(where: { names($0).contains(where: Self.isProgram) }) else { return .init(.runUndoable, "opening a file", kind: .edit) }
-        let isOther = scene.focused.map { !names($0).contains(where: Self.isProgram) } ?? false
+        func isProgram(_ e: UIElement) -> Bool { Self.isProgram(e.label) || Self.isProgram(e.value ?? "") }
+        let chosen = scene.selection, candidates = chosen.isEmpty ? snapshot.elements : chosen
+        guard candidates.contains(where: isProgram) else { return .init(.runUndoable, "opening a file", kind: .edit) }
+        let isOther = chosen.isEmpty && scene.focused.map { !isProgram($0) } ?? false
         return .init(isOther ? .confirm : .confirmPhysically, "this may start a program", kind: .install)
     }
 

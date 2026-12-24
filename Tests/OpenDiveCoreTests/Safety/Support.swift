@@ -17,11 +17,11 @@ enum Policy {
 /// One thing on a test screen.
 struct Thing {
     var role: String, label: String, value: String?, subrole = "", hints: [String] = [], parent: Int?, frame: Rect<ScreenSpace>?
-    var isFocused = false, isSecure = false, isDefault = false
+    var isFocused = false, isSecure = false, isDefault = false, isSelected = false
     init(_ role: String, _ label: String = "", value: String? = nil, subrole: String = "", hints: [String] = [], in parent: Int? = nil,
-         frame: Rect<ScreenSpace>? = nil, focused: Bool = false, secure: Bool = false, isDefault: Bool = false) {
+         frame: Rect<ScreenSpace>? = nil, focused: Bool = false, secure: Bool = false, isDefault: Bool = false, selected: Bool = false) {
         self.role = role; self.label = label; self.value = value; self.subrole = subrole; self.hints = hints
-        self.parent = parent; self.frame = frame; isFocused = focused; isSecure = secure; self.isDefault = isDefault
+        self.parent = parent; self.frame = frame; isFocused = focused; isSecure = secure; self.isDefault = isDefault; isSelected = selected
     }
 }
 
@@ -29,7 +29,7 @@ extension Snapshot {
     init(app: String = "com.example.app", title: String = "", url: String? = nil, _ things: [Thing]) {
         self.init(generation: 1, app: AppInfo(bundleID: app, name: app, windowTitle: title, url: url), elements: things.enumerated().map { i, t in
             UIElement(id: ElementID(generation: 1, index: i), parent: t.parent, role: t.role, subrole: t.subrole, label: t.label, hints: t.hints, value: t.value,
-                      frame: t.frame, isFocused: t.isFocused, isSecure: t.isSecure, isDefault: t.isDefault)
+                      frame: t.frame, isFocused: t.isFocused, isSecure: t.isSecure, isDefault: t.isDefault, isSelected: t.isSelected)
         })
     }
     func click(_ i: Int) -> Action { .click(.element(elements[i].id)) }

@@ -55,6 +55,14 @@ final class Scene {
         && apps.isDisjoint(with: [.money, .appStore, .installer, .finder, .disks]) && pages.isEmpty
         && !hasWrittenText && prices.isEmpty && !fields.contains { $0.element.isSecure || !$0.senses.isDisjoint(with: [.card, .code]) }
 
+    /// Chosen files, messages or rows with everything inside them, but not the current tab or menu item.
+    private(set) lazy var selection: [UIElement] = {
+        let rows = snapshot.elements.filter { $0.isSelected && !Self.isControl($0) && $0.role != "MenuBarItem" }
+        guard !rows.isEmpty else { return [] }
+        let ids = Set(rows.map(\.id))
+        return snapshot.elements.filter { e in ids.contains(e.id) || !Self.isControl(e) && ancestors(of: e).contains { ids.contains($0.id) } }
+    }()
+
     /// Terminals name the shell in the title: "project — -zsh — 80×24".
     private var isUnknownTerminal: Bool {
         guard !takesFiles, apps.isDisjoint(with: [.documents, .finder]) else { return false }
