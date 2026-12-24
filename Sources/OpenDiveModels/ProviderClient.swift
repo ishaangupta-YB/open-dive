@@ -26,15 +26,16 @@ struct ProviderClient: ModelClient {
         AsyncThrowingStream { out in
             let task = Task {
                 do {
-                    try await reply(to: Exchange.list(from: history)) { out.yield($0) }
+                    try await reply(to: Exchange.list(from: history), emit: { out.yield($0) }, finish: { out.finish() })
                     out.finish()
                 } catch { out.finish(throwing: error) }
             }
-            out.onTermination = { _ in task.cancel() }
+            // After a normal end the connection is left to close by itself, which lets the next turn use it.
+            out.onTermination = { if case .cancelled = $0 { task.cancel() } }
         }
     }
 
-    private func reply(to exchanges: [Exchange], emit: (ModelEvent) -> Void) async throws {
+    private func reply(to exchanges: [Exchange], emit: (ModelEvent) -> Void, finish: () -> Void) async throws {
         let request = try request(for: exchanges)
         for attempt in 1... {
             var reader = format.reader(for: exchanges)
@@ -45,6 +46,7 @@ struct ProviderClient: ModelClient {
                         hasDecided = hasDecided || event.isDecision
                         emit(event)
                     }
+                    if reader.isOver { finish() }
                 }
                 if !reader.isComplete { throw ModelError.dropped(provider: name) }
                 return

@@ -36,7 +36,7 @@ extension ModelError: CustomStringConvertible {
         switch self {
         case .missingKey(let p, let v): "no API key for \(p). Add one in settings, or set \(v)"
         case .badKey(let p): "\(p) did not accept the API key. Check that it is complete and still active"
-        case .noCredit(let p): "the \(p) account has no credit left, or this key reached its spending limit"
+        case .noCredit(let p): "the \(p) account has no credit left, or this key reached its limit"
         case .rateLimited(let p, let s): "\(p) is limiting requests" + (s.map { ". Try again in \(Int($0.rounded(.up))) seconds" } ?? ". Try again shortly")
         case .modelNotFound(let p, let m): "\(p) has no model named \(m) that this key can use"
         case .regionBlocked(let p): "\(p) does not offer this model in your region"
@@ -70,7 +70,9 @@ extension ModelError {
         if says("not supported in your", "unsupported_country", "location is not supported", "not available in your region", "not available in your country") {
             return .regionBlocked(provider: p)
         }
-        if status == 402 || says("insufficient_quota", "insufficient balance", "credit balance", "billing_error", "insufficient credits", "key limit exceeded", "requires more credits") {
+        let blocked: Set = ["safety", "recitation", "language", "prohibited_content", "spii", "blocklist", "jailbreak"] // Google's
+        if says("content_policy", "content_filter", "moderation") || blocked.contains(code) { return .declined(provider: p, reason: ScreenText.clean(reason, limit: 300)) }
+        if status == 402 || says("insufficient_quota", "insufficient balance", "credit balance", "billing_error", "insufficient credits", "key limit exceeded", "requires more credits", "quota_exceeded") {
             return .noCredit(provider: p)
         }
         if status == 401 || says("invalid_api_key", "api key not valid", "api_key_invalid", "authentication_error", "incorrect api key") { return .badKey(provider: p) }
@@ -78,7 +80,6 @@ extension ModelError {
         if status == 404 || says("model_not_found", "not a valid model", "model not found", "no endpoints found", "does not exist") { return .modelNotFound(provider: p, model: model) }
         if status == 429 || says("rate_limit") { return .rateLimited(provider: p, retryAfter: retryAfter) }
         if status >= 500 || status == 408 || says("overloaded") { return .overloaded(provider: p, status: status) }
-        if says("content_policy", "content_filter", "moderation") { return .declined(provider: p, reason: ScreenText.clean(reason, limit: 300)) }
         return .badRequest(provider: p, reason: reason.isEmpty ? "error \(status)" : ScreenText.clean(reason, limit: 300))
     }
 

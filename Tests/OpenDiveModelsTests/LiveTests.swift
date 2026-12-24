@@ -75,3 +75,21 @@ private let environment = ProcessInfo.processInfo.environment
         #expect(summary != nil)
     }
 }
+
+/// Saves what providers really send, for `Recordings`. `RECORD` names the folder. Ids are removed
+/// before anything is written.
+@Test(.enabled(if: environment["RECORD"] != nil)) func record() async throws {
+    let folder = URL(fileURLWithPath: environment["RECORD"]!)
+    for spec in LiveTests.specs {
+        let client = try #require(try ModelFactory.client(spec, environment: environment) as? ProviderClient)
+        for (name, task) in Recording.tasks {
+            var body = Data()
+            let exchanges = Exchange.list(from: [.user(task), .observation(Recording.screen)])
+            for try await piece in HTTPStream.shared.open(try client.request(for: exchanges), head: 60, idle: 60) {
+                if case .body(let data) = piece { body += data }
+            }
+            let file = "\(name)--\(spec.replacing(":", with: "--").replacing("/", with: "-")).sse"
+            try Recording.scrub(body).write(to: folder.appendingPathComponent(file))
+        }
+    }
+}

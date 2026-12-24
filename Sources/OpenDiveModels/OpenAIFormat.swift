@@ -23,60 +23,64 @@ struct OpenAIFormat: WireFormat {
     private func input(for exchanges: [Exchange]) -> [JSON] {
         var input: [JSON] = []
         for round in Round.list(exchanges, settings: settings) {
-            var outputs: [JSON] = []
+            var outputs: [JSON] = [], words: [String] = []
             if let previous = round.previous {
                 if let items = round.reply?.items, !items.isEmpty, let found = answers(to: items, in: previous) {
                     input += items
-                    outputs = found
+                    (outputs, words) = found
                 } else {
                     input.append(["role": "assistant", "content": .string(previous.retold)])
                 }
             }
-            // With the computer tool, OpenAI takes one picture at most from a user and any number from
-            // tools. A round without a call gets one of ours, so the screen always comes from a tool.
-            if !outputs.contains(where: { $0["type"] != nil }) {
+            // The elements belong in a function's result and the picture in the computer tool's: only
+            // tools may return many pictures, and a model that got one elsewhere asks for it again. If
+            // the reply did not call one of them, we add that call.
+            if !outputs.contains(where: { $0["type"] == "function_call_output" }) {
                 let id: JSON = "look_\(round.generation)"
                 input.append(["type": "function_call", "call_id": id, "name": "look", "arguments": "{}"])
                 outputs.append(["type": "function_call_output", "call_id": id, "output": ""])
             }
-            let image = round.shot.map { JSON.string($0.dataURL) }
-            var texts = round.trusted
-            if let last = outputs.lastIndex(where: { $0["type"] == "function_call_output" }) {
-                let words = [outputs[last]["output"]?.string ?? "", round.screen].filter { !$0.isEmpty }.joined(separator: "\n\n")
-                var content: [JSON] = [["type": "input_text", "text": .string(words)]]
-                if let image { content.append(["type": "input_image", "image_url": image, "detail": "original"]) }
-                outputs[last]["output"] = .array(content)
-            } else if let last = outputs.lastIndex(where: { $0["type"] == "computer_call_output" }) {
-                if let image { outputs[last]["output"]?["image_url"] = image }
-                texts.append(round.screen)
+            if let shot = round.shot {
+                if !outputs.contains(where: { $0["type"] == "computer_call_output" }) {
+                    let id: JSON = "shot_\(round.generation)"
+                    input.append(["type": "computer_call", "call_id": id, "status": "completed", "actions": [["type": "screenshot"]]])
+                    outputs.append(Self.picture("", for: id))
+                }
+                outputs[outputs.lastIndex { $0["type"] == "computer_call_output" }!]["output"]?["image_url"] = .string(shot.dataURL)
             }
-            input += outputs.filter { $0["type"] != nil }
-            // The computer tool's result has no place for words, so they follow.
-            texts = outputs.compactMap { $0["note"]?.string } + texts
-            if !texts.isEmpty { input.append(["role": "user", "content": .array(texts.map { ["type": "input_text", "text": .string($0)] })]) }
+            let last = outputs.lastIndex { $0["type"] == "function_call_output" }!
+            words = [outputs[last]["output"]?.string ?? ""] + words + [round.screen]
+            outputs[last]["output"] = .string(words.filter { !$0.isEmpty }.joined(separator: "\n\n"))
+            input += outputs
+            if !round.trusted.isEmpty { input.append(["role": "user", "content": .string(round.trusted.joined(separator: "\n\n"))]) }
         }
         return input
     }
 
+    /// The results, and what to say about computer calls, whose results have no place for words.
     /// Nil when the reply cannot be sent back: OpenAI wants its safety checks acknowledged, and we do
     /// that only for steps the person approved. The turn is then retold in words.
-    private func answers(to items: [JSON], in exchange: Exchange) -> [JSON]? {
-        var decoder = ToolDecoder(screen: exchange.screen, convention: .imagePixels), answers = Answers(exchange), out: [JSON] = []
+    private func answers(to items: [JSON], in exchange: Exchange) -> (outputs: [JSON], words: [String])? {
+        var decoder = ToolDecoder(screen: exchange.screen, convention: .imagePixels), answers = Answers(exchange), outputs: [JSON] = [], words: [String] = []
         for item in items where item["call_id"] != nil {
-            let answer = answers.answer(Self.decisions(for: item, with: &decoder))
-            let id = item["call_id"] ?? ""
+            let answer = answers.answer(Self.decisions(for: item, with: &decoder)), id = item["call_id"] ?? ""
             guard item["type"] == "computer_call" else {
-                out.append(["type": "function_call_output", "call_id": id, "output": .string(answer.text)])
+                outputs.append(["type": "function_call_output", "call_id": id, "output": .string(answer.text)])
                 continue
             }
-            var output: JSON = ["type": "computer_call_output", "call_id": id, "output": ["type": "computer_screenshot", "image_url": .string(Self.noImage), "detail": "original"]]
+            var output = Self.picture(Self.noImage, for: id)
             if let checks = item["pending_safety_checks"]?.array, !checks.isEmpty {
                 guard answer.wasApproved else { return nil }
                 output["acknowledged_safety_checks"] = .array(checks)
             }
-            out += [output, ["note": .string("Result of your computer call: \(answer.text)")]]
+            outputs.append(output)
+            words.append("Your computer call: \(answer.text)")
         }
-        return out
+        return (outputs, words)
+    }
+
+    private static func picture(_ url: String, for id: JSON) -> JSON {
+        ["type": "computer_call_output", "call_id": id, "output": ["type": "computer_screenshot", "image_url": .string(url), "detail": "original"]]
     }
 
     /// The tool insists on a picture, also when the driver withheld it.
