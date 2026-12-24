@@ -72,6 +72,8 @@ struct ChatFormat: WireFormat {
         var state: ReplyState
         let exchanges: [Exchange]
         private(set) var isComplete = false
+        /// Usage comes after the end of the reply, if at all.
+        private(set) var isOver = false
         private var hasStarted = false
         private var message: JSON = ["role": "assistant", "content": ""]
         private var call: Call?
@@ -80,7 +82,10 @@ struct ChatFormat: WireFormat {
         init(state: ReplyState, exchanges: [Exchange]) { self.state = state; self.exchanges = exchanges }
 
         mutating func read(_ data: Data) throws -> [ModelEvent] {
-            guard let chunk = JSON(parsing: data) else { return [] } // "[DONE]"
+            guard let chunk = JSON(parsing: data) else { // "[DONE]"
+                isOver = isComplete
+                return []
+            }
             if let error = chunk["error"], error != .null {
                 throw state.settings.midReply(data, status: error["code"]?.int)
             }
@@ -117,6 +122,7 @@ struct ChatFormat: WireFormat {
                     to: TokenUsage(input: u["prompt_tokens"]?.int ?? 0, cachedInput: details?["cached_tokens"]?.int ?? 0,
                                    cacheWrite: details?["cache_write_tokens"]?.int ?? 0, output: u["completion_tokens"]?.int ?? 0),
                     reported: u["cost"]?.number)
+                isOver = isComplete
             }
             return events
         }

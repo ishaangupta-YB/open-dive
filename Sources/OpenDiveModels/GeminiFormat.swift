@@ -107,11 +107,11 @@ struct GeminiFormat: WireFormat {
                 let events = count(interaction?["usage"])
                 switch interaction?["status"]?.string {
                 case "incomplete", "budget_exceeded": return events + state.cutOff()
-                case "failed", "cancelled": throw state.settings.declined(interaction?["error"]?["message"]?.string)
+                case "failed", "cancelled": throw state.settings.midReply(data, status: nil)
                 default: return events + (state.isClosed ? [] : [state.turn])
                 }
             case "error":
-                let status = ["invalid_request": 400, "too_many_requests": 429, "rate_limit_exceeded": 429][event["error"]?["code"]?.string ?? ""]
+                let status = ["invalid_request": 400, "failed_precondition": 400, "too_many_requests": 429, "rate_limit_exceeded": 429][event["error"]?["code"]?.string ?? ""]
                 throw state.settings.midReply(data, status: status)
             default: break
             }

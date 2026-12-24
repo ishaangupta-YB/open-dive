@@ -41,6 +41,12 @@ protocol ReplyReader {
     mutating func read(_ data: Data) throws -> [ModelEvent]
     /// True once the provider said how the reply ended. A stream that stops earlier was cut off.
     var isComplete: Bool { get }
+    /// True when nothing worth waiting for can follow.
+    var isOver: Bool { get }
+}
+
+extension ReplyReader {
+    var isOver: Bool { isComplete }
 }
 
 /// The part of reading that is the same for all formats.

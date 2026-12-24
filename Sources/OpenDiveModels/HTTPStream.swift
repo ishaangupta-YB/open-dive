@@ -72,7 +72,7 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 
     // MARK: URLSessionDataDelegate
 
-    func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
         if let http = response as? HTTPURLResponse {
             let retry = http.value(forHTTPHeaderField: "retry-after").flatMap(Double.init)
             yield(dataTask, .head(status: http.statusCode, retryAfter: retry))
@@ -87,5 +87,10 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     /// Never followed. The body holds the person's screen and the headers their key, and no provider
     /// redirects its API. The caller sees the 3xx reply and reports it.
     func urlSession(_: URLSession, task: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
+}
+
+extension HTTPStream: CustomReflectable {
+    /// Requests in flight carry keys, so printing one must not show them.
+    var customMirror: Mirror { Mirror(self, children: []) }
 }
