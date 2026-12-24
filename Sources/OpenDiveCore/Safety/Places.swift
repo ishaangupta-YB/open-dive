@@ -56,7 +56,7 @@ public enum Places {
                 "com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm",
                 "co.zeit.hyper", "org.tabby", "com.raphaelamorim.rio", "com.termius-dmg.mac", "com.cmuxterm.app", "dev.commandline.waveterm",
                 "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts", "com.apple.scriptmonitor",
-                "com.apple.spotlight", "com.raycast.macos", "com.runningwithcrayons.alfred", "at.obdev.launchbar", "com.blacktree.quicksilver",
+                "com.apple.spotlight", "com.apple.siri", "com.raycast.macos", "com.runningwithcrayons.alfred", "at.obdev.launchbar", "com.blacktree.quicksilver",
                 "org.hammerspoon.hammerspoon", "com.stairways.keyboardmaestro.editor", "com.hegenberg.bettertouchtool",
             ]),
             (.editor, [
@@ -110,7 +110,7 @@ public enum Places {
     /// Names `openApp` accepts that belong to a protected app.
     static func isSecretStore(named name: String) -> Bool {
         let id = name.lowercased().replacingOccurrences(of: ".app", with: "")
-        return kinds(ofApp: name).contains(.secrets) || ["passwords", "keychain access", "1password", "1password 7", "bitwarden", "lastpass", "keepassxc", "enpass", "nordpass",
+        return kinds(ofApp: name).contains(.secrets) || id.hasPrefix("1password") || ["passwords", "keychain access", "bitwarden", "lastpass", "keepassxc", "enpass", "nordpass",
                                                          "proton pass", "dashlane", "macpass", "strongbox", "secretive"].contains(id)
     }
 

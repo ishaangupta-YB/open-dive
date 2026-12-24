@@ -138,6 +138,7 @@ import Testing
     @Test(arguments: [
         Case("password field", .never, .credentials, on: [.init("TextField", "Password", focused: true, secure: true)], type("x")),
         Case("keys while a password is read", .never, .credentials, on: [.init("TextField", "Password", focused: true, secure: true)], key(.character("v"), .command)),
+        Case("password field that does not say so", .never, .credentials, app: safari, url: shop, on: [.init("TextField", "Passwort", focused: true)], type("x")),
         Case("password manager", .never, .credentials, app: "com.1password.1password", on: [.init("Button", "Copy")], press()),
         Case("password manager by name", .never, .credentials, on: []) { _ in .openApp("Keychain Access") },
         Case("web vault", .never, .credentials, app: safari, url: "https://vault.bitwarden.com/#/vault", on: [.init("Button", "Next")], press()),

@@ -77,7 +77,11 @@ public protocol ActionJudge: Sendable {
 /// words in sixteen languages and Places.swift the apps and sites.
 public struct StandardPolicy: ActionPolicy {
     public var ownBundleID: String
-    public init(ownBundleID: String) { self.ownBundleID = ownBundleID }
+    /// Takes some 10 ms the first time, because it builds the word lists. Better here than before the first click.
+    public init(ownBundleID: String) {
+        self.ownBundleID = ownBundleID
+        _ = Lexicon.shared
+    }
 
     public func assess(_ action: Action, in snapshot: Snapshot, for task: TaskContext) -> RiskAssessment {
         let scene = Scene(snapshot, task)
