@@ -67,7 +67,7 @@ public actor MacDesktop: DesktopDriver {
         case .scroll(let target, let dx, let dy): try input.scroll(at: point(target, in: snapshot), dx: dx, dy: dy)
         case .type(let text, let target):
             if let target { try await focus(target, in: snapshot) }
-            try input.type(text)
+            try await input.type(text)
         case .setValue(let id, let text):
             let error = try AXUIElementSetAttributeValue(handle(id), "AXValue" as CFString, text as CFString)
             guard error == .success else { throw DriverError.unsupported("this field cannot be set directly") }

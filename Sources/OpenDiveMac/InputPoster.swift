@@ -51,8 +51,12 @@ final class InputPoster: Sendable {
     }
 
     /// Independent of the keyboard layout. One event pair per character, checked for cancellation each time.
-    func type(_ text: String) throws {
-        for ch in text {
+    ///
+    /// Paced, because posted events cannot be taken back: unpaced, 20,000 characters were queued before
+    /// the app had shown the first, and all of them still arrived after a stop.
+    func type(_ text: String) async throws {
+        for (i, ch) in text.enumerated() {
+            if i > 0, i % 8 == 0 { try await Task.sleep(for: .milliseconds(8)) }
             try Task.checkCancellation()
             guard !IsSecureEventInputEnabled() else { throw DriverError.unsupported("a password field is active") }
             if ch.isNewline { try key(CGKeyCode(kVK_Return), flags: []); continue }

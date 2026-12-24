@@ -69,22 +69,28 @@ struct MacDesktopTests {
         let app = try await Self.openEditor()
         defer { app.forceTerminate() }
         let desktop = MacDesktop()
-        let runner = Self.runner(desktop, [{ h in
+        let (typing, started) = AsyncStream.makeStream(of: Void.self)
+        let model = ScriptedModel([{ h in
             [.action(.type(String(repeating: "abcdefghij", count: 2000), into: .element(h.lastSnapshot.elements.first { $0.role == "TextArea" }!.id)))]
         }])
+        let runner = TaskRunner(driver: desktop, model: model, policy: StandardPolicy(ownBundleID: Brand.bundleID), approver: FakeApprover { _ in false }) {
+            if case .acting = $0 { started.yield() }
+        }
         let run = Task { await runner.run("type a lot") }
-        func length() async throws -> Int { try await MacDesktop().observe(.elements).elements.first { $0.role == "TextArea" }?.value?.count ?? 0 }
-        while try await length() == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        for await _ in typing { break }
+        try await Task.sleep(for: .milliseconds(400))
         let start = ContinuousClock.now
         await runner.stop()
-        let took = ContinuousClock.now - start
+        let took = (ContinuousClock.now - start) / .milliseconds(1)
         #expect(await run.value == .stopped)
-        try await Task.sleep(for: .milliseconds(600)) // let the app drain what was already delivered
-        let after = try await length()
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(try await length() == after)
-        #expect(after < 20_000)
-        print("METRIC stop_ms=\(took / .milliseconds(1)) typed_before_stop=\(after)")
+        func length() async throws -> Int { try await desktop.observe(.elements).elements.first { $0.role == "TextArea" }?.value?.count ?? 0 }
+        let atStop = try await length()
+        try await Task.sleep(for: .milliseconds(1500))
+        let final = try await length()
+        print("METRIC stop_ms=\(took) chars_at_stop=\(atStop) chars_final=\(final)")
+        #expect(took < 50)
+        #expect(atStop > 0)
+        #expect(final - atStop <= 32, "characters kept arriving after stop")
     }
 
     @Test func takeoverIgnoresUsAndCatchesOthers() async throws {
