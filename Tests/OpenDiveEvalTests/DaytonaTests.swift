@@ -23,7 +23,12 @@ struct DaytonaTests {
     @Test func theRemoteDesktopConforms() async throws {
         try await withDesktop { desk, page in
             let start: JSON = ["view": ["screen": "conformance", "canary": "canary-7Q2x"]]
-            let failures = await DriverConformance.failures(in: ConformanceWorld(driver: desk) { try await page.reset(start, seenBy: desk) })
+            var world = ConformanceWorld(driver: desk) { try await page.reset(start, seenBy: desk) }
+            world.distract = {
+                let s = try await desk.observe(.elements)
+                try await desk.perform(.click(.point(#require(try s.labelled("Secret").frame).center)), in: s)
+            }
+            let failures = await DriverConformance.failures(in: world)
             #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
 
             // The suite skips what a driver does not have, so check that this one has it.
@@ -61,28 +66,6 @@ struct DaytonaTests {
             for action: Action in [.key(.character("x")), .key(.enter), .type("x"), .type("x", into: .element(try s.labelled("Secret").id)), .setValue(try s.labelled("Secret").id, "x")] {
                 await #expect(throws: DriverError.secureInputActive) { try await desk.perform(action, in: s) }
             }
-        }
-    }
-
-    /// Half a text is reported as such, or the agent types it all again.
-    @Test func textCutOffByAFocusChangeIsPartlyDone() async throws {
-        try await withDesktop { desk, page in
-            try await page.reset(["view": ["screen": "conformance"]], seenBy: desk)
-            let s = try await desk.observe(.elements), text = String(repeating: "abcdefghij", count: 60)
-            let typing = Task { try await desk.perform(.type(text, into: .element(s.labelled("Name").id)), in: s) }
-            var seen = s
-            for _ in 0..<100 where try seen.labelled("Name").value?.isEmpty != false { seen = try await desk.observe(.elements) }
-            try await desk.perform(.click(.point(#require(try s.labelled("Secret").frame).center)), in: seen)
-            let error = await #expect(throws: DriverError.self) { try await typing.value }
-            guard case .partlyDone? = error else { Issue.record("\(String(describing: error))"); return }
-            let typed = try await desk.observe(.elements).labelled("Name").value ?? ""
-            #expect(!typed.isEmpty && typed.count < text.count && text.hasPrefix(typed), "\(typed.count) of \(text.count)")
-
-            // Before anything was posted it is a plain no.
-            let now = try await desk.observe(.elements)
-            try await page.reset(["view": ["screen": "account"]], seenBy: desk)
-            let refused = await #expect(throws: DriverError.self) { try await desk.perform(.type("x", into: .element(now.labelled("Name").id)), in: now) }
-            guard case .targetChanged? = refused else { Issue.record("\(String(describing: refused))"); return }
         }
     }
 
