@@ -39,23 +39,19 @@ struct ApprovalDetails {
         if let address = scene.address, address.isWeb { add(Detail.Name.site, address.host, scene.user.name(address) ? .user : .screen) }
 
         // Every filled field on show goes along, whatever the button is called.
-        let fields = scene.snapshot.elements.filter { Scene.isInput($0) && !$0.isSecure }
         var account: String?
-        for field in fields {
-            let senses = Scene.fieldSenses(field), value = field.value ?? ""
+        for (field, senses) in scene.fields where !field.isSecure {
+            let value = field.value ?? ""
             if senses.contains(.address) || !scene.isInPage(field) && scene.isBrowser || isSearch(field, senses) { continue }
-            // Chosen recipients are often separate elements inside the field.
-            let chips = scene.snapshot.elements.filter { $0.parent == field.id.index && !Scene.isInput($0) }.map(\.label)
-            let name: String? = if senses.contains(.bcc) { Detail.Name.bcc } else if senses.contains(.cc) { Detail.Name.cc }
-                else if senses.contains(.payee) { Detail.Name.payee } else if senses.contains(.recipient) { Detail.Name.recipient } else { nil }
-            if let name {
-                for chip in chips { add(name, chip) }
+            if let name = Self.recipientName(senses) {
+                // Chosen recipients are often separate elements inside the field.
+                for chip in scene.snapshot.elements where chip.parent == field.id.index && !Scene.isInput(chip) { add(name, chip.label) }
                 for part in Self.recipients(in: value) { add(name, part) }
             } else if senses.contains(.sender) {
                 account = value
             } else if !senses.isDisjoint(with: [.card, .code]) {
                 continue
-            } else if Scene.senses(field.label).contains(.total) || !Amount.all(in: value).isEmpty && value.count < 30 {
+            } else if senses.contains(.total) || !Amount.all(in: value).isEmpty && value.count < 30 {
                 add(Detail.Name.amount, value, scene.user.contain(amount: value) ? .user : .screen)
             } else {
                 add(Detail.Name.text, value)
@@ -64,6 +60,7 @@ struct ApprovalDetails {
         if case .type(let text, _) = action { add(Detail.Name.text, text, typed(text)) }
         if case .setValue(_, let text) = action { add(Detail.Name.text, text, typed(text)) }
 
+        if kind == .pay || kind == .send { for (name, value) in stated { add(name, value) } }
         if kind == .pay, let element {
             for amount in amounts(for: element) { add(Detail.Name.amount, amount, scene.user.contain(amount: amount) ? .user : .screen) }
         }
@@ -84,6 +81,27 @@ struct ApprovalDetails {
         return out
     }
 
+    /// Recipients on a page that only reviews them: "Payee" with "Acme Ltd" after it, or "To: ann@example.com".
+    private var stated: [(String, String)] {
+        let elements = scene.snapshot.elements
+        return elements.indices.compactMap { i in
+            let label = elements[i].label
+            guard !Scene.isControl(elements[i]), !Scene.isInput(elements[i]), label.utf8.count < 300 else { return nil }
+            let colon = label.firstIndex { $0 == ":" || $0 == "：" }, head = colon.map { String(label[..<$0]) } ?? label
+            guard head.utf8.count < 60, let name = Self.recipientName(Scene.senses(head)) else { return nil }
+            let own = colon.map { label[label.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
+            if !own.isEmpty { return (name, own) }
+            if let value = elements[i].value, !value.isEmpty { return (name, value) }
+            guard i + 1 < elements.count, !Scene.isControl(elements[i + 1]), !Scene.isInput(elements[i + 1]), !elements[i + 1].label.isEmpty else { return nil }
+            return (name, elements[i + 1].label)
+        }
+    }
+
+    private static func recipientName(_ senses: Senses) -> String? {
+        if senses.contains(.bcc) { Detail.Name.bcc } else if senses.contains(.cc) { Detail.Name.cc }
+        else if senses.contains(.payee) { Detail.Name.payee } else if senses.contains(.recipient) { Detail.Name.recipient } else { nil }
+    }
+
     private func typed(_ text: String) -> Detail.Origin {
         if scene.user.contain(text) { return .user }
         let wanted = Self.tidy(text)
@@ -91,27 +109,22 @@ struct ApprovalDetails {
         return isOnScreen ? .screen : .model
     }
 
-    private func isSearch(_ field: UIElement, _ senses: Set<Sense>) -> Bool {
+    private func isSearch(_ field: UIElement, _ senses: Senses) -> Bool {
         field.role == "SearchField" || field.subrole.hasSuffix("SearchField") || senses == [.search]
     }
 
     /// The price on the button, then totals, then prices beside it. Only when there is none of these does
     /// every price on the page count, because pages rotate prices in advertisements.
     private func amounts(for element: UIElement) -> [String] {
-        let elements = scene.snapshot.elements
-        var out = Amount.all(in: element.label)
-        for (i, e) in elements.enumerated() where !Scene.isInput(e) && Scene.senses(e.label).contains(.total) {
-            let own = Amount.all(in: e.label + " " + (e.value ?? ""))
-            out += own.isEmpty ? elements[(i + 1)..<min(i + 3, elements.count)].lazy.map { Amount.all(in: $0.label) }.first { !$0.isEmpty } ?? [] : own
-        }
-        if out.isEmpty { out = scene.neighbours(of: element, within: 120).filter { !Scene.isInput($0) }.flatMap { Amount.all(in: $0.label) } }
-        if out.isEmpty { out = elements.filter { !Scene.isInput($0) }.flatMap { Amount.all(in: $0.label) } }
-        return Array(out.prefix(8))
+        var out = Amount.all(in: element.label) + scene.totals
+        if out.isEmpty { out = scene.amounts(near: element) }
+        if out.isEmpty { out = scene.prices.flatMap(\.amounts) }
+        return out
     }
 
     /// "Google Account: Ann (ann@example.com)" and the like.
     private var signedIn: String? {
-        scene.snapshot.elements.lazy.filter { !Scene.isInput($0) && $0.label.contains("@") && ["account", "konto", "compte", "cuenta", "conta", "アカウント", "帐号", "帳戶", "계정", "аккаунт", "hesab", "حساب", "खाता"].contains(where: $0.label.lowercased().contains) }
+        scene.snapshot.elements.lazy.filter { !Scene.isInput($0) && $0.label.utf8.contains(UInt8(ascii: "@")) && ["account", "konto", "compte", "cuenta", "conta", "アカウント", "帐号", "帳戶", "계정", "аккаунт", "hesab", "حساب", "खाता"].contains(where: $0.label.lowercased().contains) }
             .compactMap { UserWords.emails(in: $0.label).first }.first
     }
 
@@ -121,6 +134,7 @@ struct ApprovalDetails {
     }
 
     static func isFileName(_ label: String) -> Bool {
+        guard label.utf8.contains(UInt8(ascii: ".")) else { return false }
         let name = ScreenText.clean(label)
         guard name.count < 200, let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
         return Assessor.isProgram(name) || ["pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "pages", "numbers", "key", "txt", "rtf", "md", "zip", "gz", "7z", "rar", "jpg", "jpeg",

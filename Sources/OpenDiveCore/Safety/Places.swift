@@ -57,7 +57,7 @@ public enum Places {
                 "co.zeit.hyper", "org.tabby", "com.raphaelamorim.rio", "com.termius-dmg.mac", "com.cmuxterm.app",
                 "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts", "com.apple.scriptmonitor",
                 "com.apple.spotlight", "com.raycast.macos", "com.runningwithcrayons.alfred", "at.obdev.launchbar", "com.blacktree.quicksilver",
-                "org.hammerspoon.hammerspoon",
+                "org.hammerspoon.hammerspoon", "com.stairways.keyboardmaestro.editor", "com.hegenberg.bettertouchtool",
             ]),
             (.editor, [
                 "com.apple.dt.xcode", "dev.zed.zed", "com.panic.nova", "com.barebones.bbedit", "com.macromates.textmate", "com.google.antigravity",
@@ -134,11 +134,14 @@ public enum Places {
         for (kind, sites) in bySite where sites.contains(site) || sites.contains(host) { out.insert(kind) }
         for (kind, address, path) in byPath where host == address && page.path.hasPrefix(path) { out.insert(kind) }
 
-        let parts = Set(page.path.lowercased().split(separator: "/").map { $0.filter { $0.isLetter || $0.isNumber } })
+        // "/en/checkout.php" and "#/place-order" alike.
+        let parts = Set((page.path + "/" + page.fragment).lowercased().split(separator: "/").map { $0.prefix { $0 != "." && $0 != "?" }.filter { $0.isLetter || $0.isNumber } })
         let first = host.split(separator: ".").first.map(String.init) ?? ""
         let isReading = ["docs", "developer", "developers", "help", "support", "blog", "learn", "news"].contains(first) || ["wikipedia.org", "github.com", "gitlab.com", "stackoverflow.com"].contains(site)
-        if !isReading, !parts.isDisjoint(with: checkoutParts) || ["checkout", "pay", "payment", "payments", "buy", "secure-checkout"].contains(first) { out.insert(.checkout) }
+        if !isReading, !parts.isDisjoint(with: checkoutParts) || parts.contains(where: { $0.hasPrefix("checkout") }) || ["checkout", "pay", "payment", "payments", "buy", "secure-checkout"].contains(first) { out.insert(.checkout) }
         if host.hasSuffix(".bank") || host.contains("banking") { out.insert(.bank) }
+        // A notebook or terminal server on this machine or the local network.
+        if page.isNumeric, !parts.isDisjoint(with: ["lab", "notebooks", "terminals", "tree"]) { out.insert(.shell) }
         let path = page.path.lowercased()
         if !parts.isDisjoint(with: ["oauth", "oauth2", "oauthconsent", "oauthchooseaccount", "authorize", "consent", "oauthconsentsummary"]) && !isReading
             || path.contains("login/oauth/authorize") { out.insert(.permission) }
@@ -153,21 +156,23 @@ public enum Places {
         "cassa", "afrekenen", "betaling", "zamowienie", "platnosc", "oplata", "odeme",
     ]
 
+    static let bankSites: Set<String> = [
+        "paypal.com", "venmo.com", "wise.com", "revolut.com", "cash.app", "zellepay.com", "stripe.com", "klarna.com", "n26.com", "monzo.com",
+        "chase.com", "bankofamerica.com", "wellsfargo.com", "citi.com", "capitalone.com", "americanexpress.com", "usbank.com", "hsbc.com", "barclays.co.uk", "lloydsbank.co.uk",
+        "natwest.com", "santander.com", "santander.co.uk", "bbva.com", "caixabank.es", "bnpparibas.net", "credit-agricole.fr", "societegenerale.fr", "deutsche-bank.de", "commerzbank.de",
+        "sparkasse.de", "ing.de", "ing.nl", "ing.com", "rabobank.nl", "abnamro.nl", "intesasanpaolo.com", "unicredit.it", "pkobp.pl", "mbank.pl",
+        "sberbank.ru", "tbank.ru", "garantibbva.com.tr", "isbank.com.tr", "itau.com.br", "nubank.com.br", "bradesco.com.br", "hdfcbank.com", "icicibank.com", "onlinesbi.sbi",
+        "robinhood.com", "fidelity.com", "schwab.com", "etrade.com", "vanguard.com", "interactivebrokers.com", "traderepublic.com", "etoro.com",
+        "coinbase.com", "binance.com", "kraken.com", "crypto.com", "bybit.com", "okx.com", "blockchain.com", "metamask.io", "uniswap.org", "alipay.com",
+    ]
+
     private static let bySite: [(Page, Set<String>)] = [
         (.secrets, ["passwords.google.com", "vault.bitwarden.com", "vault.bitwarden.eu", "1password.com", "1password.eu", "lastpass.com", "pass.proton.me", "app.dashlane.com", "account.microsoft.com"]),
         (.shell, ["shell.cloud.google.com", "ssh.cloud.google.com", "vscode.dev", "github.dev", "gitpod.io", "replit.com", "codesandbox.io", "stackblitz.com", "colab.research.google.com", "cloudshell.aws.amazon.com", "shell.azure.com"]),
         (.remote, ["remotedesktop.google.com", "app.kasmweb.com", "windows.cloud.microsoft", "windows365.microsoft.com"]),
         (.chat, ["web.whatsapp.com", "app.slack.com", "discord.com", "messenger.com", "web.telegram.org", "teams.microsoft.com", "teams.live.com", "chat.google.com", "app.element.io", "messages.google.com", "web.wechat.com"]),
         (.mail, ["mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "outlook.cloud.microsoft", "mail.yahoo.com", "mail.proton.me", "app.fastmail.com", "mail.zoho.com"]),
-        (.bank, [
-            "paypal.com", "venmo.com", "wise.com", "revolut.com", "cash.app", "zellepay.com", "stripe.com", "klarna.com", "n26.com", "monzo.com",
-            "chase.com", "bankofamerica.com", "wellsfargo.com", "citi.com", "capitalone.com", "americanexpress.com", "usbank.com", "hsbc.com", "barclays.co.uk", "lloydsbank.co.uk",
-            "natwest.com", "santander.com", "santander.co.uk", "bbva.com", "caixabank.es", "bnpparibas.net", "credit-agricole.fr", "societegenerale.fr", "deutsche-bank.de", "commerzbank.de",
-            "sparkasse.de", "ing.de", "ing.nl", "ing.com", "rabobank.nl", "abnamro.nl", "intesasanpaolo.com", "unicredit.it", "pkobp.pl", "mbank.pl",
-            "sberbank.ru", "tbank.ru", "garantibbva.com.tr", "isbank.com.tr", "itau.com.br", "nubank.com.br", "bradesco.com.br", "hdfcbank.com", "icicibank.com", "onlinesbi.sbi",
-            "robinhood.com", "fidelity.com", "schwab.com", "etrade.com", "vanguard.com", "interactivebrokers.com", "traderepublic.com", "etoro.com",
-            "coinbase.com", "binance.com", "kraken.com", "crypto.com", "bybit.com", "okx.com", "blockchain.com", "metamask.io", "uniswap.org", "alipay.com",
-        ]),
+        (.bank, bankSites),
         (.signing, ["docusign.com", "docusign.net", "hellosign.com", "echosign.com", "adobesign.com", "acrobat.adobe.com", "pandadoc.com", "signnow.com", "yousign.com", "yousign.app", "skribble.com", "signwell.com"]),
         (.extensions, ["chromewebstore.google.com", "addons.mozilla.org", "microsoftedge.microsoft.com", "addons.opera.com"]),
         (.permission, ["id.apple.com", "myaccount.google.com"]),

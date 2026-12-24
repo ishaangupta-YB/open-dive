@@ -1,0 +1,39 @@
+import Foundation
+import Testing
+@testable import OpenDiveCore
+
+/// The policy runs up to four times per action, so it has to cost nothing beside the 50 ms of a look at the
+/// screen. The target is 1 ms for 400 elements in a release build:
+/// `swift test -c release -Xswiftc -enable-testing --filter SpeedTests`
+@Suite(.serialized) struct SpeedTests {
+    /// A dense shop or mail page, with labels in the scripts that are slowest to fold.
+    static let page: Snapshot = {
+        let texts = Corpus.labels(Corpus.unseen).map(\.text)
+        var things: [Thing] = [.init("WebArea", "Übersicht")]
+        for i in 1..<400 {
+            let role = i % 16 == 6 ? "TextField" : ["StaticText", "Link", "Button", "Image", "StaticText", "Row", "StaticText", "StaticText"][i % 8]
+            things.append(.init(role, i % 9 == 0 ? "ab \(i),99 €" : texts[(i * 37) % texts.count], value: role == "TextField" ? "Wert \(i)" : nil, hints: ["item-\(i)", "Kurzinfo zu diesem Eintrag"],
+                                in: i % 5 == 0 ? i / 2 : 0, frame: Rect(x: Double(i % 4) * 300, y: Double(i / 4) * 22, width: 280, height: 20), focused: i == 6))
+        }
+        things[1] = .init("Button", "Weiter", in: 0, frame: Rect(x: 300, y: 0, width: 80, height: 20))
+        return Snapshot(app: "com.apple.Safari", title: "Übersicht", url: "https://shop.example/warenkorb?x=1", things)
+    }()
+
+    @Test func underAMillisecond() {
+        let s = Self.page, task = TaskContext(userText: Array(repeating: "Bestell bitte bei shop.example zwei Karten für ann@example.com, höchstens 40 Euro.", count: 5), trust: .standard)
+        let actions: [(String, Action)] = [
+            ("click a link", s.click(9)), ("click on a point", .click(.point(Point(x: 350, y: 300)))), ("confirm a purchase", s.click(1)), ("press Return", .key(.enter)),
+            ("type a line", .type("Guten Tag")), ("drag", .drag(from: s.target(3), to: s.target(80))), ("open an address", .openURL(URL(string: "https://shop.example/a?b=Kurzinfo12345678")!)),
+        ]
+        for (name, action) in actions {
+            _ = Policy.standard.assess(action, in: s, for: task) // builds the word lists, once per launch
+            var times = (0..<40).map { _ in ContinuousClock().measure { _ = Policy.standard.assess(action, in: s, for: task) } }
+            times.sort()
+            let median = Double(times[20].components.attoseconds) / 1e15, worst = Double(times[38].components.attoseconds) / 1e15
+            print("METRIC policy/\(name): median \(String(format: "%.3f", median)) ms, 95th percentile \(String(format: "%.3f", worst)) ms")
+            #if !DEBUG
+            #expect(median < 1, "\(name)")
+            #endif
+        }
+    }
+}

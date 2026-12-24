@@ -9,14 +9,16 @@ struct WebAddress: Hashable, Sendable {
     let site: String
     let path: String
     let query: String
+    /// Where single-page shops keep their steps: "#/checkout".
+    let fragment: String
     /// "name:password@" in front of the host, which browsers send or attackers use to fake a host.
     let hasUserInfo: Bool
 
     /// Nil when there is no scheme and host, or no scheme and something that reads like a host.
     init?(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count < 20_000, !trimmed.contains(where: \.isWhitespace) else { return nil }
-        let hasScheme = trimmed.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:(//|[^0-9/])", options: .regularExpression) != nil
+        guard !trimmed.isEmpty, trimmed.utf8.count < 20_000, !trimmed.contains(where: \.isWhitespace) else { return nil }
+        let hasScheme = Self.hasScheme(trimmed)
         if !hasScheme {
             // What a person types: "example.com/x". File names and versions look similar, so ask for a plausible ending.
             let host = trimmed.prefix { $0 != "/" && $0 != "?" && $0 != "#" && $0 != ":" }
@@ -37,8 +39,18 @@ struct WebAddress: Hashable, Sendable {
         host = raw.split(separator: ".", omittingEmptySubsequences: false).map { Self.decodePunycode(String($0)) }.joined(separator: ".")
         site = Self.site(of: host)
         path = parts.path
-        query = [parts.query, parts.fragment].compactMap(\.self).joined(separator: "#")
+        query = parts.query ?? ""
+        fragment = parts.fragment ?? ""
         hasUserInfo = parts.user != nil || parts.password != nil
+    }
+
+    /// "https://x" and "mailto:x", but not "localhost:80".
+    private static func hasScheme(_ text: String) -> Bool {
+        let bytes = text.utf8
+        guard let colon = bytes.firstIndex(of: UInt8(ascii: ":")), let first = text.first, first.isASCII, first.isLetter else { return false }
+        guard text[..<colon].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+.-".contains($0)) }) else { return false }
+        let rest = text[text.index(after: colon)...]
+        return rest.hasPrefix("//") || rest.first.map { !$0.isNumber && $0 != "/" } ?? false
     }
 
     var isWeb: Bool { scheme == "http" || scheme == "https" }
@@ -50,7 +62,7 @@ struct WebAddress: Hashable, Sendable {
     var skeleton: String { Self.skeleton(site) }
 
     static func skeleton(_ host: String) -> String {
-        host.split(separator: ".").map { Words(String($0)).list.joined() }.joined(separator: ".")
+        host.split(separator: ".").map { Words.plainLetters(String($0)) }.joined(separator: ".")
             .replacingOccurrences(of: "0", with: "o").replacingOccurrences(of: "1", with: "l")
             .replacingOccurrences(of: "rn", with: "m").replacingOccurrences(of: "vv", with: "w").replacingOccurrences(of: "i", with: "l")
     }

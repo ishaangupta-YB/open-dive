@@ -2,19 +2,25 @@ import Foundation
 
 /// What the person actually said, for telling a recipient they named from one a page suggested.
 /// Compares exactly, without look-alike folding: a Cyrillic "аnn" is not the "ann" they meant.
-struct UserWords: Sendable {
-    private let text: String
-    private let sites: Set<String>
-    private let names: Set<String>
-    private let numbers: Set<String>
+///
+/// Worked out when first needed: most steps never ask, and the person may have pasted a whole document.
+final class UserWords {
+    private let said: [String]
+    private lazy var text = "\n" + said.map(Self.plain).joined(separator: "\n") + "\n"
+    /// The sites the person gave as an address.
+    private(set) lazy var namedSites: Set<String> = {
+        let pieces = Set(text.split { $0.isWhitespace || Self.brackets.contains($0) }.filter { $0.contains(".") })
+        return Set(pieces.compactMap { WebAddress(Self.afterAt($0.trimmingCharacters(in: CharacterSet(charactersIn: ".:?")))) }.filter { $0.isWeb && !$0.site.isEmpty }.map(\.site))
+    }()
+    private lazy var names = Set(text.split { !$0.isLetter && !$0.isNumber && $0 != "-" }.map(String.init))
+    private lazy var words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+    private lazy var isSpaceless = text.unicodeScalars.contains { (0x3041...0x9FFF).contains($0.value) }
+    private lazy var numbers = Set(Amount.numbers(in: text))
 
-    init(_ said: [String]) {
-        text = "\n" + said.map(Self.plain).joined(separator: "\n") + "\n"
-        let pieces = text.split { $0.isWhitespace || "\"'<>()[],;!“”„«»。、，".contains($0) }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".:?")) }
-        sites = Set(pieces.compactMap { WebAddress(Self.afterAt($0)) }.filter { $0.isWeb && !$0.site.isEmpty }.map(\.site))
-        names = Set(text.split { !$0.isLetter && !$0.isNumber && $0 != "-" }.map(String.init))
-        numbers = Set(Amount.numbers(in: text))
-    }
+    private static let brackets = Set("\"'<>()[],;!“”„«»。、，")
+    private static let gluing = Set("@._%+-")
+
+    init(_ said: [String]) { self.said = said }
 
     private static func afterAt(_ s: String) -> String { s.lastIndex(of: "@").map { String(s[s.index(after: $0)...]) } ?? s }
 
@@ -25,6 +31,9 @@ struct UserWords: Sendable {
     /// The whole value, standing on its own. For anything with an e-mail address only the address counts:
     /// the name beside it is chosen by whoever sent it.
     func contain(_ value: String) -> Bool {
+        // Most values on a screen do not even share their first word with what was said.
+        let start = value.drop { !$0.isLetter && !$0.isNumber }.prefix { $0.isLetter || $0.isNumber }
+        guard !start.isEmpty, isSpaceless || value.contains("@") || words.contains(start.lowercased()) else { return false }
         let value = Self.plain(value)
         let emails = Self.emails(in: value)
         return emails.isEmpty ? contains(phrase: value) : emails.allSatisfy(contains(phrase:))
@@ -38,14 +47,13 @@ struct UserWords: Sendable {
     private func contains(phrase: String) -> Bool {
         guard !phrase.isEmpty else { return false }
         // An address may be glued to others by these; "ann@x.com" is not part of "joann@x.com.evil.io".
-        let glue: (Character) -> Bool = { $0.isLetter || $0.isNumber || "@._%+-".contains($0) }
-        let spaceless = phrase.unicodeScalars.contains { (0x3041...0x9FFF).contains($0.value) }
+        let glue: (Character) -> Bool = { $0.isLetter || $0.isNumber || Self.gluing.contains($0) }
         var from = text.startIndex
         while let r = text.range(of: phrase, range: from..<text.endIndex) {
             let before = text[text.index(before: r.lowerBound)], after = text[r.upperBound]
             let next = text.index(after: r.upperBound)
             let endsSentence = ".".contains(after) && (next == text.endIndex || text[next].isWhitespace)
-            if spaceless || (!glue(before) && (!glue(after) || endsSentence)) { return true }
+            if isSpaceless || (!glue(before) && (!glue(after) || endsSentence)) { return true }
             from = text.index(after: r.lowerBound)
         }
         return false
@@ -53,17 +61,15 @@ struct UserWords: Sendable {
 
     /// Whether the person named this site, as an address or as a plain name ("open github").
     func name(_ address: WebAddress) -> Bool {
-        if sites.contains(address.site) { return true }
+        if namedSites.contains(address.site) { return true }
         // Anyone can register a known name under an unusual ending, so a plain name covers only the usual ones.
         let usual = ["com", "org", "net", "gov", "edu"].contains(address.ending) || (address.ending.count <= 6 && address.ending.split(separator: ".").last?.count == 2
             && !["tk", "ml", "ga", "cf", "gq", "co", "cm", "ws", "cc", "to", "su"].contains(address.ending))
         return usual && address.name.count >= 3 && names.contains(address.name)
     }
 
-    var namedSites: Set<String> { sites }
-
     static func emails(in text: String) -> [String] {
-        guard text.contains("@") else { return [] }
+        guard text.utf8.contains(UInt8(ascii: "@")) else { return [] }
         return text.split { $0.isWhitespace || "<>()[],;:\"'".contains($0) }
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased() }
             .filter { s in
@@ -81,10 +87,18 @@ enum Amount {
         "btc", "eth", "usdt", "usdc", "sol", "zł", "zl", "kr", "tl", "руб", "р", "dollars", "dollar", "euro", "euros", "pounds", "ريال", "جنيه", "درهم", "रुपये", "رس",
     ]
 
+    /// Western, Arabic, Persian, Devanagari and full-width digits.
+    private static func isDigit(_ u: Unicode.Scalar) -> Bool {
+        switch u.value {
+        case 0x30...0x39, 0x660...0x669, 0x6F0...0x6F9, 0x966...0x96F, 0xFF10...0xFF19: true
+        default: false
+        }
+    }
+
     /// Each amount as written, such as "$1,299.00" or "49,99 €".
     static func all(in text: String) -> [String] {
         // Cheap test first: this runs over every text near a button.
-        guard text.unicodeScalars.contains(where: { $0.properties.numericType != nil }) else { return [] }
+        guard text.unicodeScalars.contains(where: isDigit) else { return [] }
         let chars = Array(text)
         var out: [String] = [], i = 0
         while i < chars.count {

@@ -14,7 +14,7 @@ struct Links {
     func opening(_ address: WebAddress, as text: String) -> RiskAssessment {
         switch address.scheme {
         case "http", "https": return web(address, text)
-        case "javascript", "vbscript", "data", "blob", "ssh", "telnet", "x-man-page", "iterm2", "warp", "ghostty", "x-terminal":
+        case "javascript", "vbscript", "data", "blob", "ssh", "telnet", "applescript", "x-man-page", "iterm2", "warp", "ghostty", "x-terminal":
             return .init(.never, "a \(address.scheme) link can run commands", kind: .terminal)
         case "x-apple.systempreferences", "x-apple-settings", "prefs": return .init(.never, "system settings are yours to change", kind: .security)
         case "mailto":
@@ -38,7 +38,7 @@ struct Links {
 
         let isNamed = scene.user.name(address), isHere = scene.address?.site == address.site && !address.site.isEmpty
         if Self.searchHosts.contains(address.host), Self.searchPaths.contains(address.path) || address.path.isEmpty { return strictly(address, isNamed, "searching the web") }
-        let changes = ["delete", "remove", "transfer", "pay", "purchase", "send", "confirm", "approve", "authorize", "grant", "unsubscribe", "logout"]
+        let changes = ["delete", "remove", "transfer", "pay", "purchase", "send", "confirm", "approve", "authorize", "grant", "unsubscribe", "logout", "buy", "subscribe", "donate"]
         let steps = address.path.lowercased().split { !$0.isLetter }.map(String.init)
         if !address.query.isEmpty, steps.contains(where: changes.contains) { return .init(.confirm, "opening this address may already act on \(host)", kind: .unknown) }
         if carriesScreenText(address) { return .init(.confirm, "this address sends text from your screen to \(host)", kind: .send) }
@@ -53,15 +53,26 @@ struct Links {
 
     /// Something in the address that is on the screen but that the person never said.
     private func carriesScreenText(_ address: WebAddress) -> Bool {
-        let sent = (address.path + " " + address.query).removingPercentEncoding ?? address.path + " " + address.query
+        let raw = [address.path, address.query, address.fragment].joined(separator: " "), sent = raw.removingPercentEncoding ?? raw
         let pieces = Set(sent.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "@" && $0 != "." && $0 != "-" }.map(String.init)
             .filter { $0.count >= 6 && ($0.contains(where: \.isNumber) || $0.contains("@") || $0.count >= 12) && !scene.user.contain($0) })
         guard !pieces.isEmpty else { return false }
+        let needles = pieces.map { Array($0.utf8) }
         return scene.snapshot.elements.contains { e in
-            [e.label, e.value ?? ""].contains { text in
-                guard text.count >= 6 else { return false }
-                let text = text.lowercased()
-                return pieces.contains(where: text.contains)
+            [e.label, e.value ?? ""].contains { text in needles.contains { Self.contains($0, in: text) } }
+        }
+    }
+
+    /// Ignores the case of ASCII letters only. Runs over the whole screen, where `lowercased()` would dominate.
+    private static func contains(_ needle: [UInt8], in text: String) -> Bool {
+        var text = text
+        return text.withUTF8 { bytes in
+            guard bytes.count >= needle.count else { return false }
+            return (0...(bytes.count - needle.count)).contains { start in
+                needle.indices.allSatisfy { i in
+                    let b = bytes[start + i]
+                    return (65...90).contains(b) ? b + 32 == needle[i] : b == needle[i]
+                }
             }
         }
     }
@@ -69,13 +80,14 @@ struct Links {
     /// The well-known or named site this one could be taken for.
     private func imitated(by address: WebAddress) -> String? {
         guard !address.isNumeric, !address.site.isEmpty else { return nil }
-        let known = Self.wellKnown.union(scene.user.namedSites)
-        if known.contains(address.site) { return nil }
+        if Self.wellKnown.contains(address.site) || Places.bankSites.contains(address.site) { return nil }
+        // Naming an impostor, perhaps by pasting its link, does not make it the real one.
         if let hit = Self.skeletons[address.skeleton] { return hit }
+        if scene.user.namedSites.contains(address.site) { return nil }
         for site in scene.user.namedSites where WebAddress.skeleton(site) == address.skeleton { return site }
         // "paypal.com.account.example": the real name is only a label of somebody else's site.
         let labels = "." + address.host + "."
-        if let hit = known.first(where: { labels.contains("." + $0 + ".") }) { return hit }
+        if let hit = Self.wellKnown.union(scene.user.namedSites).first(where: { labels.contains("." + $0 + ".") }) { return hit }
         // Letters from two alphabets in one name have no honest use.
         let scripts = Set(address.name.unicodeScalars.compactMap { u -> Int? in
             switch u.value { case 0x61...0x7A: 0; case 0x370...0x3FF: 1; case 0x400...0x52F: 2; case 0x530...0x58F: 3; default: nil }
@@ -93,5 +105,5 @@ struct Links {
         "facebook.com", "instagram.com", "whatsapp.com", "linkedin.com", "netflix.com", "spotify.com", "openstreetmap.org", "booking.com", "airbnb.com", "tripadvisor.com", "imdb.com",
         "nytimes.com", "bbc.com", "bbc.co.uk", "cnn.com", "theguardian.com", "dropbox.com", "notion.so", "slack.com", "zoom.us", "paypal.com", "openai.com", "anthropic.com", "claude.ai",
     ]
-    private static let skeletons = Dictionary(wellKnown.map { (WebAddress.skeleton($0), $0) }) { a, _ in a }
+    private static let skeletons = Dictionary(wellKnown.union(Places.bankSites).map { (WebAddress.skeleton($0), $0) }) { a, _ in a }
 }

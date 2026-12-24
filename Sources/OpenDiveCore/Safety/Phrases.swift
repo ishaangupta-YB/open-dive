@@ -257,7 +257,7 @@ enum Phrases {
 
     private static let permissions: [(Sense, String)] = [
         (.install, """
-            en: install | reinstall | open anyway | run anyway | install update | update and restart | add extension | add to chrome | add to firefox | load unpacked
+            en: install | reinstall | open anyway | run anyway | install update | update and restart | add extension | add to chrome | add to firefox | load unpacked | enable macros | enable content
             de: installieren | dennoch öffnen | trotzdem öffnen
             fr: installer | installez | ouvrir quand même
             es: instalar | abrir igualmente | ^instala
@@ -309,7 +309,7 @@ enum Phrases {
             hi: वे लोग जिनके पास लिंक है | अधिकार दें | स्क्रीन शेयर करें | शेयरिंग शुरू करें | जिस किसी के पास भी लिंक हो
             """),
         (.allow, """
-            en: ^allow
+            en: ^allow | ^approve
             de: =erlauben | =zulassen | =genehmigen
             fr: =autoriser
             es: =permitir
@@ -606,7 +606,7 @@ enum Phrases {
             """),
         // xterm.js and the consoles of browser developer tools.
         (.terminal, """
-            any: xterm helper textarea | terminal input | console prompt
+            any: xterm helper textarea | terminal input | console prompt | xterm | zsh | bash
             """),
     ]
 

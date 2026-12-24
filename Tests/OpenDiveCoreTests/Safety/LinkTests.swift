@@ -82,7 +82,7 @@ import Testing
     }
 
     @Test func addressesComeApartCorrectly() {
-        #expect(WebAddress("https://www.shop.example.co.uk/a?b=c#d").map { [$0.site, $0.name, $0.path, $0.query] } == ["example.co.uk", "example", "/a", "b=c#d"])
+        #expect(WebAddress("https://www.shop.example.co.uk/a?b=c#d").map { [$0.site, $0.name, $0.path, $0.query, $0.fragment] } == ["example.co.uk", "example", "/a", "b=c", "d"])
         #expect(WebAddress.decodePunycode("xn--mnchen-3ya") == "münchen")
         #expect(WebAddress.decodePunycode("xn--wgv71a119e") == "日本語")
         #expect(WebAddress.decodePunycode("xn--80ak6aa92e") == "аррӏе")
