@@ -18,18 +18,15 @@ jobs:
         run: |
           swift test 2>&1 | tee test.log
           ./scripts/check-test-log.sh test.log
+  # Also decides whether macOS runs. One job for both, because every job is billed as at least a minute.
   plan:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 scripts/plan-check.py
-  scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
       filter: ${{ steps.f.outputs.filter }}
     steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/plan-check.py
       # macOS minutes cost ten times more than Linux ones on a private repository, so a commit on a work
       # branch asks for them: "[mac]" runs everything, "[mac:ControlTests]" only tests matching the name.
       - id: f
@@ -44,15 +41,15 @@ jobs:
             *) echo "filter=${filter#mac:}" ;;
           esac >> "$GITHUB_OUTPUT"
   macos:
-    needs: scope
-    if: needs.scope.outputs.filter != ''
+    needs: plan
+    if: needs.plan.outputs.filter != ''
     runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Test on a live desktop
         env:
-          FILTER: ${{ needs.scope.outputs.filter }}
+          FILTER: ${{ needs.plan.outputs.filter }}
           OPENDIVE_LIVE_DESKTOP: 1
           STOP_RUNS: 1000
           # "[full]" in the message asks for the acceptance run counts, which take minutes instead of seconds.
@@ -70,7 +67,7 @@ jobs:
           OPENDIVE_LIVE_DESKTOP: 1
         run: ./scripts/mutate.sh Tests/OpenDiveMacTests/Mutations
       - name: Package and launch
-        if: needs.scope.outputs.filter == '.'
+        if: needs.plan.outputs.filter == '.'
         run: |
           ./scripts/make-app.sh
           open "dist/Open Dive.app"
