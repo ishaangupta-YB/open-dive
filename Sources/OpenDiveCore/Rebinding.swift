@@ -32,15 +32,17 @@ extension Snapshot {
     }
 
     /// What stands beside an element, left to right. Tells apart controls that look the same.
-    private func row(of e: UIElement) -> [String] {
+    public func neighbours(of e: UIElement) -> [UIElement] {
         guard let frame = e.frame else { return [] }
         let middle = frame.center.y
-        return elements.compactMap { other -> (Double, String)? in
+        return elements.compactMap { other -> (Double, UIElement)? in
             // Something much taller is a container around several rows.
-            guard let f = other.frame, f.minY <= middle, middle < f.maxY, f.size.height < frame.size.height * 3 else { return nil }
-            return (f.minX, "\(other.role) \(other.label) \(other.value ?? "")")
-        }.sorted { $0 < $1 }.map(\.1)
+            guard other.id != e.id, let f = other.frame, f.minY <= middle, middle < f.maxY, f.size.height < frame.size.height * 3 else { return nil }
+            return (f.minX, other)
+        }.sorted { ($0.0, $0.1.id.index) < ($1.0, $1.1.id.index) }.map(\.1)
     }
+
+    private func row(of e: UIElement) -> [[String]] { neighbours(of: e).map { [$0.role, $0.label, $0.value ?? ""] } }
 
     func rebind(_ action: Action, from old: Snapshot) -> Action? {
         switch action {
