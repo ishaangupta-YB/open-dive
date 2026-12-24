@@ -184,10 +184,11 @@ class Browser:
             level = below
         elements = self._collect(info, children)
         self.document = document
-        self.partial |= document is None or not elements
         self._details(elements)
-        address = self.bus.calls([(document, "org.a11y.atspi.Document", "GetAttributeValue", "s", marshal("DocURL"))])[0] if document else None
-        return title, address and string(address), elements
+        address = self.bus.calls([(document, "org.a11y.atspi.Document", "GetAttributeValue", "s", marshal("URI"))])[0] if document else None
+        address = address and string(address)
+        self.partial |= not elements or not address  # a page has no address until it has loaded
+        return title, address, elements
 
     def read(self):
         """A scan that is whole, if that is possible within half a second. A page that is loading fills in bit by bit and
