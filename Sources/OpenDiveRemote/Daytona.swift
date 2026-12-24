@@ -24,8 +24,8 @@ public struct Daytona: Sendable {
     struct Sandbox: Decodable, Sendable { var id: String, state: String?, toolboxProxyUrl: String?, labels: [String: String]? }
     struct Link: Decodable, Sendable { var url: String, token: String? }
 
-    /// `daytona-medium` has two cores. With one, Chromium and its accessibility bridge compete with the page.
-    func create(snapshot: String = "daytona-medium", minutes: Int = 15) async throws -> Sandbox {
+    /// The smallest snapshot, with one core and 1 GiB.
+    func create(snapshot: String = "daytona-small", minutes: Int = 30) async throws -> Sandbox {
         struct Body: Encodable { var snapshot: String, labels: [String: String], autoStopInterval: Int, autoDeleteInterval: Int }
         // Deleted as soon as it stops, so a crash here cannot leave one running up a bill.
         let body = Body(snapshot: snapshot, labels: Self.labels, autoStopInterval: minutes, autoDeleteInterval: 0)

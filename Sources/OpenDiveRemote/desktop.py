@@ -156,11 +156,11 @@ class Browser:
     def scan(self):
         """Everything showing, in document order: (title, address, elements)."""
         name = pad(marshal(ACCESSIBLE), 4) + marshal("Name")
-        info, children, level, title, document = {}, {}, [ROOT], "", None
+        info, children, level, title, document, listed = {}, {}, [ROOT], "", None, set()
         while level:
             states = self.bus.calls([(p, ACCESSIBLE, "GetState") for p in level])
             states = {p: struct.unpack_from("<I", s, 4)[0] for p, s in zip(level, states) if s}
-            level = [p for p in level if states.get(p, 0) & SHOWING or p == ROOT]
+            level = [p for p in level if states.get(p, 0) & SHOWING or p == ROOT or p in listed]
             r = self.bus.calls([c for p in level for c in (
                 (p, ACCESSIBLE, "GetChildren"), (p, ACCESSIBLE, "GetRole"), (p, PROPERTIES, "Get", "ss", name),
                 (p, COMPONENT, "GetExtents", "u", b"\0\0\0\0"))])
@@ -174,6 +174,7 @@ class Browser:
                 info[p] = (role, label, box, states.get(p, 0))
                 children[p] = references(kids)
                 below += children[p]
+                if role == 33: listed.update(children[p])  # an open menu may be longer than the screen, and macOS lists all of it
             level = below
         elements = self._collect(info, children)
         self._details(elements)
@@ -431,6 +432,7 @@ class Desktop:
                 if was is None: raise Refused("stale")
                 e = next((e for e in now if e.path == was.path), None)
                 if e is None or e.key != was.key: raise Refused("changed", f"{was.role} \"{was.label}\" is gone")
+                if not e.state & ENABLED: raise Refused("unsupported", "that control is disabled")
                 return e, self._middle(e)
             p = t["point"]
             was, e = at(before, p), at(now, p)

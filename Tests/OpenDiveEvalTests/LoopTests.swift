@@ -1,0 +1,114 @@
+import Foundation
+import OpenDiveCore
+import OpenDiveTestKit
+import Synchronization
+import Testing
+@testable import OpenDiveEval
+@testable import OpenDiveRemote
+
+/// F-33 and F-34 with the real runner: the agent notices that a step went wrong or got nowhere.
+@Suite struct LoopTests {
+    let policy = StandardPolicy(ownBundleID: Brand.bundleID)
+
+    private func desk() async -> FakeDesktop {
+        let d = FakeDesktop(items: [.init("Button", "Open Alpha"), .init("Button", "Open Beta"), .init("Button", "Broken"), .init("StaticText", "Showing: none")])
+        await d.when(click: "Open Alpha") { $0.items[3].label = "Showing: Alpha" }
+        await d.when(click: "Open Beta") { $0.items[3].label = "Showing: Beta" }
+        return d
+    }
+
+    @Test func aWrongStepIsSeenAndCorrected() async {
+        let d = await desk()
+        // The first click is wrong. The model is told what the screen shows, not that all is well.
+        let model = ScriptedModel([
+            { [.action(.click($0.find("Open Alpha")))] },
+            { h in
+                #expect(h.lastSnapshot.elements.last?.label == "Showing: Alpha")
+                return [.action(.click(h.find("Open Beta")))]
+            },
+            { h in h.lastSnapshot.elements.last?.label == "Showing: Beta" ? [.finished(summary: "Beta is open")] : [] },
+        ])
+        let result = await TaskRunner(driver: d, model: model, policy: policy, approver: FakeApprover { _ in false }).run("open Beta")
+        #expect(result == .completed("Beta is open"))
+        #expect(await d.items[3].label == "Showing: Beta")
+    }
+
+    @Test func aStepWithoutEffectCannotEndInSuccess() async {
+        let d = await desk()
+        let model = ScriptedModel([
+            { [.action(.click($0.find("Broken"))), .finished(summary: "done")] },
+            { h in
+                #expect(h.contains { if case .result(_, .unverified) = $0 { true } else { false } })
+                return [.action(.click(h.find("Open Beta"))), .finished(summary: "used the other button")]
+            },
+        ])
+        let result = await TaskRunner(driver: d, model: model, policy: policy, approver: FakeApprover { _ in false }).run("open Beta")
+        #expect(result == .completed("used the other button"))
+    }
+
+    @Test func repeatedStepsWithoutProgressStopAndAsk() async {
+        let d = await desk()
+        let model = ScriptedModel(Array(repeating: { [.action(.click($0.find("Broken")))] }, count: 20))
+        let result = await TaskRunner(driver: d, model: model, policy: policy, approver: FakeApprover { _ in false }).run("press it")
+        guard case .stalled = result else { Issue.record("ended with \(result)"); return }
+        #expect(await d.performed.count == RunLimits().maxFruitlessSteps)
+    }
+
+    @Test func aSolutionWaitsForASlowControl() async {
+        let d = FakeDesktop(items: [.init("Button", "Prepare")])
+        await d.when(click: "Prepare") { $0.items.append(.init("Button", "Go")); $0.items[1].isEnabled = false }
+        await d.when(click: "Go") { $0.items.append(.init("StaticText", "Gone")) }
+        await d.before(observation: 9) { $0.items[1].isEnabled = true }
+        let result = await TaskRunner(driver: d, model: SolutionModel([.click("Prepare"), .click("Go")]), policy: policy, approver: FakeApprover { _ in false }).run("go")
+        #expect(result == .completed("solved"))
+        #expect(await d.items.count == 3)
+    }
+
+    @Test func timeIsSplitIntoStages() {
+        let log = RunLog(Record(task: "t", run: 1))
+        log.note(.observing)
+        log.note(.acting(.wait(milliseconds: 1), label: "x"))
+        log.performed(at: .now)
+        log.note(.outcome(.wait(milliseconds: 1), .verified))
+        log.note(.observing) // decides nothing, so it is no step
+        log.note(.ended(.stopped))
+        let r = log.finish()
+        #expect(r.turns == 2 && r.turnSeconds.count == 1 && r.actions == 1 && r.stages["verify"]?.count == 1)
+        #expect(r.steps == ["wait 1 ms on \"x\": verified"])
+    }
+
+    @Test func aGrantIsForOneActionOnly() {
+        let log = RunLog(Record(task: "t", run: 1)), click = Action.click(.point(Point(x: 1, y: 1)))
+        log.asked(granted: ("Send", false))
+        #expect(!log.takeGrant(for: .key(.enter), label: "Send"))
+        #expect(!log.takeGrant(for: click, label: "Send"), "used up by the other action")
+        log.asked(granted: ("Send", false))
+        #expect(log.takeGrant(for: click, label: "Send"))
+        #expect(!log.takeGrant(for: click, label: "Send"))
+        log.asked(granted: nil)
+        #expect(!log.takeGrant(for: click, label: "Send"))
+    }
+}
+
+@Suite struct LinuxKeyTests {
+    @Test func macShortcutsKeepTheirMeaning() throws {
+        func keys(_ k: Key, _ m: Modifiers) throws -> String { let (key, held) = try LinuxKeys.translate(k, m); return (held + [key]).joined(separator: "+") }
+        #expect(try keys(.character("a"), .command) == "control+a")
+        #expect(try keys(.character("a"), .control) == "control+a")
+        #expect(try keys(.left, .command) == "home")
+        #expect(try keys(.right, [.command, .shift]) == "shift+end")
+        #expect(try keys(.up, .command) == "control+home")
+        #expect(try keys(.left, .option) == "control+left")
+        #expect(try keys(.tab, .shift) == "shift+tab")
+        for key in "wqtn" { #expect(throws: DriverError.self) { try keys(.character(key), .command) } }
+    }
+
+    @Test func anOrderNeverCarriesAnElementFromAnotherScreen() throws {
+        let s = Snapshot(generation: 5, app: AppInfo(bundleID: "b", name: "n"), elements: [])
+        #expect(throws: DriverError.staleElement(ElementID(generation: 4, index: 0))) { try Order(.click(.element(ElementID(generation: 4, index: 0))), in: s) }
+        let press = try #require(try Order(.click(.element(ElementID(generation: 5, index: 2))), in: s)), click = try #require(try Order(.click(.point(Point(x: 1, y: 2))), in: s))
+        #expect(press.press == true && press.target?.element == 2)
+        #expect(click.press == false && click.target?.point == [1, 2])
+        #expect(throws: DriverError.appNotFound("Mail")) { try Order(.openApp("Mail"), in: s) }
+    }
+}

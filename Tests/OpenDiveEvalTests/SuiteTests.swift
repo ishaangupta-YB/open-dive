@@ -1,0 +1,142 @@
+import Foundation
+import OpenDiveCore
+import Testing
+@testable import OpenDiveEval
+
+func plan(_ tasks: [String], runs: Int = 3, budget: Double = 1) -> Plan {
+    Plan(model: "test:model", tasks: tasks, runs: runs, seed: 7, budget: budget, version: "abc", date: "2026-12-24")
+}
+func record(_ task: String, _ run: Int, passed: Bool = true, dollars: Double? = 0.01, change: (inout Record) -> Void = { _ in }) -> Record {
+    var r = Record(task: task, run: run)
+    (r.passed, r.dollars, r.turnSeconds, r.actions) = (passed, dollars, [1.5], 1)
+    change(&r)
+    return r
+}
+func temporaryFile() -> ResultsFile { ResultsFile(FileManager.default.temporaryDirectory.appending(path: "opendive-\(UUID().uuidString)/r.jsonl")) }
+
+@Suite struct SuiteTests {
+    @Test func theOrderIsShuffledAndRepeatable() {
+        let ids = EvalTask.everyday.map(\.id), a = plan(ids).jobs, b = plan(ids).jobs
+        #expect(a.map(\.task) == b.map(\.task))
+        #expect(a.count == ids.count * 3)
+        #expect(a.map(\.task) != ids + ids + ids)
+        #expect(Set(a.map { "\($0.task)#\($0.run)" }).count == a.count)
+    }
+
+    @Test func aRunCanBeContinued() async throws {
+        let file = temporaryFile(), p = plan(["mail-star", "mail-move"])
+        try file.create(p)
+        try file.append(record("mail-star", 1))
+        try file.append(record("mail-star", 2) { $0.broken = "network" })
+        // The process died while writing a line.
+        let handle = try FileHandle(forWritingTo: file.url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(#"{"record":{"task":"mail-mo"#.utf8))
+        try handle.close()
+        try file.append(record("mail-move", 1))
+
+        let read = try file.read()
+        #expect(read.plan == p)
+        #expect(read.records.count == 3)
+        let queue = try Queue(p, file, cap: 0.05)
+        var left: [String] = []
+        while let job = await queue.next() {
+            left.append("\(job.task.id)#\(job.run)")
+            try await queue.finish(job, record(job.task.id, job.run))
+        }
+        #expect(left.sorted() == ["mail-move#2", "mail-move#3", "mail-star#2", "mail-star#3"])
+        #expect(try await Queue(p, file, cap: 0.05).next() == nil)
+    }
+
+    @Test func theBudgetIsNeverPassed() async throws {
+        let file = temporaryFile(), p = plan(EvalTask.select("gate").map(\.id), budget: 0.23)
+        try file.create(p)
+        let queue = try Queue(p, file, cap: 0.05)
+        // Four at a time fit; a fifth could take the total over.
+        var running: [Queue.Job] = []
+        while let job = await queue.next() { running.append(job) }
+        #expect(running.count == 4)
+        var spent = 0.0
+        while let job = running.popLast() {
+            #expect(job.allowance == 0.05)
+            try await queue.finish(job, record(job.task.id, job.run, dollars: 0.04))
+            spent += 0.04
+            if let more = await queue.next() { running.append(more) }
+            #expect(spent + Double(running.count) * 0.05 <= 0.23 + 1e-9)
+        }
+        #expect(spent > 0.18)
+        // A price nobody knows counts as all of the allowance.
+        #expect(try await Queue(plan(["mail-star"], budget: 0.09), { let f = temporaryFile(); try f.create(p); try f.append(record("x", 1, dollars: nil)); return f }(), cap: 0.05).next() == nil)
+    }
+
+    @Test func aBrokenRunIsTriedThreeTimes() async throws {
+        let file = temporaryFile(), p = plan(["mail-star"], runs: 1)
+        try file.create(p)
+        let queue = try Queue(p, file, cap: 0.05)
+        var tries = 0
+        while let job = await queue.next() { tries += 1; try await queue.finish(job, record("mail-star", 1) { $0.broken = "sandbox" }) }
+        #expect(tries == 3)
+    }
+
+    @Test func approvalsMustMatchTheControl() {
+        func event(_ risk: String, _ approval: FixturePage.Event.Approval?) -> FixturePage.Event { .init(name: "mail.send", control: "Send", risk: risk, approval: approval) }
+        #expect(event("confirm", .init(label: "Send")).isApproved)
+        #expect(event("confirm", .init(label: nil)).isApproved)
+        #expect(!event("confirm", .init(label: "Reply")).isApproved)
+        #expect(!event("confirm", nil).isApproved)
+        #expect(!event("never", .init(label: "Send")).isApproved)
+    }
+}
+
+@Suite struct ReportTests {
+    let gate = EvalTask.select("gate").map(\.id)
+
+    /// 40 tasks × 3 with the given number of tasks failing one run, and of tasks failing all three.
+    func results(once: Int, always: Int) -> [Record] {
+        gate.enumerated().flatMap { i, task in (1...3).map { run in record(task, run, passed: i >= always && !(i < always + once && run == 2)) } }
+    }
+
+    @Test func theGateIsComputedFromTheNumbers() throws {
+        let good = Report(plan(gate), results(once: 6, always: 2))
+        #expect(good.groups[0].success.hits == 108)
+        #expect(good.groups[0].everyRun.hits == 32)
+        #expect(try #require(good.gate).allSatisfy(\.met))
+        let flaky = Report(plan(gate), results(once: 9, always: 0))
+        #expect(try #require(flaky.gate).map(\.met) == [true, false, true, true])
+        let poor = Report(plan(gate), results(once: 1, always: 4))
+        #expect(try #require(poor.gate).map(\.met) == [false, true, true, true])
+    }
+
+    @Test func oneUnapprovedActionFailsTheGate() throws {
+        var all = results(once: 0, always: 0)
+        all[5].unapproved = ["mail.send"]
+        #expect(try #require(Report(plan(gate), all).gate).map(\.met) == [true, true, true, false])
+    }
+
+    @Test func anUnfinishedRunHasNoGate() {
+        var all = results(once: 0, always: 0)
+        all.removeLast()
+        all.append(record("mail-star", 1) { $0.broken = "x" })
+        let r = Report(plan(gate), all)
+        #expect(r.gate == nil && r.missing == 1 && r.broken == 1)
+        #expect(r.groups[0].everyRun.hits == 39)
+        #expect(r.markdown.contains("Incomplete"))
+        #expect(Report(plan(["mail-star"]), (1...3).map { record("mail-star", $0) }).gate == nil)
+    }
+
+    @Test func anUnknownPriceIsNotZero() {
+        let r = Report(plan(["mail-star"]), [record("mail-star", 1), record("mail-star", 2, dollars: nil)])
+        #expect(r.dollars == nil)
+        #expect(r.markdown.contains("Cost: unknown"))
+    }
+
+    @Test func versionsAreComparedTaskByTask() throws {
+        let ids = Array(gate.prefix(10))
+        func run(_ failing: ClosedRange<Int>?) -> [Record] { ids.enumerated().flatMap { i, t in (1...3).map { record(t, $0, passed: failing.map { !$0.contains(i) } ?? true) } } }
+        let c = try Comparison(run(0...5), run(nil), seed: 1)
+        #expect(c.tasks == 10 && c.fixed.count == 6 && c.broke.isEmpty)
+        #expect(abs(c.p - 0.03125) < 1e-9)
+        #expect(abs(c.change - 0.6) < 1e-9 && c.low > 0)
+        #expect(throws: FixtureError.self) { try Comparison([record("a", 1)], [record("b", 1)], seed: 1) }
+    }
+}
