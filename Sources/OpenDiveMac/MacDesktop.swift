@@ -8,7 +8,7 @@ import OpenDiveCore
 /// | | full access | scoped access (macOS 27.3) |
 /// |---|---|---|
 /// | press, set a value | accessibility | accessibility |
-/// | text | accessibility in native fields, else keys to the app | the same |
+/// | text | accessibility in native fields and Safari's one-line fields, else keys to the app | the same |
 /// | keys | to the app; the system's own shortcuts to the session | to the app |
 /// | click, hover, drag | mouse events | refused |
 /// | scroll | mouse events | page by page, through accessibility |
@@ -170,56 +170,68 @@ public actor MacDesktop: DesktopDriver {
 
     // MARK: Text
 
+    /// The ways a field takes text, from the most exact to the least.
+    private enum Entry {
+        /// At the caret, through accessibility: not auto-corrected, only ever into that field, done when the call returns.
+        case insertion
+        /// The whole value anew, around what was there. For Safari's engine, which corrects typed text and ignores insertion.
+        case value(before: String, after: String)
+        /// Key events, as from a keyboard. The app may correct them as it would a person's.
+        case keys
+    }
+
+    private static func entry(for check: TargetCheck) -> Entry {
+        guard let field = check.element else { return .keys }
+        guard field.isInWebPage else { return field.canSet("AXSelectedText") ? .insertion : .keys }
+        // Chromium may show a value set this way without telling the page. A text area may be a rich editor, which has none.
+        guard check.role == "TextField", field.canSet("AXValue"), AXTree.copy(field, "ChromeAXNodeId") == nil,
+              let value = AXTree.copy(field, "AXValue") as? NSString else { return .keys }
+        var caret = CFRange(location: value.length, length: 0)
+        if let selected = AXTree.copy(field, "AXSelectedTextRange"), CFGetTypeID(selected) == AXValueGetTypeID() {
+            AXValueGetValue(selected as! AXValue, .cfRange, &caret)
+        }
+        guard caret.location >= 0, caret.length >= 0, caret.location + caret.length <= value.length else { return .keys }
+        return .value(before: value.substring(to: caret.location), after: value.substring(from: caret.location + caret.length))
+    }
+
     private func type(_ text: String, into target: Target?, in snapshot: Snapshot, _ access: ControlAccess) async throws {
         var check = if let target { try await focus(self.check(target, in: snapshot, access)) } else { try focused(in: snapshot, access) }
-        var native = check.element.map(Self.takesText) ?? false
+        var entry = Self.entry(for: check), entered = ""
+        let takesKeys = if case .keys = entry { true } else { false }
         // A line break in a text area is text. In a one-line field it submits, so it has to be the key.
-        let keepsBreaks = native && check.role == "TextArea"
+        let keepsBreaks = !takesKeys && check.role == "TextArea"
         let fitsOneField = keepsBreaks || !text.contains { $0.isNewline || $0 == "\t" }
         // Long text goes in larger pieces, about forty, so that it takes a second or so and can still be stopped.
-        let units = TypingUnit.split(text, limit: native && fitsOneField ? max(16, text.utf16.count / 40) : 16, keepsBreaks: keepsBreaks)
+        let units = TypingUnit.split(text, limit: !takesKeys && fitsOneField ? max(16, text.utf16.count / 40) : 16, keepsBreaks: keepsBreaks)
         for unit in units {
-            switch unit {
-            case .text(let s):
-                if native, let field = check.element {
-                    try check.readyToType()
-                    try InputPoster.refuseSecureInput()
-                    let error = try input.effect { AXUIElementSetAttributeValue(field, "AXSelectedText" as CFString, s as CFString) }
-                    guard error == .success else {
-                        try TargetCheck.refuse(error, check.app)
-                        // Typing it again could enter it twice.
-                        throw DriverError.partlyDone("some of the text may be missing")
-                    }
-                } else { try input.text(s, to: .process(check.app.processID), check: check.readyToType) }
-            case .key(let key):
+            switch (unit, entry) {
+            case (.text(let s), .insertion): try enter(s, as: "AXSelectedText", check)
+            case (.text(let s), .value(let before, let after)):
+                entered += s
+                try enter(before + entered + after, as: "AXValue", check)
+            case (.text(let s), .keys): try input.text(s, to: .process(check.app.processID), check: check.readyToType)
+            case (.key(let key), _):
                 try await press(key, [], check: check, access)
                 // Return and Tab may move on to another field, where the rest belongs.
                 try await Task.sleep(for: .milliseconds(40))
                 check = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
-                native = check.element.map(Self.takesText) ?? false
+                entry = Self.entry(for: check)
+                entered = ""
             }
             // What has been posted cannot be taken back, so never get far ahead of the app.
             try await Task.sleep(for: .milliseconds(8))
         }
-        if !native { try await straightenQuotes(text, in: check) }
     }
 
-    /// Web views may curl the quotes in what is typed, which breaks code and passages that must match. Only
-    /// this one substitution is undone, by setting the value, which cannot enter anything twice.
-    private func straightenQuotes(_ text: String, in check: TargetCheck) async throws {
-        guard text.contains(where: { $0 == "\"" || $0 == "'" }), let field = check.element, field.canSet("AXValue") else { return }
-        func plain(_ s: String) -> String { String(s.map { "“”".contains($0) ? "\"" : "‘’".contains($0) ? "'" : $0 }) }
-        func shown() -> String? { (AXTree.copy(field, "AXValue") as? String).flatMap { plain($0).contains(plain(text)) ? $0 : nil } }
-        guard try await wait(shown) != nil else { return }
-        // The last quote is curled some time after it appears.
-        for _ in 0..<12 {
-            try await Task.sleep(for: .milliseconds(25))
-            guard let now = shown(), !now.contains(text), let range = plain(now).range(of: text) else { continue }
-            let start = plain(now).distance(from: plain(now).startIndex, to: range.lowerBound)
-            let fixed = String(now.prefix(start)) + text + String(now.dropFirst(start + text.count))
-            guard (try? check.readyToType()) != nil else { return } // the page has moved on; the text went in
-            _ = try input.effect { AXUIElementSetAttributeValue(field, "AXValue" as CFString, fixed as CFString) }
-        }
+    private func enter(_ text: String, as attribute: String, _ check: TargetCheck) throws {
+        guard let field = check.element else { throw DriverError.noSuchTarget }
+        try check.readyToType()
+        try InputPoster.refuseSecureInput()
+        let error = try input.effect { AXUIElementSetAttributeValue(field, attribute as CFString, text as CFString) }
+        guard error != .success else { return }
+        try TargetCheck.refuse(error, check.app)
+        // Typing it again could enter it twice.
+        throw DriverError.partlyDone("some of the text may be missing")
     }
 
     /// Gives the target the keyboard focus and returns a check for whatever has it then.
@@ -261,17 +273,14 @@ public actor MacDesktop: DesktopDriver {
         return nil
     }
 
-    /// Native text fields take text through accessibility: exact, not auto-corrected, only ever into that field, and
-    /// done when the call returns. Web pages claim the same and drop it, so they get keys.
-    private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("AXSelectedText") && !e.isInWebPage }
     private static let controlRoles: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton"]
     private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
 
     private func set(_ id: ElementID, to text: String, in snapshot: Snapshot, _ access: ControlAccess) async throws {
         let check = try await self.check(.element(id), in: snapshot, access)
         guard let element = check.element else { throw DriverError.noSuchTarget }
-        if Self.textRoles.contains(check.role), element.isInWebPage {
-            // A web field: replace the text the way a person would.
+        if Self.textRoles.contains(check.role), element.isInWebPage, case .keys = Self.entry(for: check) {
+            // Replace the text the way a person would.
             let field = try await focus(check)
             try await press(.character("a"), .command, check: field, access)
             guard !text.isEmpty else { return try await press(.delete, [], check: field, access) }

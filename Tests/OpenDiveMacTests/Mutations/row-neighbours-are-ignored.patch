@@ -1,9 +1,7 @@
 # tests: nothingLandsOnTheWrongThing
-diff --git a/Sources/OpenDiveMac/Control/TargetCheck.swift b/Sources/OpenDiveMac/Control/TargetCheck.swift
-index 75a77de..b447054 100644
 --- a/Sources/OpenDiveMac/Control/TargetCheck.swift
 +++ b/Sources/OpenDiveMac/Control/TargetCheck.swift
-@@ -46,7 +46,7 @@ struct TargetCheck {
+@@ -46,7 +46,7 @@
          guard now.role == role, now.label == label else { throw DriverError.targetChanged("it is now another \(now.role)") }
          guard now.isEnabled else { throw DriverError.targetChanged("it is disabled") }
          guard !inPlace || isStill(now.frame) else { throw DriverError.targetChanged("it moved") }

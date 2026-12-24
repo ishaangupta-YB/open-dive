@@ -1,9 +1,7 @@
 # tests: scopedModeNeverPostsToTheSession
-diff --git a/Sources/OpenDiveMac/MacDesktop.swift b/Sources/OpenDiveMac/MacDesktop.swift
-index d14a0d9..b75819b 100644
 --- a/Sources/OpenDiveMac/MacDesktop.swift
 +++ b/Sources/OpenDiveMac/MacDesktop.swift
-@@ -164,7 +164,7 @@ public actor MacDesktop: DesktopDriver {
+@@ -164,7 +164,7 @@
              guard case .character(let c) = key, modifiers.isEmpty else { throw DriverError.unsupported("this keyboard has no key for \(key.name)") }
              return try input.text(String(c), to: .process(check.app.processID), check: check.readyToType)
          }
