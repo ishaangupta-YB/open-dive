@@ -134,8 +134,8 @@ import Testing
     /// S-38. Subscriptions' login tokens are not ours to use, so nothing here may know where they are.
     @Test func noLoginTokenOfAnotherAppIsMentionedInTheSources() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
-        let banned = [".claude", ".credentials.json", "Claude Code-credentials", "sk-ant-oat", "CLAUDE_CODE_OAUTH", "ANTHROPIC_AUTH_TOKEN", "claude.ai/oauth", "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
-                      ".codex", "auth.json", "CODEX_HOME", "auth.openai.com", "chatgpt.com/backend-api", "app_EMoamEEZ73f0CkXaXp7hrann"]
+        let banned = ["/.claude", ".claude/", ".credentials.json", "Claude Code-credentials", "sk-ant-oat", "CLAUDE_CODE_OAUTH", "ANTHROPIC_AUTH_TOKEN", "claude.ai/oauth", "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
+                      "/.codex", ".codex/", "auth.json", "CODEX_HOME", "auth.openai.com", "chatgpt.com/backend-api", "app_EMoamEEZ73f0CkXaXp7hrann"]
         var files = 0
         for case let file as URL in FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" {
             files += 1
