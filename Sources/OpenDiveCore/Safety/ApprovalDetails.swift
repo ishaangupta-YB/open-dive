@@ -38,9 +38,9 @@ struct ApprovalDetails {
         let element = action.target.flatMap { scene.snapshot.element(for: $0) } ?? scene.focused
         if let address = scene.address, address.isWeb { add(Detail.Name.site, address.host, scene.user.name(address) ? .user : .screen) }
 
-        // Every filled field on show goes along, whatever the button is called.
+        // Every filled field on show goes along, whatever the button is called. A deletion sends none of them.
         var account: String?
-        for (field, senses) in scene.fields where !field.isSecure {
+        for (field, senses) in scene.fields where !field.isSecure && kind != .delete {
             let value = field.value ?? ""
             if senses.contains(.address) || !scene.isInPage(field) && scene.isBrowser || isSearch(field, senses) { continue }
             if let name = Self.recipientName(senses) {
@@ -67,6 +67,10 @@ struct ApprovalDetails {
         if scene.isChat, kind == .send || kind == .upload { add(Detail.Name.conversation, scene.conversation) }
         if kind == .send || kind == .upload {
             for file in scene.snapshot.elements where !Scene.isInput(file) && Self.isFileName(file.label) { add(Detail.Name.file, file.label) }
+        }
+        // What a deletion or an "Open" is about.
+        if element.map({ scene.dialog(around: $0) == nil }) ?? true, [.delete, .install, .upload].contains(kind) {
+            for e in scene.selection { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
         }
         if let element {
             if let dialog = scene.dialog(around: element) {

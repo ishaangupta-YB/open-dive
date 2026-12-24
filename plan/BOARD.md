@@ -17,3 +17,6 @@ One line each: `- [ ] #<number> <from> -> <to>: <text>`. `<to>` is a task, `lead
 - [ ] #13 P1-C -> lead: The Keychain falls back to the login keychain in builds without the entitlement. S-35 needs the signed app to be checked for that before release.
 - [ ] #14 P1-E -> all: Tasks and pages in Fixtures/Web are frozen for the gate. `opendive-eval solutions` replays the whole loop on a real desktop in about a minute without a model: run it after changing the runner, the policy or the driver. It needs DAYTONA_API_KEY.
 - [ ] #15 P1-E -> P4-C: Local overhead per step on Daytona is 0.4 to 0.6 s without a model, nearly all of it round trips. Letting the screen rest costs 0.18 s of that. A Mac has no round trips, so measure again there.
+- [ ] #16 P1-D -> P1-A: Please list elements without a label too when they are a WebArea or their subrole ends in "Dialog". The policy judges "OK" by the dialog's question and page buttons by the page's address.
+- [ ] #17 P1-D -> P2-A: `RememberingApprover`, `Grant.Scope` and `RiskAssessment.details` are what the approval window needs; plan/handoffs/P1-D.md says how.
+- [ ] #18 P1-D -> all: After changing driver, runner or policy, `swift test --filter OneGateTests` tells whether an effect goes around the gate. If it finds something legitimate, tell P1-D or the lead instead of adding an exemption.
