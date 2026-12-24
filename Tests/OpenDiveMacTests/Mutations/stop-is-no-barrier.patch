@@ -1,9 +1,7 @@
 # tests: nothingIsPostedAfterAStop
-diff --git a/Sources/OpenDiveMac/InputPoster.swift b/Sources/OpenDiveMac/InputPoster.swift
-index 69aa05c..4824613 100644
 --- a/Sources/OpenDiveMac/InputPoster.swift
 +++ b/Sources/OpenDiveMac/InputPoster.swift
-@@ -61,7 +61,7 @@ final class InputPoster: Sendable {
+@@ -78,7 +78,7 @@
      /// Lets go of the mouse button and closes the round. Never waits for an app that does not answer.
      func releaseAll() {
          state.withLock { s in

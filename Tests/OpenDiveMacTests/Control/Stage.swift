@@ -135,12 +135,14 @@ extension MacDesktop {
 
     /// Waits until the snapshot has this element.
     nonisolated func sees(_ label: String) async throws -> Snapshot {
+        var seen = ""
         for _ in 0..<200 {
             let s = try await observe(.elements)
             if s.elements.contains(where: { $0.label == label }) { return s }
+            seen = s.outline(maxElements: 40)
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw ConformanceFailure("\(label) never appeared")
+        throw ConformanceFailure("\(label) never appeared in\n\(seen)")
     }
 }
 

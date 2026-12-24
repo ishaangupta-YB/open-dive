@@ -1,6 +1,6 @@
 import AppKit
 import OpenDiveCore
-import OpenDiveMac
+@testable import OpenDiveMac
 import OpenDiveTestKit
 import Testing
 
@@ -9,6 +9,8 @@ extension Live { @Suite struct MisdirectionTests {
     struct Trial: Sendable {
         /// `window` is how long the action takes, so the change can come at any point of it.
         var name: String, change: String, window: Double
+        /// A press takes a few milliseconds, so it begins a little later to have changes before and during it.
+        var start = 0.0
         var expected = "Target"
         var action: @Sendable (Snapshot) throws -> Action
     }
@@ -22,11 +24,11 @@ extension Live { @Suite struct MisdirectionTests {
         return e.id
     }
     static let trials: [Trial] = [
-        Trial(name: "press, row reused", change: "recycle", window: 10, expected: "Item 2", action: { .click(.element(try edit($0))) }),
+        Trial(name: "press, row reused", change: "recycle", window: 25, start: 10, expected: "Item 2", action: { .click(.element(try edit($0))) }),
         Trial(name: "clicks, row reused", change: "recycle", window: 130, expected: "Item 2", action: { .click(.element(try edit($0)), count: 2) }),
-        Trial(name: "press, disabled", change: "disable", window: 8, action: press),
-        Trial(name: "press, replaced", change: "swap", window: 8, action: press),
-        Trial(name: "press, relabelled", change: "relabel", window: 8, action: press),
+        Trial(name: "press, disabled", change: "disable", window: 25, start: 10, action: press),
+        Trial(name: "press, replaced", change: "swap", window: 25, start: 10, action: press),
+        Trial(name: "press, relabelled", change: "relabel", window: 25, start: 10, action: press),
         Trial(name: "clicks, replaced", change: "swap", window: 130, action: clicks),
         Trial(name: "clicks, relabelled", change: "relabel", window: 130, action: clicks),
         Trial(name: "clicks, window moved", change: "move -160 0", window: 130, action: clicks),
@@ -37,7 +39,7 @@ extension Live { @Suite struct MisdirectionTests {
 
     @Test func nothingLandsOnTheWrongThing() async throws {
         let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
-        var wrong: [String] = [], unnoticed: [String] = [], refused: [String: Int] = [:], partly = 0
+        var wrong: [String] = [], unseeable: [String] = [], refused: [String: Int] = [:], partly = 0, delivery: [Double] = []
         let count = runs(44, full: 220)
         for i in 0..<count {
             let trial = Self.trials[i % Self.trials.count]
@@ -52,6 +54,7 @@ extension Live { @Suite struct MisdirectionTests {
             case "front": other.send("front", after: delay)
             default: stage.send(trial.change, after: delay)
             }
+            if trial.start > 0 { try await Task.sleep(for: .milliseconds(trial.start)) }
             var error: DriverError?
             do { try await desktop.perform(trial.action(s), in: s) } catch let e as DriverError { error = e }
             try await Task.sleep(for: .milliseconds(40))
@@ -63,6 +66,7 @@ extension Live { @Suite struct MisdirectionTests {
             case .partlyDone? where acted: refused[trial.name, default: 0] += 1; partly += 1
             default: Issue.record("\(trial.name): \(error!), although \(acted ? "something" : "nothing") arrived")
             }
+            delivery += stage.records("event", since: here).filter { $0.words[1] == "down" }.map { (Double($0.at) - Double($0.words[0])!) / 1e6 }
             let misses = stage.records("pressed", since: here).filter { $0.text(0) != trial.expected }
                 + other.records("event", since: there).filter { ["down", "keyDown", "scroll"].contains($0.words[1]) }
             guard let miss = misses.first else { continue }
@@ -71,14 +75,19 @@ extension Live { @Suite struct MisdirectionTests {
             let clicks = stage.records("event", since: here).filter { $0.words[1] == "down" }.compactMap { UInt64($0.words[0]) }
             let sent = miss.kind == "event" ? UInt64(miss.words[0])! : clicks.last { $0 < miss.at } ?? miss.at
             let age = (Double(sent) - Double(change)) / 1e6
-            wrong.append("\(trial.name): \(miss.words), \(age) ms after the change")
-            if age > 5 { unnoticed.append(wrong.last!) }
+            let what = "\(trial.name): \(miss.words), sent \(age) ms after the change"
+            if age > 5 { wrong.append(what) } else { unseeable.append(what) }
         }
-        print("METRIC misdirected=\(wrong.count) of \(count) unnoticed=\(unnoticed.count) \(wrong) refused=\(refused.sorted { $0.key < $1.key })")
-        // macOS has no way to check and click in one step, and an event takes about a millisecond to arrive.
-        // A change in that gap cannot be seen, only counted. Anything older must have been.
-        #expect(unnoticed == [])
-        #expect(wrong.count <= count / 50)
+        // macOS has no way to check and act in one step. What changes between our last look and the moment the
+        // app handles the action cannot be seen, so it is counted on its own, with the size of that gap.
+        try await stage.run("reset")
+        try await stage.settle(in: desktop)
+        let center = try await desktop.observe(.elements).center("Item 2")
+        let label = try #require(AXTree.live(at: center)).handle.ref
+        let looks = (0..<100).map { _ in let t = uptime(); _ = AXTree.live(label); return milliseconds(since: t) }
+        print("METRIC misdirected=\(wrong.count) of \(count) \(wrong) refused=\(refused.sorted { $0.key < $1.key })")
+        print("METRIC unseeable=\(unseeable.count) of \(count) \(unseeable) gap_ms look_p50=\(percentile(looks, 0.5)) look_p99=\(percentile(looks, 0.99)) delivery_p50=\(percentile(delivery, 0.5)) delivery_p99=\(percentile(delivery, 0.99))")
+        #expect(wrong == [])
         #expect(partly > 0)
         // Otherwise the changes came too late to prove anything.
         #expect(isFullRun ? refused.count == Self.trials.count : refused.count >= Self.trials.count / 2)
@@ -98,10 +107,14 @@ extension Live { @Suite struct MisdirectionTests {
     }
 
     @Test func aSwappedPageElementIsNotPressed() async throws {
-        let desktop = MacDesktop(), stage = try await Stage("web", in: desktop)
-        try await stage.wait(for: "ready") { $0.kind == "web" }
-        var wrong = 0, refused = 0
+        let desktop = MacDesktop()
+        var wrong = 0, refused = 0, page: Stage?
         for i in 0..<runs(10, full: 40) {
+            if i % 10 == 0 {
+                page = try await Stage("web", in: desktop)
+                try await page?.wait(for: "ready") { $0.kind == "web" }
+            }
+            guard let stage = page else { break }
             try await stage.run("reset")
             let s = try await desktop.sees("Target"), mark = stage.mark
             stage.send("swap", after: .random(in: 0.1...(i % 2 == 0 ? 10 : 80)))

@@ -76,10 +76,12 @@ struct TargetCheck {
         try uncovered()
     }
 
+    /// What the element is comes last: a press reaches that element whatever is drawn over it, so this is
+    /// the answer that must be as fresh as possible.
     func readyToPress() throws {
         try inFront()
-        try unchanged()
         try uncovered(sameWindow: true)
+        try unchanged()
     }
 
     /// What is under the pointer changes while scrolling, so only the window counts.
