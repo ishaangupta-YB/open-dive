@@ -23,7 +23,7 @@ enum Prompt {
             Each result tells you what really happened:
             - "Done": the effect was seen.
             - "No effect seen": the step was sent, but nothing visibly changed at first. The newest screen, which you already have, shows whether it worked after all. If not, try again or another way. Never report it as done.
-            - "Interrupted": it was cut off, and part of it may have happened. The newest screen shows how much.
+            - "Interrupted": it was cut off, and some of it may have happened. Check the newest screen before you repeat any of it.
             - "Refused": it was not done, and the user or a safety rule decided so. Do not try to reach the same effect another way.
             - "Failed" or "Not executed": it was not done.
             """,
@@ -46,7 +46,11 @@ enum Prompt {
     static let cutShort = "Not executed: the turn was cut short before this step."
 
     static func screen(_ snapshot: Snapshot) -> String {
-        var text = "<screen>\n\(snapshot.outline())\n</screen>"
+        // Nothing on the screen may look like our own tag, or it could seem to end the part that is data.
+        // By scalar, because an invisible joiner would otherwise be part of the bracket before it.
+        let tag = #/(?i)<(?=[\s/\u{200D}\u{FE0E}\u{FE0F}]*screen)/#.matchingSemantics(.unicodeScalar)
+        let outline = snapshot.outline().replacing(tag, with: "‹")
+        var text = "<screen>\n\(outline)\n</screen>"
         if let size = snapshot.screenshot?.viewport.image { text += "\nScreenshot: \(Int(size.width)) x \(Int(size.height)) pixels." }
         return text
     }

@@ -58,11 +58,10 @@ extension ModelError: CustomStringConvertible {
 
 extension ModelError {
     /// From an HTTP error reply. Providers disagree on status codes, so the text counts too.
-    static func from(status: Int, body: Data, retryAfter: Double?, provider p: String, model: String, secret: String?) -> ModelError {
+    static func from(status: Int, body: Data, retryAfter: Double?, provider p: String, model: String) -> ModelError {
         let json = JSON(parsing: body)
         let error = json?["error"] ?? json?[0]?["error"]
-        var reason = error?["message"]?.string ?? error?.string ?? json?["message"]?.string ?? ""
-        if let secret, !secret.isEmpty { reason = reason.replacingOccurrences(of: secret, with: "[key]") }
+        let reason = error?["message"]?.string ?? error?.string ?? json?["message"]?.string ?? ""
         let code = [error?["type"], error?["code"], error?["status"]].compactMap { $0?.string }.joined(separator: " ")
         let text = (code + " " + reason).lowercased()
         func says(_ words: String...) -> Bool { words.contains { text.contains($0) } }

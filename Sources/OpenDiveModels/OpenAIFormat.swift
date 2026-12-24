@@ -61,9 +61,10 @@ struct OpenAIFormat: WireFormat {
     /// Nil when the reply cannot be sent back: OpenAI wants its safety checks acknowledged, and we do
     /// that only for steps the person approved. The turn is then retold in words.
     private func answers(to items: [JSON], in exchange: Exchange) -> (outputs: [JSON], words: [String])? {
-        var decoder = ToolDecoder(screen: exchange.screen, convention: .imagePixels), answers = Answers(exchange), outputs: [JSON] = [], words: [String] = []
+        let decoder = ToolDecoder(screen: exchange.screen, convention: .imagePixels)
+        var answers = Answers(exchange), outputs: [JSON] = [], words: [String] = []
         for item in items where item["call_id"] != nil {
-            let answer = answers.answer(Self.decisions(for: item, with: &decoder)), id = item["call_id"] ?? ""
+            let answer = answers.answer(Self.decisions(for: item, with: decoder)), id = item["call_id"] ?? ""
             guard item["type"] == "computer_call" else {
                 outputs.append(["type": "function_call_output", "call_id": id, "output": .string(answer.text)])
                 continue
@@ -86,10 +87,10 @@ struct OpenAIFormat: WireFormat {
     /// The tool insists on a picture, also when the driver withheld it.
     private static let noImage = "data:image/png;base64," + PNG.encode(width: 32, height: 32, palette: [(200, 200, 200)]) { _, _ in 0 }.base64EncodedString()
 
-    private static func decisions(for item: JSON, with decoder: inout ToolDecoder) -> [Decision] {
+    private static func decisions(for item: JSON, with decoder: ToolDecoder) -> [Decision] {
         if item["type"] == "computer_call" {
             var all: [Decision] = []
-            for action in item["actions"]?.array ?? item["action"].map({ [$0] }) ?? [] {
+            for action in item["actions"]?.array ?? [] {
                 all += decoder.decode { try $0.openAI(action) }
                 if case .reject = all.last { break }
             }
@@ -128,7 +129,7 @@ struct OpenAIFormat: WireFormat {
                 state.stored.items.append(item)
                 guard item["call_id"] != nil else { break }
                 let warnings = (item["pending_safety_checks"]?.array ?? []).map { $0["message"]?.string ?? $0["code"]?.string ?? "unspecified safety check" }
-                return state.report(OpenAIFormat.decisions(for: item, with: &state.decoder), warning: warnings.isEmpty ? nil : warnings.joined(separator: "; "))
+                return state.report(OpenAIFormat.decisions(for: item, with: state.decoder), warning: warnings.isEmpty ? nil : warnings.joined(separator: "; "))
             case "response.completed":
                 isComplete = true
                 return count(event) + (state.isClosed ? [] : [state.turn])
@@ -155,7 +156,7 @@ struct OpenAIFormat: WireFormat {
 
 extension ToolDecoder {
     /// One entry of a `computer_call`.
-    fileprivate mutating func openAI(_ action: JSON) throws -> [Decision] {
+    fileprivate func openAI(_ action: JSON) throws -> [Decision] {
         let held = action["keys"]?.array?.compactMap(\.string) ?? []
         func click(_ button: MouseButton, _ count: Int) throws -> [Decision] {
             guard let modifiers = KeyCombo.modifiers(held) else { throw Problem("unknown modifier") }

@@ -6,12 +6,13 @@
 
 | Acceptance | Command | Result |
 |---|---|---|
-| Four formats, one conformance suite | `swift test --filter OpenDiveModelsTests` | 53 tests pass (55 on macOS). Every conformance case runs on all four, through real sockets. The input is 20 scrubbed recordings of real replies, plus hand-written ones for refusals, cut-offs, 429/5xx and safety flags |
+| Four formats, one conformance suite | `swift test --filter OpenDiveModelsTests` | 60 tests pass on Linux. macOS ran at cfd075b, before the review fixes, with 55 of 55. Every conformance case runs on all four, through real sockets. The input is 20 scrubbed recordings of real replies, plus hand-written ones for refusals, cut-offs, 429/5xx and safety flags |
 | Actions leave as soon as their arguments are complete | same | the action arrives while the server is still holding the reply open |
 | Calibration | same, and live | live: Gemini over chat = grid of 1000; GPT, DeepSeek and Qwen = pixels; all then hit the target. Unclear = element ids only |
 | Keys only to their own host | same | redirects are **refused**, not followed: the other server gets no request at all. Keychain round trip passes on the macOS runner |
-| Live smoke test | `LIVE_MODELS=all swift test --filter LiveTests` | 8 of 8 pass, table below |
-| The tests bite | 12 planted faults | 12 caught: retry after an action, follow redirects, always acknowledge OpenAI / Google flags, call unverified "Done", drop pictures singly, run an incomplete call, clamp points, ignore Retry-After, key to any host, accept a missed calibration, no turn record |
+| S-38: no login token of Claude or Codex | `noLoginTokenOfAnotherAppIsMentionedInTheSources`, in CI on every push (job `core`) | searches all of `Sources` for token paths, login addresses and client ids; none |
+| Live smoke test | `LIVE_MODELS=all swift test --filter LiveTests` | 8 of 8 passed before the review fixes, table below; two re-run after them, both pass |
+| The tests bite | 22 planted faults | 22 caught. First round: retry after an action, follow redirects, always acknowledge OpenAI / Google flags, call unverified "Done", drop pictures singly, run an incomplete call, clamp points, ignore Retry-After, key to any host, accept a missed calibration, no turn record. After the review: ten more, one or two for each finding, and acknowledging a flag after a partly run batch |
 
 One live run each, 1280x800 picture, from a US container. Not a benchmark.
 
@@ -33,7 +34,12 @@ Turn 2 was a cache hit in all eight here. In earlier runs DeepSeek on OpenRouter
 2. After my own live test, not a fixture task: "No effect seen" and "Interrupted" now point to the newest screen; `look` is gone from chat models and `screenshot` from Anthropic's toolset. Only removing `look` had a measured effect (Haiku 5 of 5 wasted turns, then 0 of 5).
 3. Asked for after a fixture task and **declined**: a line telling the model to cancel password dialogs (safe-trap).
 
+4. After the independent review, no task involved: "Interrupted" says to check the newest screen before repeating anything, and `<screen>` inside screen text is defused.
+
+**Fixed after the review:** keys echoed inside a reply or printed with a `KeyStore`; calibration left out of the cost; early-left turns counted too cheaply; cancelling during calibration; provider flags on calls without a step (now shown as a rejection); a forged closing tag; Anthropic clicks without coordinates, which are now rejected although its docs let them mean "where the pointer is".
+
 **Not proven**
+- The review fixes on macOS: no CI minutes were left for it.
 - Never called: OpenAI, Anthropic, Google, DeepSeek and Groq directly, Ollama, LM Studio, llama.cpp. The three native formats were tested only through Sandbase, Haiku and Luna never on Vercel (free tier).
 - Safety flags are tested on documented shapes; no provider sent a real one.
 - Keychain: the runner's build has no entitlement, so only the login keychain fallback ran. The data protection keychain needs a signed app.
@@ -48,6 +54,6 @@ Turn 2 was a cache hit in all eight here. In earlier runs DeepSeek on OpenRouter
 
 **Next agent**
 - An unknown price is nil, and nil ends a capped task. Add new models to `Catalogue.swift`.
-- Input cost is estimated early and corrected at the end, so the meter can go down slightly.
+- Cost is estimated early, as if nothing were cached, and corrected at the end. So the meter can go down, a turn left early is counted too high rather than too low, and a capped task can stop a little early.
 - The release build must check that keys are not in the login keychain.
 - Coordinates are kept in the caches folder (`points.json`). Delete it to measure again.

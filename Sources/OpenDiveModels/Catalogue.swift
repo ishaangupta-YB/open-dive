@@ -2,13 +2,14 @@ import OpenDiveCore
 
 /// Dollars per million tokens.
 struct Price: Sendable, Hashable {
+    struct Long: Sendable, Hashable { var tokens: Int, factor: Double }
     var input: Double, cached: Double, cacheWrite: Double, output: Double
     /// Above this many input tokens the whole request costs `factor` times as much.
-    var long: (tokens: Int, factor: Double)?
+    var long: Long?
     /// Hours of the day in UTC, Monday to Friday, when everything costs twice as much.
     var peakHours: Set<Int> = []
 
-    init(_ input: Double, cached: Double, cacheWrite: Double? = nil, _ output: Double, long: (tokens: Int, factor: Double)? = nil, peakHours: Set<Int> = []) {
+    init(_ input: Double, cached: Double, cacheWrite: Double? = nil, _ output: Double, long: Long? = nil, peakHours: Set<Int> = []) {
         self.input = input
         self.cached = cached
         self.cacheWrite = cacheWrite ?? input
@@ -16,11 +17,6 @@ struct Price: Sendable, Hashable {
         self.long = long
         self.peakHours = peakHours
     }
-
-    static func == (a: Self, b: Self) -> Bool {
-        (a.input, a.cached, a.cacheWrite, a.output) == (b.input, b.cached, b.cacheWrite, b.output) && a.long?.tokens == b.long?.tokens && a.peakHours == b.peakHours
-    }
-    func hash(into hasher: inout Hasher) { hasher.combine(input); hasher.combine(output) }
 }
 
 public struct ModelInfo: Sendable, Hashable {
@@ -47,17 +43,17 @@ public struct ModelInfo: Sendable, Hashable {
 public enum ModelCatalogue {
     public static let all: [ModelInfo] = [
         ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", speed: .fastest, trust: .standard, effort: "none",
-                  price: Price(0.10, cached: 0.01, cacheWrite: 0.125, 0.50, long: (100_000, 5)), points: .imagePixels, screenTokens: 70_000),
+                  price: Price(0.10, cached: 0.01, cacheWrite: 0.125, 0.50, long: .init(tokens: 100_000, factor: 5)), points: .imagePixels, screenTokens: 70_000),
         ModelInfo(id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", speed: .balanced, trust: .standard, effort: "low",
                   price: Price(2, cached: 0.10, cacheWrite: 2.50, 10), points: .imagePixels),
         ModelInfo(id: "claude-opus-5-6", name: "Claude Opus 5.6", speed: .strongest, trust: .standard, effort: "low",
                   price: Price(4, cached: 0.20, cacheWrite: 5, 20), points: .imagePixels),
         ModelInfo(id: "gpt-6-luna", name: "GPT-6 Luna", speed: .fastest, trust: .standard, effort: "none",
-                  price: Price(0.10, cached: 0.01, cacheWrite: 0.125, 0.50, long: (272_000, 2)), points: .imagePixels),
+                  price: Price(0.10, cached: 0.01, cacheWrite: 0.125, 0.50, long: .init(tokens: 272_000, factor: 2)), points: .imagePixels),
         ModelInfo(id: "gpt-6-1-terra", name: "GPT-6.1 Terra", speed: .balanced, trust: .standard, effort: "none",
-                  price: Price(1, cached: 0.05, cacheWrite: 1.25, 5, long: (272_000, 2))),
+                  price: Price(1, cached: 0.05, cacheWrite: 1.25, 5, long: .init(tokens: 272_000, factor: 2))),
         ModelInfo(id: "gpt-6-2-sol", name: "GPT-6.2 Sol", speed: .strongest, trust: .standard, effort: "low",
-                  price: Price(2, cached: 0.10, cacheWrite: 2.50, 10, long: (272_000, 2))),
+                  price: Price(2, cached: 0.10, cacheWrite: 2.50, 10, long: .init(tokens: 272_000, factor: 2))),
         ModelInfo(id: "gemini-3-5-flash-lite", name: "Gemini 3.5 Flash-Lite", speed: .fastest, trust: .standard, effort: "minimal",
                   price: Price(0.30, cached: 0.03, 2.50)),
         ModelInfo(id: "gemini-helium", name: "Gemini Helium", speed: .balanced, trust: .standard, effort: "minimal", price: Price(1.50, cached: 0.075, 7.50)),

@@ -52,7 +52,7 @@ extension ReplyReader {
 /// The part of reading that is the same for all formats.
 struct ReplyState {
     let settings: ModelSettings
-    var decoder: ToolDecoder
+    let decoder: ToolDecoder
     var stored = StoredReply()
     var usage: UsageMeter
     /// After a rejected call the rest of the reply no longer counts.
@@ -69,7 +69,13 @@ struct ReplyState {
     /// Reports a call that has just been added to `stored`.
     mutating func report(_ decisions: [Decision], warning: String? = nil) -> [ModelEvent] {
         guard !isClosed else { return [] }
-        var events = [turn]
+        var decisions = decisions
+        // Only a step can carry the provider's warning to the person. Without one the turn ends here.
+        if let warning, !decisions.contains(where: { if case .action = $0 { true } else { false } }) {
+            stored.problem = "the provider flagged your last call, so it was not done"
+            decisions = [.reject("the provider flagged this: \(ScreenText.clean(warning, limit: 300))")]
+        }
+        var events = usage.sawOutput(bytes: stored.items.reduce(0) { $0 + $1.data.count }) + [turn]
         for decision in decisions {
             switch decision {
             case .action(let action): events.append(.action(action, warning: warning))
@@ -103,6 +109,6 @@ extension ModelSettings {
 
     /// An error that arrives inside a reply that had already started.
     func midReply(_ data: Data, status: Int?) -> ModelError {
-        ModelError.from(status: status ?? 500, body: data, retryAfter: nil, provider: provider.name, model: model, secret: nil)
+        ModelError.from(status: status ?? 500, body: data, retryAfter: nil, provider: provider.name, model: model)
     }
 }

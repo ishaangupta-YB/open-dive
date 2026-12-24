@@ -72,26 +72,24 @@ enum Decision: Hashable, Sendable {
     case action(Action), look, finish(String), reject(String)
 }
 
-/// Turns tool calls into decisions about one screen. Has no memory beyond the turn, so the same call
-/// always decodes the same way when the turn is replayed.
+/// Turns tool calls into decisions about one screen. Has no memory, so the same call always decodes
+/// the same way when the turn is replayed.
 struct ToolDecoder {
     let screen: Snapshot?
     /// Nil when it is not known how this model counts, which makes every point unusable.
     let convention: CoordinateConvention?
-    /// Where this turn last pointed, for providers whose click may leave the place out.
-    private var pointer: Target?
 
     init(screen: Snapshot?, convention: CoordinateConvention?) { self.screen = screen; self.convention = convention }
 
     struct Problem: Error { let why: String; init(_ why: String) { self.why = why } }
 
     /// Decodes with `body`, turning anything it throws into a rejection.
-    mutating func decode(_ body: (inout ToolDecoder) throws -> [Decision]) -> [Decision] {
-        do { return try body(&self) } catch { return [.reject((error as? Problem)?.why ?? "\(error)")] }
+    func decode(_ body: (ToolDecoder) throws -> [Decision]) -> [Decision] {
+        do { return try body(self) } catch { return [.reject((error as? Problem)?.why ?? "\(error)")] }
     }
 
     /// One of our own tools, or nil if the name is not ours.
-    mutating func ours(_ name: String, _ args: JSON) throws -> [Decision]? {
+    func ours(_ name: String, _ args: JSON) throws -> [Decision]? {
         switch name {
         case "click_element": return [.action(try click(element(args), args))]
         case "click_at": return [.action(try click(point(args["x"], args["y"]), args))]
@@ -133,20 +131,13 @@ struct ToolDecoder {
         return .element(e.id)
     }
 
-    mutating func point(_ x: JSON?, _ y: JSON?) throws -> Target {
+    func point(_ x: JSON?, _ y: JSON?) throws -> Target {
         guard let convention else { throw Problem("points cannot be used with this model, only element ids") }
         guard let viewport = screen?.screenshot?.viewport else { throw Problem("there is no screenshot to point at, only element ids can be used") }
         guard let x = x?.number, let y = y?.number else { throw Problem("the coordinates are missing or not numbers") }
         do {
-            let target = Target.point(try viewport.resolve(x: x, y: y, convention: convention))
-            pointer = target
-            return target
+            return .point(try viewport.resolve(x: x, y: y, convention: convention))
         } catch { throw Problem("(\(x), \(y)) is outside the screenshot") }
-    }
-
-    func lastPointer() throws -> Target {
-        guard let pointer else { throw Problem("say where: give coordinates") }
-        return pointer
     }
 
     func click(_ target: Target, _ args: JSON) throws -> Action {

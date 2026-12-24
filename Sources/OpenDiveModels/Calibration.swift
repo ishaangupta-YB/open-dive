@@ -10,7 +10,7 @@ actor Calibration {
 
     private let file: URL?
     private var known: [String: CoordinateConvention]
-    private var running: [String: Task<CoordinateConvention?, any Error>] = [:]
+    private var unclear: Set<String> = []
 
     /// Results are kept in `file`, which holds nothing private.
     init(file: URL?) {
@@ -19,21 +19,15 @@ actor Calibration {
     }
 
     /// Nil when the answer was not clear. That is remembered only until the app quits.
-    func convention(for id: String, ask: @escaping @Sendable ([HistoryItem]) async throws -> [Point<ImageSpace>]) async throws -> CoordinateConvention? {
+    func convention(for id: String, ask: @Sendable ([HistoryItem]) async throws -> [Point<ImageSpace>]) async throws -> CoordinateConvention? {
         if let found = known[id] { return found }
-        let task = running[id] ?? Task { try await Self.measure(ask) }
-        running[id] = task
-        do {
-            let found = try await task.value
-            if let found, known[id] == nil {
-                known[id] = found
-                save()
-            }
-            return found
-        } catch {
-            running[id] = nil // a failed connection says nothing about the model
-            throw error
-        }
+        if unclear.contains(id) { return nil }
+        let found = try await Self.measure(ask)
+        if let found {
+            known[id] = found
+            save()
+        } else { unclear.insert(id) }
+        return found
     }
 
     private func save() {
@@ -66,7 +60,7 @@ actor Calibration {
          .observation(Snapshot(generation: 1, app: AppInfo(bundleID: "test", name: "Test picture"), elements: [], screenshot: picture))]
     }
 
-    private static func measure(_ ask: ([HistoryItem]) async throws -> [Point<ImageSpace>]) async throws -> CoordinateConvention? {
+    private static func measure(_ ask: @Sendable ([HistoryItem]) async throws -> [Point<ImageSpace>]) async throws -> CoordinateConvention? {
         var points = try await ask(question(targets.map(\.name)))
         if points.count < targets.count {
             // Some models make only one call per reply.
@@ -101,7 +95,7 @@ struct CalibratingClient: ModelClient {
             let task = Task {
                 do {
                     var measured = settings
-                    measured.points = try await calibration.convention(for: settings.id, ask: ask)
+                    measured.points = try await calibration.convention(for: settings.id) { try await ask($0) { out.yield($0) } }
                     for try await event in make(measured).next(history) { out.yield(event) }
                     out.finish()
                 } catch { out.finish(throwing: error) }
@@ -112,15 +106,18 @@ struct CalibratingClient: ModelClient {
 
     /// Reads the raw numbers through the same prompt, tools and decoder as real work. A grid this large
     /// accepts whatever the model writes, and dividing by it again gives the numbers back.
-    @Sendable private func ask(_ question: [HistoryItem]) async throws -> [Point<ImageSpace>] {
+    private func ask(_ question: [HistoryItem], cost: (ModelEvent) -> Void) async throws -> [Point<ImageSpace>] {
         let grid = 1_000_000.0
         var open = settings
         open.points = .normalized(max: grid)
         var points: [Point<ImageSpace>] = []
         for try await event in make(open).next(question) {
+            if case .usage = event { cost(event) }
             guard case .action(.click(.point(let p), _, _, _), _) = event else { continue }
             points.append(Point(x: p.x / Calibration.size.width * grid, y: p.y / Calibration.size.height * grid))
         }
+        // A cancelled stream just ends. Half an answer must be neither judged nor asked about again.
+        try Task.checkCancellation()
         return points
     }
 }

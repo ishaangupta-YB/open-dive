@@ -47,6 +47,39 @@ import Testing
         #expect(server.requests.count == 3, "measured again although it was saved")
     }
 
+    private func calibrating(_ port: UInt16) -> CalibratingClient {
+        let base = Dialect(format: .chat).client(port: port)
+        var settings = base.format.settings
+        settings.points = nil
+        return CalibratingClient(profile: base.profile, settings: settings, make: { ProviderClient(profile: base.profile, format: $0.provider.format.make($0), key: base.key) }, calibration: Calibration(file: nil))
+    }
+
+    @Test func measuringIsPaidForToo() async throws {
+        let dialect = Dialect(format: .chat)
+        let clicks = truth.map { p in Dialect.Part.tool("click_at", "{\"x\":\(p.x),\"y\":\(p.y)}") }
+        let server = try MiniServer([.stream(dialect.reply(clicks)), .stream(dialect.reply([.tool("wait", #"{"seconds":1}"#)]))])
+        let events = try await collect(calibrating(server.port).next([.user("go"), .observation(notes(1))]))
+        #expect(server.requests.count == 2)
+        #expect(events.usage.input == 200 && events.usage.output == 40, "two requests, \(events.usage)")
+    }
+
+    @Test func cancellingWhileMeasuringClosesTheConnectionAndDecidesNothing() async throws {
+        let server = try MiniServer([.init(steps: [.hang])])
+        let client = calibrating(server.port), history: [HistoryItem] = [.user("go"), .observation(notes(1))]
+        let task = Task { try await collect(client.next(history)) }
+        try await eventually("the request arrived") { server.requests.count == 1 }
+        task.cancel()
+        _ = await task.result
+        try await eventually("the connection was closed") { server.hangUps == 1 }
+        #expect(server.requests.count == 1)
+        // It says nothing about the model, so the next turn has to ask again.
+        let second = Task { try await collect(client.next(history)) }
+        try await eventually("it is measured again") { server.requests.count == 2 }
+        #expect(String(decoding: server.requests[1].body, as: UTF8.self).contains("test picture"))
+        second.cancel()
+        _ = await second.result
+    }
+
     @Test func aModelThatMissesGetsNoPoints() async throws {
         let dialect = Dialect(format: .chat)
         let server = try MiniServer([.stream(dialect.reply([.tool("click_at", #"{"x":7,"y":7}"#)]))])
@@ -113,6 +146,15 @@ import Testing
         #expect(try KeyStore(environment: ["VERCEL_API_KEY": ""], vault: drawer).key(for: vercel) == "saved")
         try store.delete(for: vercel)
         #expect(try KeyStore(vault: drawer).key(for: vercel) == nil)
+    }
+
+    @Test func printingAStoreShowsNoKeys() throws {
+        let drawer = Drawer()
+        drawer.write("canary-vault", for: "OPENAI_API_KEY")
+        let store = KeyStore(environment: ["OPENAI_API_KEY": "canary-env"], vault: drawer)
+        var dumped = ""
+        dump(store, to: &dumped)
+        #expect(!(dumped + "\(store)" + String(reflecting: store) + "\([store])").contains("canary"))
     }
 
     @Test func aKeyIsOnlyAttachedForItsOwnHostOverAPrivateConnection() throws {
@@ -201,7 +243,7 @@ import Testing
         (400, #"{"error":{"code":"safety","message":"Request blocked"}}"#, .declined(provider: "P", reason: "Request blocked")),
         (400, #"{"error":"plain words"}"#, .badRequest(provider: "P", reason: "plain words")),
     ]) func theReasonIsNamedCorrectly(_ status: Int, _ body: String, _ expected: ModelError) {
-        #expect(ModelError.from(status: status, body: Data(body.utf8), retryAfter: nil, provider: "P", model: "m", secret: nil) == expected)
+        #expect(ModelError.from(status: status, body: Data(body.utf8), retryAfter: nil, provider: "P", model: "m") == expected)
     }
 
     @Test func noConnectionIsNotBlamedOnTheProvider() {

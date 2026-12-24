@@ -10,7 +10,7 @@ import Testing
         return notes(3, screenshot: Screenshot(data: Data([1]), mimeType: "image/png", viewport: viewport))
     }()
     private func decode(_ name: String, _ args: JSON, _ convention: CoordinateConvention? = .imagePixels, on screen: Snapshot = screen) -> [Decision] {
-        var decoder = ToolDecoder(screen: screen, convention: convention)
+        let decoder = ToolDecoder(screen: screen, convention: convention)
         return decoder.decode { try $0.ours(name, args) ?? [] }
     }
     private func at(_ x: Double, _ y: Double) -> Target { .point(Point(x: x, y: y)) }
@@ -92,8 +92,9 @@ import Testing
     }
 
     @Test func anthropicMembers() throws {
-        #expect(try anthropic(("mouse_move", #"{"coordinate":[10,20]}"#), ("left_click", "{}")).actions == [.hover(at(10, 20)), .click(at(10, 20))], "a click without a place is where the pointer is")
-        #expect(try anthropic(("left_click", "{}")).rejections.count == 1)
+        let blind = try anthropic(("mouse_move", #"{"coordinate":[10,20]}"#), ("left_click", "{}"))
+        #expect(blind.actions == [.hover(at(10, 20))] && blind.rejections.count == 1, "a click that does not say where is never guessed")
+        #expect(try anthropic(("mouse_move", #"{"coordinate":[10,20]}"#), ("scroll", #"{"scroll_direction":"down"}"#)).rejections.count == 1)
         #expect(try anthropic(("triple_click", #"{"coordinate":[10,20],"text":"super"}"#)).actions == [.click(at(10, 20), count: 3, modifiers: .command)])
         #expect(try anthropic(("left_click_drag", #"{"start_coordinate":[1,2],"coordinate":[3,4]}"#)).actions == [.drag(from: at(1, 2), to: at(3, 4))])
         #expect(try anthropic(("scroll", #"{"coordinate":[1,2],"scroll_direction":"up","scroll_amount":3}"#)).actions == [.scroll(at(1, 2), dx: 0, dy: -300)])

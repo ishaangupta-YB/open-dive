@@ -38,12 +38,18 @@ struct UsageMeter {
     }
 
     /// Several providers report usage only at the very end, which a turn that is cut short never sees,
-    /// although it is billed. So the input is estimated first and corrected later. Without a price there
-    /// is nothing useful to say yet.
+    /// although it is billed. So it is estimated and corrected later: too high rather than too low, which
+    /// means nothing counts as cached. Without a price there is nothing useful to say yet.
     mutating func estimate(_ exchanges: [Exchange]) -> [ModelEvent] {
         guard billing.isFree || billing.price != nil else { return [] }
-        let fixed = 2000, sizes = exchanges.map(\.screen.estimatedTokens)
-        let cached = exchanges.count > 1 ? fixed + sizes.dropLast().reduce(0, +) : 0
-        return update(to: TokenUsage(input: fixed + sizes.reduce(0, +), cachedInput: cached))
+        return update(to: TokenUsage(input: exchanges.reduce(2000) { $0 + $1.screen.estimatedTokens }))
+    }
+
+    /// The part of the reply that has arrived, counted for the same reason.
+    mutating func sawOutput(bytes: Int) -> [ModelEvent] {
+        guard billing.isFree || billing.price != nil else { return [] }
+        var total = sent
+        total.output = max(total.output, bytes / 3)
+        return update(to: total)
     }
 }
