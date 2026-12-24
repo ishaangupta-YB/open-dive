@@ -1,0 +1,57 @@
+import Foundation
+import OpenDiveCore
+import Testing
+
+@Suite struct ControlTests {
+    @Test func accessNeverClaimsMoreThanEveryProbeAgreesOn() {
+        for trusted in [true, false] {
+            for all in [true, false, nil] {
+                for post in [true, false] {
+                    let access = ControlAccess(trusted: trusted, trustedForAll: all, canPost: post)
+                    #expect((access == .full) == (trusted && all != false && post), "\(trusted) \(String(describing: all)) \(post)")
+                    #expect((access == .none) == !trusted)
+                }
+            }
+        }
+        #expect(ControlAccess(trusted: true, trustedForAll: false, canPost: false) == .scoped)
+        // Granted a moment ago: the posting answer is only refreshed by a relaunch.
+        #expect(ControlAccess(trusted: true, trustedForAll: true, canPost: false) == .unknown)
+        #expect(ControlAccess(trusted: true, trustedForAll: nil, canPost: false) == .unknown)
+    }
+
+    static func joined(_ units: [TypingUnit]) -> String {
+        units.map { if case .text(let s) = $0 { s } else if $0 == .key(.enter) { "\n" } else { "\t" } }.joined()
+    }
+
+    @Test func typingUnitsKeepEveryCharacterWhole() {
+        let family = "👩‍👩‍👧‍👦", text = "Héllo " + String(repeating: family, count: 5) + "\tcafe\u{301} 你好\nend"
+        let units = TypingUnit.split(text)
+        #expect(Self.joined(units) == text)
+        for case .text(let s) in units { #expect((1...16).contains(s.utf16.count)) }
+        #expect(units.compactMap { if case .text(let s) = $0 { s.count } else { nil } }.reduce(0, +) == text.count - 2, "a character was cut")
+        #expect(TypingUnit.split("a\r\nb") == [.text("a"), .key(.enter), .text("b")])
+        #expect(TypingUnit.split("") == [])
+    }
+
+    @Test func aCharacterLongerThanAnEventIsStillSentInFull() {
+        let pile = "a" + String(repeating: "\u{301}", count: 40)
+        #expect(pile.count == 1)
+        let units = TypingUnit.split("x" + pile + "y")
+        #expect(Self.joined(units) == "x" + pile + "y")
+        for case .text(let s) in units { #expect(s.utf16.count <= 16) }
+    }
+
+    static func app(_ names: String..., id: String) -> AppCandidate { AppCandidate(names: names, bundleID: id, url: URL(filePath: "/Applications/\(names[0]).app")) }
+
+    @Test func appsAreFoundByExactNameThenByAUniqueLooseOne() {
+        let notes = Self.app("Notes", "Notizen", id: "com.apple.Notes"), upper = Self.app("NOTES", id: "com.example.other")
+        let safari = Self.app("Safari", id: "com.apple.Safari"), apps = [upper, notes, safari, notes]
+        #expect(AppCandidate.find("Notes", in: apps) == .one(notes))
+        #expect(AppCandidate.find("Notes.app", in: apps) == .one(notes))
+        #expect(AppCandidate.find("com.apple.Safari", in: apps) == .one(safari))
+        #expect(AppCandidate.find("safari", in: apps) == .one(safari))
+        #expect(AppCandidate.find("notizen", in: apps) == .one(notes))
+        #expect(AppCandidate.find("notes", in: apps) == .several(["com.example.other", "com.apple.Notes"]))
+        #expect(AppCandidate.find("Note", in: apps) == .none, "part of a name is a guess")
+    }
+}

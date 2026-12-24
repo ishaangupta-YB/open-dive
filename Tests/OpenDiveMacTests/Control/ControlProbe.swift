@@ -53,7 +53,11 @@ extension Live { @Suite struct ControlProbe {
         let (target, p, pid) = try await Self.field("Target", desktop)
         let wide = AXUIElementCreateSystemWide()
         print("METRIC cost_front \(Self.median { _ = NSWorkspace.shared.frontmostApplication?.processIdentifier })")
-        print("METRIC cost_window_ids \(Self.median { _ = CGWindowListCreate([.optionOnScreenOnly], kCGNullWindowID) })")
+        typealias List = @convention(c) (UInt32, UInt32) -> Unmanaged<CFArray>?
+        if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreate") {
+            let list = unsafeBitCast(symbol, to: List.self)
+            print("METRIC cost_window_ids \(Self.median { _ = list(1, 0)?.takeRetainedValue() }) count=\(list(1, 0).map { CFArrayGetCount($0.takeRetainedValue()) } ?? -1)")
+        }
         print("METRIC cost_window_info \(Self.median { _ = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) })")
         print("METRIC cost_hit_test \(Self.median { var h: AXUIElement?; AXUIElementCopyElementAtPosition(wide, Float(p.x), Float(p.y), &h) })")
         print("METRIC cost_ax_focused_app \(Self.median { _ = AXTree.element(wide, "AXFocusedApplication") })")
@@ -145,7 +149,7 @@ extension Live { @Suite struct ControlProbe {
         try await stage.run("clear Plain")
         let (_, _, pid) = try await Self.field("Plain", desktop)
         if let e = AXTree.element(AXUIElementCreateApplication(pid), "AXFocusedUIElement") { _ = Self.set(e, "AXSelectedText", "abc" as CFString) }
-        for (code, flags) in [(kVK_ANSI_A, CGEventFlags.maskCommand), (kVK_Delete, []), (kVK_Return, []), (kVK_Tab, [])] as [(Int, CGEventFlags)] {
+        for (code, flags) in [(kVK_ANSI_A, CGEventFlags.maskCommand), (kVK_Delete, CGEventFlags()), (kVK_Return, CGEventFlags()), (kVK_Tab, CGEventFlags())] as [(Int, CGEventFlags)] {
             for down in [true, false] {
                 let ev = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down)!
                 ev.flags = flags
@@ -197,7 +201,7 @@ extension Live { @Suite struct ControlProbe {
             for c in Self.chunks(route.rawValue + " " + text, 16) { Self.put(c, route, e ?? app, pid, source); usleep(8000) }
             try await Task.sleep(for: .milliseconds(500))
             print("METRIC chrome_type \(route) title=\((AXTree.element(app, "AXFocusedWindow").flatMap { AXTree.copy($0, "AXTitle") as? String } ?? "").debugDescription) value=\((e.flatMap { AXTree.copy($0, "AXValue") as? String } ?? "").debugDescription)")
-            for (code, flags) in [(kVK_ANSI_A, CGEventFlags.maskCommand), (kVK_Delete, [])] as [(Int, CGEventFlags)] {
+            for (code, flags) in [(kVK_ANSI_A, CGEventFlags.maskCommand), (kVK_Delete, CGEventFlags())] as [(Int, CGEventFlags)] {
                 for down in [true, false] {
                     let ev = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down)!
                     ev.flags = flags
