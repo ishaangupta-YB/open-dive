@@ -73,7 +73,6 @@ actor Perception {
                 scene = taken.scene
                 unseen = taken.invisible
                 shot = taken.screenshot
-                print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) list=\((scene.done.nanoseconds - scene.end.nanoseconds) / 100_000) total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000)")
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
         }
@@ -120,7 +119,7 @@ actor Perception {
         var hidden: Set<pid_t> = []
         var isPrivate = false
         var notes: [String] = []
-        var start = Moment.now, end = Moment.now, done = Moment.now
+        var start = Moment.now, end = Moment.now
 
         func matches(_ other: Scene) -> Bool {
             app == other.app && tree.elements.count == other.tree.elements.count && zip(tree.elements, other.tree.elements).allSatisfy {
@@ -132,15 +131,11 @@ actor Perception {
     }
 
     private func look() throws -> Scene {
-        let asked = Moment.now
         try checkAccess()
-        let checked = Moment.now
         guard let pid = Self.frontProcess(), let running = NSRunningApplication(processIdentifier: pid) else { throw DriverError.unsupported("no app in front") }
-        print("TRACE access=\((checked.nanoseconds - asked.nanoseconds) / 10_000) front=\((Moment.now.nanoseconds - checked.nanoseconds) / 10_000)")
         generation += 1
         let bundleID = running.bundleIdentifier ?? "pid.\(pid)"
         var scene = Scene(generation: generation, app: AppInfo(bundleID: bundleID, name: running.localizedName ?? bundleID, processID: pid))
-        let t0 = Moment.now
         scene.windows = WindowServer.windows()
         scene.hidden = Set(scene.windows.map(\.processID)).filter(isPrivate)
         privacy = privacy.filter { entry in scene.windows.contains { $0.processID == entry.key } }
@@ -153,7 +148,6 @@ actor Perception {
             scene.notes.append("This app is private. It cannot be read or shown.")
             return scene
         }
-        print("TRACE before=\((Moment.now.nanoseconds - t0.nanoseconds) / 10_000)")
         if let window { scene.app.windowTitle = AXTree.copy(window, "AXTitle") as? String ?? "" }
         // Without a window, whatever the app has: the desktop, for one.
         let roots = [window ?? app, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
@@ -168,7 +162,6 @@ actor Perception {
         if web.isWaiting(for: running, hasWebContent: scene.tree.hasWebContent) {
             scene.notes.append("The page's elements are not available yet. Use the screenshot, or wait and look again.")
         }
-        scene.done = .now
         return scene
     }
 
