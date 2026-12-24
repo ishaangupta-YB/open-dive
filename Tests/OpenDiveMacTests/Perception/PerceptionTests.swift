@@ -151,6 +151,10 @@ extension Live { @Suite struct PerceptionTests {
 
     @Test func invisibleTextIsNotListed() async throws {
         try await scene("hidden") { _ in
+            // Without a picture only geometry can tell, so this is what proves the rule about windows in front.
+            let quick = try await perception.observe(.elements)
+            #expect(labels(quick).isSuperset(of: ["plain text", "scrolled in"]))
+            #expect(labels(quick).isDisjoint(with: ["sizeless text", "outside text", "covered text", "scrolled out"]), "\(quick.outline())")
             let s = try await perception.observe(.full())
             #expect(labels(s).isSuperset(of: ["plain text", "scrolled in"]))
             #expect(labels(s).isDisjoint(with: ["clear text", "pale text", "sizeless text", "outside text", "buried text", "covered text", "scrolled out"]), "\(s.outline())")
