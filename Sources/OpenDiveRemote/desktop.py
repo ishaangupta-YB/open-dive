@@ -230,7 +230,6 @@ class Browser:
             elif e.role == "PopUpButton": popups.append(e)
             elif e.role in ("TextField", "TextArea") and not e.secure:
                 asked.append((e, "text")); calls.append((e.path, TEXT, "GetText", "ii", struct.pack("<ii", 0, -1)))
-            elif e.role == "Row" and e.state & SELECTED: e.value = "selected"
             if e.role in CONTROLS:
                 asked.append((e, "attributes")); calls.append((e.path, ACCESSIBLE, "GetAttributes"))
         for (e, what), r in zip(asked, self.bus.calls(calls)):
@@ -385,7 +384,8 @@ class Desktop:
             self.seen.pop(mine - 16, None)
         out = {"generation": mine, "title": title, "url": address, "size": self.size, "pid": self.process.pid, "elements": [
             {"role": e.role, "subrole": e.subrole, "label": e.label, "value": e.value, "frame": e.frame, "parent": e.parent, "hints": e.hints,
-             "enabled": bool(e.state & ENABLED), "focused": bool(e.state & FOCUSED), "secure": e.secure} for e in elements]}
+             "enabled": bool(e.state & ENABLED), "focused": bool(e.state & FOCUSED), "secure": e.secure,
+             "selected": bool(e.state & SELECTED)} for e in elements]}
         if pixels:
             out["fingerprint"] = self._fingerprint(pixels, elements)
             if image:

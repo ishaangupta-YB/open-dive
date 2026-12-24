@@ -98,6 +98,11 @@ final class RunLog: Sendable {
 
     func add(_ stage: String, _ seconds: Double) { state.withLock { $0.record.stages[stage, default: []].append(seconds) } }
 
+    /// Everything in a turn before this went into letting the screen come to rest.
+    func lookingForModel(at time: ContinuousClock.Instant) {
+        state.withLock { s in if let began = s.turnBegan { s.record.stages["rest", default: []].append(began.duration(to: time).seconds) } }
+    }
+
     func performed(at time: ContinuousClock.Instant) { state.withLock { $0.performed = time } }
 
     func asked(granted: (String?, Bool)?) {
@@ -180,6 +185,7 @@ private struct WatchedDriver: DesktopDriver {
     func observe(_ detail: ObservationDetail) async throws -> Snapshot {
         try await guarded {
             let begun = ContinuousClock.now
+            if detail != .elements { log.lookingForModel(at: begun) }
             let s = try await driver.observe(detail)
             log.add(detail == .elements ? "observe elements" : "observe", begun.duration(to: .now).seconds)
             return s
