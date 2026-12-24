@@ -4,6 +4,9 @@
 # Broken code never reaches the branch; CI runs this when a commit message says "[mutate]".
 cd "$(dirname "$0")/.." || exit 2
 missed=0
+names() { grep -oE '✘ Test [A-Za-z0-9]+\(' "$1" 2>/dev/null | tr -d '(' | cut -d' ' -f3 | sort -u; }
+# Tests that already fail without a fault prove nothing. CI leaves the regular run in test.log.
+names test.log > already-red.txt
 for patch in "$1"/*.patch; do
   tests=$(sed -n '1s/^# tests: //p' "$patch")
   git apply "$patch" || { echo "MUTATION $(basename "$patch"): does not apply"; missed=1; continue; }
@@ -13,9 +16,9 @@ for patch in "$1"/*.patch; do
     echo "MUTATION $(basename "$patch"): MISSED by $tests"; missed=1
   else
     # A crash or a killed run is not a test that noticed.
-    by=$(grep -oE '✘ Test [A-Za-z0-9]+\(' mutation.log | tr -d '(' | sort -u | cut -d' ' -f3 | head -4 | xargs)
+    by=$(names mutation.log | grep -vxFf already-red.txt | head -4 | xargs)
     if [ -n "$by" ]; then echo "MUTATION $(basename "$patch"): caught by $by"; else
-      echo "MUTATION $(basename "$patch"): the run broke without a failing test"; tail -3 mutation.log; missed=1
+      echo "MUTATION $(basename "$patch"): no test failed that was green before"; tail -3 mutation.log; missed=1
     fi
   fi
   git apply -R "$patch"
