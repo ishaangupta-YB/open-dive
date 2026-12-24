@@ -85,6 +85,7 @@ public actor FakeDesktop: DesktopDriver {
             for c in text {
                 try await Task.sleep(for: typingDelay)
                 guard mine == round else { throw CancellationError() }
+                guard items[i].isFocused else { throw DriverError.partlyDone("the focus moved") }
                 items[i].value = (items[i].value ?? "") + String(c)
             }
         case .setValue(let id, let text):

@@ -21,9 +21,12 @@ public struct ConformanceWorld: Sendable {
     public var canary: String
     /// Text the driver can enter exactly.
     public var sample: String
+    /// Takes the focus away from "Name" while the driver types, as an app does on its own. Without it the check is skipped.
+    public var distract: (@Sendable () async throws -> Void)?
     public init(driver: any DesktopDriver, canary: String = "canary-7Q2x", sample: String = "Héllo, wörld! 你好 ✈️ #1",
-                reset: @escaping @Sendable () async throws -> Void) {
+                distract: (@Sendable () async throws -> Void)? = nil, reset: @escaping @Sendable () async throws -> Void) {
         self.driver = driver
+        self.distract = distract
         self.canary = canary
         self.sample = sample
         self.reset = reset
@@ -170,6 +173,19 @@ public enum DriverConformance {
         ConformanceCheck(name: "cancelled typing stops, and leaves only a prefix") { try await interrupt($0) { $0.cancel(); _ = await $0.result } },
         // A cancellation can arrive late, so the driver must hold the line by itself.
         ConformanceCheck(name: "releasing everything stops typing that was never cancelled") { try await interrupt($0) { _ in } },
+        ConformanceCheck(name: "text cut off by a focus change is reported as partly done") { w in
+            guard let distract = w.distract else { return }
+            let s = try await w.look(), text = String(repeating: "abcdefghij", count: 60), field = try s.labelled("Name").id
+            let work = Task { try await w.driver.perform(.type(text, into: .element(field)), in: s) }
+            try await w.until("some typed text") { !((try? $0.labelled("Name"))?.value ?? "").isEmpty }
+            try await distract()
+            do {
+                try await work.value
+                throw ConformanceFailure("typing went on without the focus")
+            } catch DriverError.partlyDone {}
+            let typed = try await w.look().labelled("Name").value ?? ""
+            try require(!typed.isEmpty && typed.count < text.count && text.hasPrefix(typed), "\(typed.count) of \(text.count) characters")
+        },
         ConformanceCheck(name: "the screenshot fits the limits and covers the elements") { w in
             let limits = ImageLimits(maxLongEdge: 900, maxPixels: 500_000)
             let s = try await w.look(.full(limits))
@@ -210,7 +226,8 @@ extension FakeDesktop {
     /// The conformance window, in memory.
     public static func conformanceWorld() -> ConformanceWorld {
         let desk = FakeDesktop()
-        return ConformanceWorld(driver: desk) {
+        let distract = { @Sendable in await desk.configure { d in for i in d.items.indices { d.items[i].isFocused = d.items[i].label == "Secret" } } }
+        return ConformanceWorld(driver: desk, distract: distract) {
             await desk.configure { d in
                 func at(_ i: Int) -> Rect<ScreenSpace> { Rect(x: 10, y: 10 + Double(i) * 40, width: 100, height: 30) }
                 d.items = [
