@@ -7,9 +7,6 @@ import ScreenCaptureKit
 
 let canary = "canary-7Q2x"
 
-/// Acceptance runs, asked for with [full], also do what is slow or needs the network.
-let isFullRun = ProcessInfo.processInfo.environment["CONTROL_FULL"] == "1"
-
 func milliseconds(since start: ContinuousClock.Instant) -> Double { (ContinuousClock.now - start) / .milliseconds(1) }
 
 func p50(_ times: [Double]) -> Double { times.sorted()[times.count / 2] }
