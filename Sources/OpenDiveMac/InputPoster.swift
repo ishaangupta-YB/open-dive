@@ -5,8 +5,8 @@ import Synchronization
 import OpenDiveCore
 
 /// The only file allowed to post input events. Every event carries our tag so the takeover monitor can
-/// tell it from a person's. Keys go down and up in one breath, so only a mouse button is ever held, and
-/// it is remembered so it can always be released.
+/// tell it from a person's. Keys and clicks go down and up in one breath, so nothing can change between the
+/// two. Only a drag holds the button, and it is remembered so it can always be released.
 final class InputPoster: Sendable {
     static let tag: Int64 = 0x0D17E
 
@@ -20,10 +20,10 @@ final class InputPoster: Sendable {
     /// Runs right before an event goes out, and throws when the target is no longer the one that was meant.
     typealias Check = () throws -> Void
 
-    private struct Press { var button: CGMouseButton, at: CGPoint, home: CGPoint, clicks: Int, flags: CGEventFlags }
+    private struct Drag { var at: CGPoint, home: CGPoint }
     /// `round` goes up on every release. Posting and releasing share this lock, so once `releaseAll` has
     /// raised it, nothing from an earlier round can still get out.
-    private struct State { var press: Press?; var round = 0; var effects = 0 }
+    private struct State { var drag: Drag?; var round = 0; var effects = 0 }
     private let state = Mutex(State())
     @TaskLocal private static var round = 0
 
@@ -83,12 +83,16 @@ final class InputPoster: Sendable {
     }
 
     func click(at p: CGPoint, button: CGMouseButton, count: Int, flags: CGEventFlags, isolation: isolated (any Actor)? = #isolation, check: Check) async throws {
+        let (down, up): (CGEventType, CGEventType) = switch button {
+        case .left: (.leftMouseDown, .leftMouseUp)
+        case .right: (.rightMouseDown, .rightMouseUp)
+        default: (.otherMouseDown, .otherMouseUp)
+        }
         try await move(to: p, check: check)
         for n in 1...max(1, count) {
             if n > 1 { try await Task.sleep(for: .milliseconds(30)) }
-            try press(Press(button: button, at: p, home: p, clicks: n, flags: flags), check: check)
-            try? await Task.sleep(for: .milliseconds(20)) // some controls ignore an instant click
-            release()
+            try post([Self.mouse(down, p, button, flags, clicks: n), Self.mouse(up, p, button, flags, clicks: n)] + Self.lettingGo(of: flags),
+                     to: .session, check: check)
         }
     }
 
@@ -96,18 +100,18 @@ final class InputPoster: Sendable {
     /// it was pressed, so an interrupted drag never drops its load on whatever is under the pointer.
     func drag(from a: CGPoint, to b: CGPoint, isolation: isolated (any Actor)? = #isolation, lift: Check, along: Check, drop: Check) async throws {
         try await move(to: a, check: lift)
-        try press(Press(button: .left, at: a, home: a, clicks: 1, flags: []), check: lift)
-        defer { release() }
+        try post([Self.mouse(.leftMouseDown, a, clicks: 1)], to: .session, note: { $0.drag = Drag(at: a, home: a) }, check: lift)
+        defer { state.withLock { Self.letGo(&$0) } }
         try await Task.sleep(for: .milliseconds(50))
         let steps = Int(min(60, max(12, hypot(b.x - a.x, b.y - a.y) / 12)))
         for i in 1...steps {
             let t = Double(i) / Double(steps), p = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
-            try post([Self.mouse(.leftMouseDragged, p, clicks: 1)], to: .session, note: { $0.press?.at = p }, check: along)
+            try post([Self.mouse(.leftMouseDragged, p, clicks: 1)], to: .session, note: { $0.drag?.at = p }, check: along)
             try await Task.sleep(for: .milliseconds(8))
         }
         // Drop targets need a moment to notice what is above them.
         try await Task.sleep(for: .milliseconds(100))
-        try post([Self.mouse(.leftMouseDragged, b, clicks: 1)], to: .session, note: { $0.press?.home = b }, check: drop)
+        try post([Self.mouse(.leftMouseDragged, b, clicks: 1)], to: .session, note: { $0.drag?.home = b }, check: drop)
     }
 
     /// Positive `dy` shows what is further down, whatever the person's scroll direction is set to.
@@ -138,14 +142,23 @@ final class InputPoster: Sendable {
         }, to: route) { try check(); try Self.refuseSecureInput() }
     }
 
-    /// Apps and the system read the modifiers from the event, so no modifier key is ever really down.
+    /// Apps and the system read the modifiers from the event, so no modifier key has to go down.
     func key(_ stroke: KeyStroke, to route: Route, check: Check) throws {
         try post([true, false].map { down in
             let e = CGEvent(keyboardEventSource: Self.source, virtualKey: stroke.code, keyDown: down)
             // Arrows and function keys come with flags of their own.
             if let e { e.flags = e.flags.intersection([.maskNumericPad, .maskSecondaryFn]).union(stroke.flags) }
             return e
-        }, to: route) { try check(); try Self.refuseSecureInput() }
+        } + (route == .session ? Self.lettingGo(of: stroke.flags) : []), to: route) { try check(); try Self.refuseSecureInput() }
+    }
+
+    /// The session remembers the modifiers of the last event it saw. Without this the person's next click
+    /// would be a ⌘-click.
+    private static func lettingGo(of flags: CGEventFlags) -> [CGEvent?] {
+        guard !flags.isEmpty else { return [] }
+        let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
+        e?.flags = []
+        return [e]
     }
 
     /// Some process is reading a password, so no key may go anywhere.
@@ -155,19 +168,11 @@ final class InputPoster: Sendable {
 
     // MARK: Posting
 
-    private func press(_ press: Press, check: Check) throws {
-        let down: CGEventType = press.button == .left ? .leftMouseDown : press.button == .right ? .rightMouseDown : .otherMouseDown
-        try post([Self.mouse(down, press.at, press.button, press.flags, clicks: press.clicks)], to: .session, note: { $0.press = press }, check: check)
-    }
-
-    private func release() { state.withLock { Self.letGo(&$0) } }
-
     private static func letGo(_ s: inout State) {
-        guard let press = s.press else { return }
-        s.press = nil
-        let up: CGEventType = press.button == .left ? .leftMouseUp : press.button == .right ? .rightMouseUp : .otherMouseUp
-        if press.at != press.home { send(mouse(.leftMouseDragged, press.home, clicks: press.clicks), to: .session) }
-        send(mouse(up, press.home, press.button, press.flags, clicks: press.clicks), to: .session)
+        guard let drag = s.drag else { return }
+        s.drag = nil
+        if drag.at != drag.home { send(mouse(.leftMouseDragged, drag.home, clicks: 1), to: .session) }
+        send(mouse(.leftMouseUp, drag.home, clicks: 1), to: .session)
     }
 
     private static func mouse(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton = .left, _ flags: CGEventFlags = [], clicks: Int = 0) -> CGEvent? {

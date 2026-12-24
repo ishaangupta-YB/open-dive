@@ -11,15 +11,16 @@ extension Live { @Suite struct MouseTests {
                 try await stage.run("reset")
                 let mark = stage.mark
                 #expect(try await desktop.attempt { .click(.element(try $0.id("Pad")), button: button, count: count) } == nil)
-                try await stage.run("done")
                 let expected = (1...count).flatMap { [["down", code, "\($0)"], ["up", code, "\($0)"]] }
+                for _ in 0..<50 where stage.records("pad", since: mark).count < expected.count { try await Task.sleep(for: .milliseconds(5)) }
                 #expect(stage.records("pad", since: mark).map { Array($0.words.prefix(3)) } == expected)
             }
         }
         // Exactly in the middle, and with the modifiers both in the event and for apps that ask the system.
         let mark = stage.mark
         #expect(try await desktop.attempt { .click(.element(try $0.id("Pad")), modifiers: [.command, .shift]) } == nil)
-        try await stage.run("done")
+        try await stage.wait(for: "the click", since: mark) { $0.kind == "pad" && $0.words[0] == "up" }
+        #expect(CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskShift]).isEmpty, "the person's next click would be a ⌘-click")
         let flags = "\(NSEvent.ModifierFlags([.command, .shift]).rawValue)"
         #expect(stage.records("pad", since: mark).first?.words.suffix(2) == ["100", "60"])
         #expect(stage.records("event", since: mark).filter { $0.words[1] == "down" }.map { [$0.words[4], $0.words[6]] } == [[flags, flags]])
