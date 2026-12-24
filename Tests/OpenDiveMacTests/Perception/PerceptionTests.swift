@@ -129,7 +129,7 @@ extension Live { @Suite struct PerceptionTests {
 
     @Test func passwordsInBrowsersStayHidden() async throws {
         let page = try loginPage()
-        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome)] {
+        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome)] + (isFullRun ? [("electron", TestApp.electron)] : []) {
             let begun = ContinuousClock.now, app = try start(page)
             defer { app.stop(); if name == "safari" { quit("com.apple.Safari") } }
             var waited = false

@@ -144,8 +144,6 @@ actor ScreenCapture {
 
     /// A frame that shows the screen at `after` or later. `limits` nil takes whatever size is running.
     func frame(of display: CGDirectDisplayID, area: Rect<ScreenSpace>, limits: ImageLimits?, hiding apps: Set<pid_t>, windows: Set<UInt32>, after: Moment) async throws -> Frame {
-        // Asking ScreenCaptureKit without the permission makes macOS show its prompt, every time.
-        guard Permissions.screenRecording else { throw DriverError.permissionLost("Screen Recording") }
         lastUse = .now
         let setup = ScreenStream.Setup(display: display, area: area, limits: limits ?? stream?.setup.limits ?? .standard, apps: apps, windows: windows)
         let stream = try await running(setup)
@@ -169,6 +167,8 @@ actor ScreenCapture {
         if let stream, !stream.isStopped, stream.setup.display == setup.display, stream.setup.area == setup.area, stream.setup.limits == setup.limits,
            stream.setup.apps.isSuperset(of: setup.apps), stream.setup.windows == setup.windows { return stream }
         if let starting, starting.setup == setup { return try await starting.task.value }
+        // Asking ScreenCaptureKit without the permission makes macOS show its prompt, every time.
+        guard Permissions.screenRecording else { throw DriverError.permissionLost("Screen Recording") }
         guard Moment.now >= retryAt else { throw CaptureError.backingOff }
         stop()
         let task = Task { try await bounded(.seconds(2)) { try await ScreenStream.start(setup) } }

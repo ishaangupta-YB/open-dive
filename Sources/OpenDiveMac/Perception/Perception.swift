@@ -18,6 +18,7 @@ actor Perception {
     let capture = ScreenCapture()
     private var web = WebAccess()
     private var generation = 0
+    private var accessUntil = Moment(nanoseconds: 0)
     /// Accessibility handles for the last few snapshots, so an ID can be turned back into an element.
     private var handles: [Int: [AXHandle]] = [:]
     private var last: Scene?
@@ -131,11 +132,15 @@ actor Perception {
     }
 
     private func look() throws -> Scene {
-        guard Permissions.accessibility != .none else { throw DriverError.permissionLost("Accessibility") }
+        let asked = Moment.now
+        try checkAccess()
+        let checked = Moment.now
         guard let pid = Self.frontProcess(), let running = NSRunningApplication(processIdentifier: pid) else { throw DriverError.unsupported("no app in front") }
+        print("TRACE access=\((checked.nanoseconds - asked.nanoseconds) / 10_000) front=\((Moment.now.nanoseconds - checked.nanoseconds) / 10_000)")
         generation += 1
         let bundleID = running.bundleIdentifier ?? "pid.\(pid)"
         var scene = Scene(generation: generation, app: AppInfo(bundleID: bundleID, name: running.localizedName ?? bundleID, processID: pid))
+        let t0 = Moment.now
         scene.windows = WindowServer.windows()
         scene.hidden = Set(scene.windows.map(\.processID)).filter(isPrivate)
         privacy = privacy.filter { entry in scene.windows.contains { $0.processID == entry.key } }
@@ -148,6 +153,7 @@ actor Perception {
             scene.notes.append("This app is private. It cannot be read or shown.")
             return scene
         }
+        print("TRACE before=\((Moment.now.nanoseconds - t0.nanoseconds) / 10_000)")
         if let window { scene.app.windowTitle = AXTree.copy(window, "AXTitle") as? String ?? "" }
         // Without a window, whatever the app has: the desktop, for one.
         let roots = [window ?? app, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
@@ -164,6 +170,13 @@ actor Perception {
         }
         scene.done = .now
         return scene
+    }
+
+    /// Asking macOS takes longer than reading a small window, so the answer holds for a second.
+    private func checkAccess() throws {
+        guard accessUntil < .now else { return }
+        guard Permissions.accessibility != .none else { throw DriverError.permissionLost("Accessibility") }
+        accessUntil = .now + 1_000
     }
 
     private func isPrivate(_ pid: pid_t) -> Bool {

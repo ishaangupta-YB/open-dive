@@ -9,6 +9,14 @@ final class VirtualDisplay: @unchecked Sendable {
 
     /// `width` and `height` are points; a `retina` display has twice as many pixels each way.
     init?(width: Int, height: Int, retina: Bool, serial: Int = 1) {
+        // Without a pool of its own, the display lives until some thread happens to drain one.
+        guard let display = autoreleasepool(invoking: { Self.make(width: width, height: height, retina: retina, serial: serial) }) else { return nil }
+        self.display = display
+        id = (display.value(forKey: "displayID") as? NSNumber)?.uint32Value ?? 0
+        guard id != 0 else { return nil }
+    }
+
+    private static func make(width: Int, height: Int, retina: Bool, serial: Int) -> NSObject? {
         guard let descriptorClass = NSClassFromString("CGVirtualDisplayDescriptor") as? NSObject.Type,
               let settingsClass = NSClassFromString("CGVirtualDisplaySettings") as? NSObject.Type,
               let modeClass = NSClassFromString("CGVirtualDisplayMode"), let displayClass = NSClassFromString("CGVirtualDisplay") else { return nil }
@@ -29,9 +37,7 @@ final class VirtualDisplay: @unchecked Sendable {
         settings.setValue(retina ? 1 : 0, forKey: "hiDPI")
         settings.setValue([mode], forKey: "modes")
         _ = display.perform(NSSelectorFromString("applySettings:"), with: settings)
-        self.display = display
-        id = (display.value(forKey: "displayID") as? NSNumber)?.uint32Value ?? 0
-        guard id != 0 else { return nil }
+        return display
     }
 
     /// Places the display at global top-left points.

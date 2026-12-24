@@ -15,7 +15,7 @@ extension Live { @Suite struct StockAppTests {
     @Test func controlsInStockAppsResolve() async throws {
         let perception = Perception(excluded: [])
         // Twenty apps take a minute, so that many only in acceptance runs.
-        let wanted = ProcessInfo.processInfo.environment["CONTROL_FULL"] == "1" ? 20 : 4
+        let wanted = isFullRun ? 20 : 4
         var hits = 0, total = 0, tested = 0
         for name in Self.apps where tested < wanted {
             let begun = ContinuousClock.now
