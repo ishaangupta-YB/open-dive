@@ -58,12 +58,15 @@ extension Snapshot {
             if case .element(let new)? = rebind(.element(id), from: old) { .setValue(new, s) } else { nil }
         case .type(_, nil), .key:
             // Goes to the focused element, so the focus itself must not have moved.
-            app.isSameWindow(as: old.app) && focusKey == old.focusKey ? action : nil
+            app.isSameWindow(as: old.app) && hasSameFocus(as: old) ? action : nil
         case .openApp, .openURL, .wait: action
         }
     }
 
-    private var focusKey: [String] { elements.filter(\.isFocused).flatMap { [$0.role, $0.label] } }
+    /// The very same element, not one that looks alike: forms are full of fields without a label.
+    private func hasSameFocus(as old: Snapshot) -> Bool {
+        old.elements.filter(\.isFocused).map { match($0, from: old)?.id } == elements.filter(\.isFocused).map { Optional($0.id) }
+    }
 
     /// Equal for two screens that look alike, including on canvases. For noticing that a task goes in circles.
     func looks(with pixels: Fingerprint?) -> Int {

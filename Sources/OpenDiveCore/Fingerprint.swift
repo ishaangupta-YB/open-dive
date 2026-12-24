@@ -22,6 +22,14 @@ public struct Fingerprint: Hashable, Sendable {
         return Set(cells.indices.filter { abs(Int(cells[$0]) - Int(old.cells[$0])) > Self.threshold })
     }
 
+    /// Whether something else is at `p` now. Where the picture never rests, such as in a video, nobody can tell, so that is no.
+    func hasNewContent(at p: Point<ScreenSpace>, since old: Fingerprint?, restlessSince earlier: Fingerprint?) -> Bool {
+        guard let old, let changed = changedCells(from: old) else { return false }
+        let w = area.size.width / Double(columns), h = area.size.height / Double(rows)
+        let around = cells(touching: Rect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h))
+        return !changed.intersection(around).subtracting(earlier.flatMap(changedCells) ?? []).isEmpty
+    }
+
     func cells(touching r: Rect<ScreenSpace>) -> Set<Int> {
         let w = area.size.width / Double(columns), h = area.size.height / Double(rows)
         return Set(cells.indices.filter { i in
