@@ -82,6 +82,7 @@ extension Live { @Suite struct MisdirectionTests {
         let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop)
         let s = try await desktop.observe(.elements), pad = try s.center("Pad"), spot = Point<ScreenSpace>(x: pad.x + 440, y: pad.y - 35)
         try await desktop.perform(.click(.point(spot)), in: s)
+        try await stage.wait(for: "the first click") { $0.kind == "event" && $0.words[1] == "up" }
         try await stage.run("surprise")
         await #expect(throws: DriverError.self) { try await desktop.perform(.click(.point(spot)), in: s) }
         try await Task.sleep(for: .milliseconds(50))
