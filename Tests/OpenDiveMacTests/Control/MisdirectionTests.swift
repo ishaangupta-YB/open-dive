@@ -93,6 +93,42 @@ extension Live { @Suite struct MisdirectionTests {
         #expect(isFullRun ? refused.count == Self.trials.count : refused.count >= Self.trials.count / 2)
     }
 
+    /// The change is there before the action begins, so there is no luck in it.
+    @Test(arguments: ["recycle", "disable", "relabel", "swap", "cover"]) func aChangeSinceTheLookIsRefused(_ change: String) async throws {
+        let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
+        for count in 1...2 { // a press and a real click
+            try await other.run("uncover")
+            try await stage.run("reset")
+            try await stage.settle(in: desktop)
+            let s = try await desktop.observe(.elements), id = try change == "recycle" ? Self.edit(s) : s.id("Target"), p = try s.center("Target")
+            if change == "cover" { try await other.run("cover \(p.x - 70) \(p.y - 15) 140 30") } else { try await stage.run(change) }
+            try await Task.sleep(for: .milliseconds(50))
+            let mark = stage.mark
+            do {
+                try await desktop.perform(.click(.element(id), count: count), in: s)
+                Issue.record("clicked \(count) times although: \(change)")
+            } catch DriverError.targetChanged {}
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(stage.records("pressed", since: mark).isEmpty && stage.records("event", since: mark).filter { $0.words[1] == "down" }.isEmpty)
+            #expect(other.records("event").filter { $0.words[1] == "down" }.isEmpty)
+        }
+    }
+
+    /// Both are text fields; only one of them had the focus when the decision was made.
+    @Test func keysDoNotFollowTheFocus() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("fields", in: desktop)
+        try await stage.run("clear Plain")
+        let s = try await desktop.observe(.elements)
+        try await stage.run("focus Slow")
+        for action in [Action.type("x"), .key(.delete)] {
+            do {
+                try await desktop.perform(action, in: s)
+                Issue.record("\(action) went to another field")
+            } catch DriverError.targetChanged {}
+        }
+        #expect(try await stage.value("Slow").shown == "")
+    }
+
     /// On an empty spot there is no element to compare with, and the policy has not seen what is there now.
     @Test func aPointIsNotClickedWhenSomethingNewIsThere() async throws {
         let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop)
@@ -108,7 +144,7 @@ extension Live { @Suite struct MisdirectionTests {
 
     @Test func aSwappedPageElementIsNotPressed() async throws {
         let desktop = MacDesktop()
-        var wrong = 0, refused = 0, page: Stage?
+        var wrong: [Double] = [], unseeable: [Double] = [], refused = 0, page: Stage?
         for i in 0..<runs(10, full: 40) {
             if i % 10 == 0 {
                 page = try await Stage("web", in: desktop)
@@ -120,10 +156,14 @@ extension Live { @Suite struct MisdirectionTests {
             stage.send("swap", after: .random(in: 0.1...(i % 2 == 0 ? 10 : 80)))
             do { try await desktop.perform(i % 2 == 0 ? Self.press(s) : .click(.point(s.center("Target"))), in: s) } catch is DriverError { refused += 1 }
             try await Task.sleep(for: .milliseconds(60))
-            wrong += stage.records("web", since: mark).filter { $0.text(0) == "pressed Decoy" }.count
+            let said = stage.records("web", since: mark)
+            guard let press = said.first(where: { $0.text(0) == "pressed Decoy" }), let swap = said.first(where: { $0.text(0) == "swapped" }) else { continue }
+            // A click passes through two processes before the page sees it.
+            let age = (Double(press.at) - Double(swap.at)) / 1e6
+            if age > 15 { wrong.append(age) } else { unseeable.append(age) }
         }
-        print("METRIC web_misdirected=\(wrong) refused=\(refused)")
-        #expect(wrong == 0)
+        print("METRIC web_misdirected=\(wrong) unseeable_ms=\(unseeable) refused=\(refused)")
+        #expect(wrong == [])
         #expect(refused > 0)
     }
 

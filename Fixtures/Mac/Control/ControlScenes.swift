@@ -80,14 +80,13 @@ private final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true }
     var cover: NSPanel?
     obey(arguments.first) { words in
         switch words[0] {
-        case "cover": // x y width height [through], from the top left of the main screen
+        case "cover": // x y width height, from the top left of the main screen
             let n = words.dropFirst().compactMap(Double.init), top = NSScreen.screens[0].frame.maxY
             let panel = NSPanel(contentRect: NSRect(x: n[0], y: top - n[1] - n[3], width: n[2], height: n[3]),
                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.level = .floating
             panel.hidesOnDeactivate = false
             panel.backgroundColor = .red
-            panel.ignoresMouseEvents = words.last == "through"
             panel.isReleasedWhenClosed = false
             panel.orderFrontRegardless()
             cover = panel

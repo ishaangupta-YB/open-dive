@@ -24,6 +24,19 @@ extension Live { @Suite struct LaunchTests {
         _ = stage
     }
 
+    @Test func aStoppedLaunchStaysInTheBackground() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop), s = try await desktop.observe(.elements)
+        Self.close("com.apple.TextEdit")
+        defer { Self.close("com.apple.TextEdit") }
+        try await Task.sleep(for: .milliseconds(300))
+        let work = Task { try await desktop.perform(.openApp("TextEdit"), in: s) }
+        try await Task.sleep(for: .milliseconds(30))
+        await desktop.releaseAll()
+        guard case .failure = await work.result else { Issue.record("the launch was not stopped"); return }
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(Perception.front()?.processID == stage.app.processID)
+    }
+
     @Test func linksOpenInTheBrowser() async throws {
         let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop)
         let url = try #require(URL(string: "http://127.0.0.1:9/")), browser = try #require(NSWorkspace.shared.urlForApplication(toOpen: url).flatMap { Bundle(url: $0)?.bundleIdentifier })

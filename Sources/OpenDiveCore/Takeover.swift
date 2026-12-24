@@ -14,6 +14,8 @@ public struct TakeoverDetector: Sendable {
     /// Flicks, tablets and remote desktops may report a whole movement as one jump.
     public var pointerJump = 60.0
     public var window: Duration = .milliseconds(250)
+    /// A slow, steady hand covers this much within a second. A drifting pointer does not.
+    public var slowThreshold = 30.0
     public var doubleEscape: Duration = .seconds(1)
     /// How long the person must have been idle before the agent may go on by itself.
     public var quiet: Duration = .seconds(2)
@@ -44,11 +46,13 @@ public struct TakeoverDetector: Sendable {
             return .pause
         case .pointerMoved(let dx, let dy):
             let distance = (dx * dx + dy * dy).squareRoot()
-            motion.removeAll { time - $0.at > window }
+            motion.removeAll { time - $0.at > .seconds(1) }
             motion.append((time, distance))
-            let isGrab = distance >= pointerJump
-                || motion.count >= pointerEvents && motion.reduce(0) { $0 + $1.distance } >= pointerThreshold
-            guard isGrab else { return nil }
+            func moved(_ threshold: Double, within span: Duration) -> Bool {
+                let recent = motion.filter { time - $0.at <= span }
+                return recent.count >= pointerEvents && recent.reduce(0) { $0 + $1.distance } >= threshold
+            }
+            guard distance >= pointerJump || moved(pointerThreshold, within: window) || moved(slowThreshold, within: .seconds(1)) else { return nil }
         case .button, .scroll, .key, .modifiers: break
         }
         lastInput = time

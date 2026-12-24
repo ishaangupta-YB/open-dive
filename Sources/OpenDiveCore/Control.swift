@@ -56,15 +56,18 @@ public struct AppCandidate: Hashable, Sendable {
 
     public enum Match: Hashable, Sendable { case none, one(AppCandidate), several([String]) }
 
-    /// The exact name or bundle ID first, then a match that ignores case and accents, if only one app has it.
+    /// The bundle ID, then the exact name, then a match that ignores case and accents. Two different apps
+    /// under one name are never guessed between.
     public static func find(_ wanted: String, in apps: [AppCandidate]) -> Match {
         let wanted = wanted.hasSuffix(".app") ? String(wanted.dropLast(4)) : wanted
-        if let exact = apps.first(where: { $0.bundleID == wanted || $0.names.contains(wanted) }) { return .one(exact) }
+        if let exact = apps.first(where: { $0.bundleID == wanted }) { return .one(exact) }
         let key = ScreenText.matchKey(wanted)
-        var hits: [AppCandidate] = []
-        for app in apps where ([app.bundleID] + app.names).contains(where: { ScreenText.matchKey($0) == key }) {
-            if !hits.contains(where: { $0.bundleID == app.bundleID }) { hits.append(app) }
+        for isMatch in [{ $0.names.contains(wanted) }, { ([$0.bundleID] + $0.names).contains { ScreenText.matchKey($0) == key } }] as [(AppCandidate) -> Bool] {
+            var hits: [AppCandidate] = []
+            for app in apps where isMatch(app) && !hits.contains(where: { $0.bundleID == app.bundleID }) { hits.append(app) }
+            if hits.count > 1 { return .several(hits.map(\.bundleID)) }
+            if let hit = hits.first { return .one(hit) }
         }
-        return hits.count > 1 ? .several(hits.map(\.bundleID)) : hits.first.map { .one($0) } ?? .none
+        return .none
     }
 }

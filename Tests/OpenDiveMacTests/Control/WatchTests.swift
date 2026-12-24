@@ -72,6 +72,30 @@ extension Live { @Suite struct WatchTests {
         _ = stage
     }
 
+    /// Without a tap. The key is asked for, which a hosted machine can show for ordinary access only.
+    @Test func scopedModeStillWatches() async throws {
+        let signals = Signals(), world = World()
+        world.change { $0.access = .scoped }
+        let monitor = TakeoverMonitor(look: world.look, onSignal: signals.add)
+        try #require(monitor.start())
+        defer { monitor.stop() }
+        let desktop = MacDesktop(access: { .scoped }), stage = try await Stage("fields", in: MacDesktop())
+        try await stage.run("clear Plain")
+        #expect(monitor.isWatching)
+        for _ in 0..<2 { #expect(try await desktop.attempt { _ in .key(.escape) } == nil) }
+        #expect(try await signals.next(after: 200) == [], "our own Escape")
+        for expected in [[], [TakeoverDetector.Signal.stop]] {
+            try await Hardware.hold(kVK_Escape, milliseconds: 80)
+            #expect(try await signals.next(after: 100) == expected)
+        }
+        world.change { $0.isAway = true }
+        #expect(try await signals.next(after: 600) == [.pause])
+        #expect(!monitor.isWatching)
+        world.change { $0.isAway = false }
+        #expect(try await signals.next(after: 600) == [])
+        #expect(monitor.isWatching)
+    }
+
     @Test func losingSightOfThePersonPauses() async throws {
         let signals = Signals(), world = World(), monitor = TakeoverMonitor(look: world.look, onSignal: signals.add)
         try #require(monitor.start())

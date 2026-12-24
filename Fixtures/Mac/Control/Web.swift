@@ -35,8 +35,9 @@ final class WebLog: NSObject, WKScriptMessageHandler {
     obey(arguments.first) { words in
         if words[0] == "reset" { NSApp.activate(ignoringOtherApps: true) }
         let script = switch words[0] {
-        case "swap": "put('Decoy')"
+        case "swap": "put('Decoy'); say('swapped')"
         case "reset": "if (slot.textContent != 'Target') put('Target'); field.value = state = ''; field.focus()"
+        case "blur": "field.blur()"
         case "value": "say('value ' + state)"
         default: ""
         }
