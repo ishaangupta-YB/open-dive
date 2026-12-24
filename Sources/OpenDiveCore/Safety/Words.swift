@@ -41,7 +41,7 @@ struct Words: Hashable, Sendable {
                 add(folded.first, folded.kind)
                 if folded.second != 0 { add(folded.second, folded.kind) }
             case 0x3041...0x3096, 0x30A1...0x30FC, 0x3400...0x9FFF, 0xAC00...0xD7A3: add(u.value, .alone)
-            case 0x2010...0x2027, 0x3001...0x3003: close() // punctuation
+            case 0x2010...0x2027, 0x20A0...0x20BF, 0x3000...0x3003: close() // punctuation and currency signs
             default:
                 let (scalars, kind) = Self.fold(u)
                 for v in scalars { add(v, kind) }

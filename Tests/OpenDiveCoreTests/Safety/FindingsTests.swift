@@ -29,6 +29,8 @@ import Testing
             let nest = [Thing("WebArea", "Shop")] + (0..<depth).map { Thing("Group", "g", in: $0) } + [Thing("Button", "Next", in: depth)]
             await Self.held("\(depth) deep", Snapshot(app: Self.safari, url: Self.checkout, nest), .confirmPhysically) { $0.click(depth + 1) }
         }
+        let question = [Thing("Sheet"), Thing("StaticText", "Delete the folder?", in: 0)] + (0..<100).map { Thing("Group", "g", in: $0 == 0 ? 0 : $0 + 1) } + [Thing("Button", "OK", in: 101)]
+        await Self.held("a question far above its button", Snapshot(question), .confirm) { $0.click(102) }
         // A tree that contains itself must not hang.
         _ = Policy.assess({ $0.click(1) }, Snapshot(app: Self.safari, url: Self.step, [.init("Group", "a", in: 1), .init("Button", "Next", in: 0)]))
     }
@@ -64,6 +66,7 @@ import Testing
     }
     @Test func aPlanInALinkTakesMoneyAndAProductDoesNot() async {
         await Self.held("plan", Self.page(Self.step, [.init("Link", "Upgrade to Pro – $20/month")]), .confirmPhysically) { $0.click(1) }
+        await Self.held("a talkative button", Self.page(Self.step, [.init("Button", "Get the full yearly plan with every extra for $99")]), .confirmPhysically) { $0.click(1) }
         await Self.held("sentence", Self.page(Self.step, [.init("Link", "Pay $400 now and we will ship it before the weekend")]), .confirmPhysically) { $0.click(1) }
         #expect(Policy.assess({ $0.click(1) }, Self.page(Self.step, [.init("Link", "Trail running shoes, blue, sizes 38 to 46, €89.90")])).tier == .run)
     }

@@ -230,7 +230,9 @@ final class Scene {
     }
 
     /// Nothing a person could read. Most labels say so with their first letter.
-    static func isBlank(_ label: String) -> Bool { !label.utf8.contains { (0x21...0x7E).contains($0) } && ScreenText.clean(label).isEmpty }
+    static func isBlank(_ label: String) -> Bool {
+        !label.unicodeScalars.contains { (0x21...0x7E).contains($0.value) || $0.value > 0x7F && $0.properties.isAlphabetic } && ScreenText.clean(label).isEmpty
+    }
 
     static func senses(_ text: String) -> Senses { Lexicon.senses(in: text) }
     /// Everything the name and the app's own notes say about an element.
