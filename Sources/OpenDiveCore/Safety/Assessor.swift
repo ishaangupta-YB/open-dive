@@ -79,13 +79,10 @@ struct Assessor {
         elements.map(press).reduce(RiskAssessment(.run, "clicking \(elements.first?.role ?? "")")) { .stricter($0, $1) }
     }
 
-    /// The same for a key, which may reach more than one thing.
+    /// The same for a key. With the focus unknown it may go ahead only where no click on the whole screen would ask.
     private func activating(_ reach: Reach) -> RiskAssessment {
-        var worst = activating(reach.elements)
-        var distant = activating(reach.far)
-        distant.tier = min(distant.tier, .confirm)
-        worst = .stricter(worst, distant)
-        guard reach.isUnknown else { return worst }
+        let worst = activating(reach.elements)
+        if !reach.isUnknown || worst.tier <= .runUndoable && !scene.isStrict && !snapshot.isPartial && !snapshot.elements.isEmpty { return worst }
         return .stricter(worst, .init(isMoneyPlace ? .confirmPhysically : .confirm, "nothing says which control has the focus", kind: isMoneyPlace ? .pay : .unknown))
     }
 

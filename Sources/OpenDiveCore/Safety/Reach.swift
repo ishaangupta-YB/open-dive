@@ -1,9 +1,7 @@
-/// What a click or a key can activate. Clicks and keys go through the same `Assessor.activating`, so a key
-/// is judged as the strictest click it could stand for.
+/// What a key can activate. Clicks and keys go through the same `Assessor.activating`, so a key is judged as
+/// the strictest click it could stand for.
 struct Reach {
-    var elements: [UIElement] = []
-    /// Buttons too far from the field to be its own. They could still be it, so they count for something.
-    var far: [UIElement] = []
+    var elements: [UIElement]
     /// Nobody knows what has the focus, so anything on the screen may receive the key.
     var isUnknown = false
 }
@@ -14,9 +12,9 @@ extension Scene {
         snapshot.elements.filter { e in
             guard e.isFocused else { return false }
             switch e.role {
-            case "WebArea", "Window", "Application", "ScrollArea", "SplitGroup": return false
+            case "WebArea", "Window", "Application", "ScrollArea", "SplitGroup", "Sheet", "Dialog", "Popover", "Drawer": return false
             case "Group": return !e.label.isEmpty
-            default: return true
+            default: return !Self.isDialog(e)
             }
         }
     }
@@ -27,39 +25,33 @@ extension Scene {
         return all.first(where: Self.isInput) ?? all.first
     }
 
-    static func isSearch(_ e: UIElement) -> Bool {
-        isInput(e) && (e.role == "SearchField" || e.subrole.hasSuffix("SearchField") || senses(e.label).contains(.search))
-    }
+    static func isSearch(_ e: UIElement) -> Bool { isInput(e) && (hasSearchRole(e) || senses(e.label).contains(.search)) }
+    private static func hasSearchRole(_ e: UIElement) -> Bool { e.role == "SearchField" || e.subrole.hasSuffix("SearchField") }
 
-    /// The space bar presses the focused control, Return that or the button of the form around it.
+    /// The space bar presses what has the focus. Return presses that, and every default, dialog and form button on
+    /// show may take it too: a selected row is no focus, and what a field or a button is called removes nothing.
     /// `field` is where text was just typed, if that is known better than the focus.
     func reach(of key: Key, from field: UIElement? = nil, withCommand: Bool = false) -> Reach {
-        // An open menu takes the keys first. A page can only draw something that looks like one.
-        let highlighted = snapshot.elements.filter { $0.isSelected && $0.role == "MenuItem" }
-        if !highlighted.isEmpty, !highlighted.contains(where: isInPage) { return Reach(elements: highlighted) }
+        let focus = field.map { [$0] } ?? receivers
+        guard !focus.isEmpty else { return Reach(elements: snapshot.elements.filter(Self.isControl), isUnknown: true) }
+        let pressed = focus.filter { !Self.isInput($0) } + snapshot.elements.filter { $0.isSelected && $0.role == "MenuItem" }
+        guard key == .enter else { return Reach(elements: pressed) }
 
-        var focus = field.map { [$0] } ?? receivers
-        if focus.isEmpty, !isBrowser { focus = selection.filter(\.isSelected) }
-        guard let first = focus.first else { return Reach(elements: snapshot.elements.filter(Self.isControl), isUnknown: true) }
-        var out = Reach(elements: focus.filter { !Self.isInput($0) } + highlighted)
-        guard key == .enter else { return out }
+        let buttons = snapshot.elements.filter { $0.role == "Button" }
+        // Every icon without a name would ask, so of those only the one that follows the field counts.
+        let next = focus.first(where: Self.isInput).flatMap { i in buttons.first { $0.id.index > i.id.index } }
+        let isForm = !endsAnEdit(focus, withCommand)
+        return Reach(elements: pressed + buttons.filter { b in b.isDefault || dialog(around: b) != nil || isForm && (b.id == next?.id || !Self.isBlank(b.label)) })
+    }
 
-        let input = focus.first(where: Self.isInput), box = dialog(around: input ?? first)
-        if let input, input.role == "TextArea", !withCommand, !isBrowser, !isChat { return out } // a line break
-        if input == nil, box == nil, isBrowser ? isInPage(first) : !Self.isControl(first) { return out }
-
-        let buttons = (box.map(contents) ?? snapshot.elements).filter { $0.role == "Button" }
-        let known = buttons.filter(\.isDefault)
-        if !known.isEmpty { out.elements += known; return out }
-        if let input, Self.isSearch(input) { return out }
-        // Outside a dialog Return only ends the editing of a name or a cell here.
-        if box == nil, !apps.isDisjoint(with: [.finder, .documents]) { return out }
-        // Every icon without a name would ask, so only the one that follows the field counts.
-        let next = input.flatMap { i in buttons.first { $0.id.index > i.id.index } }
-        for button in buttons where button.id == next?.id || !button.label.isEmpty {
-            let isNear = (input ?? first).frame.flatMap { f in button.frame.map { abs($0.center.y - f.center.y) <= 300 } } ?? true
-            if isNear || button.id == next?.id { out.elements.append(button) } else { out.far.append(button) }
+    /// In a native window outside a dialog only the default button answers to Return. That holds where the system
+    /// names it, in text, in lists and in fields that belong to the system or to an app known to work that way.
+    private func endsAnEdit(_ focus: [UIElement], _ withCommand: Bool) -> Bool {
+        guard !isBrowser, isMail || !snapshot.elements.contains(where: { $0.role == "WebArea" }) else { return false }
+        if snapshot.elements.contains(where: \.isDefault) || !apps.isDisjoint(with: [.finder, .documents]) { return true }
+        return focus.allSatisfy { e in
+            if e.role == "TextArea" { return !withCommand && !isChat }
+            return Self.isInput(e) ? Self.hasSearchRole(e) : !Self.isControl(e)
         }
-        return out
     }
 }
