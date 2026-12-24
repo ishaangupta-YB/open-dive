@@ -77,6 +77,14 @@ import Testing
         #expect(origin("something else\n") == .model)
     }
 
+    @Test func everyDetailIsCleaned() {
+        for (raw, clean) in [("a \"b\"", "a 'b'"), ("a  b", "a b"), (" ab ", "ab"), ("a\nb", "a b"), ("a\u{202E}b", "ab"), ("é  b", "é b")] {
+            let s = Snapshot(app: "com.apple.Safari", url: "https://post.example/review", [.init("Sheet", raw), .init("StaticText", raw, in: 0), .init("TextField", "x", value: raw, in: 0), .init("Button", "Send", in: 0)])
+            let details = Policy.assess({ $0.click(3) }, s).details
+            #expect(details.count >= 4 && details.dropFirst().allSatisfy { $0.value.contains(clean) && !$0.value.contains(raw) }, "\(details)")
+        }
+    }
+
     // MARK: When an approval still holds
 
     @Test func nothingThatMovesByItselfIsPartOfTheApproval() {

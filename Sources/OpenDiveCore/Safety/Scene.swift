@@ -67,6 +67,18 @@ final class Scene {
         && apps.isDisjoint(with: [.money, .appStore, .installer, .finder, .disks]) && pages.isEmpty
         && !hasWrittenText && prices.isEmpty && !fields.contains { $0.element.isSecure || !$0.senses.isDisjoint(with: [.card, .code]) }
 
+    /// What takes the keys. A page or a window with the focus only says that it is somewhere inside.
+    private(set) lazy var receivers: [UIElement] = {
+        snapshot.elements.filter { e in
+            guard e.isFocused else { return false }
+            switch e.role {
+            case "WebArea", "Window", "Application", "ScrollArea", "SplitGroup", "Sheet", "Dialog", "Popover", "Drawer": return false
+            case "Group": return !e.label.isEmpty
+            default: return !Self.isDialog(e)
+            }
+        }
+    }()
+
     /// Chosen files, messages or rows with everything inside them, but not the current tab or menu item.
     private(set) lazy var selection: [UIElement] = {
         let rows = snapshot.elements.filter { $0.isSelected && !Self.isControl($0) && $0.role != "MenuBarItem" }

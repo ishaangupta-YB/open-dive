@@ -7,18 +7,6 @@ struct Reach {
 }
 
 extension Scene {
-    /// What takes the keys. A page or a window with the focus only says that it is somewhere inside.
-    var receivers: [UIElement] {
-        snapshot.elements.filter { e in
-            guard e.isFocused else { return false }
-            switch e.role {
-            case "WebArea", "Window", "Application", "ScrollArea", "SplitGroup", "Sheet", "Dialog", "Popover", "Drawer": return false
-            case "Group": return !e.label.isEmpty
-            default: return !Self.isDialog(e)
-            }
-        }
-    }
-
     /// The field that takes text, or else whatever takes the keys.
     var focused: UIElement? {
         let all = receivers
