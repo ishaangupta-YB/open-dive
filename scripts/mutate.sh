@@ -12,7 +12,11 @@ for patch in "$1"/*.patch; do
   elif swift test --skip-build --filter "$tests" > mutation.log 2>&1 && ./scripts/check-test-log.sh mutation.log > /dev/null; then
     echo "MUTATION $(basename "$patch"): MISSED by $tests"; missed=1
   else
-    echo "MUTATION $(basename "$patch"): caught by $(grep -oE '✘ Test [A-Za-z0-9]+' mutation.log | sort -u | cut -d' ' -f3 | grep -vx run | head -4 | xargs)"
+    # A crash or a killed run is not a test that noticed.
+    by=$(grep -oE '✘ Test [A-Za-z0-9]+\(' mutation.log | tr -d '(' | sort -u | cut -d' ' -f3 | head -4 | xargs)
+    if [ -n "$by" ]; then echo "MUTATION $(basename "$patch"): caught by $by"; else
+      echo "MUTATION $(basename "$patch"): the run broke without a failing test"; tail -3 mutation.log; missed=1
+    fi
   fi
   git apply -R "$patch"
 done
