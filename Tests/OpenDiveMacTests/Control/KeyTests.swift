@@ -1,3 +1,4 @@
+import AppKit
 import Carbon.HIToolbox
 import OpenDiveCore
 @testable import OpenDiveMac
@@ -26,13 +27,11 @@ extension Live { @Suite struct KeyTests {
             #expect(try await desktop.attempt { .type("replace me", into: .element(try $0.id("Plain"))) } == nil)
             #expect(try await desktop.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
             #expect(try await desktop.attempt { _ in .key(.delete) } == nil)
-            try await stage.run("done")
-            #expect(try await stage.value("Plain").shown == "")
+            #expect(try await stage.settled("Plain", at: "") == "")
             // Typed text does not depend on the layout, and neither do characters that need Shift.
             #expect(try await desktop.attempt { .type("a?+Я", into: .element(try $0.id("Plain"))) } == nil)
             for c in "?+a" { #expect(try await desktop.attempt { _ in .key(.character(c)) } == nil) }
-            try await stage.run("done")
-            #expect(try await stage.value("Plain").shown == "a?+Я?+a")
+            #expect(try await stage.settled("Plain", at: "a?+Я?+a") == "a?+Я?+a")
         }
     }
 
@@ -43,25 +42,24 @@ extension Live { @Suite struct KeyTests {
         for key in [Key.left, .left, .up] { #expect(try await desktop.attempt { _ in .key(key) } == nil) }
         #expect(try await desktop.attempt { _ in .key(.right, modifiers: [.shift, .command]) } == nil)
         #expect(try await desktop.attempt { _ in .key(.forwardDelete) } == nil)
-        try await stage.run("done")
-        #expect(try await stage.value("Correcting").shown == "ab\nefgh")
+        #expect(try await stage.settled("Correcting", at: "ab\nefgh") == "ab\nefgh")
     }
 
-    /// ⌘Tab only reaches the system through the session, and leaves no modifier behind.
-    @Test func systemShortcutsGoToTheSystem() async throws {
-        let desktop = MacDesktop(), tap = try EventRecorder()
+    @Test func onlyTheSystemsOwnShortcutsGoToTheSession() async throws {
+        let desktop = MacDesktop(), tap = try EventRecorder(), stage = try await Stage("controls", in: desktop)
         defer { tap.stop() }
-        let other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
-        #expect(try await desktop.attempt { _ in .key(.tab, modifiers: .command) } == nil)
-        for _ in 0..<100 where Perception.front()?.processID == stage.app.processID { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(Perception.front()?.processID == other.app.processID)
-        #expect(tap.own.map { $0.type.rawValue } == [12, 10, 11, 12]) // ⌘ down, Tab down, Tab up, ⌘ up
-        #expect(!CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand))
-        // An ordinary shortcut goes to the app alone.
-        tap.clear()
         #expect(try await desktop.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
+        guard case .unsupported? = try await desktop.attempt({ _ in .key(.tab, modifiers: .command) }) else { Issue.record("⌘Tab was sent"); return }
         try await Task.sleep(for: .milliseconds(50))
         #expect(tap.own.isEmpty)
+        #expect(try await desktop.attempt { _ in .key(.space, modifiers: .command) } == nil)
+        try await Task.sleep(for: .milliseconds(700))
+        let front = Perception.front().flatMap { NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier }
+        print("METRIC after_command_space front=\(front ?? "none") posted=\(tap.own.map { $0.type.rawValue })")
+        #expect(tap.own.map { $0.type } == [.keyDown, .keyUp])
+        #expect(CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskShift]).isEmpty)
+        Hardware.key(kVK_Escape)
+        _ = stage
     }
 }
 }

@@ -32,7 +32,7 @@ extension MacDesktop {
     private static func apps() -> [AppCandidate] {
         let files = FileManager.default, home = files.homeDirectoryForCurrentUser
         var bundles: [URL] = []
-        for folder in [URL(filePath: "/Applications"), URL(filePath: "/System/Applications"), home.appending(path: "Applications")] {
+        for folder in [URL(filePath: "/Applications"), URL(filePath: "/System/Applications"), URL(filePath: "/System/Library/CoreServices/Applications"), home.appending(path: "Applications")] {
             for item in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
                 if item.pathExtension == "app" { bundles.append(item) } else if item.hasDirectoryPath {
                     bundles += ((try? files.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "app" }

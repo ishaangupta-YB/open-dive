@@ -138,22 +138,14 @@ final class InputPoster: Sendable {
         }, to: route) { try check(); try Self.refuseSecureInput() }
     }
 
+    /// Apps and the system read the modifiers from the event, so no modifier key is ever really down.
     func key(_ stroke: KeyStroke, to route: Route, check: Check) throws {
-        // Apps read the modifiers from the key event. The system's own shortcuts, such as the app
-        // switcher, also wait for the modifier keys themselves to go down and up.
-        let modifiers = route == .session ? stroke.modifierKeys : []
-        var events: [CGEvent?] = [], flags: CGEventFlags = []
-        func add(_ code: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
-            let e = CGEvent(keyboardEventSource: Self.source, virtualKey: code, keyDown: down)
+        try post([true, false].map { down in
+            let e = CGEvent(keyboardEventSource: Self.source, virtualKey: stroke.code, keyDown: down)
             // Arrows and function keys come with flags of their own.
-            if let e { e.flags = e.flags.intersection([.maskNumericPad, .maskSecondaryFn]).union(flags) }
-            events.append(e)
-        }
-        for (code, flag) in modifiers { flags.insert(flag); add(code, true, flags) }
-        add(stroke.code, true, stroke.flags)
-        add(stroke.code, false, stroke.flags)
-        for (code, flag) in modifiers.reversed() { flags.remove(flag); add(code, false, flags) }
-        try post(events, to: route) { try check(); try Self.refuseSecureInput() }
+            if let e { e.flags = e.flags.intersection([.maskNumericPad, .maskSecondaryFn]).union(stroke.flags) }
+            return e
+        }, to: route) { try check(); try Self.refuseSecureInput() }
     }
 
     /// Some process is reading a password, so no key may go anywhere.

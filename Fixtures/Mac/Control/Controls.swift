@@ -93,6 +93,17 @@ final class Shelf: NSView {
     let slider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
     place(slider, "Volume", 20, 200, 200, 24)
 
+    // A list that reuses its rows: scrolling changes what they show and leaves the buttons where they are.
+    var first = 1
+    let names = (0..<3).map { _ in NSTextField(labelWithString: "") }
+    func fill() { for (i, name) in names.enumerated() { name.stringValue = "Item \(first + i)" } }
+    for (i, name) in names.enumerated() {
+        name.frame = NSRect(x: 20, y: 240 + Double(i) * 36, width: 80, height: 20)
+        content.addSubview(name)
+        place(button("Edit") { record("pressed", quoted("Item \(first + i)")) }, "Edit", 110, 235 + Double(i) * 36, 90, 30)
+    }
+    fill()
+
     let page = Board(frame: NSRect(x: 0, y: 0, width: 2000, height: 5000)), scroller = NSScrollView()
     let caption = NSTextField(labelWithString: "Top of the page")
     caption.frame = NSRect(x: 10, y: 10, width: 200, height: 20)
@@ -123,6 +134,7 @@ final class Shelf: NSView {
         case "relabel": // the same button, but it now does something else
             target.title = "Decoy"
             target.setAccessibilityLabel("Decoy")
+        case "recycle": first += 1; fill()
         case "disable": target.isEnabled = false
         case "move": main.setFrameOrigin(NSPoint(x: home.x + Double(words[1])!, y: home.y + Double(words[2])!))
         case "reset":
@@ -132,6 +144,8 @@ final class Shelf: NSView {
             target.setAccessibilityLabel("Target")
             target.isEnabled = true
             if target.superview == nil { content.addSubview(target) }
+            first = 1
+            fill()
             scroller.contentView.scroll(to: .zero)
             slider.doubleValue = 0
             main.setFrameOrigin(home)

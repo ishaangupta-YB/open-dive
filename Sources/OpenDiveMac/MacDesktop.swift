@@ -111,6 +111,11 @@ public actor MacDesktop: DesktopDriver {
         }
         if let element { (check.role, check.label, check.frame) = (element.role, element.label, element.frame) }
         guard element?.isSecure != true else { throw DriverError.secureInputActive }
+        if let element, snapshot.elements.count(where: { $0.role == element.role && $0.label == element.label }) > 1 {
+            for other in snapshot.neighbours(of: element).prefix(8) {
+                check.beside.append(.init(element: try await perception.handle(other.id).ref, role: other.role, label: other.label))
+            }
+        }
         return check
     }
 
@@ -148,6 +153,8 @@ public actor MacDesktop: DesktopDriver {
     }
 
     private func press(_ key: Key, _ modifiers: Modifiers, check: TargetCheck, _ access: ControlAccess) async throws {
+        // The switcher waits for ⌘ to be let go, and which app comes next is anyone's guess.
+        guard key != .tab || !modifiers.contains(.command) else { throw DriverError.unsupported("open the app by name instead of switching with the keyboard") }
         guard let stroke = await KeyboardLayout.stroke(for: key, modifiers: modifiers) else {
             guard case .character(let c) = key, modifiers.isEmpty else { throw DriverError.unsupported("this keyboard has no key for \(key.name)") }
             return try input.text(String(c), to: .process(check.app.processID), check: check.readyToType)

@@ -4,14 +4,7 @@ import Foundation
 import OpenDiveCore
 
 /// A physical key and what has to be held with it.
-struct KeyStroke: Sendable {
-    var code: CGKeyCode, flags: CGEventFlags
-
-    var modifierKeys: [(CGKeyCode, CGEventFlags)] {
-        let all: [(Int, CGEventFlags)] = [(kVK_Command, .maskCommand), (kVK_Shift, .maskShift), (kVK_Option, .maskAlternate), (kVK_Control, .maskControl)]
-        return all.filter { flags.contains($0.1) }.map { (CGKeyCode($0.0), $0.1) }
-    }
-}
+struct KeyStroke: Sendable { var code: CGKeyCode, flags: CGEventFlags }
 
 /// Finds the key that produces a character on the current layout, so ⌘A is right on AZERTY too.
 /// Main actor because macOS ends the process when these functions run anywhere else.
@@ -79,10 +72,9 @@ struct KeyStroke: Sendable {
         }
     }
 
-    /// Shortcuts the system handles itself, such as Spotlight or the app switcher. Only these need the session.
+    /// Shortcuts the system handles itself, such as Spotlight's. Only these need the session.
     static func isSystemShortcut(_ stroke: KeyStroke) -> Bool {
         let held = stroke.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
-        if stroke.code == CGKeyCode(kVK_Tab), held.contains(.maskCommand) { return true }
         var raw: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&raw) == noErr, let list = raw?.takeRetainedValue() as? [[String: Any]] else { return false }
         let modifiers = (held.contains(.maskCommand) ? cmdKey : 0) | (held.contains(.maskShift) ? shiftKey : 0)
