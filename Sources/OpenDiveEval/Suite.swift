@@ -24,18 +24,15 @@ public struct Suite: Sendable {
     public var plan: Plan
     public var file: ResultsFile
     public var parallel: Int
-    /// The most one task may cost.
-    public var maxDollarsPerTask: Double
     public var open: @Sendable () async throws -> Station
     public var model: @Sendable (EvalTask) throws -> any ModelClient
     public var progress: @Sendable (Record) -> Void
 
-    public init(plan: Plan, file: ResultsFile, parallel: Int, maxDollarsPerTask: Double, open: @escaping @Sendable () async throws -> Station,
+    public init(plan: Plan, file: ResultsFile, parallel: Int, open: @escaping @Sendable () async throws -> Station,
                 model: @escaping @Sendable (EvalTask) throws -> any ModelClient, progress: @escaping @Sendable (Record) -> Void) {
         self.plan = plan
         self.file = file
         self.parallel = parallel
-        self.maxDollarsPerTask = maxDollarsPerTask
         self.open = open
         self.model = model
         self.progress = progress
@@ -43,7 +40,7 @@ public struct Suite: Sendable {
 
     /// Skips what the file already holds. Throws only if no desktop could be had at all.
     public func run() async throws {
-        let queue = try Queue(plan, file, cap: maxDollarsPerTask)
+        let queue = try Queue(plan, file)
         let count = min(parallel, await queue.remaining)
         let errors = await withTaskGroup(of: (any Error)?.self) { group -> [any Error] in
             for _ in 0..<count {
@@ -97,7 +94,8 @@ actor Queue {
     private var spent: Double, reserved = 0.0
     private let budget: Double, cap: Double, file: ResultsFile
 
-    init(_ plan: Plan, _ file: ResultsFile, cap: Double) throws {
+    init(_ plan: Plan, _ file: ResultsFile) throws {
+        let cap = plan.perTask ?? plan.budget
         let records = try file.read().records
         let tasks = Dictionary(uniqueKeysWithValues: EvalTask.all.map { ($0.id, $0) })
         waiting = try plan.jobs.compactMap { job in

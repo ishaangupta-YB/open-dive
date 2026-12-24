@@ -47,7 +47,7 @@ let root = URL(filePath: FileManager.default.currentDirectoryPath)
 
 final class Timings: Sendable {
     private let state = Mutex<[String: [Double]]>([:])
-    func add(_ t: DaytonaDesktop.Timing) { state.withLock { $0[t.stage, default: []].append(t.seconds) } }
+    func add(_ t: DaytonaDesktop.Timing) { state.withLock { $0[t.stage, default: []].append(t.time.seconds) } }
     func take() -> [String: [Double]] { state.withLock { s in defer { s = [:] }; return s } }
 }
 
@@ -62,10 +62,15 @@ final class Timings: Sendable {
     } catch { await close(); throw error }
 }
 
-func git(_ arguments: String...) -> String {
-    let p = Process(), pipe = Pipe()
-    p.executableURL = URL(filePath: "/usr/bin/env")
-    p.arguments = ["git"] + arguments
+/// The commit, plus a hash of whatever in the code or the page differs from it.
+func version() -> String {
+    let p = Process(), pipe = Pipe(), code = "Package.swift Sources Fixtures/Web"
+    p.executableURL = URL(filePath: "/bin/sh")
+    p.arguments = ["-c", """
+        printf %s "$(git rev-parse --short HEAD)"
+        [ -z "$(git status --porcelain -- \(code))" ] ||
+            printf -- "-dirty-%.8s" "$({ git diff HEAD -- \(code); git ls-files -o --exclude-standard -- \(code) | while read -r f; do echo "$f"; cat "$f"; done; } | git hash-object --stdin)"
+        """]
     p.standardOutput = pipe
     guard (try? p.run()) != nil else { return "unknown" }
     let out = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -79,14 +84,14 @@ func git(_ arguments: String...) -> String {
 }
 
 /// Starts the plan, or continues it when the file already holds the same one.
-func execute(_ plan: Plan, _ file: ResultsFile, _ a: Arguments, cap: Double, model: @escaping @Sendable (EvalTask) throws -> any ModelClient) async throws -> Report {
+func execute(_ plan: Plan, _ file: ResultsFile, _ a: Arguments, model: @escaping @Sendable (EvalTask) throws -> any ModelClient) async throws -> Report {
     if FileManager.default.fileExists(atPath: file.url.path()) {
         var old = try file.read().plan
         old.date = plan.date
         guard old == plan else { throw Problem("\(file.url.lastPathComponent) belongs to another plan or another version of the code. Choose a new --out") }
     } else { try file.create(plan) }
     let parallel = min(max(try a.number("parallel", 4), 1), 6)
-    try await Suite(plan: plan, file: file, parallel: parallel, maxDollarsPerTask: cap, open: openStation, model: model, progress: describe).run()
+    try await Suite(plan: plan, file: file, parallel: parallel, open: openStation, model: model, progress: describe).run()
     return try write(file)
 }
 
@@ -107,11 +112,12 @@ func main(_ a: Arguments) async throws {
         let environment = ProcessInfo.processInfo.environment, query = a.options["tasks"] ?? "gate", tasks = EvalTask.select(query)
         guard !tasks.isEmpty else { throw Problem("no task matches \(query)") }
         _ = try ModelFactory.client(spec, environment: environment, desktop: .linux) // a bad name or key fails before any sandbox exists
-        let plan = Plan(model: spec, tasks: tasks.map(\.id), runs: try a.number("runs", 3), seed: try a.number("seed", 1224), budget: try a.number("budget", 1),
-                        version: git("describe", "--always", "--dirty"), date: date)
+        let budget = try a.number("budget", 1.0)
+        let plan = Plan(model: spec, tasks: tasks.map(\.id), runs: try a.number("runs", 3), seed: try a.number("seed", 1224), budget: budget,
+                        perTask: min(try a.number("per-task", 0.05), budget), version: version(), date: date)
         let name = "\(spec)-\(query)-\(plan.runs)x".map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? $0 : "_" }
         let file = ResultsFile(a.options["out"].map { URL(filePath: $0) } ?? root.appending(path: "eval/results/\(String(name)).jsonl"))
-        let report = try await execute(plan, file, a, cap: min(try a.number("per-task", 0.05), plan.budget)) { _ in
+        let report = try await execute(plan, file, a) { _ in
             try ModelFactory.client(spec, environment: environment, desktop: .linux)
         }
         print(report.markdown)
@@ -120,8 +126,8 @@ func main(_ a: Arguments) async throws {
     case "solutions":
         let tasks = EvalTask.select(a.options["tasks"] ?? "all"), folder = FileManager.default.temporaryDirectory.appending(path: "opendive-\(UUID().uuidString)")
         func prove(_ name: String, _ steps: @escaping @Sendable (EvalTask) -> [Step]) async throws -> Report {
-            let plan = Plan(model: name, tasks: tasks.map(\.id), runs: try a.number("runs", 1), seed: 1, budget: 0, version: git("describe", "--always", "--dirty"), date: date)
-            return try await execute(plan, ResultsFile(folder.appending(path: "\(name).jsonl")), a, cap: 0) { SolutionModel(steps($0)) }
+            let plan = Plan(model: name, tasks: tasks.map(\.id), runs: try a.number("runs", 1), seed: 1, budget: 0, perTask: 0, version: version(), date: date)
+            return try await execute(plan, ResultsFile(folder.appending(path: "\(name).jsonl")), a) { SolutionModel(steps($0)) }
         }
         let solved = try await prove("solution") { $0.solution }, idle = try await prove("nothing") { _ in [] }
         print(solved.markdown)

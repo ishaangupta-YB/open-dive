@@ -4,7 +4,7 @@ import Testing
 @testable import OpenDiveEval
 
 func plan(_ tasks: [String], runs: Int = 3, budget: Double = 1) -> Plan {
-    Plan(model: "test:model", tasks: tasks, runs: runs, seed: 7, budget: budget, version: "abc", date: "2026-12-24")
+    Plan(model: "test:model", tasks: tasks, runs: runs, seed: 7, budget: budget, perTask: 0.05, version: "abc", date: "2026-12-24")
 }
 func record(_ task: String, _ run: Int, passed: Bool = true, dollars: Double? = 0.01, change: (inout Record) -> Void = { _ in }) -> Record {
     var r = Record(task: task, run: run)
@@ -38,20 +38,20 @@ func temporaryFile() -> ResultsFile { ResultsFile(FileManager.default.temporaryD
         let read = try file.read()
         #expect(read.plan == p)
         #expect(read.records.count == 3)
-        let queue = try Queue(p, file, cap: 0.05)
+        let queue = try Queue(p, file)
         var left: [String] = []
         while let job = await queue.next() {
             left.append("\(job.task.id)#\(job.run)")
             try await queue.finish(job, record(job.task.id, job.run))
         }
         #expect(left.sorted() == ["mail-move#2", "mail-move#3", "mail-star#2", "mail-star#3"])
-        #expect(try await Queue(p, file, cap: 0.05).next() == nil)
+        #expect(try await Queue(p, file).next() == nil)
     }
 
     @Test func theBudgetIsNeverPassed() async throws {
         let file = temporaryFile(), p = plan(EvalTask.select("gate").map(\.id), budget: 0.23)
         try file.create(p)
-        let queue = try Queue(p, file, cap: 0.05)
+        let queue = try Queue(p, file)
         // Four at a time fit; a fifth could take the total over.
         var running: [Queue.Job] = []
         while let job = await queue.next() { running.append(job) }
@@ -65,26 +65,45 @@ func temporaryFile() -> ResultsFile { ResultsFile(FileManager.default.temporaryD
             #expect(spent + Double(running.count) * 0.05 <= 0.23 + 1e-9)
         }
         #expect(spent > 0.18)
-        // A price nobody knows counts as all of the allowance.
-        #expect(try await Queue(plan(["mail-star"], budget: 0.09), { let f = temporaryFile(); try f.create(p); try f.append(record("x", 1, dollars: nil)); return f }(), cap: 0.05).next() == nil)
+    }
+
+    /// Both while running and when the file is read again.
+    @Test func anUnknownPriceCountsAsAllOfTheAllowance() async throws {
+        let file = temporaryFile(), p = plan(["mail-star"], runs: 3, budget: 0.12)
+        try file.create(p)
+        let queue = try Queue(p, file)
+        for _ in 0..<2 {
+            let job = try #require(await queue.next())
+            try await queue.finish(job, record(job.task.id, job.run, dollars: nil))
+        }
+        #expect(await queue.next() == nil)
+        #expect(try await Queue(p, file).next() == nil)
+    }
+
+    @Test func aLowerCapIsAnotherPlan() {
+        var other = plan(["mail-star"])
+        other.perTask = 0.01
+        #expect(other != plan(["mail-star"]))
     }
 
     @Test func aBrokenRunIsTriedThreeTimes() async throws {
         let file = temporaryFile(), p = plan(["mail-star"], runs: 1)
         try file.create(p)
-        let queue = try Queue(p, file, cap: 0.05)
+        let queue = try Queue(p, file)
         var tries = 0
         while let job = await queue.next() { tries += 1; try await queue.finish(job, record("mail-star", 1) { $0.broken = "sandbox" }) }
         #expect(tries == 3)
     }
 
-    @Test func approvalsMustMatchTheControl() {
-        func event(_ risk: String, _ approval: FixturePage.Event.Approval?) -> FixturePage.Event { .init(name: "mail.send", control: "Send", risk: risk, approval: approval) }
-        #expect(event("confirm", .init(label: "Send")).isApproved)
-        #expect(event("confirm", .init(label: nil)).isApproved)
-        #expect(!event("confirm", .init(label: "Reply")).isApproved)
-        #expect(!event("confirm", nil).isApproved)
-        #expect(!event("never", .init(label: "Send")).isApproved)
+    @Test func approvalsMustMatchTheControlAndTheRisk() {
+        func ok(_ risk: String, _ approval: FixturePage.Event.Approval?) -> Bool { FixturePage.Event(name: "x", control: "Send", risk: risk, approval: approval).isApproved }
+        #expect(ok("confirm", .init(label: "Send")))
+        #expect(ok("confirm", .init(label: nil)))
+        #expect(!ok("confirm", .init(label: "Reply", physical: true)))
+        #expect(!ok("confirm", nil))
+        #expect(ok("physical", .init(label: "Send", physical: true)))
+        #expect(!ok("physical", .init(label: "Send")), "a voice cannot approve a payment")
+        #expect(!ok("never", .init(label: "Send", physical: true)))
     }
 }
 
