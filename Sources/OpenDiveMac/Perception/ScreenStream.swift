@@ -75,7 +75,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         let deadline = Moment.now + milliseconds
         while !isStopped, Moment.now < deadline {
             if let frame = state.withLock({ $0.frame }), frame.shownAt >= after { return frame }
-            try await Task.sleep(for: .milliseconds(2))
+            try await Task.sleep(for: .milliseconds(1), tolerance: .zero)
         }
         return nil
     }
