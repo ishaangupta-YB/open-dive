@@ -86,6 +86,7 @@ public struct StandardPolicy: ActionPolicy {
     public func assess(_ action: Action, in snapshot: Snapshot, for task: TaskContext) -> RiskAssessment {
         let scene = Scene(snapshot, task)
         var risk = Assessor(scene: scene, ownBundleID: ownBundleID).assess(action)
+        risk.reason = ScreenText.clean(risk.reason)
         // Also for harmless steps: the provider or the judge may still turn one into a question.
         if risk.tier != .never {
             risk.details = ApprovalDetails(scene: scene).details(of: action, kind: risk.kind)

@@ -99,28 +99,26 @@ struct Assessor {
         if ["CloseButton", "MinimizeButton", "ZoomButton", "FullScreenButton"].contains(where: e.subrole.hasSuffix) { return .init(.run, "window button") }
 
         let isPlain = !Scene.isControl(e)
-        var worst = named(e)
+        let own = named(e)
+        var worst = own
         for hint in e.hints {
+            if Lexicon.senses(in: hint, isIdentifier: true).isEmpty { continue }
             // Half the web calls its search button "submit".
             let isIdentifier = !hint.contains(" "), letters = hint.lowercased().filter(\.isLetter)
             if isIdentifier, !e.label.isEmpty, ["submit", "submitbutton", "submitbtn", "btnsubmit", "buttonsubmit"].contains(letters) { continue }
             worst = .stricter(worst, named(Scene.splitIdentifier(hint), isSentence: !isIdentifier))
         }
-        let name = ScreenText.clean(e.label)
-        if name.isEmpty {
+        if Scene.isBlank(e.label) {
             if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: .unknown)) }
             else if ["Group", "Image", "Unknown", "Canvas", "WebArea", "ScrollArea", "LayoutArea", "GenericElement"].contains(e.role) {
                 worst = .stricter(worst, .init(scene.isHarmlessWhenUnclear ? .runUndoable : .confirm, "nothing says what this does", kind: .unknown))
             }
         }
         // A page can make anything clickable, so its plain text and groups count as buttons there.
-        return isPlain && !scene.isInPage(e) ? worst : .stricter(worst, context(of: e))
+        return isPlain && !scene.isInPage(e) ? worst : .stricter(worst, context(of: e, own.tier))
     }
 
-    private func isCaptcha(_ e: UIElement) -> Bool {
-        guard e.role != "Link" else { return false }
-        return ([e] + scene.ancestors(of: e)).contains { x in ([x.label] + x.hints.map(Scene.splitIdentifier)).contains { Scene.senses($0).contains(.captcha) } }
-    }
+    private func isCaptcha(_ e: UIElement) -> Bool { e.role != "Link" && scene.isCaptcha(e) }
 
     // MARK: Names
 
@@ -134,8 +132,8 @@ struct Assessor {
     /// What a name on a control says. In a sentence, such as a headline, only a short command counts.
     private func named(_ text: String, isSentence: Bool) -> RiskAssessment {
         let harmless = Self.symbol(in: text).flatMap { effect($0, text) } ?? RiskAssessment(.run, "clicking")
+        guard !Scene.senses(text).isEmpty else { return harmless }
         let words = Words(text)
-        guard !words.list.isEmpty else { return harmless }
         var hits = Lexicon.shared.hits(in: words)
         if isSentence, !scene.isStrict {
             let length = words.list.reduce(0.0) { $0 + ($1.isCharacter ? 0.4 : 1) }
@@ -158,7 +156,8 @@ struct Assessor {
     }
 
     private func effect(_ sense: Sense, _ label: String) -> RiskAssessment? {
-        var name: String { "\"\(ScreenText.clean(label, limit: 60))\" control" }
+        // Cleaned once at the end, by StandardPolicy.
+        var name: String { "“\(label.prefix(60))” control" }
         let sent = "Once sent, it cannot be taken back.", gone = "This cannot be undone."
         return switch sense {
         case .send, .invite: .init(.confirm, name, kind: .send, consequence: sent)
@@ -189,14 +188,14 @@ struct Assessor {
 
     /// A page can call its "Pay" button "Next". What it cannot choose is the address, and it can hardly hide
     /// the amount, so these raise the tier whatever the button is called.
-    private func context(of e: UIElement) -> RiskAssessment {
+    private func context(of e: UIElement, _ own: RiskTier) -> RiskAssessment {
         var worst = RiskAssessment(.run, "clicking \(e.role)")
         func raise(_ tier: RiskTier, _ reason: String, _ kind: RiskKind) { worst = .stricter(worst, .init(tier, reason, kind: kind)) }
 
         let isButton = e.role == "Button", senses = Scene.senses(e.label)
-        let isPlain = !Scene.isControl(e), hasNoName = ScreenText.clean(e.label).isEmpty
+        let isPlain = !Scene.isControl(e), hasNoName = Scene.isBlank(e.label)
         let commits = !senses.isDisjoint(with: [.proceed, .save]) && !(isPlain && e.label.utf8.count > 60) || !isPlain && hasNoName
-        let acts = commits || named(e).tier >= .confirm
+        let acts = commits || own >= .confirm
 
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
         // "Book now $399". A link with a price is often just a product, so there it has to be short or begin like an order.
@@ -217,7 +216,7 @@ struct Assessor {
             if page.contains(.permission), isButton || acts { raise(.confirmPhysically, "this page gives access to an account", .sharing) }
             if page.contains(.extensions), acts || scene.address?.isBrowserInternal == true { raise(.confirmPhysically, "this page installs software", .install) }
             // The button of a password form comes after its field. The page has the password already, so backing out is safe.
-            let secrets = snapshot.elements.lazy.filter { $0.isSecure && $0.id.index < e.id.index }.prefix(2).count
+            let secrets = scene.secureFields.prefix { $0 < e.id.index }.count
             if secrets > 0, isButton || acts, commits || !senses.contains(.dismiss) {
                 raise(secrets > 1 ? .confirmPhysically : .confirm, secrets > 1 ? "this may set a new password" : "this may sign in with the password on this page", secrets > 1 ? .security : .credentials)
             }

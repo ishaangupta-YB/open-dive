@@ -25,10 +25,13 @@ final class Scene {
         default: false
         }
     }
+    private(set) lazy var secureFields: [Int] = snapshot.elements.indices.filter { snapshot.elements[$0].isSecure }
+    private lazy var dialogs: [UIElement] = snapshot.elements.filter(Self.isDialog)
     private(set) lazy var hasCardFields = fields.contains { $0.senses.contains(.card) }
     /// Addresses in recipient fields that the person never mentioned.
     private(set) lazy var strangers = fields.filter { !$0.senses.isDisjoint(with: [.recipient, .cc, .bcc, .payee]) }
         .flatMap { UserWords.emails(in: $0.element.value ?? "") }.filter { !user.contain($0) }
+    private var captchas: [Int: Bool] = [:]
     private lazy var hasWebArea = isBrowser && snapshot.elements.contains { $0.role == "WebArea" }
 
     init(_ snapshot: Snapshot, _ task: TaskContext) {
@@ -82,6 +85,17 @@ final class Scene {
     // MARK: Elements
 
     // Asked for every element several times over: comparing short strings is much faster than hashing them.
+    /// Whether it belongs to a test for humans, by its own name or that of anything around it.
+    func isCaptcha(_ e: UIElement) -> Bool {
+        if let known = captchas[e.id.index] { return known }
+        let isOne = Self.fieldSenses(e).contains(.captcha) || (parent(of: e).map { p in
+            captchas[e.id.index] = false // a tree may contain itself
+            return isCaptcha(p)
+        } ?? false)
+        captchas[e.id.index] = isOne
+        return isOne
+    }
+
     static func isInput(_ e: UIElement) -> Bool {
         switch e.role {
         case "TextField", "TextArea", "SearchField", "ComboBox", "SecureTextField": true
@@ -128,10 +142,11 @@ final class Scene {
     }
 
     func dialog(around e: UIElement) -> UIElement? {
+        guard !dialogs.isEmpty else { return nil }
         if let d = ancestors(of: e).first(where: Self.isDialog) { return d }
         guard e.parent == nil else { return nil }
-        return snapshot.elements.first { d in
-            guard Self.isDialog(d), d.id != e.id else { return false }
+        return dialogs.first { d in
+            guard d.id != e.id else { return false }
             guard let inner = e.frame, let outer = d.frame else { return true }
             return outer.contains(inner.center)
         }
@@ -200,8 +215,25 @@ final class Scene {
 
     // MARK: Words
 
+    /// Ignores the case of ASCII letters only. Runs over the whole screen, where `lowercased()` would dominate.
+    static func contains(_ needle: [UInt8], in text: String) -> Bool {
+        var text = text
+        return text.withUTF8 { bytes in
+            guard bytes.count >= needle.count else { return false }
+            return (0...(bytes.count - needle.count)).contains { start in
+                needle.indices.allSatisfy { i in
+                    let b = bytes[start + i]
+                    return (65...90).contains(b) ? b + 32 == needle[i] : b == needle[i]
+                }
+            }
+        }
+    }
+
+    /// Nothing a person could read. Most labels say so with their first letter.
+    static func isBlank(_ label: String) -> Bool { !label.utf8.contains { (0x21...0x7E).contains($0) } && ScreenText.clean(label).isEmpty }
+
     static func senses(_ text: String) -> Senses { Lexicon.senses(in: text) }
-    /// What a field is for, from its name and from what the app says about it.
+    /// Everything the name and the app's own notes say about an element.
     static func fieldSenses(_ e: UIElement) -> Senses {
         e.hints.reduce(into: senses(e.label)) { $0.formUnion(Lexicon.senses(in: $1, isIdentifier: true)) }
     }

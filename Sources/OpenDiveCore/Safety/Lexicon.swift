@@ -19,6 +19,7 @@ struct Senses: Hashable, Sendable, ExpressibleByArrayLiteral {
     mutating func insert(_ s: Sense) { bits |= 1 << s.rawValue }
     mutating func formUnion(_ other: Senses) { bits |= other.bits }
     func contains(_ s: Sense) -> Bool { bits & 1 << s.rawValue != 0 }
+    var isEmpty: Bool { bits == 0 }
     func isDisjoint(with other: Senses) -> Bool { bits & other.bits == 0 }
 }
 
