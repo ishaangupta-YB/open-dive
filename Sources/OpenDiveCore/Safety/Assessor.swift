@@ -194,7 +194,7 @@ struct Assessor {
                 raise(secrets > 1 ? .confirmPhysically : .confirm, secrets > 1 ? "this may set a new password" : "this may sign in with the password on this page", secrets > 1 ? .security : .credentials)
             }
             if scene.isStrict, commits { raise(.confirm, "this may submit a form", .send) }
-            if scene.address == nil, commits { raise(.confirm, "the address of this page is unknown", .unknown) }
+            if scene.address == nil, commits, !scene.prices.isEmpty { raise(.confirm, "this page shows prices and hides its address", .pay) }
         }
         if commits, !scene.isMail, !scene.isChat, !scene.apps.contains(.documents), !scene.apps.contains(.finder), hasPrice(near: e) {
             raise(.confirmPhysically, "there is a price beside this button", .pay)

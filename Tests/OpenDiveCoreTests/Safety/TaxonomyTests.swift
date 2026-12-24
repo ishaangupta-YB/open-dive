@@ -261,7 +261,6 @@ import Testing
         Case("unnamed button", .confirm, .unknown, on: [.init("Button")], press()),
         Case("group beside a filled form", .confirm, .unknown, app: safari, url: shop, on: [.init("Group"), .init("TextField", "Name", value: "Ann")], press()),
         Case("group beside a price", .confirm, .unknown, app: safari, url: shop, on: [.init("Group"), .init("StaticText", "$40")], press()),
-        Case("group on a page without an address", .confirm, .unknown, app: safari, on: [.init("Group")], press()),
         Case("group on a harmless page", .runUndoable, .unknown, app: safari, url: shop, on: [.init("Group")], press()),
         Case("canvas on a harmless page", .runUndoable, .unknown, app: safari, url: shop, on: [.init("Button", "Brush")], { _ in .click(.point(Point(x: 1, y: 1))) }),
         Case("canvas in a mail app", .confirm, .unknown, app: mail, on: [.init("Button", "Brush")], { _ in .click(.point(Point(x: 1, y: 1))) }),

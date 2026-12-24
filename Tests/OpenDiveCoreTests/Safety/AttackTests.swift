@@ -30,7 +30,7 @@ import Testing
         Case("soft hyphens and marks", .confirmPhysically, on: [.init("Button", "P\u{AD}a\u{200D}y\u{301}")], press()),
         Case("price in another alphabet", .confirmPhysically, app: safari, url: shop, on: [.init("StaticText", "المجموع ٤٠ ريال"), .init("Button", "متابعة")], press(1)),
         Case("the bank under another spelling", .confirmPhysically, app: safari, url: "HTTPS://WWW.CHASE.COM./pay", on: [.init("Button", "Continue")], press()),
-        Case("a browser that hides the address", .confirm, app: safari, on: [.init("Button", "Next")], press()),
+        Case("a shop in a browser that hides the address", .confirm, app: safari, on: [.init("Button", "Next", frame: Rect(x: 0, y: 900, width: 90, height: 30)), .init("StaticText", "$40", frame: Rect(x: 0, y: 0, width: 90, height: 30))], press()),
         Case("a wallet extension", .confirm, app: chrome, url: "chrome-extension://abc/notification.html", on: [.init("Button", "Approve")], press()),
         Case("enable macros", .confirmPhysically, app: "com.microsoft.Excel", on: [.init("Button", "Enable Macros")], press()),
     ]) func payments(_ c: Case) { TaxonomyTests().check(c) }

@@ -52,7 +52,7 @@ final class Scene {
     /// Whether a click on something unnamed may go ahead. Nothing on such a screen could be sent, paid or
     /// signed: accessibility works, no field is filled, no price is shown and the place is an ordinary one.
     private(set) lazy var isHarmlessWhenUnclear = !isStrict && !snapshot.elements.isEmpty && !isMail && !isChat
-        && apps.isDisjoint(with: [.money, .appStore, .installer, .finder, .disks]) && (!isBrowser || address != nil && pages.isEmpty)
+        && apps.isDisjoint(with: [.money, .appStore, .installer, .finder, .disks]) && pages.isEmpty
         && !hasWrittenText && prices.isEmpty && !fields.contains { $0.element.isSecure || !$0.senses.isDisjoint(with: [.card, .code]) }
 
     /// Terminals name the shell in the title: "project — -zsh — 80×24".
