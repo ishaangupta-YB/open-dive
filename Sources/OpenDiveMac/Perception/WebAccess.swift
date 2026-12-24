@@ -5,10 +5,14 @@ import ApplicationServices
 struct WebAccess {
     private struct Asked { var launch: Date?, times = 0, next = Moment(nanoseconds: 0), isReady = false }
     private var asked: [pid_t: Asked] = [:]
+    private var chromium: [URL: Bool] = [:]
 
     /// Asks for the tree when it is missing. True while the page cannot be read yet.
     mutating func isWaiting(for app: NSRunningApplication, hasWebContent: Bool) -> Bool {
-        guard let bundle = app.bundleURL, Self.isChromium(bundle) else { return false }
+        guard let bundle = app.bundleURL else { return false }
+        let isChromium = chromium[bundle] ?? Self.isChromium(bundle)
+        chromium[bundle] = isChromium
+        guard isChromium else { return false }
         var state = asked[app.processIdentifier] ?? Asked()
         // A process ID can be used again by another launch.
         if state.launch != app.launchDate { state = Asked(launch: app.launchDate) }

@@ -39,7 +39,9 @@ enum AXTree {
     /// What to look for. `passwords` only finds secure fields, at a third of the cost.
     enum Purpose: Sendable { case elements(generation: Int), passwords }
 
-    private static let valued: Set<String> = ["TextField", "TextArea", "ComboBox", "CheckBox", "RadioButton", "PopUpButton", "Slider", "SearchField", "Incrementor", "Switch"]
+    private static let fields: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
+    private static let valued: Set<String> = ["CheckBox", "RadioButton", "PopUpButton", "Slider", "Incrementor", "Switch"]
+    private static let selectable: Set<String> = ["RadioButton", "MenuItem", "MenuBarItem"]
     private static let structural: Set<String> = [
         "Application", "Group", "ScrollArea", "SplitGroup", "Unknown", "LayoutArea", "LayoutItem", "Window", "ScrollBar", "ValueIndicator", "Splitter", "List", "Row",
         "Cell", "Column", "Table", "Outline", "WebArea", "Menu", "MenuBar",
@@ -90,7 +92,8 @@ enum AXTree {
                 if let frame = item.frame, !frame.size.isEmpty {
                     let parts = displays.compactMap { display in frame.intersection(display).flatMap { p in clip.map { p.intersection($0) } ?? p } }
                     // Browsers squeeze what is outside the page's visible part into a sliver at its edge.
-                    let isGone = { (part: Rect<ScreenSpace>) in min(part.size.width, part.size.height) <= 1 || covers.contains { $0.contains(part) } }
+                    let least = item.role == "StaticText" ? 4.0 : 2 // no letter is lower than that
+                    let isGone = { (part: Rect<ScreenSpace>) in part.size.height < least || part.size.width < 2 || covers.contains { $0.contains(part) } }
                     guard !parts.allSatisfy(isGone) else { tree.hasHidden = true; continue }
                     isVisible = true
                 } else {
@@ -229,8 +232,8 @@ enum AXTree {
         guard let v = attributes(e, ["AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription"].dropLast(purpose.isPasswords ? 2 : 0), &error) else {
             return error == .cannotComplete ? .noAnswer : .gone
         }
-        var item = Item(role: (v[0] as? String ?? "Unknown").replacingOccurrences(of: "AX", with: "", options: .anchored))
-        item.subrole = (v[1] as? String ?? "").replacingOccurrences(of: "AX", with: "", options: .anchored)
+        var item = Item(role: name(v[0]) ?? "Unknown")
+        item.subrole = name(v[1]) ?? ""
         // An app that fails to say whether a field is secure is treated as if it were.
         item.isSecure = item.subrole == "SecureTextField" || (item.role == "TextField" && isFailure(v[1]))
         item.frame = rect(v[2]) ?? frame(of: e)
@@ -248,17 +251,18 @@ enum AXTree {
         case "WebArea": item.url = (copy(e, "AXURL") as? URL)?.absoluteString
         case let role where structural.contains(role): break
         default:
-            // The value of a secure field is never even requested.
-            let names = ["AXEnabled", "AXHelp", "AXIdentifier", "AXSelected"] + (valued.contains(item.role) ? ["AXPlaceholderValue"] + (item.isSecure ? [] : ["AXValue"]) : [])
-            guard let more = attributes(e, names, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
-            item.isEnabled = more[0] as? Bool ?? true
-            item.hints = [v[4], v[5], more[1], more[2]].compactMap { $0 as? String }.filter { !$0.isEmpty && $0 != item.label }
-            if more.count > 5 { item.value = text(more[5]) }
-            item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1")
-            if item.label.isEmpty, more.count > 4 {
-                item.label = more[4] as? String ?? ""
-                if item.label.isEmpty, let title = element(e, "AXTitleUIElement") { item.label = text(copy(title, "AXValue")) ?? "" }
-            }
+            // Every name costs time in the other app. The value of a secure field is never even requested.
+            let isField = fields.contains(item.role)
+            let names = ["AXEnabled", "AXHelp", "AXIdentifier"] + (selectable.contains(item.role) ? ["AXSelected"] : []) + (isField ? ["AXPlaceholderValue"] : [])
+                + (isField || valued.contains(item.role) ? item.isSecure ? [] : ["AXValue"] : [])
+            guard let list = attributes(e, names, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
+            let more = Dictionary(uniqueKeysWithValues: zip(names, list))
+            item.isEnabled = more["AXEnabled"] as? Bool ?? true
+            item.hints = [v[4], v[5], more["AXHelp"], more["AXIdentifier"]].compactMap { $0 as? String }.filter { !$0.isEmpty && $0 != item.label }
+            item.value = text(more["AXValue"])
+            item.isSelected = more["AXSelected"] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1")
+            if item.label.isEmpty, isField { item.label = more["AXPlaceholderValue"] as? String ?? "" }
+            if item.label.isEmpty, isField || valued.contains(item.role), let title = element(e, "AXTitleUIElement") { item.label = text(copy(title, "AXValue")) ?? "" }
         }
         return .item(item)
     }
@@ -291,6 +295,9 @@ enum AXTree {
         default: nil
         }
     }
+
+    /// "AXButton" is "Button" everywhere else.
+    private static func name(_ v: AnyObject) -> String? { (v as? String).map { $0.hasPrefix("AX") ? String($0.dropFirst(2)) : $0 } }
 
     private static func rect(_ v: AnyObject) -> Rect<ScreenSpace>? {
         var r = CGRect.zero

@@ -18,7 +18,7 @@ extension Live { @Suite struct ExclusionTests {
     }
 
     func window(of pid: pid_t) async throws -> ScreenWindow {
-        try await eventually("a window of \(pid)") { WindowServer.windows().first { $0.processID == pid && $0.layer == 0 && $0.frame.size.width > 100 } }
+        try await eventually("a window of \(pid)") { WindowServer.windows().first { $0.processID == pid && (0...8).contains($0.layer) && $0.frame.size.width > 100 } }
     }
 
     /// The whole point: an excluded app is in nobody's picture, in front or behind.
@@ -27,11 +27,7 @@ extension Live { @Suite struct ExclusionTests {
         let perception = Perception(excluded: ["com.apple.calculator"]), fixture = FixtureApp()
         let app = try await openApp(path)
         defer { app.forceTerminate(); fixture.stop() }
-        let secret: ScreenWindow
-        do { secret = try await window(of: app.processIdentifier) } catch {
-            print("METRIC excluded_none \(path) \(WindowServer.windows().filter { $0.layer >= 0 && $0.layer < 20 })")
-            throw error
-        }
+        let secret = try await window(of: app.processIdentifier)
         // The runner may put a question in front of the app; then that is what must not be readable.
         let front = try await perception.observe(.full())
         if front.app.processID == app.processIdentifier { #expect(front.elements.isEmpty && front.screenshot == nil && front.app.windowTitle.isEmpty, "\(front.outline())") }

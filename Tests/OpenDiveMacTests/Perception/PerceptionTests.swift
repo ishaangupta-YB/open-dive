@@ -68,7 +68,7 @@ extension Live { @Suite struct PerceptionTests {
         AXUIElementPerformAction(menu.ref, "AXCancel" as CFString)
         // Save As opens a sheet, whose default button is what Return presses.
         let now = try await desktop.observe(.elements)
-        try await desktop.perform(.key(.character("s"), modifiers: [.command, .shift]), in: now)
+        try await desktop.perform(.key(.character("s"), modifiers: [.command, .shift, .option]), in: now)
         let sheet = try await eventually("the save sheet") { let s = try await perception.observe(.elements); return s.elements.contains { $0.isDefault } ? s : nil }
         print("METRIC perception_default_button \(sheet.elements.filter(\.isDefault).map(\.label))")
         #expect(sheet.elements.filter(\.isDefault).map(\.label) == ["Save"])
@@ -133,7 +133,6 @@ extension Live { @Suite struct PerceptionTests {
     @Test func invisibleTextIsNotListed() async throws {
         try await scene("hidden") { _ in
             let s = try await perception.observe(.full())
-            print("METRIC sizeless \(s.elements.first { $0.label == "sizeless text" }?.frame as Any)")
             #expect(labels(s).isSuperset(of: ["plain text", "scrolled in"]))
             #expect(labels(s).isDisjoint(with: ["clear text", "pale text", "sizeless text", "outside text", "buried text", "covered text", "scrolled out"]), "\(s.outline())")
             #expect(s.notes.contains { $0.contains("not listed") })
