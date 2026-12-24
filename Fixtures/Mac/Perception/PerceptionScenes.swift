@@ -8,6 +8,7 @@ import AppKit
     "patch": patchScene,
     "flip": { _ in flipScene() },
     "table": { _ in tableScene() },
+    "question": { _ in window("", [NSTextField(labelWithString: "Send it now?"), button("OK") {}]).setAccessibilitySubrole(.dialog) },
 ]
 
 /// Pure magenta appears nowhere else on a Mac, so any magenta pixel in a picture is a leak.

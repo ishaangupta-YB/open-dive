@@ -119,7 +119,9 @@ enum AXTree {
                     picked.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
                 }
                 let isFocused = focused.map { CFEqual($0, visit.handle.ref) } ?? false
-                let isNamed = !item.label.isEmpty || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
+                // The policy judges a button by the page or the question around it, named or not.
+                let isPlace = item.role == "WebArea" || item.subrole.hasSuffix("Dialog")
+                let isNamed = !item.label.isEmpty || isPlace || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
                 nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused)))
                 nodes[me].item.isFocused = isFocused
                 if let parent = visit.parent { nodes[parent].children.append(me) }
@@ -137,7 +139,7 @@ enum AXTree {
             nodes[i].isListed = true
         }
         // Not visible in a picture, so whoever compares this with one can already do so while these are asked.
-        let controls = nodes.indices.filter { nodes[$0].isListed && nodes[$0].item.role != "StaticText" && !structural.contains(nodes[$0].item.role) }
+        let controls = nodes.indices.filter { nodes[$0].isListed && !nodes[$0].item.isDescribed && nodes[$0].item.role != "StaticText" && !structural.contains(nodes[$0].item.role) }
         for (i, details) in zip(controls, ask(controls.map { nodes[$0].handle }, before: deadline, details)) {
             guard let details else { tree.isComplete = false; continue }
             describe(&nodes[i].item, details)
@@ -183,8 +185,8 @@ enum AXTree {
     // MARK: One element
 
     static func live(_ e: AXUIElement) -> LiveElement? {
-        guard case .item(var item) = fetch(e, for: .elements(generation: 0)), let details = details(e) else { return nil }
-        describe(&item, details)
+        guard case .item(var item) = fetch(e, for: .elements(generation: 0)) else { return nil }
+        if !item.isDescribed, let details = details(e) { describe(&item, details) }
         var pid: pid_t = 0
         AXUIElementGetPid(e, &pid)
         return LiveElement(handle: AXHandle(ref: e), processID: pid, role: item.role, subrole: item.subrole, label: item.label, frame: item.frame,
@@ -219,6 +221,8 @@ enum AXTree {
         var role: String, subrole = "", label = "", hints: [String] = [], value: String? = nil, url: String? = nil
         var frame: Rect<ScreenSpace>?
         var isEnabled = true, isFocused = false, isSecure = false, isSelected = false
+        /// Help, identifier and whether it is enabled are known.
+        var isDescribed = false
         var children: [AXUIElement] = []
     }
     /// `gone` answers with an error at once. `noAnswer` means the app is busy, and asking on would only wait.
@@ -257,12 +261,12 @@ enum AXTree {
     }
     private static let shape = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren")
     private static let basics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription")
-    private static let choice = Names("AXSelected", "AXValue")
-    private static let valuedControl = Names("AXTitleUIElement", "AXValue")
-    private static let field = Names("AXTitleUIElement", "AXPlaceholderValue", "AXValue")
+    private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier")
+    private static let choice = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXValue")
+    private static let valuedControl = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXValue")
+    private static let field = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXPlaceholderValue", "AXValue")
     /// The value of a secure field is never even requested.
-    private static let secureField = Names("AXTitleUIElement", "AXPlaceholderValue")
-    private static let unseen = Names("AXEnabled", "AXHelp", "AXIdentifier")
+    private static let secureField = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXPlaceholderValue")
     private static let chosen = Names("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells")
     private static let place = Names("AXPosition", "AXSize")
 
@@ -296,24 +300,27 @@ enum AXTree {
                 return error == .cannotComplete ? .noAnswer : .gone
             }
             if !item.isSecure { item.value = text(more.last) }
-            if isChoice { item.isSelected = more[0] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1") }
-            if item.label.isEmpty, isField { item.label = more[1] as? String ?? "" }
-            if item.label.isEmpty, CFGetTypeID(more[0]) == AXUIElementGetTypeID() { item.label = text(copy(more[0] as! AXUIElement, "AXValue")) ?? "" }
+            if isChoice { item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1") }
+            if item.label.isEmpty, isField { item.label = more[4] as? String ?? "" }
+            if item.label.isEmpty, CFGetTypeID(more[3]) == AXUIElementGetTypeID() { item.label = text(copy(more[3] as! AXUIElement, "AXValue")) ?? "" }
+            describe(&item, Array(more.prefix(3)))
         }
-        item.hints = [title, description]
+        item.hints = [title, description] + item.hints
         return .item(item)
     }
 
     /// Nil only when the app does not answer.
     private static func details(_ e: AXUIElement) -> [AnyObject]? {
         var error = AXError.success
-        let answer = attributes(e, unseen, &error)
+        let answer = attributes(e, control, &error)
         return answer ?? (error == .cannotComplete ? nil : [])
     }
 
+    /// Takes the answer to `control`.
     private static func describe(_ item: inout Item, _ details: [AnyObject]) {
         item.isEnabled = details.first as? Bool ?? true
-        item.hints = (item.hints + details.dropFirst().compactMap { $0 as? String }).filter { !$0.isEmpty && $0 != item.label }
+        item.hints += details.dropFirst().compactMap { $0 as? String }
+        item.isDescribed = true
     }
 
     private static func attributes(_ e: AXUIElement, _ names: Names, _ error: inout AXError) -> [AnyObject]? {
