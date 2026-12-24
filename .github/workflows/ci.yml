@@ -16,7 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - shell: bash
         run: |
-          swift test 2>&1 | tee test.log
+          swift build --build-tests
+          # Threads on macOS have 512 KB of stack, sixteen times less than here. A page with a few hundred
+          # nested boxes once crashed the process there and nowhere else.
+          ulimit -s 512
+          swift test --skip-build 2>&1 | tee test.log
           ./scripts/check-test-log.sh test.log
   # Also decides whether macOS runs. One job for both, because every job is billed as at least a minute.
   plan:
