@@ -15,6 +15,14 @@ final class Scene {
     private(set) lazy var isWarning = isBrowser && Self.senses(snapshot.app.windowTitle).contains(.warning)
     /// Every text field with what it is for.
     private(set) lazy var fields: [(element: UIElement, senses: Senses)] = snapshot.elements.lazy.filter(Self.isInput).map { ($0, Self.fieldSenses($0)) }
+    /// Everything else somebody has set: pop-ups, boxes, sliders.
+    private(set) lazy var choices: [UIElement] = snapshot.elements.filter { e in
+        switch e.role {
+        case "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Switch", "Slider", "Incrementor", "DateTimeArea", "DateField", "TimeField", "ColorWell", "ListBox":
+            e.value?.isEmpty == false && !e.subrole.hasSuffix("TabButton")
+        default: false
+        }
+    }
     private(set) lazy var hasCardFields = fields.contains { $0.senses.contains(.card) }
     /// Addresses in recipient fields that the person never mentioned.
     private(set) lazy var strangers = fields.filter { !$0.senses.isDisjoint(with: [.recipient, .cc, .bcc, .payee]) }
@@ -196,10 +204,5 @@ final class Scene {
         return out
     }
 
-    /// Titles count unread messages: "(3) Ann" and "Ann — 3 new items" are the same conversation.
-    var conversation: String {
-        var title = ScreenText.clean(snapshot.app.windowTitle)
-        title = title.replacingOccurrences(of: "^\\(\\d+\\+?\\)\\s*|^[*•!]\\s*|,?\\s*[-–—]?\\s*\\d+ (new|unread)[^-–—]*", with: "", options: .regularExpression)
-        return title.trimmingCharacters(in: .whitespaces)
-    }
+    var conversation: String { Volatile.steady(snapshot.app.windowTitle) }
 }

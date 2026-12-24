@@ -48,7 +48,7 @@ import Testing
     /// nothing in focus at least as strict as clicking the riskiest control there is.
     @Test func aKeyIsNeverMilderThanTheClick() async {
         var rng = SplitMix(seed: 11)
-        for round in 0..<4000 {
+        for _ in 0..<4000 {
             await Task.yield()
             var s = InjectionTests.scene(&rng)
             for i in s.elements.indices { s.elements[i].isFocused = false }

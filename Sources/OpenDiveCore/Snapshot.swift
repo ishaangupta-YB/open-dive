@@ -58,9 +58,11 @@ public struct AppInfo: Hashable, Sendable, Codable {
         self.windowID = windowID
     }
 
-    /// Titles count too: a browser keeps its window when the page behind it is swapped.
+    /// Titles count too: a browser keeps its window when the page behind it is swapped. Only a count of unread
+    /// messages may differ, and only when the window and the address are known to be the same.
     public func isSameWindow(as other: AppInfo) -> Bool {
-        bundleID == other.bundleID && processID == other.processID && windowID == other.windowID && windowTitle == other.windowTitle
+        guard bundleID == other.bundleID, processID == other.processID, windowID == other.windowID else { return false }
+        return windowTitle == other.windowTitle || windowID != 0 && url == other.url && Volatile.steady(windowTitle) == Volatile.steady(other.windowTitle)
     }
 }
 

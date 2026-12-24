@@ -5,6 +5,8 @@ extension RiskAssessment.Detail {
     public enum Name {
         public static let recipient = "recipient", cc = "cc", bcc = "bcc", payee = "payee", conversation = "conversation"
         public static let amount = "amount", text = "text", file = "file", site = "site", address = "address", account = "account"
+        /// A choice made somewhere on the page, such as "Repeat every month".
+        public static let option = "option"
         /// What a dialog asks, or the row an unlabelled choice belongs to.
         public static let question = "question", item = "item"
     }
@@ -38,8 +40,16 @@ struct ApprovalDetails {
         let element = action.target.flatMap { scene.snapshot.element(for: $0) } ?? scene.focused
         if let address = scene.address, address.isWeb { add(Detail.Name.site, address.host, scene.user.name(address) ? .user : .screen) }
 
-        // Every filled field on show goes along, whatever the button is called. A deletion sends none of them.
         var account: String?
+        func keep(_ e: UIElement, _ value: String, _ senses: Senses, as name: String) {
+            if senses.contains(.sender) { account = value }
+            else if !senses.isDisjoint(with: [.card, .code]) { return }
+            else if senses.contains(.total) || !Amount.all(in: value).isEmpty && value.count < 30 { add(Detail.Name.amount, value, scene.user.contain(amount: value) ? .user : .screen) }
+            else if name == Detail.Name.option, !e.label.isEmpty { add(name, "\(e.label): \(value)") }
+            else { add(name, value) }
+        }
+
+        // Every filled field on show goes along, whatever the button is called. A deletion sends none of them.
         for (field, senses) in scene.fields where !field.isSecure && kind != .delete {
             let value = field.value ?? ""
             if senses.contains(.address) || !scene.isInPage(field) && scene.isBrowser || Scene.isSearch(field) { continue }
@@ -47,14 +57,25 @@ struct ApprovalDetails {
                 // Chosen recipients are often separate elements inside the field.
                 for chip in scene.snapshot.elements where chip.parent == field.id.index && !Scene.isInput(chip) { add(name, chip.label) }
                 for part in Self.recipients(in: value) { add(name, part) }
-            } else if senses.contains(.sender) {
-                account = value
-            } else if !senses.isDisjoint(with: [.card, .code]) {
-                continue
-            } else if senses.contains(.total) || !Amount.all(in: value).isEmpty && value.count < 30 {
-                add(Detail.Name.amount, value, scene.user.contain(amount: value) ? .user : .screen)
             } else {
-                add(Detail.Name.text, value)
+                keep(field, value, senses, as: field.role == "ComboBox" ? Detail.Name.option : Detail.Name.text)
+            }
+        }
+        for choice in scene.choices where scene.isInPage(choice) || !scene.isBrowser {
+            let value = choice.value ?? ""
+            switch choice.role {
+            case "CheckBox", "RadioButton", "Switch": if !["0", "false", "off"].contains(value.lowercased()) { add(Detail.Name.option, choice.label) }
+            // A slider may be the position in a film, which moves by itself.
+            case "Slider" where [.send, .upload, .delete, .edit].contains(kind): continue
+            default:
+                let senses = Scene.fieldSenses(choice)
+                if let name = Self.recipientName(senses) { add(name, value) } else { keep(choice, value, senses, as: Detail.Name.option) }
+            }
+        }
+        // Mail programs show a letter as a web page.
+        if !scene.isBrowser, kind != .delete {
+            for area in scene.snapshot.elements where area.role == "WebArea" {
+                add(Detail.Name.text, scene.contents(of: area).filter { !Scene.isControl($0) && !Scene.isInput($0) }.map(\.label).filter { !$0.isEmpty }.joined(separator: " "))
             }
         }
         if case .type(let text, _) = action { add(Detail.Name.text, text, typed(text)) }
@@ -70,15 +91,16 @@ struct ApprovalDetails {
         }
         // What a deletion or an "Open" is about.
         if element.map({ scene.dialog(around: $0) == nil }) ?? true, [.delete, .install, .upload].contains(kind) {
-            for e in scene.selection { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
+            for e in scene.selection { add(Detail.Name.item, Volatile.still(e.label.isEmpty ? e.value ?? "" : e.label)) }
         }
         if let element {
             if let dialog = scene.dialog(around: element) {
                 let words = ([dialog.label] + scene.contents(of: dialog).filter { $0.role == "StaticText" || $0.role == "Heading" }.map(\.label)).filter { !$0.isEmpty }
-                add(Detail.Name.question, words.joined(separator: " "))
-            } else if kind == .delete || kind == .unknown || kind == .install {
-                if let row = scene.ancestors(of: element).first(where: { ["Row", "Cell", "Group", "Article", "ListItem"].contains($0.role) && !$0.label.isEmpty }) { add(Detail.Name.item, row.label) }
-                if !Scene.isControl(element), !Scene.isInput(element) { add(Detail.Name.item, element.label) }
+                add(Detail.Name.question, Volatile.still(words.joined(separator: " ")))
+            } else if [.delete, .sharing, .install, .unknown].contains(kind) {
+                if let row = scene.ancestors(of: element).first(where: { ["Row", "Cell", "Group", "Article", "ListItem"].contains($0.role) && !$0.label.isEmpty }) { add(Detail.Name.item, Volatile.still(row.label)) }
+                if let heading = scene.snapshot.elements.prefix(while: { $0.id != element.id }).last(where: { $0.role == "Heading" && !$0.label.isEmpty }) { add(Detail.Name.item, Volatile.still(heading.label)) }
+                if !Scene.isControl(element), !Scene.isInput(element) { add(Detail.Name.item, Volatile.still(element.label)) }
             }
         }
         if let account = account ?? signedIn { add(Detail.Name.account, account) }
