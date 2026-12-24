@@ -133,7 +133,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 /// Decides when a capture runs: from the first request until a few seconds after the last one.
 actor ScreenCapture {
     /// Longer than most models think between two looks. A restart costs about a tenth of a second.
-    private static let idle: UInt64 = 3_000
+    private static let idle: UInt64 = 3_000_000
     private var stream: ScreenStream?
     private var starting: (setup: ScreenStream.Setup, task: Task<ScreenStream, any Error>)?
     private var lastUse = Moment.now

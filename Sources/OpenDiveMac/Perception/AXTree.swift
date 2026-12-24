@@ -100,7 +100,7 @@ enum AXTree {
                     let parts = isWhole ? [frame] : displays.compactMap { display in frame.intersection(display).flatMap { p in clip.map { p.intersection($0) } ?? p } }
                     // Browsers squeeze what is outside the page's visible part into a sliver at its edge.
                     let least = item.role == "StaticText" ? 4.0 : 2 // no letter is lower than that
-                    let isGone = { (part: Rect<ScreenSpace>) in part.size.height < least || part.size.width < 2 || covers.contains { $0.contains(part) } }
+                    let isGone = { (part: Rect<ScreenSpace>) in part.size.height < least || part.size.width < 2 }
                     guard !parts.allSatisfy(isGone) else { tree.hasHidden = true; continue }
                     isVisible = true
                 } else {
