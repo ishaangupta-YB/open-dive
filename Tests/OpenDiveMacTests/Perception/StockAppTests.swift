@@ -18,7 +18,7 @@ extension Live { @Suite struct StockAppTests {
         let wanted = isFullRun ? 20 : 4
         var hits = 0, total = 0, tested = 0
         for name in Self.apps where tested < wanted {
-            let begun = ContinuousClock.now
+            let begun = uptime()
             guard let app = try? await openApp("/System/Applications/\(name).app") else {
                 print("METRIC stock_\(name) did not open")
                 continue
@@ -31,7 +31,7 @@ extension Live { @Suite struct StockAppTests {
             let opened = milliseconds(since: begun)
             try await Task.sleep(for: .milliseconds(300))
             var found: Set<AXHandle> = [], missed: [String] = [], all: Set<AXHandle> = []
-            let start = ContinuousClock.now
+            let start = uptime()
             s = try await perception.observe(.elements)
             let read = milliseconds(since: start)
             guard let window = s.elements.first?.frame else { continue }

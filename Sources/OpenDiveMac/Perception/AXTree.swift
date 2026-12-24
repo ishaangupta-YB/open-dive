@@ -14,13 +14,27 @@ struct LiveElement: Sendable {
     /// The same words as in `UIElement`.
     var role: String, subrole: String, label: String
     var frame: Rect<ScreenSpace>?
-    var isEnabled: Bool, isFocused: Bool, isSecure: Bool
+    var isEnabled: Bool, isSecure: Bool
 }
 
 /// Reads accessibility trees. Every question is a round trip answered by the other app's main thread, so
 /// the number of questions decides the speed.
 enum AXTree {
-    struct SecureField: Sendable { var handle: AXHandle, frame: Rect<ScreenSpace>? }
+    /// `name` is the title or description, without what an empty field shows.
+    struct SecureField: Sendable { var handle: AXHandle, frame: Rect<ScreenSpace>?, name: String }
+
+    /// Fields that have held a password. "Show password" makes an ordinary field of one, or puts an ordinary
+    /// one in its place, and it is still a password.
+    struct Secrets: Sendable {
+        var handles: Set<AXHandle> = [], places: [SecureField] = []
+
+        func contains(_ handle: AXHandle, at frame: Rect<ScreenSpace>?, named name: String) -> Bool {
+            handles.contains(handle) || places.contains { place in
+                guard let a = place.frame, let b = frame, a.isClose(to: b) else { return false }
+                return name == place.name
+            }
+        }
+    }
 
     struct Tree: Sendable {
         var elements: [UIElement] = []
@@ -38,7 +52,7 @@ enum AXTree {
         var readAt = Moment.now
     }
 
-    /// What to look for. `passwords` only finds secure fields, at a third of the cost.
+    /// What to look for. `passwords` only finds secure fields, at half the cost.
     ///
     /// With `forPicture`, what cannot be seen is asked last, while the caller waits for a picture anyway.
     /// That is one more round trip per control, so without a picture everything is asked at once.
@@ -72,7 +86,7 @@ enum AXTree {
 
     /// Reads everything visible below `roots`, a level at a time. `windows` is the front to back list.
     static func read(_ roots: [AXUIElement], focused: AXUIElement? = nil, for purpose: Purpose, windows: [ScreenWindow], displays: [Rect<ScreenSpace>],
-                     limit: Int = 1500, budget: UInt64 = 400) throws -> Tree {
+                     secrets: Secrets = Secrets(), limit: Int = 1500, budget: UInt64 = 400) throws -> Tree {
         var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = [], picked: Set<AXHandle> = []
         let deadline = Moment.now + budget
         var pid: pid_t = 0
@@ -82,7 +96,7 @@ enum AXTree {
         while !level.isEmpty {
             try Task.checkCancellation()
             if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false }
-            let items = fetch(level.map(\.handle), for: purpose, before: deadline)
+            let items = fetch(level.map(\.handle), for: purpose, secrets, before: deadline)
             tree.readAt = .now
             var next: [Visit] = []
             for (visit, answer) in zip(level, items) {
@@ -90,7 +104,7 @@ enum AXTree {
                     if case .noAnswer = answer { tree.isComplete = false }
                     continue
                 }
-                if item.isSecure { tree.secure.append(SecureField(handle: visit.handle, frame: item.frame)) }
+                if item.isSecure { tree.secure.append(SecureField(handle: visit.handle, frame: item.frame, name: item.name)) }
                 var clip = visit.clip, covers = visit.covers
                 if floating.contains(item.role) || visit.parent == nil, let frame = item.frame {
                     // Find the real window, to know what lies in front of it.
@@ -116,7 +130,9 @@ enum AXTree {
                     if tree.url == nil { tree.url = item.url }
                     if !item.children.isEmpty { tree.hasWebContent = true }
                     // A page can place a field outside the element that contains it, where the walk would not look.
-                    tree.secure += passwords(inPage: visit.handle.ref)
+                    let found = passwords(inPage: visit.handle.ref, secrets)
+                    tree.secure += found.fields
+                    if !found.isComplete { tree.isComplete = false }
                 }
                 if choosing.contains(item.role), let sets = attributes(visit.handle.ref, chosen) {
                     picked.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
@@ -156,14 +172,21 @@ enum AXTree {
     }
 
     /// Asks the browser for its text fields instead of looking for them. Both engines answer this for VoiceOver.
-    private static func passwords(inPage area: AXUIElement) -> [SecureField] {
-        let query: [String: Any] = ["AXSearchKey": "AXTextFieldSearchKey", "AXDirection": "AXDirectionNext", "AXResultsLimit": 200, "AXVisibleOnly": false]
+    /// Complete unless some answer is missing.
+    static func passwords(inPage area: AXUIElement, _ secrets: Secrets = Secrets()) -> (fields: [SecureField], isComplete: Bool) {
+        let most = 200, query: [String: Any] = ["AXSearchKey": "AXTextFieldSearchKey", "AXDirection": "AXDirectionNext", "AXResultsLimit": most, "AXVisibleOnly": false]
         var found: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(area, "AXUIElementsForSearchPredicate" as CFString, query as CFDictionary, &found) == .success else { return [] }
-        return fetch((found as? [AXUIElement] ?? []).map(AXHandle.init), for: .passwords, before: Moment.now + 100).enumerated().compactMap { i, answer in
-            guard case .item(let item) = answer, item.isSecure else { return nil }
-            return SecureField(handle: AXHandle(ref: (found as! [AXUIElement])[i]), frame: item.frame)
+        let error = AXUIElementCopyParameterizedAttributeValue(area, "AXUIElementsForSearchPredicate" as CFString, query as CFDictionary, &found)
+        let handles = (found as? [AXUIElement] ?? []).map(AXHandle.init)
+        var fields: [SecureField] = [], isComplete = error != .cannotComplete && handles.count < most
+        for (handle, answer) in zip(handles, fetch(handles, for: .passwords, secrets, before: Moment.now + 100)) {
+            switch answer {
+            case .item(let item): if item.isSecure { fields.append(SecureField(handle: handle, frame: item.frame, name: item.name)) }
+            case .gone: break
+            case .noAnswer: isComplete = false
+            }
         }
+        return (fields, isComplete)
     }
 
     /// Lists nodes in reading order, although they were read level by level.
@@ -193,7 +216,7 @@ enum AXTree {
         var pid: pid_t = 0
         AXUIElementGetPid(e, &pid)
         return LiveElement(handle: AXHandle(ref: e), processID: pid, role: item.role, subrole: item.subrole, label: item.label, frame: item.frame,
-                           isEnabled: item.isEnabled, isFocused: copy(e, "AXFocused") as? Bool ?? false, isSecure: item.isSecure)
+                           isEnabled: item.isEnabled, isSecure: item.isSecure)
     }
 
     /// What a click there would reach, in whichever app.
@@ -226,6 +249,7 @@ enum AXTree {
         var isEnabled = true, isFocused = false, isSecure = false, isSelected = false
         /// Help, identifier and whether it is enabled are known.
         var isDescribed = false
+        var name = ""
         var children: [AXUIElement] = []
     }
     /// `gone` answers with an error at once. `noAnswer` means the app is busy, and asking on would only wait.
@@ -234,9 +258,9 @@ enum AXTree {
     /// The other app answers one question at a time, but having the next one waiting for it saves a third.
     private static let workers = 3
 
-    private static func fetch(_ handles: [AXHandle], for purpose: Purpose, before deadline: Moment) -> [Answer] {
+    private static func fetch(_ handles: [AXHandle], for purpose: Purpose, _ secrets: Secrets, before deadline: Moment) -> [Answer] {
         ask(handles, before: deadline) { e in
-            let answer = fetch(e, for: purpose)
+            let answer = fetch(e, for: purpose, secrets)
             if case .noAnswer = answer { return nil }
             return answer
         }.map { $0 ?? .noAnswer }
@@ -263,7 +287,6 @@ enum AXTree {
         init(_ names: String...) { self.init(names) }
         init(_ names: [String]) { list = names as CFArray; count = names.count }
     }
-    private static let shape = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren")
     private static let basics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription")
     private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier")
     private static let choice = Questions("AXSelected", "AXValue")
@@ -279,9 +302,9 @@ enum AXTree {
     private static let chosen = Names("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells")
     private static let place = Names("AXPosition", "AXSize")
 
-    private static func fetch(_ e: AXUIElement, for purpose: Purpose) -> Answer {
+    private static func fetch(_ e: AXUIElement, for purpose: Purpose, _ secrets: Secrets = Secrets()) -> Answer {
         var error = AXError.success
-        guard let v = attributes(e, purpose.isPasswords ? shape : basics, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
+        guard let v = attributes(e, basics, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
         var item = Item(role: name(v[0]) ?? "Unknown")
         item.subrole = name(v[1]) ?? ""
         // An app that fails to say whether a field is secure is treated as if it were.
@@ -292,10 +315,12 @@ enum AXTree {
            let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap({ copy(e, $0) as? [AXUIElement] }).first(where: { !$0.isEmpty }) {
             item.children = rows + (element(e, "AXHeader").map { [$0] } ?? [])
         }
+        let title = v[4] as? String ?? "", description = v[5] as? String ?? ""
+        item.name = title.isEmpty ? description : title
+        item.label = item.name
+        if fields.contains(item.role), secrets.contains(AXHandle(ref: e), at: item.frame, named: item.name) { item.isSecure = true }
         guard !purpose.isPasswords else { return .item(item) }
 
-        let title = v[4] as? String ?? "", description = v[5] as? String ?? ""
-        item.label = title.isEmpty ? description : title
         switch item.role {
         case "StaticText":
             let words = text(copy(e, "AXValue"))

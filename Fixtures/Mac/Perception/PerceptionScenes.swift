@@ -83,7 +83,8 @@ import AppKit
     RunLoop.main.add(timer, forMode: .common)
 }
 
-/// `secure <canary> [moving]`: a password field painted in the leak colour.
+/// `secure <canary> [moving|reveal]`: a password field painted in the leak colour. With `reveal`, a button puts
+/// an ordinary field in its place, which is how Mac apps show a password.
 @MainActor private func secureScene(_ arguments: [String]) {
     let field = NSSecureTextField(frame: NSRect(x: 20, y: 40, width: 200, height: 30))
     field.setAccessibilityLabel("Password")
@@ -97,6 +98,20 @@ import AppKit
     let made = window("Secure", [], size: content.frame.size)
     made.contentView = content
     made.makeFirstResponder(field)
+    if arguments.contains("reveal") {
+        let show = button("Show") {
+            let plain = NSTextField(frame: field.frame)
+            plain.setAccessibilityLabel("Password")
+            plain.stringValue = field.stringValue
+            plain.isBordered = false
+            plain.drawsBackground = true
+            plain.backgroundColor = leak
+            plain.focusRingType = .none
+            content.replaceSubview(field, with: plain)
+        }
+        show.frame = NSRect(x: 260, y: 40, width: 80, height: 30)
+        content.addSubview(show)
+    }
     guard arguments.contains("moving") else { return }
     let timer = Timer(timeInterval: 1 / 60, repeats: true) { _ in
         MainActor.assumeIsolated { field.frame.origin = NSPoint(x: 130 + 110 * sin(Date.now.timeIntervalSinceReferenceDate * 9), y: 40) }

@@ -26,23 +26,23 @@ extension Live { @Suite struct PerceptionTests {
             for (name, detail, limit) in [("elements", ObservationDetail.elements, 40.0), ("full", .full(), 80)] {
                 var times: [Double] = []
                 for _ in 0..<25 {
-                    let start = ContinuousClock.now
+                    let start = uptime()
                     let s = try await perception.observe(detail)
                     times.append(milliseconds(since: start))
                     count = s.elements.count
                     if detail != .elements { #expect(s.screenshot != nil, "\(s.notes)") }
                 }
-                print("METRIC perception_\(name)_ms p50=\(p50(times)) max=\(times.max()!) nodes=\(nodes.count) elements=\(count)")
-                #expect(p50(times) <= limit)
+                print("METRIC perception_\(name)_ms p50=\(percentile(times, 0.5)) max=\(times.max()!) nodes=\(nodes.count) elements=\(count)")
+                #expect(percentile(times, 0.5) <= limit)
             }
             #expect(count >= 350)
             var times: [Double] = []
             for _ in 0..<20 {
-                let start = ContinuousClock.now
+                let start = uptime()
                 #expect(try await perception.fingerprint() != nil)
                 times.append(milliseconds(since: start))
             }
-            print("METRIC perception_fingerprint_ms p50=\(p50(times)) max=\(times.max()!)")
+            print("METRIC perception_fingerprint_ms p50=\(percentile(times, 0.5)) max=\(times.max()!)")
         }
     }
 
@@ -58,7 +58,7 @@ extension Live { @Suite struct PerceptionTests {
         #expect(area.isFocused && area.hints.contains("First Text View"))
         // The live view of the same element says the same.
         let live = try #require(try await AXTree.live(perception.handle(area.id).ref))
-        #expect(live.role == area.role && live.label == area.label && live.frame == area.frame && live.isFocused && live.processID == app.processIdentifier)
+        #expect(live.role == area.role && live.label == area.label && live.frame == area.frame && live.processID == app.processIdentifier)
         let middle = try #require(area.frame).center, front = Perception.front()
         #expect(AXTree.live(at: middle)?.handle == live.handle)
         #expect(front?.processID == app.processIdentifier && front?.windowID == s.app.windowID)
@@ -72,7 +72,7 @@ extension Live { @Suite struct PerceptionTests {
 
     @Test func tablesShowWhatIsVisibleAndChosenAndSheetsTheirDefaultButton() async throws {
         try await scene("table") { fixture in
-            let start = ContinuousClock.now, s = try await perception.observe(.elements)
+            let start = uptime(), s = try await perception.observe(.elements)
             print("METRIC table_2000_rows_ms=\(milliseconds(since: start)) elements=\(s.elements.count)")
             #expect(labels(s).isSuperset(of: ["Item 0", "Item 3"]) && !labels(s).contains("Item 1000") && s.elements.count < 100)
             let chosen = s.elements.filter(\.isSelected)
@@ -121,6 +121,19 @@ extension Live { @Suite struct PerceptionTests {
         #expect(shots > 0, "\(`where`): always withheld")
     }
 
+    /// Presses "Show", and first makes sure that the password really is there for whoever does not remember.
+    func expectHiddenWhenRevealed(_ name: String) async throws {
+        let s = try await perception.observe(.elements)
+        let show = try await perception.handle(try #require(s.elements.first { $0.label == "Show" }, "\(s.outline())").id)
+        AXUIElementPerformAction(show.ref, "AXPress" as CFString)
+        let window = AXHandle(ref: try #require(AXTree.element(AXUIElementCreateApplication(s.app.processID), "AXFocusedWindow")))
+        _ = try await eventually("\(name) shows the password") { () async throws -> Bool? in
+            let tree = try AXTree.read([window.ref], for: .elements(generation: 0), windows: [], displays: WindowServer.displays().map(\.frame))
+            return tree.elements.contains { $0.value?.contains(canary) == true } ? true : nil
+        }
+        try await expectNoLeak(name + "_revealed", looks: 3, fields: s.elements.filter(\.isSecure).count)
+    }
+
     @Test func nativePasswordsStayHidden() async throws {
         try await scene("secure") { _ in
             typeOnKeyboard(canary)
@@ -128,6 +141,7 @@ extension Live { @Suite struct PerceptionTests {
             try await expectNoLeak("native", looks: 5, fields: 1)
         }
         try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: 12, fields: 1) }
+        try await scene("secure", [canary, "reveal"]) { _ in try await expectHiddenWhenRevealed("native") }
         // Behind another window.
         try await scene("secure", [canary]) { _ in
             let front = FixtureApp()
@@ -140,7 +154,7 @@ extension Live { @Suite struct PerceptionTests {
     @Test func passwordsInBrowsersStayHidden() async throws {
         let page = try loginPage()
         for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome)] + (isFullRun ? [("electron", TestApp.electron)] : []) {
-            let begun = ContinuousClock.now, app = try start(page)
+            let begun = uptime(), app = try start(page)
             defer { app.stop(); if name == "safari" { quit("com.apple.Safari") } }
             var waited = false
             let s = try await eventually("the page in \(name)", within: .seconds(40)) {
@@ -156,6 +170,7 @@ extension Live { @Suite struct PerceptionTests {
             let full = try await perception.observe(.full())
             #expect(labels(full).isDisjoint(with: ["clear text", "pale text"]), "\(full.outline())")
             #expect(labels(full).contains("plain text"))
+            try await expectHiddenWhenRevealed(name)
         }
     }
 
@@ -179,7 +194,7 @@ extension Live { @Suite struct PerceptionTests {
             _ = try await perception.observe(.full())
             #expect(await perception.capture.isRunning)
             print("METRIC capture_indicator_running=\(Self.indicator)")
-            let start = ContinuousClock.now
+            let start = uptime()
             _ = try await eventually("the capture stops by itself") { await perception.capture.isRunning ? nil : true }
             print("METRIC capture_idle_stop_ms=\(milliseconds(since: start))")
             #expect(milliseconds(since: start) < 4_500)
@@ -192,7 +207,24 @@ extension Live { @Suite struct PerceptionTests {
             _ = try await eventually("the capture stops when released", within: .milliseconds(200)) { await perception.capture.isRunning ? nil : true }
             // The system's own recording sign is a second witness.
             _ = try await eventually("the recording sign goes away") { Self.indicator ? nil : true }
+            // Work that was cancelled by the same stop may still be on its way here.
+            let perception = perception
+            _ = try await perception.observe(.elements)
+            let late = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                _ = try? await perception.fingerprint()
+                return await perception.capture.isRunning
+            }
+            #expect(await late.value == false, "a cancelled look started the capture again")
         }
+    }
+
+    @Test func changesThatWereForgottenCountAsTheWholeScreen() {
+        let screen = Rect<ScreenSpace>(x: 0, y: 0, width: 1000, height: 800), spot = Rect<ScreenSpace>(x: 1, y: 1, width: 2, height: 2)
+        var log: [Frame.Change] = []
+        for i in 1...200 { log = Frame.log(log, adding: [(Moment(nanoseconds: UInt64(i)), spot)], on: screen) }
+        let long = log.filter { $0.at > Moment(nanoseconds: 100) }.map(\.area), short = log.filter { $0.at > Moment(nanoseconds: 190) }.map(\.area)
+        #expect(log.count == 65 && long.contains(screen) && short == Array(repeating: spot, count: 10))
     }
 
     static var indicator: Bool {

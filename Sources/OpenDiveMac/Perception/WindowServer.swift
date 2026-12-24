@@ -14,6 +14,8 @@ struct ScreenWindow: Sendable, Hashable {
     var id: UInt32, processID: pid_t, layer: Int, frame: Rect<ScreenSpace>
     /// Drawn with no transparency, as far as the window server knows.
     var isOpaque: Bool
+    /// The menu bar, the pointer and the like. macOS does not know their owner as an app.
+    var isWindowServers = false
 
     /// Ordinary windows, panels, dialogs and menus. Everything above them (Dock, menu bar, overlays) is
     /// often a transparent sheet the size of the screen, and hides nothing.
@@ -28,7 +30,8 @@ enum WindowServer {
             guard let id = info[kCGWindowNumber as String] as? UInt32, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
             return ScreenWindow(id: id, processID: pid, layer: info[kCGWindowLayer as String] as? Int ?? 0, frame: Rect(frame),
-                                isOpaque: info[kCGWindowAlpha as String] as? Double ?? 1 > 0.99)
+                                isOpaque: info[kCGWindowAlpha as String] as? Double ?? 1 > 0.99,
+                                isWindowServers: info[kCGWindowOwnerName as String] as? String == "Window Server")
         }
     }
 
