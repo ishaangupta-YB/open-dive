@@ -83,16 +83,19 @@ public struct Snapshot: Sendable, Hashable {
     public var screenshot: Screenshot?
     /// Some process is reading a password, so keys must not be sent anywhere.
     public var isSecureInputActive: Bool
+    /// Part of the window could not be read, so what is missing here proves nothing.
+    public var isPartial: Bool
     /// What the driver wants the model to know, such as a withheld screenshot. Written by us, never by the screen.
     public var notes: [String]
 
     public init(generation: Int, app: AppInfo, elements: [UIElement], screenshot: Screenshot? = nil,
-                isSecureInputActive: Bool = false, notes: [String] = []) {
+                isSecureInputActive: Bool = false, isPartial: Bool = false, notes: [String] = []) {
         self.generation = generation
         self.app = app
         self.elements = elements
         self.screenshot = screenshot
         self.isSecureInputActive = isSecureInputActive
+        self.isPartial = isPartial
         self.notes = notes
     }
 
