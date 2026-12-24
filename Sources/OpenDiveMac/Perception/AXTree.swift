@@ -41,9 +41,7 @@ enum AXTree {
     /// What to look for. `passwords` only finds secure fields, at a third of the cost.
     enum Purpose: Sendable { case elements(generation: Int), passwords }
 
-    private static let fields: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
-    private static let valued: Set<String> = ["CheckBox", "RadioButton", "PopUpButton", "Slider", "Incrementor", "Switch"]
-    private static let selectable: Set<String> = ["RadioButton", "MenuItem", "MenuBarItem"]
+    private static let valued: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField", "CheckBox", "RadioButton", "PopUpButton", "Slider", "Incrementor", "Switch"]
     private static let structural: Set<String> = [
         "Application", "Group", "ScrollArea", "SplitGroup", "Unknown", "LayoutArea", "LayoutItem", "Window", "ScrollBar", "ValueIndicator", "Splitter", "List", "Row",
         "Cell", "Column", "Table", "Outline", "WebArea", "Menu", "MenuBar",
@@ -67,7 +65,7 @@ enum AXTree {
     /// Reads everything visible below `roots`, a level at a time. `windows` is the front to back list.
     static func read(_ roots: [AXUIElement], focused: AXUIElement? = nil, for purpose: Purpose, windows: [ScreenWindow], displays: [Rect<ScreenSpace>],
                      limit: Int = 1500, budget: UInt64 = 400) throws -> Tree {
-        var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = [], chosen: Set<AXHandle> = []
+        var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = [], picked: Set<AXHandle> = []
         let deadline = Moment.now + budget
         var pid: pid_t = 0
         if let root = roots.first { AXUIElementGetPid(root, &pid) }
@@ -93,7 +91,8 @@ enum AXTree {
                 }
                 let isVisible: Bool
                 if let frame = item.frame, !frame.size.isEmpty {
-                    let parts = displays.compactMap { display in frame.intersection(display).flatMap { p in clip.map { p.intersection($0) } ?? p } }
+                    let isWhole = covers.isEmpty && displays.contains { $0.contains(frame) } && clip?.contains(frame) ?? true
+                    let parts = isWhole ? [frame] : displays.compactMap { display in frame.intersection(display).flatMap { p in clip.map { p.intersection($0) } ?? p } }
                     // Browsers squeeze what is outside the page's visible part into a sliver at its edge.
                     let least = item.role == "StaticText" ? 4.0 : 2 // no letter is lower than that
                     let isGone = { (part: Rect<ScreenSpace>) in part.size.height < least || part.size.width < 2 || covers.contains { $0.contains(part) } }
@@ -111,8 +110,8 @@ enum AXTree {
                     // A page can place a field outside the element that contains it, where the walk would not look.
                     tree.secure += passwords(inPage: visit.handle.ref)
                 }
-                if choosing.contains(item.role), let sets = attributes(visit.handle.ref, ["AXSelectedRows", "AXSelectedChildren", "AXSelectedCells"]) {
-                    chosen.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
+                if choosing.contains(item.role), let sets = attributes(visit.handle.ref, chosen) {
+                    picked.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
                 }
                 let isFocused = focused.map { CFEqual($0, visit.handle.ref) } ?? false
                 let isNamed = !item.label.isEmpty || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
@@ -128,7 +127,7 @@ enum AXTree {
             level = next
         }
         guard case .elements(let generation) = purpose else { return tree }
-        for i in nodes.indices where chosen.contains(nodes[i].handle) {
+        for i in nodes.indices where picked.contains(nodes[i].handle) {
             nodes[i].item.isSelected = true
             nodes[i].isListed = true
         }
@@ -188,7 +187,7 @@ enum AXTree {
     }
 
     static func frame(of e: AXUIElement) -> Rect<ScreenSpace>? {
-        guard let v = attributes(e, ["AXPosition", "AXSize"]) else { return nil }
+        guard let v = attributes(e, place) else { return nil }
         return rect(v[0], v[1])
     }
 
@@ -230,23 +229,37 @@ enum AXTree {
         return answers
     }
 
+    /// Attribute lists, made once. Making them for every element took as long as asking.
+    private struct Names: @unchecked Sendable { // never changed after it is made
+        let list: CFArray, count: Int
+        init(_ names: String...) { list = names as CFArray; count = names.count }
+    }
+    private static let shape = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren")
+    private static let basics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription")
+    private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected")
+    private static let valuedControl = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXPlaceholderValue", "AXTitleUIElement", "AXValue")
+    /// The value of a secure field is never even requested.
+    private static let secureField = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXPlaceholderValue", "AXTitleUIElement")
+    private static let chosen = Names("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells")
+    private static let place = Names("AXPosition", "AXSize")
+
     private static func fetch(_ e: AXUIElement, for purpose: Purpose) -> Answer {
         var error = AXError.success
-        guard let v = attributes(e, ["AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription"].dropLast(purpose.isPasswords ? 2 : 0), &error) else {
-            return error == .cannotComplete ? .noAnswer : .gone
-        }
+        guard let v = attributes(e, purpose.isPasswords ? shape : basics, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
         var item = Item(role: name(v[0]) ?? "Unknown")
         item.subrole = name(v[1]) ?? ""
         // An app that fails to say whether a field is secure is treated as if it were.
         item.isSecure = item.subrole == "SecureTextField" || (item.role == "TextField" && isFailure(v[1]))
         item.frame = rect(v[2]) ?? frame(of: e)
         item.children = v[3] as? [AXUIElement] ?? []
-        if item.children.count > 50, let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap({ copy(e, $0) as? [AXUIElement] }).first(where: { !$0.isEmpty }) {
+        if item.children.count > 50, choosing.contains(item.role),
+           let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap({ copy(e, $0) as? [AXUIElement] }).first(where: { !$0.isEmpty }) {
             item.children = rows + (element(e, "AXHeader").map { [$0] } ?? [])
         }
         guard !purpose.isPasswords else { return .item(item) }
 
-        item.label = [v[4], v[5]].compactMap { $0 as? String }.first { !$0.isEmpty } ?? ""
+        let title = v[4] as? String ?? "", description = v[5] as? String ?? ""
+        item.label = title.isEmpty ? description : title
         switch item.role {
         case "StaticText":
             let words = text(copy(e, "AXValue"))
@@ -254,31 +267,28 @@ enum AXTree {
         case "WebArea": item.url = (copy(e, "AXURL") as? URL)?.absoluteString
         case let role where structural.contains(role): break
         default:
-            // Every name costs time in the other app. The value of a secure field is never even requested.
-            let isField = fields.contains(item.role)
-            let names = ["AXEnabled", "AXHelp", "AXIdentifier"] + (selectable.contains(item.role) ? ["AXSelected"] : []) + (isField ? ["AXPlaceholderValue"] : [])
-                + (isField || valued.contains(item.role) ? item.isSecure ? [] : ["AXValue"] : [])
-            guard let list = attributes(e, names, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
-            let more = Dictionary(uniqueKeysWithValues: zip(names, list))
-            item.isEnabled = more["AXEnabled"] as? Bool ?? true
-            item.hints = [v[4], v[5], more["AXHelp"], more["AXIdentifier"]].compactMap { $0 as? String }.filter { !$0.isEmpty && $0 != item.label }
-            item.value = text(more["AXValue"])
-            item.isSelected = more["AXSelected"] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1")
-            if item.label.isEmpty, isField { item.label = more["AXPlaceholderValue"] as? String ?? "" }
-            if item.label.isEmpty, isField || valued.contains(item.role), let title = element(e, "AXTitleUIElement") { item.label = text(copy(title, "AXValue")) ?? "" }
+            guard let more = attributes(e, item.isSecure ? secureField : valued.contains(item.role) ? valuedControl : control, &error) else {
+                return error == .cannotComplete ? .noAnswer : .gone
+            }
+            item.isEnabled = more[0] as? Bool ?? true
+            for case let hint as String in [v[4], v[5], more[1], more[2]] where !hint.isEmpty && hint != item.label { item.hints.append(hint) }
+            if more.count > 6 { item.value = text(more[6]) }
+            item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1")
+            guard item.label.isEmpty, more.count > 5 else { break }
+            item.label = more[4] as? String ?? ""
+            if item.label.isEmpty, CFGetTypeID(more[5]) == AXUIElementGetTypeID() { item.label = text(copy(more[5] as! AXUIElement, "AXValue")) ?? "" }
         }
         return .item(item)
     }
 
-    private static func attributes(_ e: AXUIElement, _ names: some Sequence<String>, _ error: inout AXError) -> [AnyObject]? {
+    private static func attributes(_ e: AXUIElement, _ names: Names, _ error: inout AXError) -> [AnyObject]? {
         var raw: CFArray?
-        let names = Array(names)
-        error = AXUIElementCopyMultipleAttributeValues(e, names as CFArray, [], &raw)
+        error = AXUIElementCopyMultipleAttributeValues(e, names.list, [], &raw)
         guard error == .success, let v = raw as? [AnyObject], v.count == names.count else { return nil }
         return v
     }
 
-    private static func attributes(_ e: AXUIElement, _ names: [String]) -> [AnyObject]? {
+    private static func attributes(_ e: AXUIElement, _ names: Names) -> [AnyObject]? {
         var error = AXError.success
         return attributes(e, names, &error)
     }
