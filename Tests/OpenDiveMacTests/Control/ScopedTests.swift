@@ -13,7 +13,8 @@ extension Live { @Suite struct ScopedTests {
             let stage = try await Stage("controls", in: scoped)
             #expect(try await scoped.attempt { .click(.element(try $0.id("Target"))) } == nil)
             #expect(try await scoped.attempt { .click(.point(try $0.center("Bystander"))) } == nil)
-            #expect(try await scoped.attempt { .scroll(.element(try $0.id("Page")), dx: 0, dy: 600) } == nil)
+            let page = try await scoped.observe(.elements)
+            try await scoped.perform(.scroll(.element(page.id("Page")), dx: 0, dy: 600), in: page)
             try await stage.run("done")
             #expect(stage.records("pressed").map { $0.words } == [["Target"], ["Bystander"]])
             let y = Int(stage.records("scrolled").last?.words[1] ?? "") ?? 0
@@ -33,7 +34,8 @@ extension Live { @Suite struct ScopedTests {
         do {
             let stage = try await Stage("fields", in: scoped)
             try await stage.run("clear Plain")
-            #expect(try await scoped.attempt { .click(.element(try $0.id("Masked"))) } == nil)
+            let form = try await scoped.observe(.elements)
+            try await scoped.perform(.click(.element(form.id("Masked"))), in: form)
             #expect(try await scoped.attempt { .type("123", into: .element(try $0.id("Masked"))) } == nil)
             #expect(try await scoped.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
             #expect(try await scoped.attempt { _ in .key(.delete) } == nil)

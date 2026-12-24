@@ -6,7 +6,7 @@ import OpenDiveCore
 
 /// The only file allowed to post input events. Every event carries our tag so the takeover monitor can
 /// tell it from a person's. Keys and clicks go down and up in one breath, so nothing can change between the
-/// two. Only a drag holds the button, and it is remembered so it can always be released.
+/// two. What a drag or a ⌘-click leaves held is remembered, so it can always be released.
 final class InputPoster: Sendable {
     static let tag: Int64 = 0x0D17E
 
@@ -23,7 +23,7 @@ final class InputPoster: Sendable {
     private struct Drag { var at: CGPoint, home: CGPoint }
     /// `round` goes up on every release. Posting and releasing share this lock, so once `releaseAll` has
     /// raised it, nothing from an earlier round can still get out.
-    private struct State { var drag: Drag?; var round = 0; var effects = 0 }
+    private struct State { var drag: Drag?; var holdsModifiers = false; var round = 0; var effects = 0 }
     private let state = Mutex(State())
     @TaskLocal private static var round = 0
 
@@ -89,10 +89,12 @@ final class InputPoster: Sendable {
         default: (.otherMouseDown, .otherMouseUp)
         }
         try await move(to: p, check: check)
+        defer { state.withLock { Self.letGo(&$0) } }
         for n in 1...max(1, count) {
-            if n > 1 { try await Task.sleep(for: .milliseconds(30)) }
-            try post([Self.mouse(down, p, button, flags, clicks: n), Self.mouse(up, p, button, flags, clicks: n)] + Self.lettingGo(of: flags),
-                     to: .session, check: check)
+            try post([Self.mouse(down, p, button, flags, clicks: n), Self.mouse(up, p, button, flags, clicks: n)], to: .session,
+                     note: { $0.holdsModifiers = !flags.isEmpty }, check: check)
+            // Between clicks, and for apps that ask the system which modifiers are held instead of reading the event.
+            if n < count || !flags.isEmpty { try await Task.sleep(for: .milliseconds(30)) }
         }
     }
 
@@ -144,21 +146,13 @@ final class InputPoster: Sendable {
 
     /// Apps and the system read the modifiers from the event, so no modifier key has to go down.
     func key(_ stroke: KeyStroke, to route: Route, check: Check) throws {
+        defer { state.withLock { Self.letGo(&$0) } }
         try post([true, false].map { down in
             let e = CGEvent(keyboardEventSource: Self.source, virtualKey: stroke.code, keyDown: down)
             // Arrows and function keys come with flags of their own.
             if let e { e.flags = e.flags.intersection([.maskNumericPad, .maskSecondaryFn]).union(stroke.flags) }
             return e
-        } + (route == .session ? Self.lettingGo(of: stroke.flags) : []), to: route) { try check(); try Self.refuseSecureInput() }
-    }
-
-    /// The session remembers the modifiers of the last event it saw. Without this the person's next click
-    /// would be a ⌘-click.
-    private static func lettingGo(of flags: CGEventFlags) -> [CGEvent?] {
-        guard !flags.isEmpty else { return [] }
-        let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
-        e?.flags = []
-        return [e]
+        }, to: route, note: { $0.holdsModifiers = route == .session && !stroke.flags.isEmpty }) { try check(); try Self.refuseSecureInput() }
     }
 
     /// Some process is reading a password, so no key may go anywhere.
@@ -169,6 +163,13 @@ final class InputPoster: Sendable {
     // MARK: Posting
 
     private static func letGo(_ s: inout State) {
+        // The session remembers the modifiers of the last event it saw. Without this the person's next click
+        // would be a ⌘-click.
+        if s.holdsModifiers, let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false) {
+            e.flags = []
+            send(e, to: .session)
+        }
+        s.holdsModifiers = false
         guard let drag = s.drag else { return }
         s.drag = nil
         if drag.at != drag.home { send(mouse(.leftMouseDragged, drag.home, clicks: 1), to: .session) }
