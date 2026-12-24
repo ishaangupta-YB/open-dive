@@ -77,6 +77,18 @@ extension Live { @Suite struct MisdirectionTests {
         #expect(isFullRun ? refused.count == Self.trials.count : refused.count >= Self.trials.count / 2)
     }
 
+    /// On an empty spot there is no element to compare with, and the policy has not seen what is there now.
+    @Test func aPointIsNotClickedWhenSomethingNewIsThere() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop)
+        let s = try await desktop.observe(.elements), pad = try s.center("Pad"), spot = Point<ScreenSpace>(x: pad.x + 440, y: pad.y - 35)
+        try await desktop.perform(.click(.point(spot)), in: s)
+        try await stage.run("surprise")
+        await #expect(throws: DriverError.self) { try await desktop.perform(.click(.point(spot)), in: s) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(stage.records("pressed").isEmpty)
+        #expect(stage.records("event").filter { $0.words[1] == "down" }.count == 1)
+    }
+
     @Test func aSwappedPageElementIsNotPressed() async throws {
         let desktop = MacDesktop(), stage = try await Stage("web", in: desktop)
         try await stage.wait(for: "ready") { $0.kind == "web" }

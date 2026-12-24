@@ -135,6 +135,7 @@ final class Shelf: NSView {
             target.title = "Decoy"
             target.setAccessibilityLabel("Decoy")
         case "recycle": first += 1; fill()
+        case "surprise": place(button("Surprise") { record("pressed", "Surprise") }, "Surprise", 530, 70, 60, 30)
         case "disable": target.isEnabled = false
         case "move": main.setFrameOrigin(NSPoint(x: home.x + Double(words[1])!, y: home.y + Double(words[2])!))
         case "reset":

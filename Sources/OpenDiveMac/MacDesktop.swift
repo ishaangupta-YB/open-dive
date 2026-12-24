@@ -108,6 +108,11 @@ public actor MacDesktop: DesktopDriver {
             element = snapshot.element(at: p)
             if let element { check.element = try await perception.handle(element.id).ref }
             check.point = p
+            // Something the snapshot did not list may have appeared there, and then nobody has judged it.
+            if access == .full, let there = AXTree.live(at: p), there.isSecure || Self.controlRoles.contains(there.role),
+               !snapshot.elements.contains(where: { $0.role == there.role && $0.label == there.label }) {
+                throw DriverError.targetChanged("a new \(there.role) is there")
+            }
         }
         if let element { (check.role, check.label, check.frame) = (element.role, element.label, element.frame) }
         guard element?.isSecure != true else { throw DriverError.secureInputActive }
@@ -259,6 +264,7 @@ public actor MacDesktop: DesktopDriver {
     /// Native text fields take text through accessibility: exact, not auto-corrected, only ever into that field, and
     /// done when the call returns. Web pages claim the same and drop it, so they get keys.
     private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("AXSelectedText") && !e.isInWebPage }
+    private static let controlRoles: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton"]
     private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
 
     private func set(_ id: ElementID, to text: String, in snapshot: Snapshot, _ access: ControlAccess) async throws {
