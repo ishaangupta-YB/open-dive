@@ -208,9 +208,8 @@ extension Live { @Suite struct PerceptionTests {
             // The system's own recording sign is a second witness.
             _ = try await eventually("the recording sign goes away") { Self.indicator ? nil : true }
             // Work that was cancelled by the same stop may still be on its way here.
-            let perception = perception
             _ = try await perception.observe(.elements)
-            let late = Task {
+            let late = Task { [perception] in
                 withUnsafeCurrentTask { $0?.cancel() }
                 _ = try? await perception.fingerprint()
                 return await perception.capture.isRunning
