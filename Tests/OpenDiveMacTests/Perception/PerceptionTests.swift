@@ -22,7 +22,8 @@ extension Live { @Suite struct PerceptionTests {
         try await scene("grid") { _ in
             var count = 0, nodes = [try #require(AXTree.element(AXUIElementCreateApplication(Perception.front()?.processID ?? 0), "AXFocusedWindow"))], next = 0
             while next < nodes.count { nodes += AXTree.copy(nodes[next], "AXChildren") as? [AXUIElement] ?? []; next += 1 }
-            for (name, detail, limit) in [("elements", ObservationDetail.elements, 40.0), ("full", .full(), 60)] {
+            // `.full` waits for a screen refresh to prove that text and picture show the same moment.
+            for (name, detail, limit) in [("elements", ObservationDetail.elements, 40.0), ("full", .full(), 80)] {
                 var times: [Double] = []
                 for _ in 0..<25 {
                     let start = ContinuousClock.now
