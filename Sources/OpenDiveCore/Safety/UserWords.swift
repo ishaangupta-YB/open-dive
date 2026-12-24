@@ -99,12 +99,44 @@ enum Amount {
         }
     }
 
+    /// A look at the bytes, because this runs over every text on the screen and most numbers are not money:
+    /// a digit with "$", a currency code or something outside ASCII beside it.
+    private static func mayHoldMoney(_ text: String) -> Bool {
+        var text = text
+        let (found, hasOtherDigits) = text.withUTF8 { b -> (Bool, Bool) in
+            func digit(_ i: Int) -> Bool { (0x30...0x39).contains(b[i]) }
+            /// The word next to a number, read away from it, as a number that does not depend on the direction.
+            func isMoney(from start: Int, step: Int) -> Bool {
+                var i = start, word: UInt64 = 0, count: UInt64 = 0
+                while b.indices.contains(i), (0x41...0x5A).contains(b[i] & 0xDF), count < 8 {
+                    let letter = UInt64(b[i] | 0x20)
+                    word = step > 0 ? word << 8 | letter : word | letter << (8 * count)
+                    i += step
+                    count += 1
+                }
+                if count > 0 { return asciiCodes.contains(word) }
+                return b.indices.contains(i) && (b[i] == 0x24 || b[i] >= 0x80)
+            }
+            var i = 0, other = false
+            while i < b.count {
+                other = other || b[i] == 0xD9 || b[i] == 0xDB || b[i] == 0xE0 || b[i] == 0xEF
+                guard digit(i) else { i += 1; continue }
+                var before = i - 1
+                if before >= 0, b[before] == 0x20 || b[before] == 0x2D { before -= 1 }
+                if isMoney(from: before, step: -1) { return (true, false) }
+                while i < b.count, digit(i) || i + 1 < b.count && digit(i + 1) && [0x2E, 0x2C, 0x27, 0x20].contains(b[i]) { i += 1 }
+                if isMoney(from: i < b.count && b[i] == 0x20 ? i + 1 : i, step: 1) { return (true, false) }
+            }
+            return (false, other)
+        }
+        return found || hasOtherDigits && text.unicodeScalars.contains(where: isDigit)
+    }
+    private static let asciiCodes = Set(codes.filter { $0.allSatisfy(\.isASCII) }.map { $0.utf8.reduce(UInt64(0)) { $0 << 8 | UInt64($1) } })
+
     /// Each amount as written, such as "$1,299.00" or "49,99 €".
     static func all(in text: String) -> [String] {
         // Cheap test first: this runs over every text near a button.
-        // Bytes first: only Arabic, Devanagari and full-width text can hold digits of its own.
-        guard text.utf8.contains(where: { (0x30...0x39).contains($0) })
-            || text.utf8.contains(where: { $0 == 0xD9 || $0 == 0xDB || $0 == 0xE0 || $0 == 0xEF }) && text.unicodeScalars.contains(where: isDigit) else { return [] }
+        guard mayHoldMoney(text) else { return [] }
         let chars = Array(text)
         var out: [String] = [], i = 0
         while i < chars.count {
