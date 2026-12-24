@@ -89,9 +89,11 @@ public struct Snapshot: Sendable, Hashable {
     public var isPartial: Bool
     /// What the driver wants the model to know, such as a withheld screenshot. Written by us, never by the screen.
     public var notes: [String]
+    /// When it was read. Tells how far a clock on the screen may have moved since.
+    public var takenAt: ContinuousClock.Instant
 
     public init(generation: Int, app: AppInfo, elements: [UIElement], screenshot: Screenshot? = nil,
-                isSecureInputActive: Bool = false, isPartial: Bool = false, notes: [String] = []) {
+                isSecureInputActive: Bool = false, isPartial: Bool = false, notes: [String] = [], takenAt: ContinuousClock.Instant = .now) {
         self.generation = generation
         self.app = app
         self.elements = elements
@@ -99,6 +101,7 @@ public struct Snapshot: Sendable, Hashable {
         self.isSecureInputActive = isSecureInputActive
         self.isPartial = isPartial
         self.notes = notes
+        self.takenAt = takenAt
     }
 
     public func element(_ id: ElementID) -> UIElement? {
