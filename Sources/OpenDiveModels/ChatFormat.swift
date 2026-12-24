@@ -36,10 +36,11 @@ struct ChatFormat: WireFormat {
             var screen = [round.screen]
             if let previous = round.previous {
                 messages.append(round.reply?.items.first ?? ["role": "assistant", "content": .string(previous.retold)])
-                var decoder = ToolDecoder(screen: previous.screen, convention: settings.points), answers = Answers(previous)
+                let decoder = ToolDecoder(screen: previous.screen, convention: settings.points)
+                var answers = Answers(previous)
                 let calls = round.reply?.items.first?["tool_calls"]?.array ?? []
                 for (i, call) in calls.enumerated() {
-                    var text = answers.answer(Self.decisions(for: call, with: &decoder)).text
+                    var text = answers.answer(Self.decisions(for: call, with: decoder)).text
                     if i == calls.count - 1 {
                         // Models trust what a tool returns less than what a user says, and the screen is not the user.
                         text += "\n\n" + screen.removeLast()
@@ -54,7 +55,7 @@ struct ChatFormat: WireFormat {
         return messages
     }
 
-    fileprivate static func decisions(for call: JSON, with decoder: inout ToolDecoder) -> [Decision] {
+    fileprivate static func decisions(for call: JSON, with decoder: ToolDecoder) -> [Decision] {
         let name = call["function"]?["name"]?.string ?? ""
         let raw = call["function"]?["arguments"]?.string ?? ""
         return decoder.decode { d in
@@ -157,7 +158,7 @@ struct ChatFormat: WireFormat {
             var json = call.json
             let isValid = call.arguments.isEmpty || JSON(parsing: call.arguments)?.isObject == true
             json["function"] = ["name": json["function"]?["name"] ?? "", "arguments": .string(call.arguments)]
-            let decisions = ChatFormat.decisions(for: json, with: &state.decoder)
+            let decisions = ChatFormat.decisions(for: json, with: state.decoder)
             if !isValid || call.arguments.isEmpty {
                 // Sent back as it was, a provider would refuse the whole conversation.
                 json["function"]?["arguments"] = "{}"

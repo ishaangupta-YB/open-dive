@@ -83,7 +83,7 @@ struct ProviderClient: ModelClient {
                 try Task.checkCancellation()
                 switch piece {
                 case .head(let code, let wait): (status, retryAfter) = (code, wait)
-                case .body(let bytes) where status == 200: for event in parser.read(bytes) { try onEvent(event) }
+                case .body(let bytes) where status == 200: for event in parser.read(bytes) { try onEvent(redact(event)) }
                 case .body(let bytes): if failure.count < 65_536 { failure += bytes }
                 }
             }
@@ -92,8 +92,20 @@ struct ProviderClient: ModelClient {
         try Task.checkCancellation()
         if (300..<400).contains(status) { throw ModelError.redirected(provider: name) }
         if status != 200 {
-            throw ModelError.from(status: status, body: failure, retryAfter: retryAfter, provider: name, model: format.settings.model, secret: key?.value)
+            throw ModelError.from(status: status, body: redact(failure), retryAfter: retryAfter, provider: name, model: format.settings.model)
         }
+    }
+
+    /// Providers quote bad keys in their errors, also inside a reply that began well. Done to the raw
+    /// bytes, before anything can shorten a message in the middle of the key.
+    private func redact(_ data: Data) -> Data {
+        guard let secret = key.map({ Data($0.value.utf8) }), !secret.isEmpty else { return data }
+        var out = Data(), rest = data[...]
+        while let found = rest.range(of: secret) {
+            out += rest[..<found.lowerBound] + Data("[key]".utf8)
+            rest = rest[found.upperBound...]
+        }
+        return out + rest
     }
 }
 

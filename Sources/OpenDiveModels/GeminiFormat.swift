@@ -50,9 +50,10 @@ struct GeminiFormat: WireFormat {
 
     /// Nil when a step that needed the person's approval did not get it. The turn is then retold in words.
     private func results(of steps: [JSON], in exchange: Exchange) -> [JSON]? {
-        var decoder = ToolDecoder(screen: exchange.screen, convention: Self.points), answers = Answers(exchange), out: [JSON] = []
+        let decoder = ToolDecoder(screen: exchange.screen, convention: Self.points)
+        var answers = Answers(exchange), out: [JSON] = []
         for call in steps where call["type"] == "function_call" {
-            let answer = answers.answer(Self.decisions(for: call, with: &decoder))
+            let answer = answers.answer(Self.decisions(for: call, with: decoder))
             // Without `url` the API rejects results of its own tool, on desktops too. That is undocumented.
             var fields: JSON = ["outcome": .string(answer.text), "url": ""]
             if Self.warning(of: call) != nil {
@@ -70,7 +71,7 @@ struct GeminiFormat: WireFormat {
         return safety["explanation"]?.string ?? "Google asks for confirmation"
     }
 
-    private static func decisions(for call: JSON, with decoder: inout ToolDecoder) -> [Decision] {
+    private static func decisions(for call: JSON, with decoder: ToolDecoder) -> [Decision] {
         let name = call["name"]?.string ?? "", args = call["arguments"] ?? [:]
         return decoder.decode { d in
             if args["safety_decision"]?["decision"] == "blocked" { throw ToolDecoder.Problem("Google blocked this step") }
@@ -149,7 +150,7 @@ struct GeminiFormat: WireFormat {
                 done["arguments"] = parsed
             }
             state.stored.items.append(done)
-            return state.report(GeminiFormat.decisions(for: done, with: &state.decoder), warning: GeminiFormat.warning(of: done))
+            return state.report(GeminiFormat.decisions(for: done, with: state.decoder), warning: GeminiFormat.warning(of: done))
         }
 
         private mutating func count(_ u: JSON?) -> [ModelEvent] {
@@ -162,7 +163,7 @@ struct GeminiFormat: WireFormat {
 
 extension ToolDecoder {
     /// Desktop functions of the `computer_use` tool.
-    fileprivate mutating func gemini(_ name: String, _ args: JSON) throws -> [Decision]? {
+    fileprivate func gemini(_ name: String, _ args: JSON) throws -> [Decision]? {
         func click(_ button: MouseButton, _ count: Int) throws -> [Decision] { [.action(.click(try point(args["x"], args["y"]), button: button, count: count))] }
         switch name {
         case "take_screenshot": return [.look]

@@ -13,7 +13,7 @@ public protocol KeyVault: Sendable {
 
 /// Finds the key for a provider: the environment first, which is how developers and CI pass one, then
 /// the vault. Keys never go into files or settings.
-public struct KeyStore: Sendable {
+public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
     private let environment: [String: String]
     private let vault: (any KeyVault)?
 
@@ -32,6 +32,10 @@ public struct KeyStore: Sendable {
         guard let account = provider.keys.first, let vault else { throw KeyStoreError(message: "there is no Keychain here") }
         try vault.write(key.trimmingCharacters(in: .whitespacesAndNewlines), for: account)
     }
+
+    /// Printing or dumping one must not show what is inside.
+    public var description: String { "KeyStore" }
+    public var customMirror: Mirror { Mirror(reflecting: description) }
 
     public func delete(for provider: Provider) throws { try provider.keys.first.map { try vault?.delete($0) } }
 }

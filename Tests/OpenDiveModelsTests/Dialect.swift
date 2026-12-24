@@ -11,6 +11,10 @@ struct Dialect: Sendable, CustomStringConvertible {
         case tool(String, String)
         /// A click with the provider's own computer tool, carrying its safety flag.
         case flaggedClick(x: Int, y: Int, warning: String)
+        /// Text and Return in one flagged call, which are two steps for us.
+        case flaggedTyping(warning: String)
+        /// A flagged call that only asks for the screen.
+        case flaggedLook(warning: String)
         /// The start of a call whose arguments never end.
         case halfTool(String, String)
     }
@@ -34,6 +38,17 @@ struct Dialect: Sendable, CustomStringConvertible {
         var events: [String] = opening
         for (i, part) in parts.enumerated() { events += write(part, i) }
         return Data((events + close(ending)).map { "data: \($0)\n\n" }.joined().utf8)
+    }
+
+    /// An error after the reply has begun, saying `message`.
+    func lateError(_ message: String) -> Data {
+        let error = switch format {
+        case .chat: #"{"error":{"code":400,"message":\#(quote(message))}}"#
+        case .anthropic: #"{"type":"error","error":{"type":"invalid_request_error","message":\#(quote(message))}}"#
+        case .openAI: #"{"type":"response.failed","response":{"error":{"code":"invalid_prompt","message":\#(quote(message))}}}"#
+        case .gemini: #"{"event_type":"error","error":{"code":"invalid_request","message":\#(quote(message))}}"#
+        }
+        return reply([], .none) + Data("data: \(error)\n\n".utf8)
     }
 
     private func quote(_ s: String) -> String { String(decoding: JSON.string(s).data, as: UTF8.self) }
@@ -75,7 +90,7 @@ struct Dialect: Sendable, CustomStringConvertible {
         case (.openAI, .halfTool(let name, let args)):
             return [#"{"type":"response.output_item.done","item":{"type":"function_call","id":"fc_\#(i)","call_id":"call_\#(i)","name":"\#(name)","status":"incomplete","arguments":\#(quote(args))}}"#]
         case (.openAI, .flaggedClick(let x, let y, let warning)):
-            return [#"{"type":"response.output_item.done","item":{"type":"computer_call","id":"cu_\#(i)","call_id":"call_\#(i)","status":"completed","actions":[{"type":"click","button":"left","x":\#(x),"y":\#(y)}],"pending_safety_checks":[{"id":"sc_1","code":"malicious_instructions","message":\#(quote(warning))}]}}"#]
+            return [flaggedCall(i, #"{"type":"click","button":"left","x":\#(x),"y":\#(y)}"#, warning)]
 
         case (.gemini, .text(let s)): return step(i, #"{"type":"model_output"}"#, pieces(s).map { #"{"type":"text","text":\#($0)}"# })
         case (.gemini, .thinking): return step(i, #"{"type":"thought"}"#, [#"{"type":"thought_signature","signature":"signed"}"#])
@@ -85,8 +100,17 @@ struct Dialect: Sendable, CustomStringConvertible {
             let args = #"{"x":\#(x),"y":\#(y),"intent":"go","safety_decision":{"decision":"require_confirmation","explanation":\#(quote(warning))}}"#
             return write(.tool("click", args), i)
 
-        case (.chat, .flaggedClick), (.anthropic, .flaggedClick): fatalError("this format has no safety flags")
+        case (.openAI, .flaggedTyping(let warning)): return [flaggedCall(i, #"{"type":"type","text":"hi\n"}"#, warning)]
+        case (.openAI, .flaggedLook(let warning)): return [flaggedCall(i, #"{"type":"screenshot"}"#, warning)]
+        case (.gemini, .flaggedTyping(let warning)): return write(.tool("type", #"{"text":"hi","press_enter":true,"safety_decision":{"decision":"require_confirmation","explanation":\#(quote(warning))}}"#), i)
+        case (.gemini, .flaggedLook(let warning)): return write(.tool("take_screenshot", #"{"safety_decision":{"decision":"require_confirmation","explanation":\#(quote(warning))}}"#), i)
+
+        case (.chat, .flaggedClick), (.anthropic, .flaggedClick), (.chat, .flaggedTyping), (.anthropic, .flaggedTyping), (.chat, .flaggedLook), (.anthropic, .flaggedLook): fatalError("this format has no safety flags")
         }
+    }
+
+    private func flaggedCall(_ i: Int, _ action: String, _ warning: String) -> String {
+        #"{"type":"response.output_item.done","item":{"type":"computer_call","id":"cu_\#(i)","call_id":"call_\#(i)","status":"completed","actions":[\#(action)],"pending_safety_checks":[{"id":"sc_1","code":"malicious_instructions","message":\#(quote(warning))}]}}"#
     }
 
     private func block(_ i: Int, _ start: String, _ deltas: [String]) -> [String] {
