@@ -65,7 +65,7 @@ actor Perception {
     // MARK: Looking
 
     func observe(_ detail: ObservationDetail) async throws -> Snapshot {
-        var scene = try look()
+        var scene = try look(forPicture: detail != .elements)
         var shot: Screenshot?
         if case .full(let limits) = detail, !scene.isPrivate {
             do {
@@ -130,7 +130,7 @@ actor Perception {
         }
     }
 
-    private func look() throws -> Scene {
+    private func look(forPicture: Bool = false) throws -> Scene {
         try checkAccess()
         guard let pid = Self.frontProcess(), let running = NSRunningApplication(processIdentifier: pid) else { throw DriverError.unsupported("no app in front") }
         generation += 1
@@ -151,7 +151,7 @@ actor Perception {
         if let window { scene.app.windowTitle = AXTree.copy(window, "AXTitle") as? String ?? "" }
         // Without a window, whatever the app has: the desktop, for one.
         let roots = [window ?? app, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
-        scene.tree = try AXTree.read(roots, focused: AXTree.element(app, "AXFocusedUIElement"), for: .elements(generation: generation),
+        scene.tree = try AXTree.read(roots, focused: AXTree.element(app, "AXFocusedUIElement"), for: .elements(generation: generation, forPicture: forPicture),
                                      windows: scene.windows, displays: WindowServer.displays().map(\.frame))
         scene.app.url = scene.tree.url
         scene.window = scene.windows.first { $0.id == scene.app.windowID }?.frame ?? window.flatMap(AXTree.frame)
@@ -191,13 +191,13 @@ actor Perception {
 
     /// Takes a picture that shows the same moment as the elements, with every secret painted over.
     ///
-    /// When the window was redrawn in between, both are taken again: once for ordinary windows, and until
-    /// nothing moves when there is a password field, because an animation shows it where accessibility
-    /// says it no longer is.
+    /// When the window was redrawn in between, a picture taken between two equal readings also counts. With a
+    /// password field nothing may move at all, because an animation shows the field where accessibility
+    /// says it no longer is. A window that never rests is shown in the end, and the model is told.
     private func photograph(_ first: Scene, limits: ImageLimits) async throws -> Photograph {
         guard let display = WindowServer.display(showing: first.window) else { throw CaptureError.noFrame }
         var scene = first
-        for attempt in 0..<40 {
+        for _ in 0..<40 {
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
             let current = scene
             func frame(after: Moment) async throws -> Frame {
@@ -213,18 +213,23 @@ actor Perception {
 
             // The elements were read while and after this was drawn. If nothing was redrawn until now, they belong together.
             let watched = [scene.window].compactMap { $0 } + behind.fields.map(\.window)
-            let changes = try await frame(after: scene.end).changes(since: scene.start).filter { area in
+            let later = try await frame(after: scene.end)
+            let changes = later.changes(since: scene.start).filter { area in
                 // The blinking cursor inside a password field is not a movement.
                 watched.contains { $0.intersection(area) != nil } && !masks.contains { $0.union($0, margin: 8).contains(area) }
             }
             // Something private may have come up after the capture began.
-            let isCovered = Set(now.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden)
-            if changes.isEmpty, isCovered { return photograph }
+            func covers(_ windows: [ScreenWindow]) -> Bool { Set(windows.map(\.processID)).filter(isPrivate).isSubset(of: current.hidden) }
+            if changes.isEmpty, covers(now) { return photograph }
 
-            let next = try look()
-            if isCovered, next.tree.isComplete, next.app.isSameWindow(as: scene.app),
-               masks.isEmpty && next.tree.secure.isEmpty ? attempt > 0 || next.matches(scene) : Moment.now > first.start + 600 {
-                return try develop(next, paint(shown, masks: masks + Self.sweep(scene.tree.secure, next.tree.secure), unread: behind.unread, windows: now, hidden: scene.hidden))
+            var next = try look(forPicture: true)
+            let hasSecrets = !masks.isEmpty || !next.tree.secure.isEmpty, isSame = next.matches(scene)
+            let isLate = Moment.now > first.start + (hasSecrets ? 600 : 300)
+            if covers(next.windows), next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {
+                if !isSame { next.notes.append("The window keeps changing. Its elements and the screenshot may not show the same moment.") }
+                let areas = try masks + Self.sweep(scene.tree.secure, next.tree.secure)
+                // Only `later` lies between the two readings.
+                return try develop(next, paint(later, masks: areas, unread: behind.unread, windows: next.windows, hidden: scene.hidden))
             }
             scene = next
         }

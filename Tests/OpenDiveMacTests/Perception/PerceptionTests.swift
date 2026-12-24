@@ -201,20 +201,23 @@ extension Live { @Suite struct PerceptionTests {
 
     @Test func textAndPictureShowTheSameMoment() async throws {
         try await scene("flip") { _ in
-            var wrong = 0, seen = Set<String>()
-            for _ in 0..<40 {
+            var wrong = 0, warned = 0, seen = Set<String>()
+            let looks = isFullRun ? 200 : 40
+            for _ in 0..<looks {
                 let s = try await perception.observe(.full())
                 guard let label = s.elements.first(where: { ["dark", "light"].contains($0.label) }), let shot = s.screenshot, let image = Pixels(shot), let frame = label.frame else {
                     Issue.record("nothing to compare\n\(s.outline())")
                     return
                 }
                 let p = shot.viewport.toImage(Point<ScreenSpace>(x: frame.center.x, y: frame.maxY + 60)), isDark = image.color(Int(p.x), Int(p.y)).r < 128
-                if isDark != (label.label == "dark") { wrong += 1 }
+                // Saying that they may differ is honest, but only if it is rare.
+                let isWarned = s.notes.contains { $0.contains("keeps changing") }
+                if isWarned { warned += 1 } else if isDark != (label.label == "dark") { wrong += 1 }
                 seen.insert(label.label)
                 try await Task.sleep(for: .milliseconds(23))
             }
-            print("METRIC same_moment looks=40 mismatches=\(wrong)")
-            #expect(wrong == 0 && seen.count == 2)
+            print("METRIC same_moment looks=\(looks) mismatches=\(wrong) warned=\(warned)")
+            #expect(wrong == 0 && seen.count == 2 && warned * 20 <= looks)
         }
     }
 } }
