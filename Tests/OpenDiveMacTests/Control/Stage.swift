@@ -122,7 +122,7 @@ func percentile(_ values: [Double], _ p: Double) -> Double {
 extension MacDesktop {
     /// One action on what the screen shows now. Returns the error instead of throwing it.
     @discardableResult
-    nonisolated func attempt(_ action: (Snapshot) throws -> Action) async throws -> DriverError? {
+    nonisolated func attempt(_ action: @Sendable (Snapshot) throws -> Action) async throws -> DriverError? {
         let s = try await observe(.elements)
         do { try await perform(action(s), in: s); return nil } catch let error as DriverError { return error }
     }
