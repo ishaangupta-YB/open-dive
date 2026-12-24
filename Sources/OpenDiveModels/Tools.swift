@@ -1,0 +1,197 @@
+import Foundation
+import OpenDiveCore
+
+/// A tool of ours, in no provider's format. Every model gets the element tools. Models without a
+/// computer tool of their own also get the pointer and keyboard ones.
+struct Tool: Sendable, Hashable {
+    struct Parameter: Sendable, Hashable {
+        var name: String, type: String, about: String, isRequired: Bool, choices: [String] = []
+    }
+    var name: String, about: String, parameters: [Parameter]
+
+    var schema: JSON {
+        var properties: [String: JSON] = [:]
+        for p in parameters {
+            var field: JSON = ["type": .string(p.type), "description": .string(p.about)]
+            if !p.choices.isEmpty { field["enum"] = .array(p.choices.map { .string($0) }) }
+            properties[p.name] = field
+        }
+        return ["type": "object", "properties": .object(properties), "additionalProperties": false,
+                "required": .array(parameters.filter(\.isRequired).map { .string($0.name) })]
+    }
+}
+
+extension Tool {
+    private static func need(_ name: String, _ type: String, _ about: String, _ choices: [String] = []) -> Parameter {
+        Parameter(name: name, type: type, about: about, isRequired: true, choices: choices)
+    }
+    private static func may(_ name: String, _ type: String, _ about: String, _ choices: [String] = []) -> Parameter {
+        Parameter(name: name, type: type, about: about, isRequired: false, choices: choices)
+    }
+    private static let element = need("id", "string", "Element id from the newest screen, such as e12")
+    private static let clicking = [may("button", "string", "Default left", ["left", "right", "middle"]),
+                                   may("count", "integer", "2 for a double click. Default 1"),
+                                   may("modifiers", "string", "Keys to hold, such as cmd or cmd+shift")]
+    private static let scrolling = [need("direction", "string", "Where to look", ["up", "down", "left", "right"]),
+                                    may("pixels", "integer", "Default 400")]
+    private static let point = [need("x", "number", "In the newest screenshot"), need("y", "number", "In the newest screenshot")]
+
+    static let elements: [Tool] = [
+        Tool(name: "click_element", about: "Click a listed element. Works even if it is covered or in the background.", parameters: [element] + clicking),
+        Tool(name: "type_into", about: "Type text at the end of what an element holds. Without id, types wherever the cursor is.",
+             parameters: [need("text", "string", "Exactly what to type"), may("id", "string", element.about)]),
+        Tool(name: "set_value", about: "Replace everything in a text field, or set a control's value.",
+             parameters: [element, need("text", "string", "The new value")]),
+        Tool(name: "scroll_element", about: "Scroll a listed element.", parameters: [element] + scrolling),
+        Tool(name: "open_app", about: "Open an app or bring it to the front.", parameters: [need("name", "string", "Its name, such as Notes")]),
+        Tool(name: "open_url", about: "Open a web page in the default browser.", parameters: [need("url", "string", "Full address")]),
+        Tool(name: "finish", about: "End the task: when it is done and you can see that, or when you need the user.",
+             parameters: [need("summary", "string", "One or two sentences to the user: what was done, or what you need")]),
+    ]
+
+    static let keyboard: [Tool] = [
+        Tool(name: "press_key", about: "Press a key or shortcut.", parameters: [need("keys", "string", "Such as enter, escape, down or cmd+shift+s")]),
+        Tool(name: "wait", about: "Wait for something slow, then look again.", parameters: [need("seconds", "number", "At most 30")]),
+        Tool(name: "look", about: "See the screen again without doing anything.", parameters: []),
+    ]
+
+    static let points: [Tool] = [
+        Tool(name: "click_at", about: "Click a point in the screenshot. Only for things that are not listed as elements.", parameters: point + clicking),
+        Tool(name: "hover_at", about: "Rest the pointer on a point.", parameters: point),
+        Tool(name: "scroll_at", about: "Scroll at a point.", parameters: point + scrolling),
+        Tool(name: "drag", about: "Press at one point, move to another and release.",
+             parameters: [need("from_x", "number", "Start"), need("from_y", "number", "Start"), need("to_x", "number", "End"), need("to_y", "number", "End")]),
+    ]
+}
+
+/// What one tool call means.
+enum Decision: Hashable, Sendable {
+    case action(Action), look, finish(String), reject(String)
+}
+
+/// Turns tool calls into decisions about one screen. Has no memory beyond the turn, so the same call
+/// always decodes the same way when the turn is replayed.
+struct ToolDecoder {
+    let screen: Snapshot?
+    /// Nil when it is not known how this model counts, which makes every point unusable.
+    let convention: CoordinateConvention?
+    /// Where this turn last pointed, for providers whose click may leave the place out.
+    private var pointer: Target?
+
+    init(screen: Snapshot?, convention: CoordinateConvention?) { self.screen = screen; self.convention = convention }
+
+    struct Problem: Error { let why: String; init(_ why: String) { self.why = why } }
+
+    /// Decodes with `body`, turning anything it throws into a rejection.
+    mutating func decode(_ body: (inout ToolDecoder) throws -> [Decision]) -> [Decision] {
+        do { return try body(&self) } catch { return [.reject((error as? Problem)?.why ?? "\(error)")] }
+    }
+
+    /// One of our own tools, or nil if the name is not ours.
+    mutating func ours(_ name: String, _ args: JSON) throws -> [Decision]? {
+        switch name {
+        case "click_element": return [.action(try click(element(args), args))]
+        case "click_at": return [.action(try click(point(args["x"], args["y"]), args))]
+        case "hover_at": return [.action(.hover(try point(args["x"], args["y"])))]
+        case "drag": return [.action(.drag(from: try point(args["from_x"], args["from_y"]), to: try point(args["to_x"], args["to_y"])))]
+        case "scroll_element": return [try scroll(element(args), args)]
+        case "scroll_at": return [try scroll(point(args["x"], args["y"]), args)]
+        case "type_into": return try typing(text(args, "text"), into: args["id"].flatMap { $0 == .null || $0 == "" ? nil : $0 } == nil ? nil : element(args))
+        case "set_value":
+            guard case .element(let id) = try element(args) else { return nil }
+            return [.action(.setValue(id, try text(args, "text")))]
+        case "press_key": return try keys(text(args, "keys"))
+        case "open_app": return [.action(.openApp(try text(args, "name")))]
+        case "open_url":
+            let address = try text(args, "url")
+            guard let url = URL(string: address), url.scheme != nil else { throw Problem("\"\(ScreenText.clean(address, limit: 100))\" is not a full address") }
+            return [.action(.openURL(url))]
+        case "wait": return [try wait(seconds: args["seconds"]?.number ?? 1)]
+        case "look": return [.look]
+        case "finish": return [.finish(try text(args, "summary"))]
+        default: return nil
+        }
+    }
+
+    // MARK: Parts, shared with the providers' own tools
+
+    func text(_ args: JSON, _ name: String) throws -> String {
+        guard let s = args[name]?.string else { throw Problem("\(name) is missing") }
+        return s
+    }
+
+    /// Only an element of this very screen. Ids of older screens mean something else by now.
+    func element(_ args: JSON) throws -> Target {
+        let raw = args["id"]?.string ?? args["id"]?.int.map(String.init) ?? ""
+        guard let screen, let index = Int(raw.hasPrefix("e") ? String(raw.dropFirst()) : raw),
+              let e = screen.element(ElementID(generation: screen.generation, index: index)) else {
+            throw Problem("there is no element \"\(ScreenText.clean(raw, limit: 20))\" on the newest screen")
+        }
+        return .element(e.id)
+    }
+
+    mutating func point(_ x: JSON?, _ y: JSON?) throws -> Target {
+        guard let convention else { throw Problem("points cannot be used with this model, only element ids") }
+        guard let viewport = screen?.screenshot?.viewport else { throw Problem("there is no screenshot to point at, only element ids can be used") }
+        guard let x = x?.number, let y = y?.number else { throw Problem("the coordinates are missing or not numbers") }
+        do {
+            let target = Target.point(try viewport.resolve(x: x, y: y, convention: convention))
+            pointer = target
+            return target
+        } catch { throw Problem("(\(x), \(y)) is outside the screenshot") }
+    }
+
+    func lastPointer() throws -> Target {
+        guard let pointer else { throw Problem("say where: give coordinates") }
+        return pointer
+    }
+
+    func click(_ target: Target, _ args: JSON) throws -> Action {
+        guard let button = MouseButton(rawValue: args["button"]?.string ?? "left") else { throw Problem("unknown mouse button") }
+        let count = args["count"].map { $0.int ?? 0 } ?? 1
+        guard (1...3).contains(count) else { throw Problem("count must be 1, 2 or 3") }
+        return .click(target, button: button, count: count, modifiers: try modifiers(args["modifiers"]?.string))
+    }
+
+    func modifiers(_ combo: String?) throws -> Modifiers {
+        guard let combo, !combo.isEmpty else { return [] }
+        guard let found = KeyCombo.modifiers(combo) else { throw Problem("unknown modifier in \"\(ScreenText.clean(combo, limit: 40))\"") }
+        return found
+    }
+
+    func scroll(_ target: Target, _ args: JSON) throws -> Decision {
+        let amount = args["pixels"]?.number ?? 400
+        guard amount > 0, amount <= 20_000 else { throw Problem("cannot scroll that far") }
+        return try scroll(target, args["direction"]?.string, by: amount)
+    }
+
+    func scroll(_ target: Target, _ direction: String?, by amount: Double) throws -> Decision {
+        switch direction {
+        case "up": .action(.scroll(target, dx: 0, dy: -amount))
+        case "down": .action(.scroll(target, dx: 0, dy: amount))
+        case "left": .action(.scroll(target, dx: -amount, dy: 0))
+        case "right": .action(.scroll(target, dx: amount, dy: 0))
+        default: throw Problem("direction must be up, down, left or right")
+        }
+    }
+
+    /// A line break at the end is meant as the Return key, which the policy judges more strictly than
+    /// text and whose effect can be checked.
+    func typing(_ text: String, into target: Target?) throws -> [Decision] {
+        guard !text.isEmpty else { throw Problem("the text is empty") }
+        guard text.last == "\n" else { return [.action(.type(text, into: target))] }
+        let rest = String(text.dropLast())
+        return (rest.isEmpty ? [] : [.action(.type(rest, into: target))]) + [.action(.key(.enter))]
+    }
+
+    func keys(_ combo: String, times: Int = 1) throws -> [Decision] {
+        guard (1...30).contains(times) else { throw Problem("a key can be repeated at most 30 times") }
+        guard let (key, held) = KeyCombo.parse(combo) else { throw Problem("unknown key \"\(ScreenText.clean(combo, limit: 40))\"") }
+        return Array(repeating: .action(.key(key, modifiers: held)), count: times)
+    }
+
+    func wait(seconds: Double) throws -> Decision {
+        guard seconds >= 0, seconds <= 30 else { throw Problem("wait at most 30 seconds") }
+        return .action(.wait(milliseconds: Int(seconds * 1000)))
+    }
+}

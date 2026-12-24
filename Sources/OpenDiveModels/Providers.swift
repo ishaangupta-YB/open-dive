@@ -1,0 +1,49 @@
+import Foundation
+
+/// Where a model runs and how to talk to it.
+public struct Provider: Sendable, Hashable {
+    public enum Format: Sendable, Hashable { case chat, anthropic, openAI, gemini }
+
+    public var id: String
+    /// For people.
+    public var name: String
+    public var format: Format
+    var url: String
+    /// Environment variables that may hold the key, best first. Empty when none is needed.
+    public var keys: [String] = []
+    /// Extra request fields that turn off slow thinking in this provider's own dialect.
+    var thinking: Thinking = .none
+    /// Images accepted per request.
+    var maxImages: Int?
+    /// Runs on the person's own computer: free, and nothing leaves it.
+    public var isLocal: Bool { keys.isEmpty }
+
+    enum Thinking: Sendable, Hashable {
+        case none
+        /// `reasoning: {effort}`
+        case reasoning
+        /// `reasoning_effort`
+        case reasoningEffort
+        /// `thinking: {type: disabled}`
+        case deepSeek
+    }
+
+    public static func named(_ id: String) -> Provider? { all.first { $0.id == id } }
+
+    public static let all: [Provider] = [
+        Provider(id: "openai", name: "OpenAI", format: .openAI, url: "https://api.openai.com/v1/responses", keys: ["OPENAI_API_KEY"]),
+        Provider(id: "anthropic", name: "Anthropic", format: .anthropic, url: "https://api.anthropic.com/v1/messages", keys: ["ANTHROPIC_API_KEY"]),
+        Provider(id: "gemini", name: "Google", format: .gemini, url: "https://generativelanguage.googleapis.com/v1/interactions", keys: ["GEMINI_API_KEY", "GOOGLE_API_KEY"]),
+        Provider(id: "deepseek", name: "DeepSeek", format: .chat, url: "https://api.deepseek.com/chat/completions", keys: ["DEEPSEEK_API_KEY"], thinking: .deepSeek),
+        Provider(id: "openrouter", name: "OpenRouter", format: .chat, url: "https://openrouter.ai/api/v1/chat/completions", keys: ["OPENROUTER_API_KEY"], thinking: .reasoning),
+        Provider(id: "vercel", name: "Vercel AI Gateway", format: .chat, url: "https://ai-gateway.vercel.sh/v1/chat/completions", keys: ["AI_GATEWAY_API_KEY", "VERCEL_API_KEY"], thinking: .reasoning),
+        Provider(id: "groq", name: "Groq", format: .chat, url: "https://api.groq.com/openai/v1/chat/completions", keys: ["GROQ_API_KEY"], thinking: .reasoningEffort, maxImages: 3),
+        Provider(id: "sandbase", name: "Sandbase", format: .chat, url: "https://api.sandbase.ai/v1/chat/completions", keys: ["SANDBASE_API_KEY"], thinking: .reasoningEffort),
+        Provider(id: "sandbase-anthropic", name: "Sandbase", format: .anthropic, url: "https://api.sandbase.ai/v1/messages", keys: ["SANDBASE_API_KEY"]),
+        Provider(id: "sandbase-openai", name: "Sandbase", format: .openAI, url: "https://api.sandbase.ai/v1/responses", keys: ["SANDBASE_API_KEY"]),
+        Provider(id: "sandbase-gemini", name: "Sandbase", format: .gemini, url: "https://api.sandbase.ai/v1beta/interactions", keys: ["SANDBASE_API_KEY"]),
+        Provider(id: "ollama", name: "Ollama", format: .chat, url: "http://127.0.0.1:11434/v1/chat/completions"),
+        Provider(id: "lmstudio", name: "LM Studio", format: .chat, url: "http://127.0.0.1:1234/v1/chat/completions"),
+        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:8080/v1/chat/completions"),
+    ]
+}

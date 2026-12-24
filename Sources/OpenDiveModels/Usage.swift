@@ -1,0 +1,49 @@
+import Foundation
+import OpenDiveCore
+
+/// What a request costs at one provider.
+struct Billing: Sendable, Hashable {
+    var isFree = false
+    var price: Price?
+
+    func dollars(_ u: TokenUsage, at date: Date = .now) -> Double? {
+        if isFree { return 0 }
+        guard let price else { return nil }
+        var total = Double(u.input - u.cachedInput - u.cacheWrite) * price.input + Double(u.cachedInput) * price.cached
+            + Double(u.cacheWrite) * price.cacheWrite + Double(u.output) * price.output
+        if let long = price.long, u.input > long.tokens { total *= long.factor }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = utc.dateComponents([.hour, .weekday], from: date)
+        if price.peakHours.contains(now.hour!), (2...6).contains(now.weekday!) { total *= 2 }
+        return total / 1_000_000
+    }
+}
+
+/// Reports a turn's running total as differences, because usage events add up.
+struct UsageMeter {
+    let billing: Billing
+    private var sent = TokenUsage()
+
+    init(billing: Billing) { self.billing = billing }
+
+    /// `reported` is the provider's own figure for the money, which beats our price list.
+    mutating func update(to total: TokenUsage, reported: Double? = nil) -> [ModelEvent] {
+        var total = total
+        total.dollars = reported ?? billing.dollars(total)
+        defer { sent = total }
+        let more = TokenUsage(input: total.input - sent.input, cachedInput: total.cachedInput - sent.cachedInput, cacheWrite: total.cacheWrite - sent.cacheWrite,
+                              output: total.output - sent.output, dollars: total.dollars.flatMap { now in sent.dollars.map { now - $0 } })
+        return total == sent ? [] : [.usage(more)]
+    }
+
+    /// Several providers report usage only at the very end, which a turn that is cut short never sees,
+    /// although it is billed. So the input is estimated first and corrected later. Without a price there
+    /// is nothing useful to say yet.
+    mutating func estimate(_ exchanges: [Exchange]) -> [ModelEvent] {
+        guard billing.isFree || billing.price != nil else { return [] }
+        let fixed = 2000, sizes = exchanges.map(\.screen.estimatedTokens)
+        let cached = exchanges.count > 1 ? fixed + sizes.dropLast().reduce(0, +) : 0
+        return update(to: TokenUsage(input: fixed + sizes.reduce(0, +), cachedInput: cached))
+    }
+}
