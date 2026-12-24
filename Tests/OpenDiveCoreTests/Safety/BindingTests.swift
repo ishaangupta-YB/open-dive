@@ -65,6 +65,37 @@ import Testing
         #expect(box.contains(.init(name: Name.option, value: "Repeat every month", origin: .screen)), "a box without a name is called after the text beside it")
     }
 
+    /// A drop-down a page draws itself is a button that shows what was chosen.
+    @Test func aChoiceShownOnAButtonIsBound() async {
+        @Sendable func build(_ url: String, _ things: [Thing], in dialog: Bool) -> Snapshot { Self.page(url, dialog ? [.init("Sheet", "Payment")] + things.map { var t = $0; t.parent = 1; return t } : things) }
+        for url in ["https://www.chase.com/transfer", "https://shop.example/checkout", "https://shop.example/step3"] {
+            for dialog in [false, true] {
+                for role in ["Button", "PopUpButton", "MenuButton", "Link", "Group", "CheckBox", "RadioButton", "MenuItem", "Cell", "Image", "Tab"] {
+                    for (head, between) in [("Pay to", false), ("Ship to", false), ("Pay to", true), ("", false)] {
+                        let screen: @Sendable (String) -> Snapshot = { name in
+                            build(url, [.init("StaticText", head)] + (between ? [.init("Image", "Avatar")] : []) + [.init(role, name), .init("TextField", "Amount", value: "$500"), .init("Button", "Transfer")], in: dialog)
+                        }
+                        let button = screen("Acme").elements.count - 1, name = "\(url) \(role) \(head) \(dialog) \(between)"
+                        #expect(await Policy.run(screen("Acme"), after: screen("Acme"), answer: .approved(.click)) { $0.click(button) }.done == 1, "\(name): control")
+                        let (done, asked) = await Policy.run(screen("Acme"), after: screen("Mallory"), answer: .approved(.click)) { $0.click(button) }
+                        #expect(done == 0 && asked[0].risk.details.contains { $0.value.contains("Acme") }, "\(name)")
+                    }
+                }
+            }
+        }
+        // The same for a message, where only what follows "To" can be told from the rest of the page.
+        for role in ["Button", "PopUpButton"] {
+            let mail: @Sendable (String) -> Snapshot = { Self.page("https://post.example/", [.init("StaticText", "To"), .init(role, $0), .init("TextArea", "Text", value: "hi"), .init("Button", "Send")]) }
+            let joined: @Sendable (String) -> Snapshot = { Self.page("https://post.example/", [.init(role, "To: \($0)"), .init("TextArea", "Text", value: "hi"), .init("Button", "Send")]) }
+            #expect(await Policy.run(mail("Ann"), after: mail("Eve"), answer: .approved(.click)) { $0.click(4) }.done == 0)
+            #expect(await Policy.run(joined("Ann"), after: joined("Eve"), answer: .approved(.click)) { $0.click(3) }.done == 0)
+        }
+        // Chosen by Return instead of a click, and a button that counts the seconds.
+        let bank: @Sendable (String, String) -> Snapshot = { Self.page("https://www.chase.com/transfer", [.init("StaticText", "Pay to"), .init("Button", $0), .init("Button", $1), .init("TextField", "Amount", value: "$500", focused: true), .init("Button", "Transfer")]) }
+        #expect(await Policy.run(bank("Acme", "x"), after: bank("Mallory", "x"), answer: .approved(.click)) { _ in .key(.enter) }.done == 0)
+        #expect(await Policy.run(bank("Acme", "Resend in 0:29"), after: bank("Acme", "Resend in 0:28"), answer: .approved(.click)) { $0.click(5) }.done == 1)
+    }
+
     /// And never the rest of the page, or nothing beside a film or a live feed could ever be approved.
     @Test func whatGoesOnElsewhereDoesNotVoidAnApproval() async {
         func film(_ i: Int, _ button: String) -> Snapshot { Self.page("https://film.example/", [.init("Slider", "Seek slider", value: "\(i)"), .init("Button", button)]) }

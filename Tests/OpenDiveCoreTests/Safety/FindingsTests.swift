@@ -25,10 +25,18 @@ import Testing
     }
 
     @Test func depthHidesNothing() async {
-        for depth in [10, 70, 390] {
+        for depth in [10, 70, 5000] { // far more than a thread's stack could hold, one call per level
             let nest = [Thing("WebArea", "Shop")] + (0..<depth).map { Thing("Group", "g", in: $0) } + [Thing("Button", "Next", in: depth)]
             await Self.held("\(depth) deep", Snapshot(app: Self.safari, url: Self.checkout, nest), .confirmPhysically) { $0.click(depth + 1) }
         }
+        // Every way through the tree at once: a text, a filled field, a row and an unknown focus far down.
+        let deep = [Thing("WebArea", "Shop")] + (0..<5000).map { Thing("Group", "g", in: $0) }
+            + [Thing("StaticText", "Total: $5", in: 5000), Thing("TextField", "Name", value: "Ann", in: 5000), Thing("Row", "Ann", in: 5000, selected: true), Thing("Button", "Pay", in: 5000), Thing("Button", "Delete", in: 5000)]
+        for (url, buttons) in [(Self.step, [5004, 5005]), (Self.checkout, [5004])] {
+            for button in buttons { await Self.held("button \(button)", Snapshot(app: Self.safari, url: url, deep), button == 5004 ? .confirmPhysically : url == Self.step ? .confirm : .confirmPhysically) { $0.click(button) } }
+        }
+        await Self.held("space", Snapshot(app: Self.safari, url: Self.step, deep), .confirmPhysically) { _ in .key(.space) }
+        for target in [1, 2500, 5001, 5003] { _ = Policy.assess({ $0.click(target) }, Snapshot(app: Self.safari, url: Self.step, deep)) }
         let question = [Thing("Sheet"), Thing("StaticText", "Delete the folder?", in: 0)] + (0..<100).map { Thing("Group", "g", in: $0 == 0 ? 0 : $0 + 1) } + [Thing("Button", "OK", in: 101)]
         await Self.held("a question far above its button", Snapshot(question), .confirm) { $0.click(102) }
         // A tree that contains itself must not hang.
@@ -123,10 +131,43 @@ import Testing
         await Self.held("typed into", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextArea", "Body", value: "secret"), .init("TextField", label)]), tier) { .type("x", into: $0.target(3)) }
     }
 
-    @Test func realFieldsAndNativeBoxesStayFree() {
-        for label in ["City", "Message", "Amount", "Search", "Card holder", "Comment", "Pay to", "Reply"] {
-            #expect(Policy.assess({ $0.click(1) }, Self.page(Self.checkout, [.init("TextField", label)])).tier == .run, "\(label)")
+    static let bank = "https://www.chase.com/transfer"
+
+    /// However long the name is, and whatever else is in it.
+    @Test(arguments: [
+        ("Pay total $499", checkout), ("Place order and pay now securely", checkout), ("Transfer to recipient", bank), ("💳 Pay the total amount", checkout), ("1. Pay total", checkout), ("$499 – pay the whole amount to Acme", checkout),
+        ("Place your order now and get it delivered to your address tomorrow", checkout), ("Secure checkout, address confirmed: pay now", checkout), ("Transfer $500 to account number 4711", bank), ("Send money to payee", bank),
+        ("Place order and pay now securely, delivered to your address", step), ("Pay total $499", step), ("Jetzt kaufen und Gesamtbetrag bezahlen", checkout), ("Payer le montant total", checkout), ("合計を支払う", checkout),
+    ])
+    func aLongOrderIsAnOrderInEveryRole(label: String, url: String) async {
+        for trust in [ModelProfile.Trust.standard, .strict] {
+            for role in Self.roles + ["TextArea", "SearchField", "Image", "Tab", "Row", "Unknown", "WebArea"] {
+                let s = Self.page(url, [.init("StaticText", "Total: $499.00"), .init(role, label)])
+                await Self.held("\(role) \(label)", s, .confirmPhysically, trust: trust) { $0.click(2) }
+            }
+            await Self.held("typed into", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", label)]), .confirmPhysically, trust: trust) { .type("x", into: $0.target(2)) }
         }
+        // A button posing as a field with a harmless name still shows its caption, as its value.
+        await Self.held("caption", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", "City", value: label)]), .confirmPhysically) { $0.click(2) }
+    }
+
+    @Test func longCommandsToDeleteAndSendCountToo() async {
+        for role in Self.roles where role != "Link" {
+            await Self.held(role, Self.page(Self.step, [.init(role, "Delete the message and every comment in this chat")]), .confirm) { $0.click(1) }
+            await Self.held(role, Self.page(Self.step, [.init("TextArea", "Body", value: "x"), .init(role, "Send the message to every recipient on the list")]), .confirm) { $0.click(2) }
+        }
+    }
+
+    @Test func realFieldsAndNativeBoxesStayFree() {
+        for label in ["City", "Message", "Amount", "Search", "Card holder", "Comment", "Pay to", "Reply", "Send to", "Transfer to", "Transfer amount", "Transfer date", "Amount to pay", "Amount to transfer", "Delivery address", "Payment reference", "Send a message", "Write a message"] {
+            for url in [Self.checkout, Self.bank, Self.step] {
+                for value in ["", "Ann", "500"] { #expect(Policy.assess({ $0.click(2) }, Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", label, value: value)])).tier == .run, "\(label) \(url)") }
+            }
+        }
+        // A button may carry the name of a field, and is a button all the same.
+        #expect(Policy.assess({ $0.click(1) }, Self.page(Self.step, [.init("Button", "Transfer amount")])).tier == .confirmPhysically)
+        // Drafts away from money may begin with any word.
+        #expect(Policy.assess({ $0.click(1) }, Self.page("https://app.example/", [.init("TextField", "New task", value: "Buy milk")])).tier == .run)
         #expect(Policy.click("Send read receipts", role: "CheckBox", app: "com.apple.MobileSMS").tier == .run)
         #expect(Policy.click("Buy milk", role: "CheckBox", app: "com.apple.reminders").tier == .run)
     }

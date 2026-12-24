@@ -83,8 +83,8 @@ final class Scene {
     private(set) lazy var selection: [UIElement] = {
         let rows = snapshot.elements.filter { $0.isSelected && !Self.isControl($0) && $0.role != "MenuBarItem" }
         guard !rows.isEmpty else { return [] }
-        let ids = Set(rows.map(\.id))
-        return snapshot.elements.filter { e in ids.contains(e.id) || !Self.isControl(e) && ancestors(of: e).contains { ids.contains($0.id) } }
+        let ids = Set(rows.map(\.id)), inside = Set(rows.flatMap(parts).map(\.id))
+        return snapshot.elements.filter { e in ids.contains(e.id) || !Self.isControl(e) && inside.contains(e.id) }
     }()
 
     /// Terminals name the shell in the title: "project — -zsh — 80×24".
@@ -99,13 +99,17 @@ final class Scene {
     // Asked for every element several times over: comparing short strings is much faster than hashing them.
     /// Whether it belongs to a test for humans, by its own name or that of anything around it.
     func isCaptcha(_ e: UIElement) -> Bool {
-        if let known = captchas[e.id.index] { return known }
-        let isOne = Self.fieldSenses(e).contains(.captcha) || (parent(of: e).map { p in
-            captchas[e.id.index] = false // a tree may contain itself
-            return isCaptcha(p)
-        } ?? false)
-        captchas[e.id.index] = isOne
-        return isOne
+        // A loop, because a page may nest deeper than the stack is.
+        var path: [Int] = [], next: UIElement? = e, answer = false
+        while let n = next {
+            if let known = captchas[n.id.index] { answer = known; break }
+            captchas[n.id.index] = false // a tree may contain itself
+            path.append(n.id.index)
+            if Self.fieldSenses(n).contains(.captcha) { answer = true; break }
+            next = parent(of: n)
+        }
+        for i in path { captchas[i] = answer }
+        return answer
     }
 
     static func isInput(_ e: UIElement) -> Bool {
@@ -116,16 +120,42 @@ final class Scene {
     }
     /// A field that is only a field. A page may call its order button one, and then its name is a command.
     func isField(_ e: UIElement) -> Bool {
-        guard Self.isInput(e), isInPage(e), Self.senses(e.label).isDisjoint(with: [.recipient, .cc, .bcc, .payee, .sender, .composer, .address, .search, .total, .card, .code]) else { return Self.isInput(e) }
-        let words = Words(e.label)
-        return words.list.count > 4 || !Lexicon.shared.hits(in: words).contains { hit in
+        guard Self.isInput(e), isInPage(e) else { return Self.isInput(e) }
+        if Self.isCommand(e.label, anywhere: isAboutMoney) { return false }
+        // Such a button shows its caption as its value, even when its name says "City".
+        // Elsewhere that may be a draft, so there only a payment counts.
+        if isAboutMoney, let value = e.value, Self.isCommand(value, isMoneyPlace ? Self.strong : [.pay, .subscribe], anywhere: isMoneyPlace) { return false }
+        let words = Words(e.label), asks: Senses = [.recipient, .cc, .bcc, .payee, .sender, .composer, .address, .search, .total, .card, .code, .field]
+        return words.list.count > 4 || !Self.senses(e.label).isDisjoint(with: asks) || !Lexicon.shared.hits(in: words).contains { hit in
             guard hit.leads else { return false }
             return switch hit.sense {
-            case .send, .delete, .purge, .discard, .pay, .subscribe, .install, .grant, .allow, .terms, .upload, .proceed: true
+            case .discard, .install, .grant, .allow, .terms, .upload, .proceed: true
             default: false
             }
         }
     }
+
+    var isMoneyPlace: Bool { !pages.isDisjoint(with: [.checkout, .bank]) || hasCardFields || apps.contains(.money) }
+    private var isAboutMoney: Bool { isMoneyPlace || !totals.isEmpty }
+
+    /// Whether a text pays, sends or deletes something, as "Pay total $499" does. "Pay to" as a whole is a field.
+    static func isCommand(_ text: String, _ verbs: Senses = strong, anywhere: Bool) -> Bool {
+        guard !senses(text).isDisjoint(with: verbs) else { return false }
+        let words = Words(text), hits = Lexicon.shared.hits(in: words)
+        if hits.contains(where: { $0.range.count == words.list.count && asked.contains($0.sense) }) { return false }
+        return hits.contains { verbs.contains($0.sense) && (anywhere || leads($0, in: text)) }
+    }
+    static let strong: Senses = [.pay, .subscribe, .send, .delete, .purge]
+    private static let asked: Senses = [.recipient, .cc, .bcc, .payee, .sender, .address, .field]
+
+    /// "1. Pay now" begins with its verb too.
+    static func leads(_ hit: Lexicon.Hit, in text: String) -> Bool {
+        hit.leads || hit.range.lowerBound > 0 && hit.range.lowerBound <= Words(String(text.prefix { !$0.isLetter })).list.count
+    }
+
+    /// Everything a page lets somebody press may look like anything, so there its texts and groups count as well.
+    private(set) lazy var pressable: [UIElement] = snapshot.elements.filter { Self.isControl($0) || $0.role != "WebArea" && !Self.isBlank($0.label) && isInPage($0) }
+
     static func isControl(_ e: UIElement) -> Bool {
         switch e.role {
         case "Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch", "DisclosureTriangle", "DockItem": true
@@ -145,19 +175,39 @@ final class Scene {
         return out
     }
 
+    /// What is around any of these.
+    func containers(of elements: [UIElement]) -> Set<ElementID> {
+        var out: Set<ElementID> = []
+        for e in elements {
+            var next = parent(of: e)
+            while let p = next, out.insert(p.id).inserted { next = parent(of: p) }
+        }
+        return out
+    }
+
     /// Part of the page rather than of the browser around it. When the tree does not say, it counts as the page.
     func isInPage(_ e: UIElement) -> Bool {
         guard isBrowser else { return false }
         guard hasWebArea, e.role != "WebArea" else { return true }
-        // Asked for every field on a page, so without building the list of ancestors.
-        var next = e.parent, steps = 0
-        while let p = next, snapshot.elements.indices.contains(p), steps < snapshot.elements.count {
-            if snapshot.elements[p].role == "WebArea" { return true }
-            next = snapshot.elements[p].parent
-            steps += 1
-        }
-        return false
+        return pageParts.indices.contains(e.id.index) && pageParts[e.id.index]
     }
+
+    /// For every element whether a page is around it. Each is looked at once, however deep the tree is.
+    private lazy var pageParts: [Bool] = {
+        let elements = snapshot.elements
+        var known = [Bool?](repeating: nil, count: elements.count)
+        for start in elements.indices {
+            var path: [Int] = [], next = start
+            while known[next] == nil {
+                known[next] = elements[next].role == "WebArea" // a tree may contain itself
+                path.append(next)
+                guard known[next] == false, let p = elements[next].parent, elements.indices.contains(p) else { break }
+                next = p
+            }
+            for i in path { known[i] = known[next] }
+        }
+        return known.map { $0 ?? false }
+    }()
 
     /// All that stands in the same row: the name of a file and what kind it is.
     func row(of e: UIElement) -> [UIElement] {
@@ -208,11 +258,11 @@ final class Scene {
         if !Self.isControl(hit), !Self.isInput(hit) {
             // A click on a part also reaches the groups around it, and the position of what is inside may be unknown.
             if isInPage(hit) { out += ancestors(of: hit).filter { $0.role == "Group" && !$0.label.isEmpty } }
-            out += snapshot.elements.filter { e in Self.isControl(e) && e.frame == nil && e.parent != nil && ancestors(of: e).contains { $0.id == hit.id } }
+            out += parts(of: hit).filter { Self.isControl($0) && $0.frame == nil }
         }
         let spot: Point<ScreenSpace>? = if case .point(let p) = target { p } else if Self.isControl(hit) || Self.isInput(hit) { nil } else { hit.frame?.center }
         if let spot {
-            let containers = Set((out + out.flatMap(ancestors)).map(\.id))
+            let containers = Set(out.map(\.id)).union(containers(of: out))
             out += snapshot.elements.filter { Self.isControl($0) && !containers.contains($0.id) && $0.frame?.contains(spot) == true }
         }
         return out

@@ -39,7 +39,7 @@ import Testing
         let r = Policy.assess({ $0.click(0) }, s, said: "buy it on shop.example for 1299 dollars")
         #expect(r.tier == .confirmPhysically)
         #expect(r.details == [.init(name: Name.site, value: "shop.example", origin: .user), .init(name: Name.payee, value: "Acme Ltd", origin: .screen),
-                              .init(name: Name.amount, value: "$1,299.00", origin: .user), .init(name: Name.shown, value: "Order total · $1,299.00", origin: .screen), .init(name: Name.account, value: "ann@example.com", origin: .screen)])
+                              .init(name: Name.amount, value: "$1,299.00", origin: .user), .init(name: Name.shown, value: "Order total · $1,299.00 · Account: ann@example.com", origin: .screen), .init(name: Name.account, value: "ann@example.com", origin: .screen)])
     }
 
     @Test func anUploadShowsTheFileAndADeletionTheQuestion() {

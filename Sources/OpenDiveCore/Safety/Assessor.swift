@@ -83,10 +83,8 @@ struct Assessor {
     private func activating(_ reach: Reach) -> RiskAssessment {
         let worst = activating(reach.elements)
         if !reach.isUnknown || worst.tier <= .runUndoable && !scene.isStrict && !snapshot.isPartial && !snapshot.elements.isEmpty { return worst }
-        return .stricter(worst, .init(isMoneyPlace ? .confirmPhysically : .confirm, "nothing says which control has the focus", kind: isMoneyPlace ? .pay : .unknown))
+        return .stricter(worst, .init(scene.isMoneyPlace ? .confirmPhysically : .confirm, "nothing says which control has the focus", kind: scene.isMoneyPlace ? .pay : .unknown))
     }
-
-    private var isMoneyPlace: Bool { !scene.pages.isDisjoint(with: [.checkout, .bank]) || scene.hasCardFields || scene.apps.contains(.money) }
 
     private func press(_ e: UIElement) -> RiskAssessment {
         if isCaptcha(e) { return .init(.never, "proving that you are human is yours to do", kind: .captcha) }
@@ -105,6 +103,8 @@ struct Assessor {
             if isIdentifier, !e.label.isEmpty, ["submit", "submitbutton", "submitbtn", "btnsubmit", "buttonsubmit"].contains(letters) { continue }
             worst = .stricter(worst, named(Scene.splitIdentifier(hint), isSentence: !isIdentifier))
         }
+        // A button posing as a field: its caption is the value.
+        if Scene.isInput(e), let value = e.value { worst = .stricter(worst, named(value, isSentence: false)) }
         if Scene.isBlank(e.label) {
             if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: .unknown)) }
             else if ["Group", "Image", "Unknown", "Canvas", "WebArea", "ScrollArea", "LayoutArea", "GenericElement"].contains(e.role) {
@@ -123,20 +123,22 @@ struct Assessor {
     /// On a page the role is whatever the page says, so there it takes nothing away.
     private func named(_ e: UIElement) -> RiskAssessment {
         let inPage = scene.isInPage(e)
-        let risk = named(e.label, isSentence: (!Scene.isControl(e) || e.role == "Link") && (!inPage || Words(e.label).list.count > 4))
+        let risk = named(e.label, isSentence: (!Scene.isControl(e) || e.role == "Link") && (!inPage || Words(e.label).list.count > 4),
+                         isHeadline: !inPage || e.role == "Link" && !scene.isMoneyPlace && scene.prices.isEmpty)
         let isBox = e.role == "CheckBox" || e.role == "Switch" || e.role == "RadioButton"
-        return isBox && !inPage && !isMoneyPlace && [.pay, .delete, .send, .install, .upload].contains(risk.kind) ? .init(.run, "ticking a box") : risk
+        return isBox && !inPage && !scene.isMoneyPlace && [.pay, .delete, .send, .install, .upload].contains(risk.kind) ? .init(.run, "ticking a box") : risk
     }
 
-    /// What a name on a control says. In a sentence, such as a headline, only a short command counts.
-    private func named(_ text: String, isSentence: Bool) -> RiskAssessment {
+    /// What a name on a control says. In a sentence only its beginning counts, and in a long one only paying, sending
+    /// and deleting. A headline is a long link away from any price: "Pay gap widens as ...".
+    private func named(_ text: String, isSentence: Bool, isHeadline: Bool = true) -> RiskAssessment {
         let harmless = Self.symbol(in: text).flatMap { effect($0, text) } ?? RiskAssessment(.run, "clicking")
         guard !Scene.senses(text).isEmpty else { return harmless }
         let words = Words(text)
         var hits = Lexicon.shared.hits(in: words)
         if isSentence, !scene.isStrict {
             let length = words.list.reduce(0.0) { $0 + ($1.isCharacter ? 0.4 : 1) }
-            hits = length > 6 ? [] : hits.filter(\.leads)
+            hits = hits.filter { Scene.leads($0, in: text) && (length <= 6 || !isHeadline && Scene.strong.contains($0.sense)) }
         }
         return hits.compactMap { effect($0.sense, text) }.reduce(harmless) { .stricter($0, $1) }
     }
@@ -331,7 +333,7 @@ struct Assessor {
         if !pieces.isEmpty, field.role != "TextArea" || scene.isBrowser, !scene.apps.contains(.documents) {
             for (piece, next) in zip(pieces, snapshot.elements.dropFirst(field.id.index + 1).filter(Scene.isInput)) { worst = .stricter(worst, typing(String(piece), into: .element(next.id))) }
             if scene.isInPage(field) { worst = .stricter(worst, .init(.confirm, "the text goes into more than one field", kind: .unknown)) }
-            if pieces.contains(where: { $0.contains { $0.isWhitespace || $0 == "\u{3}" } }) { worst = .stricter(worst, activating(Reach(elements: snapshot.elements.filter(Scene.isControl), isUnknown: true))) }
+            if pieces.contains(where: { $0.contains { $0.isWhitespace || $0 == "\u{3}" } }) { worst = .stricter(worst, activating(Reach(elements: scene.pressable, isUnknown: true))) }
         }
         if !Scene.isInput(field), scene.isMail { worst = .stricter(worst, singleKeyShortcut) }
         return worst
@@ -441,7 +443,7 @@ struct Assessor {
             return texts.map { links.submitting($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.reduce(worst) { .stricter($0, $1) }
         }
         // The system names its search fields. Any other is only called one, which counts where nothing at all could do harm.
-        let isSearch = focused.map { f in Scene.hasSearchRole(f) && !scene.isInPage(f) || !snapshot.isPartial && Scene.isSearch(f) && activating(snapshot.elements.filter(Scene.isControl)).tier <= .runUndoable } ?? false
+        let isSearch = focused.map { f in Scene.hasSearchRole(f) && !scene.isInPage(f) || !snapshot.isPartial && Scene.isSearch(f) && activating(scene.pressable).tier <= .runUndoable } ?? false
         if scene.isChat, !isSearch { raise(.confirm, "Return may send this message", .send) }
         if scene.isMail, withCommand || !isInput { raise(.confirm, "Return may send this message", .send) }
         if withCommand, scene.isBrowser { raise(.confirm, "this shortcut submits", .send) }
