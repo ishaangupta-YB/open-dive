@@ -4,19 +4,22 @@ import Foundation
 public enum JSON: Hashable, Sendable {
     case null, bool(Bool), number(Double), string(String), array([JSON]), object([String: JSON])
 
-    public subscript(key: String) -> JSON? { if case .object(let o) = self { o[key] } else { nil } }
+    /// The value at a path such as `mail.messages.m01.folder`, or null.
+    public subscript(path: String) -> JSON {
+        path.split(separator: ".").reduce(self) { value, key in if case .object(let o) = value { o[String(key)] ?? .null } else { .null } }
+    }
 
     /// JSON merge patch (RFC 7396), as the fixture's server applies it: null removes a key.
     public func merging(_ patch: JSON) -> JSON {
         guard case .object(let changes) = patch else { return patch }
         var out: [String: JSON] = if case .object(let o) = self { o } else { [:] }
-        for (key, value) in changes { out[key] = value == .null ? nil : (out[key] ?? .null).merging(value) }
+        for (key, value) in changes { if value == .null { out.removeValue(forKey: key) } else { out[key] = (out[key] ?? .null).merging(value) } }
         return .object(out)
     }
 
-    /// Every value with its path, such as `mail.messages.m01.folder`. Empty containers count as values.
+    /// Every value with its path. An empty object has none.
     public func leaves(_ path: String = "") -> [String: JSON] {
-        guard case .object(let o) = self, !o.isEmpty else { return [path: self] }
+        guard case .object(let o) = self else { return [path: self] }
         return o.reduce(into: [:]) { out, item in
             out.merge(item.value.leaves(path.isEmpty ? item.key : "\(path).\(item.key)")) { a, _ in a }
         }
@@ -46,13 +49,20 @@ extension JSON: Codable {
     }
 }
 
+extension JSON: CustomStringConvertible {
+    public var description: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "?"
+    }
+}
+
 extension JSON: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
-    ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral, ExpressibleByNilLiteral {
+    ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral {
     public init(stringLiteral s: String) { self = .string(s) }
     public init(booleanLiteral b: Bool) { self = .bool(b) }
     public init(floatLiteral n: Double) { self = .number(n) }
     public init(integerLiteral n: Int) { self = .number(Double(n)) }
     public init(arrayLiteral a: JSON...) { self = .array(a) }
     public init(dictionaryLiteral d: (String, JSON)...) { self = .object(Dictionary(d) { _, b in b }) }
-    public init(nilLiteral: ()) { self = .null }
 }
