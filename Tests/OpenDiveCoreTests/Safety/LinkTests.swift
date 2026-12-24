@@ -94,6 +94,7 @@ import Testing
     @Test func amountsInManyNotations() {
         #expect(Amount.all(in: "Was $1,299.00, now US$ 999 or 49,99 € / 1 299,00 zł, ¥5000, 500円, 40 USD, EUR 12") ==
             ["$1,299.00", "US$ 999", "49,99 €", "1 299,00 zł", "¥5000", "500円", "40 USD", "EUR 12"])
+        for amount in ["$40", "US$ 999", "49,99 €", "300 zł", "¥5000", "500円", "40 USD", "EUR 12", "5000 ₽", "5000 руб", "40 kr", "٤٠ ريال", "₹300", "$ 5", "1.299,00\u{A0}€"] { #expect(Amount.all(in: "x \(amount) y") == [amount], "\(amount)") }
         #expect(Amount.all(in: "Room 40, 09:41, 3 items, 10%, v2.0") == [])
         #expect(Amount.numbers(in: "$1,299.00") == Amount.numbers(in: "1299") && Amount.numbers(in: "4.50") != Amount.numbers(in: "450"))
     }

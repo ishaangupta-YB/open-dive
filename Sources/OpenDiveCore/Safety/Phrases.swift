@@ -236,6 +236,24 @@ enum Phrases {
             ar: شراء | الشراء | اشتر | اشتري | دفع | الدفع | ادفع | إتمام الطلب | لإتمام الطلب | تأكيد الطلب | إرسال الأموال | تبرع | إجراء دفعة
             hi: ख़रीदें | भुगतान करें | =भुगतान | ऑर्डर करें | पैसे भेजें | दान करें | ट्रांसफ़र करें | चेकआउट करें
             """),
+        // Takes money only together with a price: "Book now $399", but not "Trail shoes $89".
+        (.commit, """
+            en: book | reserve | deposit | ^tip | activate | unlock | upgrade | renew | rent | claim | redeem | top up | ^join | ^get | ^start
+            de: buchen | reservieren | aktivieren | freischalten | entsperren | upgraden | erneuern | verlängern | leihen
+            fr: réserver | activer | déverrouiller | mettre à niveau | renouveler | louer
+            es: reservar | reserve | activar | desbloquear | mejorar | actualizar | renovar | alquilar
+            pt: reservar | ativar | desbloquear | fazer upgrade | atualizar | renovar | alugar
+            it: prenota | prenotare | attiva | sblocca | aggiorna | rinnova | noleggia
+            nl: boek | boeken | reserveren | activeer | activeren | ontgrendel | ontgrendelen | upgraden | vernieuw | verleng | verlengen | huur
+            pl: zarezerwuj | rezerwuj | aktywuj | odblokuj | zmień pakiet | odnów | wypożycz
+            ru: забронировать | активировать | разблокировать | обновить | продлить | напрокат
+            tr: rezervasyon yap | rezervasyon yapın | etkinleştir | kilidi aç | yükselt | yenile | kirala
+            ja: 予約する | 今すぐ予約 | 有効化 | 有効にする | ロック解除 | ロックを解除 | アップグレード | 更新 | レンタル
+            zh: 预订 | 激活 | 启用 | 啟用 | 解鎖 | 升级 | 升級 | 续费 | 續訂 | 续期 | 租借
+            ko: 예약하기 | 활성화 | 잠금 해제 | 업그레이드 | 갱신 | 대여
+            ar: احجز | تنشيط | ترقية | تجديد | استئجار
+            hi: सक्रिय करें | अपग्रेड करें | नवीनीकृत करें | किराए पर लें
+            """),
         (.subscribe, """
             en: subscribe | start free trial | start trial | start subscription
             de: abonnieren | testphase starten | kostenlos testen

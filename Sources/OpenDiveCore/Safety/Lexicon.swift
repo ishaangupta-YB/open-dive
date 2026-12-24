@@ -9,7 +9,7 @@ enum Sense: UInt8, CaseIterable, Sendable {
     // Fields
     case card, code, recipient, cc, bcc, payee, sender, composer, address, terminal, search
     // How to read the rest
-    case proceed, save, open, dismiss, total, benign, negation, filler
+    case proceed, commit, save, open, dismiss, total, benign, negation, filler
 }
 
 /// A set of senses in one number.
