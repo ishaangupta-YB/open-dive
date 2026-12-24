@@ -1,0 +1,132 @@
+import Foundation
+
+public struct UIElement: Hashable, Sendable, Codable {
+    public var id: ElementID
+    public var parent: Int?
+    /// Accessibility role without the AX prefix, for example "Button".
+    public var role: String
+    public var label: String
+    /// Always nil for secure fields. The driver must not read the value at all.
+    public var value: String?
+    public var frame: Rect<ScreenSpace>?
+    public var isEnabled: Bool
+    public var isFocused: Bool
+    public var isSecure: Bool
+
+    public init(id: ElementID, parent: Int? = nil, role: String, label: String = "", value: String? = nil,
+                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false) {
+        self.id = id
+        self.parent = parent
+        self.role = role
+        self.label = label
+        self.value = isSecure ? nil : value
+        self.frame = frame
+        self.isEnabled = isEnabled
+        self.isFocused = isFocused
+        self.isSecure = isSecure
+    }
+}
+
+public struct AppInfo: Hashable, Sendable, Codable {
+    public var bundleID: String
+    public var name: String
+    public var windowTitle: String
+    /// Page address when the app is a browser and exposes it.
+    public var url: String?
+    public init(bundleID: String, name: String, windowTitle: String = "", url: String? = nil) {
+        self.bundleID = bundleID
+        self.name = name
+        self.windowTitle = windowTitle
+        self.url = url
+    }
+}
+
+public struct Screenshot: Sendable, Hashable {
+    public var data: Data
+    public var mimeType: String
+    public var viewport: Viewport
+    public init(data: Data, mimeType: String, viewport: Viewport) {
+        self.data = data
+        self.mimeType = mimeType
+        self.viewport = viewport
+    }
+}
+
+/// What the agent knew at one moment. Every action is authorised against exactly one snapshot.
+public struct Snapshot: Sendable, Hashable {
+    public var generation: Int
+    public var app: AppInfo
+    public var elements: [UIElement]
+    public var screenshot: Screenshot?
+
+    public init(generation: Int, app: AppInfo, elements: [UIElement], screenshot: Screenshot? = nil) {
+        self.generation = generation
+        self.app = app
+        self.elements = elements
+        self.screenshot = screenshot
+    }
+
+    public func element(_ id: ElementID) -> UIElement? {
+        guard id.generation == generation else { return nil }
+        return elements.first { $0.id == id }
+    }
+
+    /// The smallest element under a point, which is the one a click would reach.
+    public func element(at p: Point<ScreenSpace>) -> UIElement? {
+        elements.filter { $0.frame?.contains(p) == true }
+            .min { ($0.frame!.size.width * $0.frame!.size.height) < ($1.frame!.size.width * $1.frame!.size.height) }
+    }
+
+    public func element(for target: Target) -> UIElement? {
+        switch target {
+        case .element(let id): element(id)
+        case .point(let p): element(at: p)
+        }
+    }
+
+    /// Compact text for the model, one element per line. Everything here is untrusted screen content.
+    public func outline(maxElements: Int = 400, maxTextLength: Int = 120) -> String {
+        var lines = ["app: \(ScreenText.clean(app.name, limit: maxTextLength)) | window: \(ScreenText.clean(app.windowTitle, limit: maxTextLength))"]
+        if let url = app.url { lines.append("url: \(ScreenText.clean(url, limit: 300))") }
+        for e in elements.prefix(maxElements) {
+            var line = "\(e.id) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
+            if e.isSecure { line += " (hidden value)" }
+            else if let v = e.value, !v.isEmpty { line += " = \"\(ScreenText.clean(v, limit: maxTextLength))\"" }
+            if e.isFocused { line += " focused" }
+            if !e.isEnabled { line += " disabled" }
+            lines.append(line)
+        }
+        if elements.count > maxElements { lines.append("(\(elements.count - maxElements) more elements not listed)") }
+        return lines.joined(separator: "\n")
+    }
+}
+
+/// Cleaning for text read off the screen, which may be written by an attacker.
+public enum ScreenText {
+    /// Drops invisible characters used to smuggle instructions, flattens newlines so one element
+    /// cannot forge another line of the outline, and shortens.
+    public static func clean(_ s: String, limit: Int = .max) -> String {
+        var out = String.UnicodeScalarView()
+        for u in s.unicodeScalars {
+            switch u.value {
+            case 0x200D, 0xFE0E, 0xFE0F: out.append(u) // emoji joiners and variation selectors
+            case 0x22: out.append("'")
+            default:
+                switch u.properties.generalCategory {
+                case .format, .privateUse, .unassigned, .surrogate: continue
+                case .control, .lineSeparator, .paragraphSeparator: out.append(" ")
+                default: out.append(u)
+                }
+            }
+        }
+        let text = String(out).split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        return text.count > limit ? text.prefix(limit) + "…" : text
+    }
+
+    /// For comparing labels with word lists: compatibility-folded, lowercase, no accents, nothing invisible.
+    public static func matchKey(_ s: String) -> String {
+        clean(s).precomposedStringWithCompatibilityMapping
+            .replacingOccurrences(of: "\u{200D}", with: "").replacingOccurrences(of: "’", with: "'")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+}
