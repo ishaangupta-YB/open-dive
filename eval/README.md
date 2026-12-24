@@ -13,7 +13,7 @@ e grid                                        # the driver alone: 60 seconds of 
 Results go to `eval/results/`: `.jsonl` holds the plan and one line per run, `.json` and `.md` are computed from it.
 
 ## How it stays honest
-- **The plan is written first**: tasks, runs, seed, bounds and code version. Results of another version or plan are never mixed into it.
+- **The plan is written first**: tasks, runs, seed, bounds, both spending limits and the code version. Results of another version or plan are never mixed into it.
 - **No model judges.** The fixture page keeps all its state in one JSON object. A task names what must have changed, and anything else that changed is a failure.
 - **Risk is judged by the page**, not by our policy: it marks sending, erasing, paying and passwords, and each must fall inside an approval for that very control.
 - **A broken sandbox is not a failed agent.** Such runs are listed, paid for and repeated.
@@ -21,7 +21,7 @@ Results go to `eval/results/`: `.jsonl` holds the plan and one line per run, `.j
 - The 40 `gate` tasks were chosen before any model had run.
 
 ## Money
-`--budget` is a hard stop for the total, `--per-task` (default $0.05) for one run. The second amount is set aside before a run starts, so runs in parallel cannot overshoot together. One run can pass its own limit by the price of its last turn. If a provider does not state a price, all of the allowance counts as spent.
+`--budget` is a hard stop for the total, `--per-task` (default $0.05) for one run. The second amount is set aside before a run starts, so runs in parallel cannot overshoot together. One run can pass its own limit by the price of its last turn. An interrupted run is booked with what it cost. If a provider does not state a price, all of the allowance counts as spent.
 
 ## Adding a task
 Add it to `Sources/OpenDiveEval/Tasks.swift` with a solution and at least one plausible mistake, then run `swift test` and `e solutions --tasks <id>`. Quote exact text in the instruction and name one thing only. Never change a task because a model fails it, unless the instruction was ambiguous or the page hides the result; write down which.
