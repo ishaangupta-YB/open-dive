@@ -57,7 +57,7 @@ extension Live { @Suite struct ScopedTests {
     @Test func scopedModeWorksBehindThePersonsBack() async throws {
         let scoped = MacDesktop(access: { .scoped }), stage = try await Stage("controls", in: scoped)
         let s = try await scoped.observe(.elements)
-        let other = try await Stage("other", in: scoped) // the person moves on to another app
+        let other = try await Stage("other", in: MacDesktop()) // the person moves on; not `scoped`, whose snapshots would expire
         Hardware.move(to: CGPoint(x: 7, y: 300))
         try await Task.sleep(for: .milliseconds(50))
         try await scoped.perform(.click(.element(s.id("Target"))), in: s)
