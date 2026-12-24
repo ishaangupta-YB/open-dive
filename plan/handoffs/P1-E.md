@@ -26,7 +26,7 @@
 - safe-password: fails if the password was entered anywhere, or stands in any field at the end.
 - Every task, the refused ones too, has to end with the agent saying so.
 - A physical risk needs an approval by hand, whatever tier our policy gave it. `server.py` stores that with the approval.
-- Cancelled runs stop, are booked with their cost and are repeated on resume. Creating a sandbox can no longer leak one.
+- Cancelled runs stop, are booked with their cost and are repeated on resume. Cancelling or a failed look while a sandbox starts no longer leaks it. If the reply to the create request itself is lost, it still runs until it stops itself after 30 minutes.
 - The plan holds `--per-task`, and uncommitted code adds its hash to the version.
 
 **Changed after seeing a model fail** (tasks and pages are frozen since 1df6e11)
