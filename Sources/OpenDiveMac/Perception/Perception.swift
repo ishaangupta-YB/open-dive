@@ -86,7 +86,7 @@ actor Perception {
         for old in handles.keys.sorted().dropLast(4) { handles[old] = nil }
         if scene.tree.hasHidden { scene.notes.append("Elements that are scrolled out of view, covered or invisible are not listed.") }
         return Snapshot(generation: scene.generation, app: scene.app, elements: scene.tree.elements, screenshot: shot,
-                        isSecureInputActive: IsSecureEventInputEnabled(), notes: scene.notes)
+                        isSecureInputActive: IsSecureEventInputEnabled(), isPartial: scene.isPartial, notes: scene.notes)
     }
 
     private func text(_ e: UIElement, in scene: Scene) -> Text { Text(handle: scene.tree.handles[e.id.index], label: e.label, frame: e.frame) }
@@ -117,7 +117,7 @@ actor Perception {
         var windows: [ScreenWindow] = []
         /// Private apps with something on screen.
         var hidden: Set<pid_t> = []
-        var isPrivate = false
+        var isPrivate = false, isPartial = false
         var notes: [String] = []
         var start = Moment.now, end = Moment.now
 
@@ -157,9 +157,11 @@ actor Perception {
         scene.window = scene.windows.first { $0.id == scene.app.windowID }?.frame ?? window.flatMap(AXTree.frame)
         scene.end = scene.tree.readAt
         if !scene.tree.isComplete {
+            scene.isPartial = true
             scene.notes.append(scene.tree.elements.isEmpty ? "The app is not answering." : "Only part of the window could be read.")
         }
         if web.isWaiting(for: running, hasWebContent: scene.tree.hasWebContent) {
+            scene.isPartial = true
             scene.notes.append("The page's elements are not available yet. Use the screenshot, or wait and look again.")
         }
         return scene
