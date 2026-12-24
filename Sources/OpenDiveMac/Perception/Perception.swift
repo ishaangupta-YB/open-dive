@@ -177,7 +177,7 @@ actor Perception {
         if pid == getpid() { return true }
         // An app that has only just started may not be registered yet, so that answer is not kept.
         guard let app = NSRunningApplication(processIdentifier: pid) else { return false }
-        let answer = false
+        let answer = app.bundleIdentifier.map { Exclusions.contains($0) || excluded.contains($0) } ?? false
         privacy[pid] = answer
         return answer
     }
@@ -242,7 +242,7 @@ actor Perception {
 
     private func paint(_ frame: Frame, masks: [Rect<ScreenSpace>], unread: Set<UInt32>, windows: [ScreenWindow], hidden: Set<pid_t>) throws -> Picture {
         guard let picture = Picture(frame) else { throw CaptureError.noFrame }
-        
+        for area in masks { picture.cover(area) }
         for (i, window) in windows.enumerated() where unread.contains(window.id) || hidden.contains(window.processID) || excludedWindows.contains(window.id) {
             picture.cover(window.frame, behind: windows[..<i].filter { $0.hidesWhatIsBehind && !hidden.contains($0.processID) }.map(\.frame), gray: 0.5)
         }
