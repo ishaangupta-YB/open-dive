@@ -182,6 +182,9 @@ import Testing
             }
         }
         check(Case("\(app) paste menu", .never, .terminal, app: app, on: [.init("MenuItem", "Einsetzen")], Self.press()))
+        if !["VSCode", "todesktop", "jetbrains", "Xcode"].contains(where: app.contains) {
+            check(Case("\(app) any button", .never, .terminal, app: app, on: [.init("Button", "Tidy up")], Self.press())) // a tile in Shortcuts runs it
+        }
         check(Case("\(app) middle click", .never, .terminal, app: app, on: [.init("TextArea", "Editor")]) { .click($0.target(0), button: .middle) })
         check(Case("\(app) drop", .never, .terminal, app: app, on: [.init("TextArea", "Editor"), .init("Group", "x")]) { .drag(from: $0.target(1), to: $0.target(0)) })
     }
@@ -270,6 +273,20 @@ import Testing
         Case("virtual machine", .never, app: "com.parallels.desktop.console", on: [], type("x")),
         Case("looking at a remote desktop", .run, app: "com.apple.ScreenSharing", on: [.init("Group")]) { .scroll($0.target(0), dx: 0, dy: 1) },
     ]) func unresolved(_ c: Case) { check(c) }
+
+    /// S-09: a local or unknown model is asked about more, and never about less.
+    @Test(arguments: [
+        Case("a form", .confirm, .send, app: safari, url: shop, on: [.init("TextField", "Name", value: "Ann"), .init("Button", "Next")], press(1)),
+        Case("Return in a form", .confirm, .send, app: safari, url: shop, on: [.init("TextField", "Name", value: "Ann", focused: true)], key(.enter)),
+        Case("moving a card", .confirm, .upload, app: safari, url: shop, on: [.init("Group", "Write report"), .init("Group", "Done")]) { .drag(from: $0.target(0), to: $0.target(1)) },
+        Case("an empty reply", .confirm, .send, app: safari, url: shop, on: [.init("Button", "Reply")], press()),
+        Case("a canvas", .confirm, .unknown, on: [.init("Button", "Brush")]) { _ in .click(.point(Point(x: 1, y: 1))) },
+        Case("a long link", .confirm, .send, app: safari, url: shop, on: [.init("Link", "Click right here if you want to send it to all of them")], press()),
+        Case("words sent to a known site", .confirm, .unknown, on: []) { _ in .openURL(URL(string: "https://www.google.com/search?q=x")!) },
+    ]) func strictProfile(_ c: Case) {
+        let strict = Policy.standard.assess(c.action, in: c.snapshot, for: TaskContext(trust: .strict)), standard = Policy.standard.assess(c.action, in: c.snapshot, for: Policy.trusted)
+        #expect(strict.tier == c.tier && standard.tier < strict.tier, "\(c.name): \(strict.reason)")
+    }
 
     /// The rows whose signal is a word, in all sixteen languages. Labels as macOS or the web shows them.
     @Test(arguments: [
