@@ -31,7 +31,7 @@ struct Exchange: Sendable {
     /// For a reply this format cannot replay: another model's, or one cut off before it said anything.
     var retold: String {
         let steps = results.map { "- \($0.action.retold(on: screen)): \(Prompt.result(of: $0.outcome))" }
-        let lines = said + (steps.isEmpty ? [] : ["Steps taken:"] + steps)
+        let lines = (said.isEmpty ? [] : [said.joined()]) + (steps.isEmpty ? [] : ["Steps taken:"] + steps)
         return lines.isEmpty ? "(The turn was interrupted before anything was decided.)" : lines.joined(separator: "\n")
     }
 }
@@ -80,36 +80,66 @@ struct StoredReply {
     }
 }
 
+/// What a request adds for one round: how the round before it ended, then the news.
+struct Round {
+    /// The round before, or nil for the first.
+    var previous: Exchange?
+    /// Its reply, if this format can replay it.
+    var reply: StoredReply?
+    /// From the person and from us.
+    var trusted: [String]
+    /// Not trusted.
+    var screen: String
+    var shot: Screenshot?
+    var generation: Int
+
+    static func list(_ exchanges: [Exchange], settings: ModelSettings) -> [Round] {
+        let firstWhole = settings.limits.firstWholeScreen(exchanges)
+        return exchanges.enumerated().map { i, exchange in
+            let previous = i > 0 ? exchanges[i - 1] : nil
+            let reply = StoredReply(previous?.reply, format: settings.id)
+            return Round(previous: previous, reply: reply, trusted: (reply?.problem.map { ["Note: \($0)."] } ?? []) + exchange.before,
+                         screen: i < firstWhole ? Prompt.oldScreen : Prompt.screen(exchange.screen), shot: i < firstWhole ? nil : exchange.screen.screenshot,
+                         generation: exchange.screen.generation)
+        }
+    }
+}
+
 /// Hands out what to tell the model about each of its calls when a turn is replayed. Results match
 /// actions by position, and decoding is repeatable, so nothing needs to be stored with the call.
 struct Answers {
-    struct Answer { var text: String, isError = false, wasRefused = false }
+    struct Answer {
+        var text: String, isError = false
+        /// Every step was carried out, so whatever warning it had was approved by the person.
+        var wasApproved = false
+    }
     private var results: ArraySlice<(action: Action, outcome: StepOutcome)>
     private var wentWrong = false
 
     init(_ exchange: Exchange) { results = exchange.results[...] }
 
     mutating func answer(_ decisions: [Decision]) -> Answer {
-        var done = 0, actions = 0
+        let steps = decisions.count { if case .action = $0 { true } else { false } }
+        var done = 0
+        var before: String { done > 0 ? "\(done) of \(steps) steps were done, then: " : "" }
         for decision in decisions {
             switch decision {
-            case .look: return Answer(text: "The newest screen follows.")
+            case .look: continue
             case .finish: return Answer(text: "Not finished yet. See the newest screen.")
             case .reject(let why):
                 wentWrong = true
-                return Answer(text: "Not executed: \(why).", isError: true)
+                return Answer(text: before + "Not executed: \(why).", isError: true)
             case .action:
-                actions += 1
-                guard let result = results.popFirst() else { continue }
+                guard let result = results.popFirst() else { break }
                 if result.outcome == .verified { done += 1; continue }
                 wentWrong = true
-                let prefix = actions > 1 ? "The first \(actions - 1) of \(decisions.count) steps were done. Then: " : ""
-                let refused = if case .refused = result.outcome { true } else { false }
-                return Answer(text: prefix + Prompt.result(of: result.outcome), isError: result.outcome != .unverified, wasRefused: refused)
+                let wasSent = result.outcome == .unverified || result.outcome == .interrupted
+                return Answer(text: before + Prompt.result(of: result.outcome), isError: !wasSent, wasApproved: wasSent)
             }
         }
-        if done == decisions.count { return Answer(text: Prompt.result(of: .verified)) }
-        if done > 0 { return Answer(text: "Only the first \(done) of \(decisions.count) steps were done. The turn was cut short.", isError: true) }
+        if steps == 0 { return Answer(text: "The newest screen follows.") }
+        if done == steps { return Answer(text: Prompt.result(of: .verified), wasApproved: true) }
+        if done > 0 { return Answer(text: "Only \(done) of \(steps) steps were done. The turn was cut short.", isError: true) }
         return Answer(text: wentWrong ? Prompt.skipped : Prompt.cutShort, isError: true)
     }
 }

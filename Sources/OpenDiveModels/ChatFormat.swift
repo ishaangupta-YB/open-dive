@@ -23,43 +23,35 @@ struct ChatFormat: WireFormat {
             }
         }
         // Only Claude has to be asked to cache.
-        if settings.isClaude { body["cache_control"] = ["type": "ephemeral"] }
+        if settings.isClaude {
+            body["cache_control"] = ["type": "ephemeral"]
+            if settings.provider.id == "vercel" { body["providerOptions"] = ["gateway": ["caching": "auto"]] }
+        }
         return body
     }
 
-    func messages(for exchanges: [Exchange]) -> [JSON] {
+    private func messages(for exchanges: [Exchange]) -> [JSON] {
         var messages: [JSON] = [["role": "system", "content": .string(Prompt.system(desktop: settings.desktop, hasPoints: settings.points != nil))]]
-        let firstWhole = settings.limits.firstWholeScreen(exchanges)
-        for (i, exchange) in exchanges.enumerated() {
-            var trusted = exchange.before
-            var screen = i < firstWhole ? Prompt.oldScreen : Prompt.screen(exchange.screen)
-            if i > 0 {
-                let reply = StoredReply(exchanges[i - 1].reply, format: settings.id)
-                if let problem = reply?.problem { trusted.insert("Note: \(problem).", at: 0) }
-                var results = answers(to: reply, in: exchanges[i - 1])
-                if let last = results.indices.last, let text = results[last]["content"]?.string {
-                    // Models trust what a tool returns less than what a user says, and the screen is not the user.
-                    results[last]["content"] = .string(text + "\n\n" + screen)
-                    screen = ""
+        for round in Round.list(exchanges, settings: settings) {
+            var screen = [round.screen]
+            if let previous = round.previous {
+                messages.append(round.reply?.items.first ?? ["role": "assistant", "content": .string(previous.retold)])
+                var decoder = ToolDecoder(screen: previous.screen, convention: settings.points), answers = Answers(previous)
+                let calls = round.reply?.items.first?["tool_calls"]?.array ?? []
+                for (i, call) in calls.enumerated() {
+                    var text = answers.answer(Self.decisions(for: call, with: &decoder)).text
+                    if i == calls.count - 1 {
+                        // Models trust what a tool returns less than what a user says, and the screen is not the user.
+                        text += "\n\n" + screen.removeLast()
+                    }
+                    messages.append(["role": "tool", "tool_call_id": call["id"] ?? "", "content": .string(text)])
                 }
-                messages += results
             }
-            var parts = (trusted + (screen.isEmpty ? [] : [screen])).map { ["type": "text", "text": .string($0)] as JSON }
-            if i >= firstWhole, let shot = exchange.screen.screenshot {
-                parts.append(["type": "image_url", "image_url": ["url": .string("data:\(shot.mimeType);base64,\(shot.data.base64EncodedString())")]])
-            }
+            var parts = (round.trusted + screen).map { ["type": "text", "text": .string($0)] as JSON }
+            if let shot = round.shot { parts.append(["type": "image_url", "image_url": ["url": .string(shot.dataURL)]]) }
             if !parts.isEmpty { messages.append(["role": "user", "content": .array(parts)]) }
-            guard i < exchanges.count - 1 else { break }
-            messages.append(StoredReply(exchange.reply, format: settings.id)?.items.first ?? ["role": "assistant", "content": .string(exchange.retold)])
         }
         return messages
-    }
-
-    private func answers(to reply: StoredReply?, in exchange: Exchange) -> [JSON] {
-        var decoder = ToolDecoder(screen: exchange.screen, convention: settings.points), answers = Answers(exchange)
-        return (reply?.items.first?["tool_calls"]?.array ?? []).map { call in
-            ["role": "tool", "tool_call_id": call["id"] ?? "", "content": .string(answers.answer(Self.decisions(for: call, with: &decoder)).text)]
-        }
     }
 
     fileprivate static func decisions(for call: JSON, with decoder: inout ToolDecoder) -> [Decision] {
@@ -90,7 +82,7 @@ struct ChatFormat: WireFormat {
         mutating func read(_ data: Data) throws -> [ModelEvent] {
             guard let chunk = JSON(parsing: data) else { return [] } // "[DONE]"
             if let error = chunk["error"], error != .null {
-                throw ModelError.from(status: error["code"]?.int ?? 500, body: data, retryAfter: nil, provider: state.settings.provider.name, model: state.settings.model, secret: nil)
+                throw state.settings.midReply(data, status: error["code"]?.int)
             }
             var events: [ModelEvent] = []
             if !hasStarted {
@@ -101,7 +93,7 @@ struct ChatFormat: WireFormat {
             if let delta = choice?["delta"] {
                 for field in ["reasoning_content", "reasoning"] { append(delta[field], to: field) }
                 if let details = delta["reasoning_details"]?.array { message["reasoning_details"] = .array((message["reasoning_details"]?.array ?? []) + details) }
-                if let refusal = delta["refusal"]?.string, !refusal.isEmpty { throw declined(refusal) }
+                if let refusal = delta["refusal"]?.string, !refusal.isEmpty { throw state.settings.declined(refusal) }
                 if let text = delta["content"]?.string, !text.isEmpty {
                     append(delta["content"], to: "content")
                     events.append(.text(text))
@@ -111,7 +103,7 @@ struct ChatFormat: WireFormat {
             if let reason = choice?["finish_reason"]?.string, !isComplete {
                 isComplete = true
                 switch reason {
-                case "content_filter": throw declined("")
+                case "content_filter": throw state.settings.declined(nil)
                 case "length": events += state.cutOff()
                 default:
                     events += closeCall()
@@ -128,8 +120,6 @@ struct ChatFormat: WireFormat {
             }
             return events
         }
-
-        private func declined(_ why: String) -> ModelError { .declined(provider: state.settings.provider.name, reason: ScreenText.clean(why, limit: 300)) }
 
         private mutating func append(_ piece: JSON?, to field: String) {
             guard let text = piece?.string, !text.isEmpty else { return }

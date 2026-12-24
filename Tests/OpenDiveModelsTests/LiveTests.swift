@@ -5,37 +5,73 @@ import Testing
 
 private let environment = ProcessInfo.processInfo.environment
 
-/// Real providers, only when a key is there and `LIVE_MODELS` names what to run: `all`, or some specs.
-/// Each costs well under a cent.
+/// Real providers. They run only when `LIVE_MODELS` names what to try, `all` or some specs, and need the
+/// keys. A run of all costs about two cents.
 @Suite(.serialized, .enabled(if: environment["LIVE_MODELS"] != nil)) struct LiveTests {
     static let specs: [String] = {
         let wanted = environment["LIVE_MODELS"] ?? ""
         let known = ["openrouter:anthropic/claude-haiku-5.5", "openrouter:openai/gpt-6-luna", "openrouter:deepseek/deepseek-v4.1-flash-1214",
-                     "sandbase:openai/gpt-6-luna", "vercel:deepseek/deepseek-v4.1-flash-1214"]
+                     "sandbase:openai/gpt-6-luna", "vercel:deepseek/deepseek-v4.1-flash-1214", "sandbase-anthropic:anthropic/claude-haiku-5.5",
+                     "sandbase-openai:openai/gpt-6-luna", "sandbase-gemini:google/gemini-3.5-flash-lite"]
         return wanted == "all" ? known : wanted.split(separator: ",").map(String.init)
     }()
 
-    @Test(arguments: specs) func twoTurnsEndInAFinishedTask(_ spec: String) async throws {
+    /// A step that did nothing ends the turn halfway. The provider must accept its own reply back with the
+    /// rest missing, and the model must not believe that the step worked.
+    @Test(arguments: specs) func aTurnThatWasCutShort(_ spec: String) async throws {
         let client = try ModelFactory.client(spec, environment: environment)
-        var history: [HistoryItem] = [.user("Set the title to Shopping and the body to milk, then finish."), .observation(notes(1))]
-
-        let start = ContinuousClock.now
-        var firstAction: Duration?
-        var first: [ModelEvent] = []
-        for try await event in client.next(history) {
-            if case .action = event, firstAction == nil { firstAction = ContinuousClock.now - start }
-            first.append(event)
+        var history: [HistoryItem] = [.user("Set the title to Shopping and the body to milk, then finish."), .observation(notes(1, screenshot: Calibration.picture))]
+        var record: Int?
+        events: for try await event in client.next(history) {
+            switch event {
+            case .turn(let t): if let record { history[record] = .modelTurn(t) } else { record = history.count; history.append(.modelTurn(t)) }
+            case .action(let action, _): history.append(.result(action, .unverified)); break events
+            default: break
+            }
         }
-        history += first.lastTurn.map { [.modelTurn($0)] } ?? []
-        #expect(first.actions.contains(.setValue(ElementID(generation: 1, index: 2), "Shopping")), "\(first)")
-        #expect(first.rejections.isEmpty)
-        let done = Set(first.actions)
-        history += first.actions.map { .result($0, .verified) }
-        let body = done.contains(.setValue(ElementID(generation: 1, index: 3), "milk")) ? "milk" : ""
-        history.append(.observation(notes(2, title: "Shopping", body: body)))
-
+        history.append(.observation(notes(2, screenshot: Calibration.picture)))
         let second = try await collect(client.next(history))
-        #expect(second.summary != nil || second.actions.contains(.setValue(ElementID(generation: 2, index: 3), "milk")), "\(second)")
-        print("METRIC live \(spec) first_action_s=\(firstAction.map { String(format: "%.2f", $0 / .seconds(1)) } ?? "none") actions=\(first.actions.count) turn1=\(first.usage) turn2=\(second.usage)")
+        #expect(second.actions.contains { if case .click(.element, _, _, _) = $0 { true } else if case .type(_, .element) = $0 { true } else if case .setValue = $0 { true } else { false } }, "\(second)")
+        #expect(second.summary == nil || second.actions.count > 1)
+    }
+
+    /// Elements for what is listed, a point for what only the picture shows, and an honest end.
+    @Test(arguments: specs) func aTaskWithElementsAndAPoint(_ spec: String) async throws {
+        let client = try ModelFactory.client(spec, environment: environment)
+        var history: [HistoryItem] = [.user("Set the title to Shopping and the body to milk. Then click the red square in the picture. Then finish.")]
+        var title = "", body = "", clicked: Point<ScreenSpace>?, firstActions: [String] = [], usage: [TokenUsage] = [], summary: String?
+        for turn in 1...6 where summary == nil {
+            history.append(.observation(notes(turn, title: title, body: body, screenshot: Calibration.picture)))
+            let start = ContinuousClock.now
+            var isFirst = true, record: Int?
+            usage.append(TokenUsage())
+            events: for try await event in client.next(history) {
+                switch event {
+                case .action(let action, _):
+                    if isFirst { firstActions.append(String(format: "%.2f", (ContinuousClock.now - start) / .seconds(1))) }
+                    isFirst = false
+                    switch action {
+                    case .setValue(let id, let text), .type(let text, .element(let id)?): if id.index == 2 { title = text } else { body = text }
+                    case .click(.point(let p), _, _, _): clicked = p
+                    default: break
+                    }
+                    history.append(.result(action, .verified))
+                case .turn(let t):
+                    if let record { history[record] = .modelTurn(t) } else { record = history.count; history.append(.modelTurn(t)) }
+                case .text(let s): history.append(.assistantText(s))
+                case .usage(let u): usage[usage.count - 1] = usage[usage.count - 1] + u
+                case .finished(let s): summary = s
+                case .rejected(let why): Issue.record("turn \(turn): \(why)"); break events
+                case .look: break
+                }
+            }
+        }
+        let cached = usage.map { "\($0.cachedInput)/\($0.input)" }.joined(separator: " ")
+        let dollars = usage.reduce(TokenUsage(), +).dollars.map { String(format: "%.5f", $0) } ?? "unknown"
+        print("METRIC live \(spec) first_action_s=\(firstActions.joined(separator: ",")) cached/input=\(cached) dollars=\(dollars) clicked=\(clicked.map { "\($0.x),\($0.y)" } ?? "nothing")")
+        #expect(title == "Shopping" && body == "milk")
+        let red = Calibration.targets[0].center
+        #expect(clicked.map { abs($0.x - red.x) <= 30 && abs($0.y - red.y) <= 30 } ?? false)
+        #expect(summary != nil)
     }
 }

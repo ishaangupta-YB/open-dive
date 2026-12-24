@@ -25,6 +25,17 @@ struct ModelSettings: Sendable, Hashable {
     var isClaude: Bool { info?.id.hasPrefix("claude") ?? model.lowercased().contains("claude") }
 }
 
+extension Provider.Format {
+    func make(_ settings: ModelSettings) -> any WireFormat {
+        switch self {
+        case .chat: ChatFormat(settings: settings)
+        case .anthropic: AnthropicFormat(settings: settings)
+        case .openAI: OpenAIFormat(settings: settings)
+        case .gemini: GeminiFormat(settings: settings)
+        }
+    }
+}
+
 /// Reads one reply, piece by piece. A new one is made for every attempt.
 protocol ReplyReader {
     mutating func read(_ data: Data) throws -> [ModelEvent]
@@ -73,5 +84,19 @@ struct ReplyState {
         let why = "the reply was cut off at its length limit"
         stored.problem = why
         return [turn, .rejected(why)]
+    }
+}
+
+extension Screenshot {
+    var dataURL: String { "data:\(mimeType);base64,\(data.base64EncodedString())" }
+}
+
+extension ModelSettings {
+    /// The provider refused for its own reasons. Its words are shown, but they are not ours.
+    func declined(_ why: String?) -> ModelError { .declined(provider: provider.name, reason: ScreenText.clean(why ?? "", limit: 300)) }
+
+    /// An error that arrives inside a reply that had already started.
+    func midReply(_ data: Data, status: Int?) -> ModelError {
+        ModelError.from(status: status ?? 500, body: data, retryAfter: nil, provider: provider.name, model: model, secret: nil)
     }
 }

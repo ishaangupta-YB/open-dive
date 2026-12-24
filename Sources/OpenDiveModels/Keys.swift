@@ -7,7 +7,17 @@ import FoundationNetworking
 struct APIKey: Sendable, CustomStringConvertible, CustomReflectable {
     let value: String
     let host: String
-    var header = "authorization"
+    let header: String
+
+    init(value: String, provider: Provider) {
+        self.value = value
+        host = URL(string: provider.url)?.host ?? ""
+        header = switch provider.format {
+        case .anthropic: "x-api-key"
+        case .gemini: "x-goog-api-key"
+        case .chat, .openAI: "authorization"
+        }
+    }
 
     func attach(to request: inout URLRequest) throws {
         guard let url = request.url, url.host == host, url.isPrivateTransport else { throw ModelError.insecureAddress(request.url?.host ?? "") }

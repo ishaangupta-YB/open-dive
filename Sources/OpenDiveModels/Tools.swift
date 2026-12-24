@@ -49,10 +49,12 @@ extension Tool {
              parameters: [need("summary", "string", "One or two sentences to the user: what was done, or what you need")]),
     ]
 
+    static let look = Tool(name: "look", about: "See the screen again without doing anything.", parameters: [])
+
     static let keyboard: [Tool] = [
         Tool(name: "press_key", about: "Press a key or shortcut.", parameters: [need("keys", "string", "Such as enter, escape, down or cmd+shift+s")]),
         Tool(name: "wait", about: "Wait for something slow, then look again.", parameters: [need("seconds", "number", "At most 30")]),
-        Tool(name: "look", about: "See the screen again without doing anything.", parameters: []),
+        look,
     ]
 
     static let points: [Tool] = [

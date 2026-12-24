@@ -53,7 +53,7 @@ public enum ModelCatalogue {
         ModelInfo(id: "claude-opus-5-6", name: "Claude Opus 5.6", speed: .strongest, trust: .standard, effort: "low",
                   price: Price(4, cached: 0.20, cacheWrite: 5, 20), points: .imagePixels),
         ModelInfo(id: "gpt-6-luna", name: "GPT-6 Luna", speed: .fastest, trust: .standard, effort: "none",
-                  price: Price(0.10, cached: 0.01, cacheWrite: 0.125, 0.50, long: (272_000, 2))),
+                  price: Price(0.10, cached: 0.01, cacheWrite: 0.125, 0.50, long: (272_000, 2)), points: .imagePixels),
         ModelInfo(id: "gpt-6-1-terra", name: "GPT-6.1 Terra", speed: .balanced, trust: .standard, effort: "none",
                   price: Price(1, cached: 0.05, cacheWrite: 1.25, 5, long: (272_000, 2))),
         ModelInfo(id: "gpt-6-2-sol", name: "GPT-6.2 Sol", speed: .strongest, trust: .standard, effort: "low",
@@ -63,7 +63,7 @@ public enum ModelCatalogue {
         ModelInfo(id: "gemini-helium", name: "Gemini Helium", speed: .balanced, trust: .standard, effort: "minimal", price: Price(1.50, cached: 0.075, 7.50)),
         ModelInfo(id: "gemini-4-carbon", name: "Gemini 4 Carbon", speed: .strongest, trust: .standard, effort: "low", price: Price(4, cached: 0.20, 20)),
         ModelInfo(id: "deepseek-flash", name: "DeepSeek V4.1 Flash", speed: .fastest, trust: .strict, effort: "none",
-                  price: Price(0.15, cached: 0.003, 0.60, peakHours: [1, 2, 3, 6, 7, 8, 9])),
+                  price: Price(0.15, cached: 0.003, 0.60, peakHours: [1, 2, 3, 6, 7, 8, 9]), points: .imagePixels),
         ModelInfo(id: "qwen3-8-27b", name: "Qwen 3.8 27B", speed: .fastest, trust: .strict, effort: "none", price: Price(0.80, cached: 0.80, 4)),
     ]
 

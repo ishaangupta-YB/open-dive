@@ -1,0 +1,98 @@
+import Foundation
+import OpenDiveCore
+#if canImport(Security)
+import Security
+#endif
+
+/// Where keys live between launches.
+public protocol KeyVault: Sendable {
+    func read(_ account: String) throws -> String?
+    func write(_ value: String, for account: String) throws
+    func delete(_ account: String) throws
+}
+
+/// Finds the key for a provider: the environment first, which is how developers and CI pass one, then
+/// the vault. Keys never go into files or settings.
+public struct KeyStore: Sendable {
+    private let environment: [String: String]
+    private let vault: (any KeyVault)?
+
+    public init(environment: [String: String] = [:], vault: (any KeyVault)? = nil) {
+        self.environment = environment
+        self.vault = vault
+    }
+
+    public func key(for provider: Provider) throws -> String? {
+        for name in provider.keys { if let value = environment[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty { return value } }
+        return try provider.keys.first.flatMap { try vault?.read($0) }
+    }
+
+    /// Pasted keys often bring a space or a line break along.
+    public func save(_ key: String, for provider: Provider) throws {
+        guard let account = provider.keys.first, let vault else { throw KeyStoreError(message: "there is no Keychain here") }
+        try vault.write(key.trimmingCharacters(in: .whitespacesAndNewlines), for: account)
+    }
+
+    public func delete(for provider: Provider) throws { try provider.keys.first.map { try vault?.delete($0) } }
+}
+
+public struct KeyStoreError: Error, Hashable, Sendable, CustomStringConvertible {
+    public let description: String
+    init(message: String) { description = message }
+}
+
+#if canImport(Security)
+/// Keys in the macOS Keychain, on this Mac only: never synced, never in a backup that opens elsewhere.
+///
+/// The data protection keychain needs a signed app with an entitlement. Development builds have none, so
+/// they fall back to the login keychain, which other apps can ask to read.
+public struct Keychain: KeyVault {
+    private let service: String
+    public init(service: String = Brand.bundleID) { self.service = service }
+
+    public func read(_ account: String) throws -> String? {
+        for isProtected in [true, false] {
+            var query = item(account, isProtected: isProtected)
+            query[kSecReturnData] = true
+            query[kSecMatchLimit] = kSecMatchLimitOne
+            var found: CFTypeRef?
+            switch SecItemCopyMatching(query as CFDictionary, &found) {
+            case errSecSuccess: return (found as? Data).map { String(decoding: $0, as: UTF8.self) }
+            case errSecItemNotFound, errSecMissingEntitlement: continue
+            case let status: throw Self.error(status)
+            }
+        }
+        return nil
+    }
+
+    public func write(_ value: String, for account: String) throws {
+        try delete(account)
+        var status = errSecMissingEntitlement
+        for isProtected in [true, false] where status == errSecMissingEntitlement {
+            var query = item(account, isProtected: isProtected)
+            query[kSecValueData] = Data(value.utf8)
+            query[kSecAttrLabel] = "\(Brand.name) API key"
+            if isProtected { query[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly }
+            status = SecItemAdd(query as CFDictionary, nil)
+        }
+        if status != errSecSuccess { throw Self.error(status) }
+    }
+
+    public func delete(_ account: String) throws {
+        for isProtected in [true, false] {
+            let status = SecItemDelete(item(account, isProtected: isProtected) as CFDictionary)
+            guard [errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains(status) else { throw Self.error(status) }
+        }
+    }
+
+    private func item(_ account: String, isProtected: Bool) -> [CFString: Any] {
+        var query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
+        if isProtected { query[kSecUseDataProtectionKeychain] = true }
+        return query
+    }
+
+    private static func error(_ status: OSStatus) -> KeyStoreError {
+        KeyStoreError(message: "the Keychain refused: \(SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)")")
+    }
+}
+#endif

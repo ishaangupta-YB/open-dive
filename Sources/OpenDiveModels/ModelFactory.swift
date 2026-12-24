@@ -7,17 +7,23 @@ public enum ModelFactory {
     public enum Desktop: Sendable, Hashable { case mac, linux }
 
     public static func client(_ spec: String, environment: [String: String], desktop: Desktop = .mac) throws -> any ModelClient {
+        try client(spec, keys: KeyStore(environment: environment), desktop: desktop)
+    }
+
+    public static func client(_ spec: String, keys: KeyStore, desktop: Desktop = .mac) throws -> any ModelClient {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
-        guard let provider = Provider.named(parts.first ?? ""), parts.count == 2 else { throw ModelError.unknownProvider(parts.first ?? "") }
-        let info = ModelCatalogue.info(for: parts[1])
-        let settings = ModelSettings(provider: provider, model: parts[1], info: info, points: info?.points, desktop: desktop)
+        guard parts.count == 2, let provider = Provider.named(parts[0]) else { throw ModelError.unknownProvider(parts.first ?? "") }
         var key: APIKey?
         if !provider.isLocal {
-            guard let value = provider.keys.lazy.compactMap({ environment[$0] }).first(where: { !$0.isEmpty }) else {
-                throw ModelError.missingKey(provider: provider.name, variable: provider.keys[0])
-            }
-            key = APIKey(value: value, host: URL(string: provider.url)?.host ?? "")
+            guard let value = try keys.key(for: provider) else { throw ModelError.missingKey(provider: provider.name, variable: provider.keys[0]) }
+            key = APIKey(value: value, provider: provider)
         }
-        return ProviderClient(profile: ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict), format: ChatFormat(settings: settings), key: key)
+        let info = ModelCatalogue.info(for: parts[1])
+        let settings = ModelSettings(provider: provider, model: parts[1], info: info, points: info?.points, desktop: desktop)
+        let profile = ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict)
+        let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key) }
+        // Native computer tools document how they count. Our own tools leave it to the model.
+        guard provider.format == .chat, settings.points == nil else { return make(settings) }
+        return CalibratingClient(profile: profile, settings: settings, make: make)
     }
 }
