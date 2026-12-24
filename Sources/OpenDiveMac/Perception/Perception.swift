@@ -96,7 +96,7 @@ actor Perception {
 
     /// One reading of the app in front, and of what lies around its window.
     private struct Scene {
-        var generation: Int, app: AppInfo, tree = AXTree.Tree(), window: Rect<ScreenSpace>?
+        var generation: Int, app: AppInfo, tree = AXTree.Tree(), window: Rect<ScreenSpace>? = nil
         var windows: [ScreenWindow] = []
         /// Private apps with something on screen.
         var hidden: Set<pid_t> = []

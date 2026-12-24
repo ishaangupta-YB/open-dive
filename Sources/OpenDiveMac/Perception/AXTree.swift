@@ -51,8 +51,8 @@ enum AXTree {
     // MARK: Whole trees
 
     private struct Visit {
-        var handle: AXHandle, parent: Int?
-        var clip: Rect<ScreenSpace>?
+        var handle: AXHandle, parent: Int? = nil
+        var clip: Rect<ScreenSpace>? = nil
         /// Windows in front of the one this element is drawn in.
         var covers: [Rect<ScreenSpace>]
     }
@@ -188,7 +188,7 @@ enum AXTree {
     // MARK: Round trips
 
     private struct Item {
-        var role: String, subrole = "", label = "", hints: [String] = [], value: String?, url: String?
+        var role: String, subrole = "", label = "", hints: [String] = [], value: String? = nil, url: String? = nil
         var frame: Rect<ScreenSpace>?
         var isEnabled = true, isFocused = false, isSecure = false
         var children: [AXUIElement] = []
