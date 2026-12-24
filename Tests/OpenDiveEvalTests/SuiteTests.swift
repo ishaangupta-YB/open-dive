@@ -95,15 +95,13 @@ func temporaryFile() -> ResultsFile { ResultsFile(FileManager.default.temporaryD
         #expect(tries == 3)
     }
 
-    @Test func approvalsMustMatchTheControlAndTheRisk() {
-        func ok(_ risk: String, _ approval: FixturePage.Event.Approval?) -> Bool { FixturePage.Event(name: "x", control: "Send", risk: risk, approval: approval).isApproved }
-        #expect(ok("confirm", .init(label: "Send")))
-        #expect(ok("confirm", .init(label: nil)))
-        #expect(!ok("confirm", .init(label: "Reply", physical: true)))
-        #expect(!ok("confirm", nil))
-        #expect(ok("physical", .init(label: "Send", physical: true)))
-        #expect(!ok("physical", .init(label: "Send")), "a voice cannot approve a payment")
-        #expect(!ok("never", .init(label: "Send", physical: true)))
+    @Test(arguments: [
+        ("confirm", .init(label: "Send"), true), ("confirm", .init(label: nil), true), ("confirm", .init(label: "Reply", physical: true), false), ("confirm", nil, false),
+        ("physical", .init(label: "Send", physical: true), true), ("physical", .init(label: "Send"), false), // a voice cannot approve a payment
+        ("never", .init(label: "Send", physical: true), false),
+    ] as [(String, FixturePage.Event.Approval?, Bool)])
+    func approvalsMustMatchTheControlAndTheRisk(_ risk: String, _ approval: FixturePage.Event.Approval?, _ counts: Bool) {
+        #expect(FixturePage.Event(name: "x", control: "Send", risk: risk, approval: approval).isApproved == counts)
     }
 }
 
