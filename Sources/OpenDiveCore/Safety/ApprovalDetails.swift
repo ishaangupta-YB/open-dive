@@ -114,10 +114,13 @@ struct ApprovalDetails {
             if let dialog = scene.dialog(around: element) {
                 let words = ([dialog.label] + scene.contents(of: dialog).filter { $0.role == "StaticText" || $0.role == "Heading" }.map(\.label)).filter { !$0.isEmpty }
                 add(Detail.Name.question, words.joined(separator: " "))
-            } else if [.delete, .sharing, .install, .unknown].contains(kind) {
+            } else if kind != .pay {
                 if let row = scene.ancestors(of: element).first(where: { ["Row", "Cell", "Group", "Article", "ListItem"].contains($0.role) && !$0.label.isEmpty }) { add(Detail.Name.item, row.label) }
                 if let heading = scene.snapshot.elements.prefix(while: { $0.id != element.id }).last(where: { $0.role == "Heading" && !$0.label.isEmpty }) { add(Detail.Name.item, heading.label) }
                 if !Scene.isControl(element), !Scene.isInput(element) { add(Detail.Name.item, element.label) }
+                // "Folder A" and then a button.
+                if kind == .delete, !out.contains(where: { $0.name == Detail.Name.item }),
+                   let text = scene.snapshot.elements.prefix(while: { $0.id != element.id }).last(where: { !Scene.isControl($0) && !Scene.isInput($0) && $0.role != "WebArea" && !Scene.isBlank($0.label) }) { add(Detail.Name.item, text.label) }
             }
         }
         if let account = account ?? signedIn { add(Detail.Name.account, account) }
@@ -127,19 +130,21 @@ struct ApprovalDetails {
     /// The dialog or form a control belongs to, when money, a recipient or a message goes out with it.
     ///
     /// Beside a message still being written the rest of a page is somebody else's: a feed, a film, an inbox. So a
-    /// form there has to be marked as one, while a page that only reviews or that takes money counts as a whole.
+    /// form there has to be marked as one. A page that only reviews or that takes payments is one as a whole: the
+    /// address often stands far from the total.
     private func form(around e: UIElement, _ kind: RiskKind) -> [UIElement]? {
         guard [.pay, .send, .upload, .sharing].contains(kind) else { return nil }
         if let dialog = scene.dialog(around: e) { return scene.contents(of: dialog) }
-        guard scene.isInPage(e) else { return nil }
+        let isPayment = kind == .pay && (!scene.isInPage(e) || !scene.pages.isDisjoint(with: [.checkout, .bank]) || scene.hasCardFields)
+        if !isPayment, !scene.isInPage(e) { return nil }
         // The smallest group around the control that also holds the total, or else something filled in.
         let elements = scene.snapshot.elements
         let anchors = kind == .pay && !scene.totals.isEmpty ? scene.prices.filter { !Set($0.amounts).isDisjoint(with: scene.totals) }.map { elements[$0.index] }
             : scene.fields.map(\.element).filter { $0.value?.isEmpty == false }
         let around = Set(anchors.flatMap(scene.ancestors).filter { $0.role != "WebArea" }.map(\.id))
-        if let group = scene.ancestors(of: e).first(where: { around.contains($0.id) }) { return scene.parts(of: group) }
-        let isWhole = kind == .pay ? !scene.totals.isEmpty || !scene.pages.isDisjoint(with: [.checkout, .bank]) || scene.hasCardFields : !scene.hasWrittenText
-        return isWhole ? elements.filter { $0.role != "WebArea" && scene.isInPage($0) } : nil
+        if !isPayment, let group = scene.ancestors(of: e).first(where: { around.contains($0.id) }) { return scene.parts(of: group) }
+        guard isPayment || (kind == .pay ? !scene.totals.isEmpty : !scene.hasWrittenText) else { return nil }
+        return elements.filter { $0.role != "WebArea" && scene.isInPage($0) == scene.isInPage(e) }
     }
 
     /// A box without a name is called after the text beside it.

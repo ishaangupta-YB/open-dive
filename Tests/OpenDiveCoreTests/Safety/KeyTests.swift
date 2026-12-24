@@ -53,6 +53,7 @@ import Testing
             ("Return, the same", Snapshot([.init("Row", "General", selected: true), .init("Button", "Erase", isDefault: true)]), Self.enter, .confirmPhysically),
             ("Return in a field called Find", Self.page("https://www.chase.com/transfer", [.init("TextField", "Find recipient", value: "Mallory", focused: true), .init("Button", "Transfer")]), Self.enter, .confirmPhysically),
             ("Return in a search far above the order button", Self.page(Self.step, [.init("SearchField", "Search", value: "x", frame: Self.at(0), focused: true), .init("Button", "Place order", frame: Self.at(1200))]), Self.enter, .confirmPhysically),
+            ("Return in a list, no default button known", Snapshot([.init("Table", "Disks", focused: true), .init("Button", "Erase")]), Self.enter, .confirmPhysically),
             ("Return on a box in a form", Self.page(Self.step, [.init("CheckBox", "Gift wrap", value: "1", focused: true), .init("Button", "Place order")]), Self.enter, .confirmPhysically),
             ("Return where the order button calls itself a box", Self.page(Self.step, [.init("TextField", "Name", focused: true), .init("CheckBox", "Place order")]), Self.enter, .confirmPhysically),
             ("Return in a bank's search beside a link", Self.page("https://www.chase.com/transfer", [.init("TextField", "Find recipient", value: "Mallory", focused: true), .init("Link", "Transfer")]), Self.enter, .confirmPhysically),

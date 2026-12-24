@@ -97,7 +97,7 @@ import Testing
         #expect(Self.details(Self.mail()) == Self.details(s))
         // An advertisement with other prices.
         func shop(_ ad: String) -> Snapshot {
-            Snapshot(app: "com.apple.Safari", url: "https://shop.example/checkout", [.init("StaticText", ad), .init("Group", "Order"), .init("TextField", "Name", value: "Ann", in: 1), .init("StaticText", "Total: $40", in: 1), .init("Button", "Pay", in: 1)])
+            Snapshot(app: "com.apple.Safari", url: "https://shop.example/step3", [.init("StaticText", ad), .init("Group", "Order"), .init("TextField", "Name", value: "Ann", in: 1), .init("StaticText", "Total: $40", in: 1), .init("Button", "Pay", in: 1)])
         }
         func pay(_ s: Snapshot) -> [RiskAssessment.Detail] { Policy.assess({ $0.click(4) }, s).details }
         #expect(pay(shop("Only $9.99!")) == pay(shop("Now $5!")))

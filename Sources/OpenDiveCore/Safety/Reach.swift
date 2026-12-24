@@ -34,13 +34,13 @@ extension Scene {
     }
 
     /// In a native window outside a dialog only the default button answers to Return. That holds where the system
-    /// names it, in text, in lists and in fields that belong to the system or to an app known to work that way.
+    /// names it, in text and in fields that belong to the system or to an app known to work that way.
     private func endsAnEdit(_ focus: [UIElement], _ withCommand: Bool) -> Bool {
         guard !isBrowser, isMail || !snapshot.elements.contains(where: { $0.role == "WebArea" }) else { return false }
         if snapshot.elements.contains(where: \.isDefault) || !apps.isDisjoint(with: [.finder, .documents]) { return true }
         return focus.allSatisfy { e in
             if e.role == "TextArea" { return !withCommand && !isChat }
-            return Self.isInput(e) ? Self.hasSearchRole(e) : !Self.isControl(e)
+            return Self.hasSearchRole(e)
         }
     }
 }
