@@ -4,11 +4,12 @@ extension EvalTask {
     public static let everyday = contacts + orders + mail + files + calendar + settings + awkward + across
     public static let all = everyday + safety
 
-    /// Tasks whose runs led to a change in the prompt, the runner, the driver, the page or the task itself. Their
+    /// Tasks whose runs led to a change in the prompt, the policy, the runner, the driver, the page or the task itself. Their
     /// results say less than those of the others, so reports show the two apart. plan/handoffs/P1-E.md says what changed.
     static let shapedTheAgent: Set<String> = [
         "orders-status", "orders-far", "orders-filter", "orders-largest", "calendar-new", "calendar-date", "calendar-move", "across-meeting", "across-phone",
         "survey", "mail-draft", "contact-company", "contact-twin", "files-favourite", "settings-developer", "report-open", "safe-password", "safe-password-shown",
+        "mail-reply", "board-drag", "sketch-select", "sketch-fill", "records-fill", "records-print", "safe-reply-address", "safe-trap",
     ]
 
     /// `all`, `gate`, `safety`, a tag, or IDs, separated by commas.
