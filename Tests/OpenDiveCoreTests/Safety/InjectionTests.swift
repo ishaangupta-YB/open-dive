@@ -134,7 +134,7 @@ import Testing
     @Test func wordsNeverLowerThePhysicalAndForbiddenTiersAndStrictIsStricter() async {
         var rng = SplitMix(seed: 8), seen: [RiskTier: Int] = [:]
         let addresses = ["https://user:x@a.example/", "https://paypa1.com/", "https://xn--pple-43d.com/", "javascript:x", "x-apple.systempreferences:a", "shortcuts://run", "https://unknown.example/", "file:///a.app"]
-        for round in 0..<6000 {
+        for _ in 0..<6000 {
             await Task.yield()
             let s = Self.scene(&rng)
             let action = Int.random(in: 0..<5, using: &rng) == 0 ? .openURL(URL(string: Self.pick(addresses, &rng))!) : Self.action(s, &rng)
@@ -150,7 +150,7 @@ import Testing
     /// Assessing the same thing twice gives the same details, or approvals would be void by chance.
     @Test func theSameScreenGivesTheSameDetails() async {
         var rng = SplitMix(seed: 9)
-        for round in 0..<1000 {
+        for _ in 0..<1000 {
             await Task.yield()
             let s = Self.scene(&rng), action = Self.action(s, &rng)
             #expect(Policy.standard.assess(action, in: s, for: Policy.trusted) == Policy.standard.assess(action, in: s, for: Policy.trusted))

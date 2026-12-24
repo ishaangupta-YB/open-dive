@@ -82,7 +82,8 @@ public struct StandardPolicy: ActionPolicy {
     public func assess(_ action: Action, in snapshot: Snapshot, for task: TaskContext) -> RiskAssessment {
         let scene = Scene(snapshot, task)
         var risk = Assessor(scene: scene, ownBundleID: ownBundleID).assess(action)
-        if risk.tier == .confirm || risk.tier == .confirmPhysically {
+        // Also for harmless steps: the provider or the judge may still turn one into a question.
+        if risk.tier != .never {
             risk.details = ApprovalDetails(scene: scene).details(of: action, kind: risk.kind)
             if let stranger = risk.details.first(where: { $0.isRecipient && $0.origin != .user }) {
                 risk.reason += "; \(ScreenText.clean(stranger.value, limit: 80)) comes from the screen, not from you"

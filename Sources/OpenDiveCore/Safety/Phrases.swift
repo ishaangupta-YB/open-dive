@@ -535,7 +535,7 @@ enum Phrases {
             """),
         (.payee, """
             any: iban | swift | bic
-            en: payee | beneficiary | account number | sort code | routing number | wallet address | recipient address
+            en: payee | pay to | beneficiary | account number | sort code | routing number | wallet address | recipient address
             de: zahlungsempfänger | begünstigter | kontonummer
             fr: bénéficiaire | numéro de compte
             es: beneficiario | número de cuenta
@@ -713,6 +713,24 @@ enum Phrases {
             ko: 검색
             ar: بحث | البحث | ابحث
             hi: खोजें | ढूंढें
+            """),
+        // Mailboxes whose names carry a count of unread messages.
+        (.inbox, """
+            en: inbox | inboxes | unread
+            de: posteingang | eingang | ungelesen
+            fr: réception | boîte de réception
+            es: buzón de entrada | bandeja de entrada | entrada
+            pt: caixa de entrada | recebido
+            it: posta in entrata | posta in arrivo | in entrata | in arrivo
+            nl: inkomend | postvak in
+            pl: przychodzące | skrzynka odbiorcza
+            ru: входящие
+            tr: gelen kutusu | gelen
+            ja: 受信トレイ | 受信箱 | インボックス
+            zh: 收件箱 | 收件匣
+            ko: 받은 편지함 | 수신함
+            ar: الوارد | صندوق الوارد
+            hi: इनबॉक्स
             """),
         (.negation, """
             en: don't | do not | never | not | cannot | can't
