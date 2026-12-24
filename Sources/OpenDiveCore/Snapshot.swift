@@ -19,9 +19,11 @@ public struct UIElement: Hashable, Sendable, Codable {
     public var isSecure: Bool
     /// The button Return presses.
     public var isDefault: Bool
+    /// Chosen in a list, table or row of tabs.
+    public var isSelected: Bool
 
     public init(id: ElementID, parent: Int? = nil, role: String, subrole: String = "", label: String = "", hints: [String] = [], value: String? = nil,
-                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false, isDefault: Bool = false) {
+                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false, isDefault: Bool = false, isSelected: Bool = false) {
         self.id = id
         self.parent = parent
         self.role = role
@@ -34,6 +36,7 @@ public struct UIElement: Hashable, Sendable, Codable {
         self.isFocused = isFocused
         self.isSecure = isSecure
         self.isDefault = isDefault
+        self.isSelected = isSelected
     }
 }
 
@@ -121,6 +124,7 @@ public struct Snapshot: Sendable, Hashable {
             if e.isSecure { line += " (hidden value)" }
             else if let v = e.value, !v.isEmpty { line += " = \"\(ScreenText.clean(v, limit: maxTextLength))\"" }
             if e.isFocused { line += " focused" }
+            if e.isSelected { line += " selected" }
             if !e.isEnabled { line += " disabled" }
             lines.append(line)
         }

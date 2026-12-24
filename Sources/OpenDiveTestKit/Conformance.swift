@@ -136,6 +136,15 @@ public enum DriverConformance {
                 try await w.until(text) { ((try? $0.labelled("Name"))?.value ?? "") == text }
             }
         },
+        ConformanceCheck(name: "setting a value replaces text in a field that lost the focus") { w in
+            var s = try await w.look()
+            try await w.driver.perform(.type("old", into: .element(s.labelled("Name").id)), in: s)
+            try await w.until("old") { ((try? $0.labelled("Name"))?.value ?? "") == "old" }
+            try await w.press("Add one")
+            s = try await w.until("Count 1") { $0.has("Count 1") }
+            try await w.driver.perform(.setValue(s.labelled("Name").id, "new"), in: s)
+            try await w.until("new") { ((try? $0.labelled("Name"))?.value ?? "") == "new" }
+        },
         ConformanceCheck(name: "select all and delete clear a field") { w in
             var s = try await w.look()
             try await w.driver.perform(.type("abc", into: .element(s.labelled("Name").id)), in: s)

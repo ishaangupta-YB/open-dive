@@ -6,7 +6,7 @@ import OpenDiveCore
 public actor FakeDesktop: DesktopDriver {
     public struct Item: Sendable {
         public var role: String, label: String, value: String?, frame: Rect<ScreenSpace>?, isSecure: Bool, isFocused: Bool
-        public var subrole = "", hints: [String] = [], isEnabled = true
+        public var subrole = "", hints: [String] = [], isEnabled = true, isSelected = false
         public init(_ role: String, _ label: String, value: String? = nil, frame: Rect<ScreenSpace>? = nil,
                     isSecure: Bool = false, isFocused: Bool = false) {
             self.role = role; self.label = label; self.value = value
@@ -55,7 +55,7 @@ public actor FakeDesktop: DesktopDriver {
         var snapshot = Snapshot(generation: generation, app: app, elements: items.enumerated().map { i, item in
             UIElement(id: ElementID(generation: generation, index: i), role: item.role, subrole: item.subrole, label: item.label,
                       hints: item.hints, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
-                      isFocused: item.isFocused, isSecure: item.isSecure)
+                      isFocused: item.isFocused, isSecure: item.isSecure, isSelected: item.isSelected)
         })
         if case .full = detail { snapshot.screenshot = screenshot }
         return snapshot

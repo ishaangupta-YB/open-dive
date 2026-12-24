@@ -6,21 +6,40 @@ extension Snapshot {
         switch target {
         case .element(let id):
             guard let was = old.element(id) else { return nil }
-            return match(was).map { .element($0.id) }
+            return match(was, from: old).map { .element($0.id) }
         case .point(let p):
-            let was = old.element(at: p), now = element(at: p)
             // Two empty spots still count as the same place: canvases have no elements at all.
-            guard was?.role == now?.role, was?.label == now?.label else { return nil }
+            guard let was = old.element(at: p) else { return element(at: p) == nil ? target : nil }
+            guard let now = element(at: p), isSame(now, as: was), now.frame == was.frame, row(of: now) == old.row(of: was) else { return nil }
             return target
         }
     }
 
-    private func match(_ was: UIElement) -> UIElement? {
-        let same = elements.filter { $0.role == was.role && $0.label == was.label && $0.isSecure == was.isSecure }
-        guard same.count > 1 else { return same.first }
-        // Identical rows in a list: only an unmoved one is certain to be the one that was meant.
-        let unmoved = same.filter { $0.frame == was.frame }
+    private func match(_ was: UIElement, from old: Snapshot) -> UIElement? {
+        let same = elements.filter { isSame($0, as: was) }
+        let wasAlone = old.elements.count { isSame($0, as: was) } == 1
+        guard same.count > 1 || !wasAlone else { return same.first }
+        // One of many alike, such as an Edit button on every row. Position alone is not enough, because a
+        // list scrolled by one row puts another button in exactly the same place.
+        let row = old.row(of: was), candidates = same.filter { self.row(of: $0) == row }
+        guard candidates.count > 1 else { return candidates.first }
+        let unmoved = candidates.filter { $0.frame == was.frame }
         return unmoved.count == 1 ? unmoved[0] : nil
+    }
+
+    private func isSame(_ a: UIElement, as b: UIElement) -> Bool {
+        a.role == b.role && a.label == b.label && a.isSecure == b.isSecure
+    }
+
+    /// What stands beside an element, left to right. Tells apart controls that look the same.
+    private func row(of e: UIElement) -> [String] {
+        guard let frame = e.frame else { return [] }
+        let middle = frame.center.y
+        return elements.compactMap { other -> (Double, String)? in
+            // Something much taller is a container around several rows.
+            guard let f = other.frame, f.minY <= middle, middle < f.maxY, f.size.height < frame.size.height * 3 else { return nil }
+            return (f.minX, "\(other.role) \(other.label) \(other.value ?? "")")
+        }.sorted { $0 < $1 }.map(\.1)
     }
 
     func rebind(_ action: Action, from old: Snapshot) -> Action? {
@@ -41,6 +60,18 @@ extension Snapshot {
     }
 
     private var focusKey: [String] { elements.filter(\.isFocused).flatMap { [$0.role, $0.label] } }
+
+    /// Equal for two screens that look alike, including on canvases. For noticing that a task goes in circles.
+    func looks(with pixels: Fingerprint?) -> Int {
+        var h = Hasher()
+        h.combine(app)
+        h.combine(pixels)
+        for var e in elements {
+            e.id = ElementID(generation: 0, index: 0)
+            h.combine(e)
+        }
+        return h.finalize()
+    }
 
     /// Everything visible except generation numbers, for spotting whether an action had any effect.
     func looksSame(as other: Snapshot) -> Bool {
