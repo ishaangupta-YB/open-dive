@@ -84,6 +84,17 @@ extension Live { @Suite struct TypingTests {
         #expect(try await stage.value("Secret").shown == "")
     }
 
+    @Test func typingAddsToWhatIsThere() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("fields", in: desktop)
+        for (field, other) in [("Plain", "Slow"), ("Correcting", "Plain")] {
+            try await stage.run("clear \(field)")
+            #expect(try await desktop.attempt { .type("one", into: .element(try $0.id(field))) } == nil)
+            try await stage.run("focus \(other)")
+            #expect(try await desktop.attempt { .type(" two", into: .element(try $0.id(field))) } == nil)
+            #expect(try await stage.value(field).seen == "one two")
+        }
+    }
+
     @Test func passwordFieldsAreRefused() async throws {
         let desktop = MacDesktop(), stage = try await Stage("fields", in: desktop)
         try await stage.run("clear Plain")
@@ -113,7 +124,8 @@ extension Live { @Suite struct TypingTests {
         try await web.wait(for: "ready") { $0.kind == "web" }
         for text in ["first", "second", ""] {
             #expect(try await desktop.attempt { .setValue(try $0.id("Web field"), text) } == nil)
-            #expect(try await web.webValue(expecting: text) == text)
+            let value = try await web.webValue(expecting: text)
+            #expect(value == text)
         }
     }
 }

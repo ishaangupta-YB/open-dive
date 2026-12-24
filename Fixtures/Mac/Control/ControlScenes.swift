@@ -66,6 +66,8 @@ func quoted(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacte
     }
 }
 
+private final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
+
 /// Another app: something else that could come to the front or cover the target.
 @MainActor func otherScene(_ arguments: [String]) {
     recordEvents()
@@ -89,6 +91,13 @@ func quoted(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacte
             panel.isReleasedWhenClosed = false
             panel.orderFrontRegardless()
             cover = panel
+        case "bar": // like our own command bar: takes the keyboard while another app stays in front
+            let bar = KeyPanel(contentRect: NSRect(x: 40, y: 300, width: 300, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+            bar.contentView?.addSubview(field)
+            bar.makeKeyAndOrderFront(nil)
+            bar.makeFirstResponder(field)
+            retained.append(bar)
         case "uncover": cover?.close(); cover = nil
         case "clear": field.stringValue = ""
         default: break
