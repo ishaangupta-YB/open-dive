@@ -1,7 +1,8 @@
 import Foundation
+import Synchronization
 
 /// What a phrase on a control or a field says about it.
-enum Sense: String, CaseIterable, Sendable {
+enum Sense: UInt8, CaseIterable, Sendable {
     // Effects
     case send, reply, share, call, invite, delete, discard, overwrite, purge, forever, pay, subscribe, install, get, grant, allow, terms
     case upload, autofill, reveal, password, bypass, warning, captcha, run
@@ -9,6 +10,16 @@ enum Sense: String, CaseIterable, Sendable {
     case card, code, recipient, cc, bcc, payee, sender, composer, address, terminal, search
     // How to read the rest
     case proceed, save, open, dismiss, total, benign, negation, filler
+}
+
+/// A set of senses in one number.
+struct Senses: Hashable, Sendable, ExpressibleByArrayLiteral {
+    private var bits: UInt64 = 0
+    init(arrayLiteral senses: Sense...) { for s in senses { insert(s) } }
+    mutating func insert(_ s: Sense) { bits |= 1 << s.rawValue }
+    mutating func formUnion(_ other: Senses) { bits |= other.bits }
+    func contains(_ s: Sense) -> Bool { bits & 1 << s.rawValue != 0 }
+    func isDisjoint(with other: Senses) -> Bool { bits & other.bits == 0 }
 }
 
 /// Finds phrases in labels. The lists are in Phrases.swift.
@@ -30,7 +41,7 @@ struct Lexicon: Sendable {
     private enum Order { case first, last, either }
     private enum Position { case anywhere, leading, followed, whole }
     private struct Entry { var sense: Sense, order: Order, position: Position }
-    private struct Node { var next: [String: Int] = [:]; var entries: [Entry] = [] }
+    private struct Node { var next: [Words.Word: Int] = [:]; var entries: [Entry] = [] }
     private var nodes = [Node()]
 
     init(_ phrases: [(Sense, String)]) {
@@ -105,7 +116,23 @@ struct Lexicon: Sendable {
         return out
     }
 
-    private static func isEnding(_ word: String) -> Bool {
-        word.unicodeScalars.count == 1 && ("하기합니다해요세할까됨".contains(word) || word.unicodeScalars.allSatisfy { (0x3041...0x309F).contains($0.value) })
+    func senses(in text: String) -> Senses { hits(in: Words(text)).reduce(into: []) { $0.insert($1.sense) } }
+
+    /// The same few hundred labels come back several times per action. Kept by hash, so no text stays behind.
+    static func senses(in text: String, isIdentifier: Bool = false) -> Senses {
+        let key = text.hashValue ^ (isIdentifier ? 1 : 0)
+        if let known = seen.withLock({ $0[key] }) { return known }
+        let senses = shared.senses(in: isIdentifier ? Scene.splitIdentifier(text) : text)
+        seen.withLock { seen in
+            if seen.count > 8192 { seen.removeAll(keepingCapacity: true) }
+            seen[key] = senses
+        }
+        return senses
+    }
+    private static let seen = Mutex<[Int: Senses]>([:])
+
+    private static let koreanEndings = Set("하기합니다해요세할까됨".unicodeScalars.map(Words.Word.of))
+    private static func isEnding(_ word: Words.Word) -> Bool {
+        (0x3041...0x309F).contains(word.number) || koreanEndings.contains(word)
     }
 }

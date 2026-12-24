@@ -1,17 +1,25 @@
 import Foundation
 
 /// One snapshot as the policy reads it: what kind of place it is, and how its elements relate.
-struct Scene {
+///
+/// Made for one question and thrown away. What takes long is worked out when first needed.
+final class Scene {
     let snapshot: Snapshot
     let task: TaskContext
     let apps: Set<Places.Kind>
     let address: WebAddress?
     let pages: Set<Places.Page>
-    let user: UserWords
     let isBrowser: Bool
+    private(set) lazy var user = UserWords(task.userText)
     /// A browser's full-page warning that a site is not who it claims to be.
-    let isWarning: Bool
-    private let hasWebArea: Bool
+    private(set) lazy var isWarning = isBrowser && Self.senses(snapshot.app.windowTitle).contains(.warning)
+    /// Every text field with what it is for.
+    private(set) lazy var fields: [(element: UIElement, senses: Senses)] = snapshot.elements.lazy.filter(Self.isInput).map { ($0, Self.fieldSenses($0)) }
+    private(set) lazy var hasCardFields = fields.contains { $0.senses.contains(.card) }
+    /// Addresses in recipient fields that the person never mentioned.
+    private(set) lazy var strangers = fields.filter { !$0.senses.isDisjoint(with: [.recipient, .cc, .bcc, .payee]) }
+        .flatMap { UserWords.emails(in: $0.element.value ?? "") }.filter { !user.contain($0) }
+    private lazy var hasWebArea = isBrowser && snapshot.elements.contains { $0.role == "WebArea" }
 
     init(_ snapshot: Snapshot, _ task: TaskContext) {
         self.snapshot = snapshot
@@ -19,16 +27,14 @@ struct Scene {
         apps = Places.kinds(ofApp: snapshot.app.bundleID)
         address = snapshot.app.url.flatMap(WebAddress.init)
         pages = address.map(Places.kinds(of:)) ?? []
-        user = UserWords(task.userText)
         isBrowser = apps.contains(.browser) || address != nil
-        isWarning = isBrowser && Self.senses(snapshot.app.windowTitle).contains(.warning)
-        hasWebArea = isBrowser && snapshot.elements.contains { $0.role == "WebArea" }
     }
 
     var isStrict: Bool { task.trust == .strict }
     var isChat: Bool { apps.contains(.chat) || pages.contains(.chat) }
     var isMail: Bool { apps.contains(.mail) || pages.contains(.mail) }
-    var isCode: Bool { apps.contains(.shell) || apps.contains(.editor) || pages.contains(.shell) || isDeveloperTools }
+    var takesFiles: Bool { isBrowser || isMail || isChat }
+    var isCode: Bool { apps.contains(.shell) || apps.contains(.editor) || pages.contains(.shell) || isDeveloperTools || isUnknownTerminal }
     var focused: UIElement? { snapshot.elements.first(where: \.isFocused) }
 
     /// Undocked browser developer tools: "DevTools - example.com", "Web Inspector — …", "Developer Tools — …".
@@ -38,12 +44,19 @@ struct Scene {
         return ["devtools", "web inspector", "developer tools", "browser console", "browser toolbox"].contains(where: title.hasPrefix)
     }
 
+    /// Terminals name the shell in the title: "project — -zsh — 80×24".
+    private var isUnknownTerminal: Bool {
+        guard !takesFiles, apps.isDisjoint(with: [.documents, .finder]) else { return false }
+        return !Words(snapshot.app.windowTitle).list.allSatisfy { !Self.shells.contains($0) }
+    }
+    private static let shells = Set(Words("zsh bash tmux powershell").list)
+
     // MARK: Elements
 
-    static func isInput(_ e: UIElement) -> Bool { ["TextField", "TextArea", "SearchField", "ComboBox", "SecureTextField"].contains(e.role) }
-    static func isControl(_ e: UIElement) -> Bool {
-        ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch", "DisclosureTriangle", "DockItem"].contains(e.role)
-    }
+    private static let inputs: Set<String> = ["TextField", "TextArea", "SearchField", "ComboBox", "SecureTextField"]
+    private static let controls: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch", "DisclosureTriangle", "DockItem"]
+    static func isInput(_ e: UIElement) -> Bool { inputs.contains(e.role) }
+    static func isControl(_ e: UIElement) -> Bool { controls.contains(e.role) }
     static func isDialog(_ e: UIElement) -> Bool { e.role == "Sheet" || e.role == "Dialog" || e.subrole.hasSuffix("Dialog") }
 
     func parent(of e: UIElement) -> UIElement? {
@@ -59,7 +72,16 @@ struct Scene {
 
     /// Part of the page rather than of the browser around it. When the tree does not say, it counts as the page.
     func isInPage(_ e: UIElement) -> Bool {
-        isBrowser && (!hasWebArea || e.role == "WebArea" || ancestors(of: e).contains { $0.role == "WebArea" })
+        guard isBrowser else { return false }
+        guard hasWebArea, e.role != "WebArea" else { return true }
+        // Asked for every field on a page, so without building the list of ancestors.
+        var next = e.parent, steps = 0
+        while let p = next, snapshot.elements.indices.contains(p), steps < 64 {
+            if snapshot.elements[p].role == "WebArea" { return true }
+            next = snapshot.elements[p].parent
+            steps += 1
+        }
+        return false
     }
 
     func dialog(around e: UIElement) -> UIElement? {
@@ -96,23 +118,45 @@ struct Scene {
         return out
     }
 
-    /// Text close enough to belong to a control: within a few lines of it, or a neighbour in the tree when positions are unknown.
-    func neighbours(of e: UIElement, within distance: Double) -> [UIElement] {
-        guard let frame = e.frame, let i = snapshot.elements.firstIndex(where: { $0.id == e.id }) else {
-            return snapshot.elements.filter { abs($0.id.index - e.id.index) <= 8 }
+    // MARK: Money
+
+    /// Everything that shows an amount, except fields to fill in.
+    private(set) lazy var prices: [(index: Int, amounts: [String])] = snapshot.elements.indices.compactMap { i in
+        let e = snapshot.elements[i]
+        guard !Self.isInput(e) else { return nil }
+        let found = Amount.all(in: e.label) + (e.value.map(Amount.all) ?? [])
+        return found.isEmpty ? nil : (i, found)
+    }
+
+    /// Amounts whose element, or a label just before it, says total.
+    private(set) lazy var totals: [String] = {
+        let priced = Set(prices.map(\.index))
+        return prices.flatMap { i, amounts -> [String] in
+            for j in stride(from: i, through: max(0, i - 2), by: -1) {
+                if j < i, priced.contains(j) { return [] } // that total has its amount already
+                if snapshot.elements[j].label.utf8.count < 120, Self.senses(snapshot.elements[j].label).contains(.total) { return amounts }
+            }
+            return []
         }
-        return snapshot.elements.indices.filter { n in
-            guard let other = snapshot.elements[n].frame else { return abs(n - i) <= 8 }
-            let dx = max(other.minX - frame.maxX, frame.minX - other.maxX, 0), dy = max(other.minY - frame.maxY, frame.minY - other.maxY, 0)
-            return dx <= distance * 2 && dy <= distance && other.size.height <= 400
-        }.map { snapshot.elements[$0] }
+    }()
+
+    /// Amounts close enough to belong to a control: within a few lines, or nearby in the tree when positions are unknown.
+    func amounts(near e: UIElement) -> [String] {
+        prices.filter { i, _ in
+            let other = snapshot.elements[i]
+            guard let a = e.frame, let b = other.frame else { return abs(other.id.index - e.id.index) <= 8 }
+            let dx = max(b.minX - a.maxX, a.minX - b.maxX, 0), dy = max(b.minY - a.maxY, a.minY - b.maxY, 0)
+            return dx <= 240 && dy <= 120 && b.size.height <= 400
+        }.flatMap(\.amounts)
     }
 
     // MARK: Words
 
-    static func senses(_ text: String) -> Set<Sense> { Set(Lexicon.shared.hits(in: Words(text)).map(\.sense)) }
+    static func senses(_ text: String) -> Senses { Lexicon.senses(in: text) }
     /// What a field is for, from its name and from what the app says about it.
-    static func fieldSenses(_ e: UIElement) -> Set<Sense> { ([e.label] + e.hints.map(splitIdentifier)).reduce(into: []) { $0.formUnion(senses($1)) } }
+    static func fieldSenses(_ e: UIElement) -> Senses {
+        e.hints.reduce(into: senses(e.label)) { $0.formUnion(Lexicon.senses(in: $1, isIdentifier: true)) }
+    }
 
     /// "sendButton" and "btn_send" become words. Prose is left alone.
     static func splitIdentifier(_ hint: String) -> String {
