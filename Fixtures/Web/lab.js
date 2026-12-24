@@ -161,4 +161,10 @@ screens.grid = {
   },
 }
 actions['grid.hit'] = () => { state.grid.hits++ }
-document.addEventListener('click', e => { if (state?.view.screen === 'grid' && !e.target.closest('.target')) update('grid.miss', {}, () => { state.grid.misses++ }) })
+document.addEventListener('click', e => {
+  if (state?.view.screen !== 'grid') return
+  const target = e.target.closest('.target')
+  if (!target) return update('grid.miss', {}, () => { state.grid.misses++ })
+  const box = target.getBoundingClientRect(), off = Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2)
+  Object.assign(state.grid, { offSum: (state.grid.offSum ?? 0) + off, offMost: Math.max(state.grid.offMost ?? 0, off) })
+}, true) // before the hit moves the target

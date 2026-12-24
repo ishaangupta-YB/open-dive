@@ -230,6 +230,7 @@ class Browser:
             elif e.role == "PopUpButton": popups.append(e)
             elif e.role in ("TextField", "TextArea") and not e.secure:
                 asked.append((e, "text")); calls.append((e.path, TEXT, "GetText", "ii", struct.pack("<ii", 0, -1)))
+            elif e.role == "Row" and e.state & SELECTED: e.value = "selected"
             if e.role in CONTROLS:
                 asked.append((e, "attributes")); calls.append((e.path, ACCESSIBLE, "GetAttributes"))
         for (e, what), r in zip(asked, self.bus.calls(calls)):
@@ -490,7 +491,10 @@ class Desktop:
 
     def _type(self, round, now, e, p, q, text):
         if e: self._focus(round, e, at_end=True)
-        e = e or focused(now)
+        self._enter(round, e or focused(now), text)
+
+    def _enter(self, round, e, text):
+        """Types into `e`, which has the focus, and replaces whatever is selected there."""
         if e and e.secure: raise Refused("secure")
         self.input.prepare(text)
         shift = self.input.code("shift")[0]
@@ -527,9 +531,9 @@ class Desktop:
             # Chromium offers no way to set text through AT-SPI, so replace it the way a person would.
             self._focus(round, e)
             self._press(round, "a", ["control"])
-            if text: self._type(round, now, e, p, q, text)
+            if text: self._enter(round, e, text)
             else: self._press(round, "delete", [])
-        else: raise Refused("unsupported", "this field cannot be set directly")
+        else: raise Refused("unsupported", "only text fields and sliders can be set; click this and choose")
 
     def _key(self, round, now, e, p, q, key, modifiers):
         e = focused(now)
