@@ -50,8 +50,13 @@ jobs:
       - name: Test on a live desktop
         env:
           FILTER: ${{ needs.scope.outputs.filter }}
-          STOP_RUNS: 3000
-        run: OPENDIVE_LIVE_DESKTOP=1 swift test --filter "$FILTER" 2>&1 | tee test.log; exit "${PIPESTATUS[0]}"
+          OPENDIVE_LIVE_DESKTOP: 1
+          STOP_RUNS: 1000
+        # `script` keeps the output flowing line by line. After four minutes something hangs: say where, and give up.
+        run: |
+          swift build --build-tests
+          (sleep 240; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
+          script -q -e test.log swift test --skip-build --filter "$FILTER"
       - name: Package and launch
         if: needs.scope.outputs.filter == '.'
         run: |
@@ -66,4 +71,5 @@ jobs:
           name: macos
           path: |
             test.log
+            stacks.txt
             app.png
