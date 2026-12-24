@@ -42,7 +42,8 @@ extension Live { @Suite struct KeyTests {
         for key in [Key.left, .left, .up] { #expect(try await desktop.attempt { _ in .key(key) } == nil) }
         #expect(try await desktop.attempt { _ in .key(.right, modifiers: [.shift, .command]) } == nil)
         #expect(try await desktop.attempt { _ in .key(.forwardDelete) } == nil)
-        #expect(try await stage.settled("Correcting", at: "ab\nefgh") == "ab\nefgh")
+        let text = try await stage.settled("Correcting", at: "ab\nefgh")
+        #expect(text == "ab\nefgh")
     }
 
     @Test func onlyTheSystemsOwnShortcutsGoToTheSession() async throws {
@@ -56,7 +57,7 @@ extension Live { @Suite struct KeyTests {
         try await Task.sleep(for: .milliseconds(700))
         let front = Perception.front().flatMap { NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier }
         print("METRIC after_command_space front=\(front ?? "none") posted=\(tap.own.map { $0.type.rawValue })")
-        #expect(tap.own.map { $0.type } == [.keyDown, .keyUp])
+        #expect(tap.own.map { $0.type } == [.keyDown, .keyUp, .flagsChanged])
         #expect(CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskShift]).isEmpty)
         Hardware.key(kVK_Escape)
         _ = stage

@@ -11,7 +11,7 @@ import OpenDiveCore
 /// | text | accessibility in native fields, else keys to the app | the same |
 /// | keys | to the app; the system's own shortcuts to the session | to the app |
 /// | click, hover, drag | mouse events | refused |
-/// | scroll | mouse events | scroll bars, through accessibility |
+/// | scroll | mouse events | page by page, through accessibility |
 public actor MacDesktop: DesktopDriver {
     private let queue = DispatchSerialQueue(label: "control", qos: .userInteractive)
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
@@ -66,7 +66,7 @@ public actor MacDesktop: DesktopDriver {
             let isPlain = count == 1 && modifiers.isEmpty
             let isElement = if case .element = target { true } else { false }
             if isPlain, isElement || access != .full, try self.press(check, button) { return }
-            if isPlain, access != .full, button == .left, check.element?.canSet("AXFocused") == true {
+            if isPlain, access != .full, button == .left, check.element?.canSet("AXSelectedText") == true {
                 _ = try await focus(check)
                 return
             }
@@ -82,7 +82,7 @@ public actor MacDesktop: DesktopDriver {
             try await input.drag(from: point(a), to: point(b), lift: { try a.readyToClick(); try b.unchanged(inPlace: true) }, along: a.inFront, drop: b.readyToClick)
         case .scroll(let target, let dx, let dy):
             let check = try await self.check(target, in: snapshot, access)
-            if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollBars(check, dx: dx, dy: dy) }
+            if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
         case .key(let key, let modifiers): try await press(key, modifiers, check: try focused(in: snapshot, access), access)
@@ -250,18 +250,19 @@ public actor MacDesktop: DesktopDriver {
 
     // MARK: Scrolling without the mouse
 
-    private func scrollBars(_ check: TargetCheck, dx: Double, dy: Double) throws {
-        guard let area = check.element?.ancestors.first(where: { AXTree.copy($0, "AXRole") as? String == "AXScrollArea" }) else {
+    /// Whole pages, because accessibility does not say how long the content is.
+    private func scrollPages(_ check: TargetCheck, dx: Double, dy: Double) throws {
+        guard let area = check.element?.ancestors.first(where: { AXTree.copy($0, "AXRole") as? String == "AXScrollArea" }), let size = AXTree.live(area)?.frame?.size else {
             throw DriverError.unsupported("there is nothing to scroll there")
         }
-        for (name, distance, side) in [("AXVerticalScrollBar", dy, \Size.height), ("AXHorizontalScrollBar", dx, \Size.width)] where distance != 0 {
-            guard let bar = AXTree.element(area, name), let now = AXTree.copy(bar, "AXValue") as? Double, let view = AXTree.live(area)?.frame,
-                  let content = (AXTree.copy(area, "AXContents") as? [AXUIElement])?.first.flatMap({ AXTree.live($0)?.frame }) else { continue }
-            let hidden = content.size[keyPath: side] - view.size[keyPath: side]
-            guard hidden > 0 else { continue }
-            try check.unchanged()
-            let value = min(1, max(0, now + distance / hidden))
-            try TargetCheck.refuse(input.effect { AXUIElementSetAttributeValue(bar, "AXValue" as CFString, value as CFNumber) }, check.app)
+        for (distance, page, back, on) in [(dy, size.height, "Up", "Down"), (dx, size.width, "Left", "Right")] where distance != 0 {
+            for _ in 0..<max(1, Int((abs(distance) / page).rounded())) {
+                try check.unchanged()
+                let error = try input.effect { AXUIElementPerformAction(area, "AXScroll\(distance < 0 ? back : on)ByPage" as CFString) }
+                guard error != .success else { continue }
+                try TargetCheck.refuse(error, check.app)
+                throw DriverError.unsupported("this cannot be scrolled without access to all apps")
+            }
         }
     }
 }

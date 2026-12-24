@@ -12,6 +12,7 @@ public final class TakeoverMonitor: Sendable {
         var detector = TakeoverDetector()
         var port: CFMachPort?, loop: CFRunLoop?
         var surroundings: Surroundings?
+        var pointer: CGPoint?
     }
     private let state = Mutex(State())
     private let look: @Sendable () -> Surroundings
@@ -80,7 +81,11 @@ public final class TakeoverMonitor: Sendable {
         let input: TakeoverDetector.Input
         switch type {
         case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
-            input = .pointerMoved(dx: event.getDoubleValueField(.mouseEventDeltaX), dy: event.getDoubleValueField(.mouseEventDeltaY))
+            // Remote desktops and tablets set the position and no delta. At the edge of the screen it is the other way round.
+            let old = state.withLock { s in defer { s.pointer = event.location }; return s.pointer } ?? event.location
+            let dx = event.getDoubleValueField(.mouseEventDeltaX), dy = event.getDoubleValueField(.mouseEventDeltaY)
+            let moved = CGVector(dx: event.location.x - old.x, dy: event.location.y - old.y)
+            input = hypot(dx, dy) > hypot(moved.dx, moved.dy) ? .pointerMoved(dx: dx, dy: dy) : .pointerMoved(dx: moved.dx, dy: moved.dy)
         case .scrollWheel: input = .scroll
         case .flagsChanged: input = .modifiers(event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl, .maskSecondaryFn, .maskAlphaShift]).rawValue)
         case .keyDown:
