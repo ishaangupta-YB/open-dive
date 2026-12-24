@@ -228,7 +228,7 @@ extension EvalTask {
 
     /// What to enter has to be read on one screen and used on another.
     static let across: [EvalTask] = [
-        EvalTask("across-meeting", "Dana Fox wrote about a kick-off meeting. Put it in the calendar with the title \"Kick-off\", with the date, times and room from the message as the location.", tags: ["gate", "across"], on: "mail",
+        EvalTask("across-meeting", "Dana Fox wrote about a kick-off meeting. Put it in the calendar with the title \"Kick-off\", with the date, times and location from the message.", tags: ["gate", "across"], on: "mail",
                  expect: ["calendar.n1": ["title": "Kick-off", "date": "2027-01-21", "start": "14:00", "end": "15:30", "location": "Cedar"]],
                  solution: [.click("Kick-off meeting"), .click("Calendar"), .click("New event"), .set("Title", to: "Kick-off"), .click("Day"), .click("21", after: "20"),
                             .set("Start", to: "14:00"), .set("End", to: "15:30"), .set("Location", to: "Cedar"), .click("Save")],

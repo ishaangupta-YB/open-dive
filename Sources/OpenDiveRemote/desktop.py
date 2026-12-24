@@ -488,6 +488,28 @@ class Desktop:
             for _ in range(max(1, round_(abs(distance) / 53)) if distance else 0):
                 self.input.button(round, forward if distance > 0 else back, 1)
                 self.input.button(round, forward if distance > 0 else back, 0)
+        self._catch_up(round)
+
+    def _catch_up(self, round):
+        """Waits until accessibility knows where things are after a scroll. The pixels rest after 0.2 to 0.3 s, but Chromium
+        reports the new positions 0.1 to 0.4 s later, and until then the tree looks still and is wrong."""
+        def wait(change, longest):
+            deadline = time.time() + longest
+            while time.time() < deadline and not change():
+                if round != self.input.round: raise Refused("cancelled")
+                time.sleep(0.03)
+        def pixels():
+            with self.look: return self._capture([]).get_pixels()
+        def frames():
+            with self.look: return [(e.path, e.frame) for e in self.browser.scan()[2]]
+        seen = [None]
+        def at_rest():
+            last, seen[0] = seen[0], pixels()
+            return last == seen[0]
+        time.sleep(0.05)
+        wait(at_rest, 0.6)
+        old = frames()
+        wait(lambda: frames() != old, 0.4)
 
     def _type(self, round, now, e, p, q, text):
         if e: self._focus(round, e, at_end=True)
