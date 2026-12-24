@@ -1,0 +1,14 @@
+# tests: nothingLandsOnTheWrongThing
+diff --git a/Sources/OpenDiveMac/Control/TargetCheck.swift b/Sources/OpenDiveMac/Control/TargetCheck.swift
+index 75a77de..909c6f5 100644
+--- a/Sources/OpenDiveMac/Control/TargetCheck.swift
++++ b/Sources/OpenDiveMac/Control/TargetCheck.swift
+@@ -61,7 +61,7 @@ struct TargetCheck {
+     /// A click at `point` would reach the element, not something on top of it.
+     /// `sameWindow` accepts anything in the window the element is in, for a press that needs no coordinate.
+     func uncovered(sameWindow: Bool = false) throws {
+-        guard mustBeInFront, let point else { return }
++        guard mustBeInFront, let point, point.x < 0 else { return }
+         var hit: AXUIElement?
+         guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success, let hit,
+               hit.processID == app.processID else { throw DriverError.targetChanged("something else covers it") }

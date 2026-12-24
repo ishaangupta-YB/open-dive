@@ -1,0 +1,14 @@
+# tests: nothingLandsOnTheWrongThing
+diff --git a/Sources/OpenDiveMac/Control/TargetCheck.swift b/Sources/OpenDiveMac/Control/TargetCheck.swift
+index 75a77de..b447054 100644
+--- a/Sources/OpenDiveMac/Control/TargetCheck.swift
++++ b/Sources/OpenDiveMac/Control/TargetCheck.swift
+@@ -46,7 +46,7 @@ struct TargetCheck {
+         guard now.role == role, now.label == label else { throw DriverError.targetChanged("it is now another \(now.role)") }
+         guard now.isEnabled else { throw DriverError.targetChanged("it is disabled") }
+         guard !inPlace || isStill(now.frame) else { throw DriverError.targetChanged("it moved") }
+-        for other in beside {
++        for other in beside where other.role.isEmpty {
+             guard let there = AXTree.live(other.element), there.role == other.role, there.label == other.label else {
+                 throw DriverError.targetChanged("the same control now belongs to something else")
+             }

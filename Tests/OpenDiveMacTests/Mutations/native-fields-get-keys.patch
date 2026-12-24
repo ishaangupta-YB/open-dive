@@ -1,0 +1,14 @@
+# tests: everyCharacterArrivesExactlyOnce
+diff --git a/Sources/OpenDiveMac/MacDesktop.swift b/Sources/OpenDiveMac/MacDesktop.swift
+index d14a0d9..4df87d5 100644
+--- a/Sources/OpenDiveMac/MacDesktop.swift
++++ b/Sources/OpenDiveMac/MacDesktop.swift
+@@ -263,7 +263,7 @@ public actor MacDesktop: DesktopDriver {
+ 
+     /// Native text fields take text through accessibility: exact, not auto-corrected, only ever into that field, and
+     /// done when the call returns. Web pages claim the same and drop it, so they get keys.
+-    private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("AXSelectedText") && !e.isInWebPage }
++    private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("") && !e.isInWebPage }
+     private static let controlRoles: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton"]
+     private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
+ 
