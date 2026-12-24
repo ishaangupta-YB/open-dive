@@ -50,6 +50,8 @@ extension Snapshot {
         case .hover(let t): rebind(t, from: old).map { .hover($0) }
         case .drag(let a, let b):
             if let a = rebind(a, from: old), let b = rebind(b, from: old) { .drag(from: a, to: b) } else { nil }
+        // Scrolling moves what is under the pointer, so the next scroll at the same spot meets something else. That is the point of it.
+        case .scroll(.point, _, _): app.isSameWindow(as: old.app) ? action : nil
         case .scroll(let t, let dx, let dy): rebind(t, from: old).map { .scroll($0, dx: dx, dy: dy) }
         case .type(let s, let t?): rebind(t, from: old).map { .type(s, into: $0) }
         case .setValue(let id, let s):

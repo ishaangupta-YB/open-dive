@@ -77,6 +77,19 @@ import Testing
         }
     }
 
+    @Test func scrollingAgainAtTheSameSpotIsFineButNotInAnotherWindow() async {
+        for otherWindow in [false, true] {
+            let desk = FakeDesktop(items: [.init("Link", "Row 1", frame: Rect(x: 0, y: 0, width: 100, height: 30))])
+            await desk.before(observation: 2) { d in
+                d.items[0].label = "Row 9"
+                if otherWindow { d.app.windowTitle = "Another" }
+            }
+            let model = ScriptedModel([{ _ in [.action(.scroll(.point(Point(x: 50, y: 15)), dx: 0, dy: 90))] }, { _ in [.finished(summary: "")] }])
+            _ = await Self.runner(desk, model).run("x")
+            #expect(await desk.performed.count == (otherWindow ? 0 : 1))
+        }
+    }
+
     @Test func disabledControlsAreNotPressed() async {
         let desk = FakeDesktop(items: [.init("Button", "Open report")])
         await desk.configure { $0.items[0].isEnabled = false }
