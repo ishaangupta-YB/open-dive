@@ -750,24 +750,6 @@ enum Phrases {
             ar: بحث | البحث | ابحث
             hi: खोजें | ढूंढें
             """),
-        // Mailboxes whose names carry a count of unread messages.
-        (.inbox, """
-            en: inbox | inboxes | unread
-            de: posteingang | eingang | ungelesen
-            fr: réception
-            es: entrada
-            pt: caixa de entrada | recebido
-            it: in entrata | in arrivo
-            nl: inkomend | postvak in
-            pl: przychodzące | skrzynka odbiorcza
-            ru: входящие
-            tr: gelen
-            ja: 受信トレイ | 受信箱 | インボックス
-            zh: 收件箱 | 收件匣
-            ko: 받은 편지함 | 수신함
-            ar: الوارد
-            hi: इनबॉक्स
-            """),
         (.negation, """
             en: don't | do not | never | not | cannot | can't
             de: nicht

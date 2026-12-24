@@ -62,7 +62,7 @@ public struct AppInfo: Hashable, Sendable, Codable {
     /// messages may differ, and only when the window and the address are known to be the same.
     public func isSameWindow(as other: AppInfo) -> Bool {
         guard bundleID == other.bundleID, processID == other.processID, windowID == other.windowID else { return false }
-        return windowTitle == other.windowTitle || windowID != 0 && url == other.url && Volatile.steady(windowTitle) == Volatile.steady(other.windowTitle)
+        return windowTitle == other.windowTitle || windowID != 0 && url == other.url && Volatile.isSameTitle(windowTitle, other.windowTitle)
     }
 }
 

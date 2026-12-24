@@ -292,7 +292,7 @@ public actor TaskRunner {
         }
 
         // The person approves what is there now. What the model decided on must be the same thing.
-        if risk.tier >= .confirm, risk.tier != .never, someoneElseChanged(action, planned: planned, live: live.details, for: task) {
+        if risk.tier >= .confirm, risk.tier != .never, someoneElseChanged(action, planned: planned, live: live.details, seen: now.takenAt, for: task) {
             return .failed("the recipient, amount or content changed since you looked; look again")
         }
         risk.details = live.details
@@ -314,7 +314,7 @@ public actor TaskRunner {
             checked = try await recheck(ready, planned: now)
             guard let again = checked else { return .failed("the screen changed while waiting for approval") }
             let fresh = policy.assess(again.0, in: again.1, for: context)
-            guard fresh.tier <= risk.tier, fresh.details == live.details else { return .failed("the screen changed while waiting for approval") }
+            guard fresh.tier <= risk.tier, Volatile.isSame(live.details, fresh.details, after: again.1.takenAt - now.takenAt) else { return .failed("the screen changed while waiting for approval") }
             (ready, now) = again
         }
 
@@ -346,17 +346,17 @@ public actor TaskRunner {
 
     /// Whether what an approval would cover differs from what the model decided on, apart from what we typed
     /// ourselves since. Compared across every gap between our own actions.
-    private func someoneElseChanged(_ action: Action, planned: Snapshot, live: [RiskAssessment.Detail], for task: TaskContext) -> Bool {
+    private func someoneElseChanged(_ action: Action, planned: Snapshot, live: [RiskAssessment.Detail], seen: ContinuousClock.Instant, for task: TaskContext) -> Bool {
         var action = action, screen = planned
         func details() -> [RiskAssessment.Detail] { policy.assess(action, in: screen, for: task).details }
         for (before, after) in ownChanges {
-            let expected = details()
+            let expected = details(), then = screen.takenAt
             guard let same = before.rebind(action, from: screen) else { return true }
             (action, screen) = (same, before)
-            guard details() == expected, let next = after.rebind(action, from: before) else { return true }
+            guard Volatile.isSame(expected, details(), after: before.takenAt - then), let next = after.rebind(action, from: before) else { return true }
             (action, screen) = (next, after)
         }
-        return details() != live
+        return !Volatile.isSame(details(), live, after: seen - screen.takenAt)
     }
 
     private func recheck(_ action: Action, planned: Snapshot) async throws -> (Action, Snapshot)? {

@@ -10,6 +10,8 @@ extension RiskAssessment.Detail {
         public static let amount = "amount", text = "text", file = "file", site = "site", address = "address", account = "account"
         /// A choice made somewhere on the page, such as "Repeat every month".
         public static let option = "option"
+        /// Whatever else can be read in the dialog or form that is about to be sent.
+        public static let shown = "shown"
         /// What a dialog asks, or the row an unlabelled choice belongs to.
         public static let question = "question", item = "item"
     }
@@ -97,16 +99,16 @@ struct ApprovalDetails {
         }
         // What a deletion or an "Open" is about.
         if element.map({ scene.dialog(around: $0) == nil }) ?? true, [.delete, .install, .upload].contains(kind) {
-            for e in scene.selection { add(Detail.Name.item, Volatile.still(e.label.isEmpty ? e.value ?? "" : e.label)) }
+            for e in scene.selection { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
         }
         if let element {
             if let dialog = scene.dialog(around: element) {
                 let words = ([dialog.label] + scene.contents(of: dialog).filter { $0.role == "StaticText" || $0.role == "Heading" }.map(\.label)).filter { !$0.isEmpty }
-                add(Detail.Name.question, Volatile.still(words.joined(separator: " ")))
+                add(Detail.Name.question, words.joined(separator: " "))
             } else if [.delete, .sharing, .install, .unknown].contains(kind) {
-                if let row = scene.ancestors(of: element).first(where: { ["Row", "Cell", "Group", "Article", "ListItem"].contains($0.role) && !$0.label.isEmpty }) { add(Detail.Name.item, Volatile.still(row.label)) }
-                if let heading = scene.snapshot.elements.prefix(while: { $0.id != element.id }).last(where: { $0.role == "Heading" && !$0.label.isEmpty }) { add(Detail.Name.item, Volatile.still(heading.label)) }
-                if !Scene.isControl(element), !Scene.isInput(element) { add(Detail.Name.item, Volatile.still(element.label)) }
+                if let row = scene.ancestors(of: element).first(where: { ["Row", "Cell", "Group", "Article", "ListItem"].contains($0.role) && !$0.label.isEmpty }) { add(Detail.Name.item, row.label) }
+                if let heading = scene.snapshot.elements.prefix(while: { $0.id != element.id }).last(where: { $0.role == "Heading" && !$0.label.isEmpty }) { add(Detail.Name.item, heading.label) }
+                if !Scene.isControl(element), !Scene.isInput(element) { add(Detail.Name.item, element.label) }
             }
         }
         if let account = account ?? signedIn { add(Detail.Name.account, account) }

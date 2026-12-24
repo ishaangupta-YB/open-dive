@@ -51,6 +51,7 @@ struct SlideShow: DesktopDriver {
         let n = await record.look()
         var s = await screen(n)
         s.generation = n
+        s.takenAt = .now
         for i in s.elements.indices { s.elements[i].id = ElementID(generation: n, index: i) }
         return s
     }

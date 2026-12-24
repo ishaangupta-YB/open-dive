@@ -7,7 +7,7 @@ enum Sense: UInt8, CaseIterable, Sendable {
     case send, reply, share, call, invite, delete, discard, overwrite, purge, forever, pay, subscribe, install, get, grant, allow, terms
     case upload, autofill, reveal, password, bypass, warning, captcha, run, tools, program
     // Fields
-    case card, code, recipient, cc, bcc, payee, sender, composer, address, terminal, search, inbox
+    case card, code, recipient, cc, bcc, payee, sender, composer, address, terminal, search
     // How to read the rest
     case proceed, save, open, dismiss, total, benign, negation, filler
 }

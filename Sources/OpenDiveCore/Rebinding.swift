@@ -10,7 +10,7 @@ extension Snapshot {
         case .point(let p):
             // Two empty spots still count as the same place: canvases have no elements at all.
             guard let was = old.element(at: p) else { return element(at: p) == nil ? target : nil }
-            guard let now = element(at: p), isSame(now, as: was), now.frame == was.frame, row(of: now) == old.row(of: was) else { return nil }
+            guard let now = element(at: p), isSame(now, as: was), now.frame == was.frame, isSameRow(now, old.row(of: was), after: takenAt - old.takenAt) else { return nil }
             return target
         }
     }
@@ -21,7 +21,7 @@ extension Snapshot {
         guard same.count > 1 || !wasAlone else { return same.first }
         // One of many alike, such as an Edit button on every row. Position alone is not enough, because a
         // list scrolled by one row puts another button in exactly the same place.
-        let row = old.row(of: was), candidates = same.filter { self.row(of: $0) == row }
+        let row = old.row(of: was), candidates = same.filter { isSameRow($0, row, after: takenAt - old.takenAt) }
         guard candidates.count > 1 else { return candidates.first }
         let unmoved = candidates.filter { $0.frame == was.frame }
         return unmoved.count == 1 ? unmoved[0] : nil
@@ -43,6 +43,12 @@ extension Snapshot {
     }
 
     private func row(of e: UIElement) -> [[String]] { neighbours(of: e).map { [$0.role, $0.label, $0.value ?? ""] } }
+
+    /// "3 minutes ago" may have become "4 minutes ago" beside it, and nothing else.
+    private func isSameRow(_ e: UIElement, _ was: [[String]], after elapsed: Duration) -> Bool {
+        let now = row(of: e)
+        return now.count == was.count && zip(was, now).allSatisfy { a, b in zip(a, b).allSatisfy { Volatile.isSame($0, $1, after: elapsed) } }
+    }
 
     func rebind(_ action: Action, from old: Snapshot) -> Action? {
         switch action {
