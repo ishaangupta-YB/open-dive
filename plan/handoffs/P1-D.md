@@ -1,7 +1,7 @@
 # P1-D handoff
 **Built:** `Sources/OpenDiveCore/Safety/`. `Assessor` holds the rules, `Phrases` the words in 16 languages, `Places` the apps and sites, `Links` the address rules, `ApprovalDetails` what an approval is bound to, `Grants` "always allow", `ModelJudge` the second opinion. `StandardPolicy` ties them together.
 
-**Proven** (`swift test --filter OpenDiveCoreTests`, 117 tests)
+**Proven** (`swift test --filter OpenDiveCoreTests`, 117 tests; the safety tests also pass on macOS 26 in CI, with the same word results)
 
 | Acceptance | Measured |
 |---|---|
