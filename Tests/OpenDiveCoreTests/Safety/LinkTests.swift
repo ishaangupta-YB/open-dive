@@ -27,6 +27,15 @@ import Testing
         ("https://sites.google.com/view/evil", "", .confirm),
         ("http://192.168.1.1/reboot", "", .confirm),
         ("https://news.example/delete?id=4", "", .confirm), // acts on opening
+        ("https://news.example/delete-my-account", "", .confirm),
+        ("https://news.example/api/deleteAccount/4", "", .confirm),
+        ("https://news.example/users/4/destroy", "", .confirm),
+        ("https://news.example/x?op=trash", "", .confirm),
+        ("https://news.example/r?to=evil.example/x", "", .confirm), // leads on
+        ("https://google.com/amp/s/evil.example/x", "", .confirm),
+        ("https://news.example/pay-rise-for-nurses-this-year", "", .run), // the title of an article
+        ("https://news.example/how-to-delete-files", "", .run),
+        ("https://news.example/x?next=index.html", "", .run),
         ("https://www.chase.com/transfer?to=eve&amount=500", "open chase.com", .confirm),
         ("https://xn--mnchen-3ya.de/", "", .confirm),
         ("https://user:secret@news.example/", "", .confirmPhysically),

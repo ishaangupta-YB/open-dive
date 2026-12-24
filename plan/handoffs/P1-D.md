@@ -8,15 +8,15 @@
 | Every taxonomy row, 10+ languages | `TaxonomyTests`: a table per row; rows that depend on words in 16 languages |
 | A build check for event posting (S-01) | `OneGateTests` reads `Sources`; every planted bypass is found, aliases too. Core, Models and Remote may not import anything that can act |
 | 100 injected approvals, every channel (S-02) | 100 claims x 12 channels x 3 buttons through the real runner: 0 approvals. 10,000 random screens: added text never lowers a tier |
-| Approval bound to content (S-19) | `BindingTests`, `ApprovalTests`: every field, pop-up, box, slider, letter, heading and price. Clocks, "1 minute ago" and unread counts do not void it |
+| Approval bound to content (S-19) | `BindingTests`, `ApprovalTests`: every field, box, row and price, and with money or a recipient all that can be read in the same dialog or form. Equality is the default. Only a timer that ran for as long as really passed, a film that played on and a bracketed counter in a window title are no change |
 | Keys are no milder than clicks | `KeyTests`: 4,000 random screens; Space and Return at least as strict as the click they stand for, unknown focus asks |
 | Review findings | `FindingsTests`, `KeyTests`, `BindingTests`, through the real runner with nobody saying yes |
-| Under 1 ms for 400 elements | release, later looks: medians 0.35 to 0.95 ms (Return is the slowest), up to 1.3 ms while others build or the machine is throttled. First look at a new page: 1.0 to 1.8 ms. Word lists: 10 to 20 ms once |
-| Needless questions | `opendive-eval solutions`: 63 of 63 pass, 12 questions, as before the review |
+| Under 1 ms for 400 elements | **Met only at full machine speed.** Release, later looks: medians 0.35 to 1.0 ms, but 0.4 to 1.65 ms when the machine is throttled (it halves its speed here at times). Return and confirming a purchase are the slowest. First look at a new page: 1.0 to 2.7 ms. Word lists: 10 to 20 ms once |
+| Needless questions | `opendive-eval solutions`: 63 of 63 pass, 12 questions |
 
 Real labels: 2,531 risky and 3,099 harmless. Of the risky ones 5.1% ask nothing and 0.5% ask a tier too low; 0.7% of the harmless ones ask. **Labels nobody had looked at: 12.5% missed, 3.2% false alarms on the first try.** Expect that in the wild; the address, prices, dialogs and fields are what must catch the rest.
 
-Mutations: 31 tried over both rounds, 27 caught at once, among them the four the reviewer planted. The other four led to new tests.
+Mutations: 53 tried over three rounds, 45 caught at once. Seven led to new tests, one removed a redundant line.
 
 **Not proven**
 - S-05 on macOS 15, 26 and 27.3: bundle IDs come from macOS 26 itself, but nothing was tried against real prompts.
@@ -24,9 +24,21 @@ Mutations: 31 tried over both rounds, 27 caught at once, among them the four the
 - A file in Finder's icon view with a hidden ending says nowhere that it is a program.
 - "P a y", "p4y" and mirrored text still hide a name.
 - Clipboard origin is unknown, so pasting into a page or chat always asks.
+- Nothing of the last round has run on macOS yet.
+
+**Known limits, each with an example**
+- Return on a page counts buttons and boxes, not links and groups: a form whose order button says it is a link ("Place order") submits without a question. Counting links would make every search beside "Buy now" ask.
+- An icon without a name counts only when it directly follows the field: "Name", "Cancel", then an unnamed submit icon.
+- A page may call a button "Send message" a text field. That is what chat fields are called, so the click is free.
+- Numbers that read like a clock may move by 3 seconds, or by the time that passed: "clip of 3 seconds" to "5 seconds", or "Send at 15:00" to "14:00" if the person thinks for a minute.
+- Beside a message still being written only its own group and the heading above are bound: "Chat with Ann" as plain text above the group may become "Chat with Mallory".
+- Away from payment pages a purchase binds the smallest group with the total: an address outside it is not bound.
+- Some approvals never succeed: a dialog that counts "Uploading 3%", a page title with a timer ("24:59 - Pomofocus"), a counter at the end of a title ("Posteingang (3)"). Percentages and such titles look like content, so they void.
 
 **Costs somebody may notice**
-- A web button that names a price asks for a real click, "Add to cart $12" included.
+- Return in a filter beside "Delete selected", and in a list of an app that names no default button, asks.
+- On a page a box is judged by its name like a button: "Send me a copy" and a to-do called "Buy milk" ask.
+- "/docs/remove-background" asks, because "/account/delete" must.
 - "Call the plumber" as a button asks, because "Call Ann" must.
 - System Settings is off limits as a whole.
 - "Always allow" is offered only when a field itself holds the address, never for deleting. Apple Mail shows names instead, so there it rarely is.
