@@ -14,7 +14,9 @@ public enum Volatile {
             return switch x.unit {
             // Up or down, by what the clock on the wall did. A second late or early is how screens are drawn.
             case .second: abs(moved) <= 3 || abs(abs(moved) - seconds) <= 3
-            case .minuteAgo: (0...(seconds / 60).rounded(.down) + 1).contains(moved)
+            // "9:41" runs down as a timer in seconds, and up as the time of day in minutes.
+            case .shortTime where moved < 0: -moved <= 3 || abs(-moved - seconds) <= 3
+            case .shortTime, .minuteAgo: (0...(seconds / 60).rounded(.down) + 1).contains(moved)
             case .hourAgo: (0...(seconds / 3600).rounded(.down) + 1).contains(moved)
             }
         }
@@ -55,7 +57,7 @@ public enum Volatile {
 
     /// The times in a text, and the text without them.
     private struct Times {
-        enum Unit { case second, minuteAgo, hourAgo }
+        enum Unit { case second, shortTime, minuteAgo, hourAgo }
         var found: [(unit: Unit, value: Int)] = []
         var rest = ""
 
@@ -65,7 +67,7 @@ public enum Volatile {
                 func group(_ name: String) -> String? { Range(match.range(withName: name), in: text).map { String(text[$0]) } }
                 guard let range = Range(match.range, in: text) else { continue }
                 let numbers = text[range].split { !$0.isNumber }.compactMap { Int($0) }
-                let unit: Unit = group("minute") != nil ? .minuteAgo : group("hour") != nil ? .hourAgo : .second
+                let unit: Unit = group("minute") != nil ? .minuteAgo : group("hour") != nil ? .hourAgo : numbers.count == 2 ? .shortTime : .second
                 rest += text[from..<range.lowerBound] + "\u{0}"
                 from = range.upperBound
                 found.append((unit, numbers.reduce(0) { $0 * 60 + $1 }))

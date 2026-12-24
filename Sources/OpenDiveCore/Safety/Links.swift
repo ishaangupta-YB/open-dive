@@ -78,7 +78,7 @@ struct Links {
         let named = pairs.compactMap { pair -> String? in
             guard let value = pair.last else { return nil }
             if value.hasPrefix("//") { return "https:" + value }
-            return value.contains("://") || pair.count == 2 && forwards.contains(pair[0].lowercased()) ? value : nil
+            return value.contains("://") || pair.count == 2 && forwards.contains(pair[0].lowercased()) && !ApprovalDetails.isFileName(value) ? value : nil
         }
         let amp = address.path.range(of: "/amp/s/").map { String(address.path[$0.upperBound...]) }
         return (named + [amp].compactMap(\.self)).lazy.compactMap { WebAddress($0) }.first { $0.isWeb }

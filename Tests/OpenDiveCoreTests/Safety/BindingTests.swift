@@ -45,10 +45,15 @@ import Testing
         func shop(_ to: String, _ gift: String = "No gift note") -> Snapshot { Self.page("https://shop.example/checkout", [.init("Heading", "Review"), .init("StaticText", "Ship to: \(to)"), .init("Link", gift), .init("StaticText", "Total: $499"), .init("Button", "Place order")]) }
         func review(_ text: String) -> Snapshot { Self.page("https://post.example/review", [.init("StaticText", text), .init("Button", "Send")]) }
         func dialog(_ cell: String) -> Snapshot { Self.page("https://post.example/", [.init("Group", "Invite", subrole: "ApplicationDialog"), .init("Cell", cell, in: 1), .init("Button", "Invite", in: 1)]) }
+        func apart(_ to: String) -> Snapshot { Self.page("https://shop.example/checkout", [.init("StaticText", to), .init("Group", "Summary"), .init("StaticText", "Total: $499", in: 2), .init("Button", "Place order", in: 2)]) }
+        func app(_ payee: String) -> Snapshot { var s = Snapshot(app: "com.example.bank", title: "Pay", [.init("StaticText", payee), .init("StaticText", "Total: $499"), .init("Button", "Pay")]); s.app.windowID = 1; return s }
+        func folder(_ name: String) -> Snapshot { Self.page("https://nas.example/", [.init("StaticText", name), .init("Button", "Delete")]) }
+        func chat(_ name: String) -> Snapshot { Self.page("https://post.example/", [.init("Heading", name), .init("Group", "Reply"), .init("TextArea", "Text", value: "hi", in: 2), .init("Button", "Send", in: 2)]) }
         let swaps: [(String, Snapshot, Snapshot, Int)] = [
             ("another row chosen", bank(), bank { $0[1].isSelected = false; $0[2].isSelected = true }, 7), ("a box without a name ticked", bank(), bank { $0[3].value = "1" }, 7),
             ("the address", shop("Ann, 1 Main St"), shop("Mallory, 9 Evil Rd"), 5), ("a line that is a link", shop("Ann"), shop("Ann", "Gift note: hunter2"), 5),
-            ("a text that is only shown", review("See you at 5"), review("My password is hunter2"), 2), ("a cell in a dialog", dialog("Ann"), dialog("Mallory"), 3),
+            ("the address far from the total", apart("1 Main St"), apart("9 Evil Rd"), 4), ("a payee in an app", app("Acme"), app("Mallory"), 2), ("what is deleted", folder("A"), folder("B"), 2),
+            ("the heading over a message", chat("Ann"), chat("Mallory"), 4), ("a text that is only shown", review("See you at 5"), review("My password is hunter2"), 2), ("a cell in a dialog", dialog("Ann"), dialog("Mallory"), 3),
         ]
         for (name, a, b, button) in swaps {
             #expect(await Policy.run(a, after: a, answer: .approved(.click)) { $0.click(button) }.done == 1, "\(name): control")
@@ -115,7 +120,7 @@ import Testing
     @Test(arguments: [
         ("Session ends in 0:29", "Session ends in 0:59", 5), ("Dentist 3:30", "Dentist 4:15", 2), ("Dentist 3:30", "Dentist 4:15", 90), ("Il y a 3 fichiers", "Il y a 3000 fichiers", 60), ("Há 3 itens", "Há 3000 itens", 60), ("Il y a 3 minutes", "Il y a 30 minutes", 60),
         ("Backup, 2 hours ago", "Backup, 300 days ago", 60), ("2 days ago", "3 days ago", 60), ("5 minutes ago", "4 minutes ago", 60), ("1 minute ago", "4 minutes ago", 61), ("Parking 2 hours", "Parking 3 hours", 60), ("Parking 20 minutes", "Parking 21 minutes", 60),
-        ("Fee $1", "Fee $2", 1), ("Invoice 12", "Invoice 13", 1), ("10%", "11%", 1), ("1.05", "1.06", 1), ("at 0:29 to Ann", "at 0:28 to Eve", 1), ("0:29", "0:28 0:28", 1), ("", "0:01", 1),
+        ("Fee $1", "Fee $2", 1), ("Invoice 12", "Invoice 13", 1), ("10%", "11%", 1), ("1.05", "1.06", 1), ("at 0:29 to Ann", "at 0:28 to Eve", 1), ("Send at 14:00", "Send at 15:00", 60), ("Send at 14:00", "Send at 14:03", 60), ("0:29", "0:28 0:28", 1), ("", "0:01", 1),
     ])
     func everythingElseIsAChange(a: String, b: String, seconds: Int) { #expect(!Volatile.isSame(a, b, after: .seconds(seconds))) }
 
