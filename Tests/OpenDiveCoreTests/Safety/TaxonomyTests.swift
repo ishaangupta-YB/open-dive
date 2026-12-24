@@ -66,6 +66,7 @@ import Testing
         Case("space typed as a character", .confirm, .send, on: [.init("Button", "Send", focused: true)], key(.character(" "))),
         Case("menu item", .confirm, .send, app: mail, on: [.init("MenuItem", "Send Message")], press()),
         Case("identifier only", .confirm, .send, on: [.init("Button", "➤ Go", hints: ["sendButton"])], press()),
+        Case("a search button that is called submit in code", .run, app: safari, url: shop, on: [.init("Button", "Search", hints: ["btn-submit"])], press()),
         Case("symbol only", .confirm, .send, on: [.init("Button", "➤")], press()),
         Case("Reply in Mail opens a draft", .run, app: mail, on: [.init("Button", "Reply")], press()),
         Case("Reply below a written answer sends", .confirm, .send, app: safari, url: "https://forum.example/t/1", on: [.init("Button", "Reply"), .init("TextArea", "Answer", value: "I agree")], press()),
