@@ -157,6 +157,23 @@ import Testing
         }
     }
 
+    /// Stricter about the first screen, as when a warning disappears.
+    struct StricterAtFirst: ActionPolicy {
+        func assess(_ action: Action, in s: Snapshot, for task: TaskContext) -> RiskAssessment {
+            let payee = s.elements.last?.value ?? ""
+            return RiskAssessment(payee == "Acme" ? .confirmPhysically : .confirm, "pays", details: [.init(name: "Payee", value: payee, origin: .screen)])
+        }
+    }
+
+    @Test func thePersonIsNeverShownOnePayeeWhileAnotherIsPaid() async {
+        let desk = FakeDesktop(items: [.init("Button", "Transfer"), .init("PopUpButton", "Pay to", value: "Acme")])
+        await desk.before(observation: 2) { $0.items[1].value = "Mallory" }
+        let approver = FakeApprover { _ in true }
+        _ = await Self.runner(desk, Self.click("Transfer"), policy: StricterAtFirst(), approver: approver).run("pay acme")
+        #expect(await desk.performed.isEmpty)
+        #expect(await approver.requests.isEmpty)
+    }
+
     struct Judge: ActionJudge {
         var opinion: RiskAssessment?
         func review(_ action: Action, targetLabel: String?, risk: RiskAssessment, for task: TaskContext) async -> RiskAssessment? { opinion }
