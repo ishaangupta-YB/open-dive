@@ -80,7 +80,8 @@ extension Live { @Suite struct TypingTests {
         #expect(try await stage.value("Plain").seen == "one")
         #expect(try await stage.value("Slow").seen == "two")
         try await stage.run("clear Completing") // the password field comes next
-        #expect(try await desktop.attempt { .type("name\tsecret", into: .element(try $0.id("Completing"))) } == .secureInputActive)
+        let error = try await desktop.attempt { .type("name\tsecret", into: .element(try $0.id("Completing"))) }
+        guard case .partlyDone? = error else { Issue.record("\(String(describing: error))"); return }
         #expect(try await stage.value("Secret").shown == "")
     }
 
