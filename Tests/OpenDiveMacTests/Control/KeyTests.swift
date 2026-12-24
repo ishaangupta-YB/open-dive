@@ -38,12 +38,12 @@ extension Live { @Suite struct KeyTests {
     @Test func arrowsAndHomeMoveTheCaret() async throws {
         let desktop = MacDesktop(), stage = try await Stage("fields", in: desktop)
         try await stage.run("clear Correcting")
-        #expect(try await desktop.attempt { .type("abcd\nefgh", into: .element(try $0.id("Correcting"))) } == nil)
+        #expect(try await desktop.attempt { .type("aaaa\naaaa", into: .element(try $0.id("Correcting"))) } == nil)
         for key in [Key.left, .left, .up] { #expect(try await desktop.attempt { _ in .key(key) } == nil) }
         #expect(try await desktop.attempt { _ in .key(.right, modifiers: [.shift, .command]) } == nil)
         #expect(try await desktop.attempt { _ in .key(.forwardDelete) } == nil)
-        let text = try await stage.settled("Correcting", at: "ab\nefgh")
-        #expect(text == "ab\nefgh")
+        let text = try await stage.settled("Correcting", at: "aa\naaaa")
+        #expect(text == "aa\naaaa")
     }
 
     @Test func onlyTheSystemsOwnShortcutsGoToTheSession() async throws {

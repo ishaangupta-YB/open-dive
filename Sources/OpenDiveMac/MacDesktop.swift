@@ -196,31 +196,53 @@ public actor MacDesktop: DesktopDriver {
             // What has been posted cannot be taken back, so never get far ahead of the app.
             try await Task.sleep(for: .milliseconds(8))
         }
+        if !native { try await straightenQuotes(text, in: check) }
+    }
+
+    /// Web views may curl the quotes in what is typed, which breaks code and passages that must match. Only
+    /// this one substitution is undone, by setting the value, which cannot enter anything twice.
+    private func straightenQuotes(_ text: String, in check: TargetCheck) async throws {
+        guard text.contains(where: { $0 == "\"" || $0 == "'" }), let field = check.element, field.canSet("AXValue") else { return }
+        func plain(_ s: String) -> String { String(s.map { "“”".contains($0) ? "\"" : "‘’".contains($0) ? "'" : $0 }) }
+        let shown = try await wait { () -> String? in (AXTree.copy(field, "AXValue") as? String).flatMap { plain($0).contains(plain(text)) ? $0 : nil } }
+        guard let shown, !shown.contains(text), let range = plain(shown).range(of: text) else { return }
+        let start = plain(shown).distance(from: plain(shown).startIndex, to: range.lowerBound), end = start + text.count
+        let fixed = String(shown.prefix(start)) + text + String(shown.dropFirst(end))
+        guard (try? check.readyToType()) != nil else { return } // the page has moved on; the text went in
+        _ = try input.effect { AXUIElementSetAttributeValue(field, "AXValue" as CFString, fixed as CFString) }
     }
 
     /// Gives the target the keyboard focus and returns a check for whatever has it then.
     private func focus(_ check: TargetCheck) async throws -> TargetCheck {
-        /// `within` because a field inside a combo box or a web editor takes the focus for the element around it.
-        func focused(within: Bool = true) -> TargetCheck? {
+        let before = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
+        if let has = before.element, let wanted = check.element, CFEqual(has, wanted) { return before }
+        /// A field inside a combo box or a web editor takes the focus for the element around it. In a window it
+        /// has to be the one at that spot, not one that had the focus all along.
+        func focused() -> TargetCheck? {
             let now = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
-            guard let element = now.element, let wanted = check.element else { return nil }
-            return CFEqual(wanted, element) || within && element.isInside(wanted) ? now : nil
+            guard let element = now.element, let wanted = check.element, element.isInside(wanted) else { return nil }
+            return CFEqual(element, wanted) || check.point.map { now.frame?.contains($0) ?? false } ?? false ? now : nil
         }
-        if let now = focused(within: false) { return now }
-        if let element = check.element, element.canSet("AXFocused") {
+        if let element = check.element, element.canSet("AXSelectedText") {
             try check.readyToPress()
             _ = try input.effect { AXUIElementSetAttributeValue(element, "AXFocused" as CFString, true as CFBoolean) }
-            if let now = focused() { return now }
+            if let now = try await wait(focused) { return now }
         }
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
-        for _ in 0..<25 {
-            try await Task.sleep(for: .milliseconds(10))
-            if let now = focused() { return now }
-        }
+        if let now = try await wait(focused) { return now }
         // A canvas reports no focus at all; typing there still checks the app and the window.
         guard check.element == nil else { throw DriverError.unsupported("this element does not take text") }
         return check
+    }
+
+    /// Apps answer a little late, some on the next turn of their main thread.
+    private func wait<T>(_ answer: () -> T?) async throws -> T? {
+        for _ in 0..<25 {
+            if let found = answer() { return found }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
     }
 
     /// Native text fields take text through accessibility: exact, not auto-corrected, only ever into that field, and
@@ -259,7 +281,7 @@ public actor MacDesktop: DesktopDriver {
             for _ in 0..<max(1, Int((abs(distance) / page).rounded())) {
                 try check.unchanged()
                 let error = try input.effect { AXUIElementPerformAction(area, "AXScroll\(distance < 0 ? back : on)ByPage" as CFString) }
-                guard error != .success else { continue }
+                guard error != .success, error != .cannotComplete else { continue }
                 try TargetCheck.refuse(error, check.app)
                 throw DriverError.unsupported("this cannot be scrolled without access to all apps")
             }
