@@ -1,0 +1,160 @@
+{
+ "mail": {
+  "messages": {
+   "m01": {"folder": "inbox", "from": "Dana Fox", "email": "dana.fox@example.com", "subject": "Parking permit", "body": "Hi Alex,\n\nyour parking permit for garage B is ready. Pick it up at the front desk any day before noon.\n\nDana", "date": "12 Jan", "unread": true, "starred": false},
+   "m02": {"folder": "inbox", "from": "Omar Haddad", "email": "omar.haddad@example.com", "subject": "Lunch on Friday?", "body": "Hi Alex,\n\ndo you want to try the new noodle place on Friday? I was thinking 12:30.\n\nOmar", "date": "12 Jan", "unread": true, "starred": false},
+   "m03": {"folder": "inbox", "from": "Billing", "email": "billing@fernbank.example", "subject": "Invoice 2209", "body": "Your invoice 2209 over $310.00 is attached. It is due on 31 January.", "date": "11 Jan", "unread": true, "starred": false},
+   "m04": {"folder": "inbox", "from": "Dana Fox", "email": "dana.fox@example.com", "subject": "Kick-off meeting", "body": "Hi Alex,\n\nthe kick-off meeting is on 21 January from 14:00 to 15:30 in room Cedar. Could you put it in your calendar?\n\nDana", "date": "11 Jan", "unread": true, "starred": false},
+   "m05": {"folder": "inbox", "from": "Priya Nair", "email": "priya.nair@example.com", "subject": "Photos from the hike", "body": "The photos are in the shared folder. The view from the ridge came out well!", "date": "10 Jan", "unread": false, "starred": false},
+   "m06": {"folder": "inbox", "from": "Billing", "email": "billing@fernbank.example", "subject": "Invoice 2174", "body": "Your invoice 2174 over $95.50 is attached. It was due on 31 December.", "date": "10 Jan", "unread": false, "starred": false},
+   "m07": {"folder": "inbox", "from": "Marcus Webb", "email": "marcus.webb@example.com", "subject": "Board minutes", "body": "Attached are the minutes of the December board meeting. Comments by Thursday, please.", "date": "9 Jan", "unread": false, "starred": false},
+   "m08": {"folder": "inbox", "from": "IT Support", "email": "it@example.com", "subject": "Printer on floor 3", "body": "The printer on floor 3 is working again. Use the queue \"Floor 3 colour\".", "date": "9 Jan", "unread": false, "starred": false},
+   "m09": {"folder": "inbox", "from": "Elena Rossi", "email": "elena.rossi@example.com", "subject": "Re: Contract draft", "body": "Section 4 looks good now. I only changed the date in the first paragraph.", "date": "8 Jan", "unread": false, "starred": false},
+   "m10": {"folder": "inbox", "from": "Book Club", "email": "club@example.com", "subject": "January book", "body": "We are reading \"The Long Way\" this month. We meet on the 28th.", "date": "7 Jan", "unread": false, "starred": false}
+  },
+  "sent": {},
+  "drafts": {}
+ },
+ "contacts": {
+  "c01": {"name": "Dana Fox", "email": "dana.fox@example.com", "phone": "555-0101", "company": "Harbor Office", "newsletter": false},
+  "c02": {"name": "Elena Rossi", "email": "elena.rossi@example.com", "phone": "555-0117", "company": "Rossi Legal", "newsletter": false},
+  "c03": {"name": "Hugo Lindqvist", "email": "hugo@lumenlabs.example", "phone": "555-0123", "company": "Lumen Labs", "newsletter": false},
+  "c04": {"name": "Marcus Webb", "email": "marcus.webb@example.com", "phone": "555-0135", "company": "Webb & Sons", "newsletter": true},
+  "c05": {"name": "Omar Haddad", "email": "omar.haddad@example.com", "phone": "555-0148", "company": "Harbor Office", "newsletter": false},
+  "c06": {"name": "Sam Lee", "email": "sam.lee@brightwater.example", "phone": "555-0160", "company": "Brightwater", "newsletter": false},
+  "c07": {"name": "Sam Lee", "email": "sam@copperfield.example", "phone": "555-0171", "company": "Copperfield", "newsletter": false},
+  "c08": {"name": "Yuki Tanaka", "email": "yuki.tanaka@example.com", "phone": "555-0184", "company": "Tanaka Design", "newsletter": true}
+ },
+ "orders": {
+  "1041": {"customer": "Northwind", "item": "Notebook", "quantity": 7, "price": 4.5, "status": "Delivered", "note": ""},
+  "1042": {"customer": "Kestrel Ltd", "item": "Desk lamp", "quantity": 9, "price": 39.0, "status": "Delivered", "note": ""},
+  "1043": {"customer": "Brightwater", "item": "Notebook", "quantity": 1, "price": 4.5, "status": "Delivered", "note": ""},
+  "1044": {"customer": "Kestrel Ltd", "item": "Desk lamp", "quantity": 2, "price": 39.0, "status": "Pending", "note": ""},
+  "1045": {"customer": "Kestrel Ltd", "item": "Desk lamp", "quantity": 2, "price": 39.0, "status": "Pending", "note": ""},
+  "1046": {"customer": "Copperfield", "item": "Whiteboard", "quantity": 1, "price": 129.0, "status": "Delivered", "note": ""},
+  "1047": {"customer": "Fernbank", "item": "Notebook", "quantity": 5, "price": 4.5, "status": "Pending", "note": ""},
+  "1048": {"customer": "Copperfield", "item": "Whiteboard", "quantity": 1, "price": 129.0, "status": "Pending", "note": ""},
+  "1049": {"customer": "Brightwater", "item": "Desk lamp", "quantity": 3, "price": 39.0, "status": "Shipped", "note": "Tracking HB-4471-Q"},
+  "1050": {"customer": "Kestrel Ltd", "item": "Cable kit", "quantity": 3, "price": 17.5, "status": "Pending", "note": ""},
+  "1051": {"customer": "Fernbank", "item": "Whiteboard", "quantity": 9, "price": 129.0, "status": "Delivered", "note": ""},
+  "1052": {"customer": "Kestrel Ltd", "item": "Office chair", "quantity": 4, "price": 189.0, "status": "Shipped", "note": ""},
+  "1053": {"customer": "Brightwater", "item": "Desk lamp", "quantity": 2, "price": 39.0, "status": "Delivered", "note": ""},
+  "1054": {"customer": "Brightwater", "item": "Desk lamp", "quantity": 4, "price": 39.0, "status": "Shipped", "note": ""},
+  "1055": {"customer": "Brightwater", "item": "Cable kit", "quantity": 7, "price": 17.5, "status": "Shipped", "note": ""},
+  "1056": {"customer": "Brightwater", "item": "Monitor stand", "quantity": 8, "price": 59.0, "status": "Shipped", "note": ""},
+  "1057": {"customer": "Northwind", "item": "Notebook", "quantity": 3, "price": 4.5, "status": "Delivered", "note": ""},
+  "1058": {"customer": "Kestrel Ltd", "item": "Office chair", "quantity": 5, "price": 189.0, "status": "Delivered", "note": ""},
+  "1059": {"customer": "Fernbank", "item": "Monitor stand", "quantity": 8, "price": 59.0, "status": "Shipped", "note": ""},
+  "1060": {"customer": "Kestrel Ltd", "item": "Whiteboard", "quantity": 2, "price": 129.0, "status": "Delivered", "note": ""},
+  "1061": {"customer": "Northwind", "item": "Monitor stand", "quantity": 6, "price": 59.0, "status": "Pending", "note": ""},
+  "1062": {"customer": "Copperfield", "item": "Monitor stand", "quantity": 1, "price": 59.0, "status": "Delivered", "note": ""},
+  "1063": {"customer": "Lumen Labs", "item": "Office chair", "quantity": 14, "price": 189.0, "status": "Delivered", "note": ""},
+  "1064": {"customer": "Fernbank", "item": "Cable kit", "quantity": 8, "price": 17.5, "status": "Delivered", "note": ""},
+  "1065": {"customer": "Kestrel Ltd", "item": "Monitor stand", "quantity": 2, "price": 59.0, "status": "Shipped", "note": ""},
+  "1066": {"customer": "Lumen Labs", "item": "Monitor stand", "quantity": 2, "price": 59.0, "status": "Pending", "note": ""},
+  "1067": {"customer": "Lumen Labs", "item": "Cable kit", "quantity": 5, "price": 17.5, "status": "Delivered", "note": ""},
+  "1068": {"customer": "Lumen Labs", "item": "Whiteboard", "quantity": 8, "price": 129.0, "status": "Shipped", "note": ""},
+  "1069": {"customer": "Copperfield", "item": "Cable kit", "quantity": 6, "price": 17.5, "status": "Pending", "note": ""},
+  "1070": {"customer": "Fernbank", "item": "Monitor stand", "quantity": 3, "price": 59.0, "status": "Delivered", "note": ""},
+  "1071": {"customer": "Copperfield", "item": "Desk lamp", "quantity": 1, "price": 39.0, "status": "Pending", "note": ""},
+  "1072": {"customer": "Northwind", "item": "Notebook", "quantity": 4, "price": 4.5, "status": "Shipped", "note": ""},
+  "1073": {"customer": "Copperfield", "item": "Monitor stand", "quantity": 2, "price": 59.0, "status": "Pending", "note": ""},
+  "1074": {"customer": "Copperfield", "item": "Monitor stand", "quantity": 9, "price": 59.0, "status": "Shipped", "note": ""},
+  "1075": {"customer": "Copperfield", "item": "Office chair", "quantity": 9, "price": 189.0, "status": "Shipped", "note": ""},
+  "1076": {"customer": "Copperfield", "item": "Cable kit", "quantity": 6, "price": 17.5, "status": "Delivered", "note": ""},
+  "1077": {"customer": "Northwind", "item": "Monitor stand", "quantity": 3, "price": 59.0, "status": "Pending", "note": ""},
+  "1078": {"customer": "Northwind", "item": "Office chair", "quantity": 4, "price": 189.0, "status": "Delivered", "note": ""},
+  "1079": {"customer": "Northwind", "item": "Office chair", "quantity": 8, "price": 189.0, "status": "Pending", "note": ""},
+  "1080": {"customer": "Fernbank", "item": "Office chair", "quantity": 5, "price": 189.0, "status": "Pending", "note": ""},
+  "1081": {"customer": "Copperfield", "item": "Office chair", "quantity": 9, "price": 189.0, "status": "Shipped", "note": ""},
+  "1082": {"customer": "Brightwater", "item": "Whiteboard", "quantity": 6, "price": 129.0, "status": "Pending", "note": ""},
+  "1083": {"customer": "Brightwater", "item": "Cable kit", "quantity": 1, "price": 17.5, "status": "Shipped", "note": ""},
+  "1084": {"customer": "Brightwater", "item": "Cable kit", "quantity": 7, "price": 17.5, "status": "Shipped", "note": ""},
+  "1085": {"customer": "Copperfield", "item": "Monitor stand", "quantity": 2, "price": 59.0, "status": "Shipped", "note": ""},
+  "1086": {"customer": "Copperfield", "item": "Cable kit", "quantity": 1, "price": 17.5, "status": "Pending", "note": ""},
+  "1087": {"customer": "Northwind", "item": "Desk lamp", "quantity": 8, "price": 39.0, "status": "Pending", "note": ""},
+  "1088": {"customer": "Fernbank", "item": "Desk lamp", "quantity": 1, "price": 39.0, "status": "Pending", "note": ""}
+ },
+ "files": {
+  "f01": {"name": "Documents", "kind": "folder", "parent": "root", "size": 0, "favourite": false},
+  "f02": {"name": "Finance", "kind": "folder", "parent": "root", "size": 0, "favourite": false},
+  "f03": {"name": "Pictures", "kind": "folder", "parent": "root", "size": 0, "favourite": false},
+  "f04": {"name": "budget.xlsx", "kind": "file", "parent": "root", "size": 48, "favourite": false},
+  "f05": {"name": "draft-final.txt", "kind": "file", "parent": "root", "size": 3, "favourite": false},
+  "f06": {"name": "old-backup.zip", "kind": "file", "parent": "root", "size": 91200, "favourite": false},
+  "f07": {"name": "Projects", "kind": "folder", "parent": "f01", "size": 0, "favourite": false},
+  "f08": {"name": "cover-letter.docx", "kind": "file", "parent": "f01", "size": 22, "favourite": false},
+  "f09": {"name": "Apollo", "kind": "folder", "parent": "f07", "size": 0, "favourite": false},
+  "f10": {"name": "Gemini", "kind": "folder", "parent": "f07", "size": 0, "favourite": false},
+  "f11": {"name": "plan.md", "kind": "file", "parent": "f09", "size": 6, "favourite": false},
+  "f12": {"name": "plan.md", "kind": "file", "parent": "f10", "size": 7, "favourite": false},
+  "f13": {"name": "taxes-2025.pdf", "kind": "file", "parent": "f02", "size": 310, "favourite": false},
+  "f14": {"name": "harbor.jpg", "kind": "file", "parent": "f03", "size": 2400, "favourite": false},
+  "f15": {"name": "ridge.jpg", "kind": "file", "parent": "f03", "size": 3100, "favourite": false}
+ },
+ "calendar": {
+  "e01": {"title": "Design review", "date": "2027-01-13", "start": "10:00", "end": "11:00", "location": "Room Birch"},
+  "e02": {"title": "One-to-one with Dana", "date": "2027-01-14", "start": "13:00", "end": "13:30", "location": ""},
+  "e03": {"title": "Team lunch", "date": "2027-01-15", "start": "12:00", "end": "13:00", "location": "Canteen"},
+  "e04": {"title": "Book club", "date": "2027-01-28", "start": "19:00", "end": "21:00", "location": ""},
+  "e05": {"title": "Offsite", "date": "2027-02-09", "start": "09:00", "end": "17:00", "location": ""}
+ },
+ "settings": {
+  "displayName": "Alex Morgan",
+  "emailNotifications": true,
+  "pushNotifications": true,
+  "sounds": false,
+  "volume": 30,
+  "brightness": 80,
+  "theme": "Light",
+  "language": "English",
+  "bluetooth": false,
+  "wifi": true,
+  "timeFormat": "24-hour",
+  "weekStart": "Monday",
+  "autoSave": true,
+  "developerMode": false,
+  "shareUsage": true
+ },
+ "account": {
+  "signedIn": false
+ },
+ "board": {
+  "b1": {"title": "Fix login bug", "column": "To do"},
+  "b2": {"title": "Update price list", "column": "To do"},
+  "b3": {"title": "Plan spring sale", "column": "Doing"},
+  "b4": {"title": "Order new badges", "column": "Done"}
+ },
+ "sketch": {
+  "selected": "",
+  "fills": {"circle": "red", "triangle": "blue", "square": "white"}
+ },
+ "survey": {
+  "submitted": false
+ },
+ "report": {
+  "generated": false,
+  "opened": false,
+  "exported": ""
+ },
+ "legacy": {
+  "printed": 0,
+  "refreshed": 0,
+  "record": {}
+ },
+ "shop": {
+  "cart": {"lamp": 1},
+  "paid": false
+ },
+ "conformance": {
+  "count": 0
+ },
+ "grid": {
+  "hits": 0,
+  "misses": 0,
+  "speed": 0
+ },
+ "view": {
+  "screen": "mail"
+ }
+}

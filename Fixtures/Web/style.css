@@ -1,0 +1,52 @@
+:root { --ink: #1d2733; --quiet: #5a6776; --line: #d5dbe2; --back: #f4f6f8; --accent: #1557b0; --danger: #b3261e; --soft: #e6eefa }
+* { box-sizing: border-box }
+body { margin: 0; display: flex; height: 100vh; font: 15px/1.45 "Liberation Sans", "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--back) }
+nav#nav { width: 150px; flex: none; background: #fff; border-right: 1px solid var(--line); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; overflow: auto }
+#nav:empty { display: none }
+.brand { font-weight: 700; font-size: 18px; padding: 4px 10px 12px }
+#nav a { color: inherit; text-decoration: none; padding: 7px 10px; border-radius: 6px }
+#nav a:hover { background: var(--back) }
+#nav a[aria-current] { background: var(--soft); color: var(--accent); font-weight: 600 }
+main { flex: 1; min-width: 0; overflow: auto; padding: 18px 22px }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px }
+h1 { font-size: 22px; margin: 0; flex: 1 } h2 { font-size: 17px; margin: 0 0 8px } p { margin: 0 0 10px }
+.tools, .actions, .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.actions { margin: 10px 0 }
+button { font: inherit; padding: 5px 12px; border: 1px solid #aab4c0; border-radius: 6px; background: #fff; color: inherit; cursor: pointer }
+button:hover:enabled { background: var(--back) }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff } button.primary:hover:enabled { background: #0f4691 }
+button.danger { color: var(--danger); border-color: var(--danger) }
+button.plain { border: 0; background: none; padding: 4px 6px; font-weight: inherit }
+button:disabled { color: #697685; background: #eceff2; border-color: var(--line); cursor: default }
+:focus-visible { outline: 3px solid #6ea1e8; outline-offset: 1px }
+input:not([type=checkbox], [type=radio], [type=range]), select, textarea { font: inherit; padding: 5px 8px; border: 1px solid #8d99a6; border-radius: 6px; background: #fff; color: inherit }
+input[type=checkbox], input[type=radio] { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--accent) }
+label { cursor: pointer } .field { display: block; margin-bottom: 10px } .field span { display: block; font-size: 13px; color: var(--quiet); margin-bottom: 3px }
+.field input, .field textarea, .field select { width: 100% } .row .field { flex: 1 }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 8px 12px } fieldset label { display: block; padding: 4px 0 } legend { font-size: 13px; color: var(--quiet); padding: 0 4px }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line) }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line) } th { font-size: 13px; color: var(--quiet); background: #fafbfc; position: sticky; top: -18px; z-index: 1 }
+.orders td, .orders th { padding: 5px 6px; font-size: 14px; white-space: nowrap } .number { text-align: right } .note { max-width: 130px; overflow: hidden; text-overflow: ellipsis }
+.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .count, .meta, .size, .empty, time { color: var(--quiet); font-size: 13px }
+.status { padding: 2px 8px; border-radius: 10px; font-size: 13px; background: #eceff2 } .status.pending { background: #fdf0cf } .status.shipped { background: var(--soft) } .status.delivered { background: #dff3e4 }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px } .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none } .tabs [aria-selected=true] { border-color: var(--accent); font-weight: 600 }
+.mail { display: grid; grid-template-columns: 290px 1fr; gap: 0 16px } .mail .tabs { grid-column: 1 / 3 }
+ul { list-style: none; margin: 0; padding: 0 } .messages li { position: relative } .messages .open button { background: var(--soft) }
+.message { display: grid; grid-template-columns: 1fr auto; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 10px } .message b { font-weight: 400 } .message span { grid-column: 1 / 3; color: var(--quiet) }
+.unread b, .unread span { font-weight: 700; color: var(--ink) } .star { color: #9a6a00 } .messages .star { position: absolute; right: 10px; bottom: 8px }
+.reader { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-height: 320px }
+.files li { display: flex; gap: 10px; padding: 8px 10px; background: #fff; border-bottom: 1px solid var(--line); cursor: default } .files [aria-selected=true] { background: var(--soft) } .size { margin-left: auto } .trail { font-size: 14px }
+.week, .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px } .week { color: var(--quiet); font-size: 13px; margin-bottom: 4px }
+.day { background: #fff; border: 1px solid var(--line); border-radius: 6px; min-height: 92px; padding: 5px; min-width: 0 } .outside { visibility: hidden } .today { border: 2px solid var(--accent) } .date { font-size: 13px }
+.event { display: block; width: 100%; text-align: left; font-size: 12px; padding: 3px 5px; margin-top: 3px; border: 0; background: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px } .column { background: #e9edf1; border-radius: 8px; padding: 12px; min-height: 420px } .card { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-bottom: 8px; cursor: grab }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 14px; max-width: 620px }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0 } .setting input[type=range] { margin-left: auto; width: 240px } .setting output { width: 28px; text-align: right }
+dl { margin: 8px 0 18px } dl div { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line) } dd { margin: 0; color: var(--quiet) } h2 { margin-top: 14px } h2:first-child { margin-top: 0 }
+dialog { border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: 440px; max-height: 92vh; overflow: auto; color: inherit } dialog::backdrop { background: #1d273366 } footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px }
+.error { color: var(--danger) } .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; border: 1px solid #0004 }
+canvas { background: #fff; border: 1px solid var(--line); border-radius: 8px; display: block; max-width: 100% }
+.menu { position: relative } [role=menu] { position: absolute; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px #0002; padding: 4px; z-index: 2; width: 130px } [role=menuitem] { display: block; width: 100%; text-align: left; border: 0 }
+.goods { display: flex; gap: 12px; margin-bottom: 16px } .goods li { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 6px; width: 170px } .panel li { margin-bottom: 6px }
+.legacy { background: #fff; border: 1px solid var(--line); padding: 14px; max-width: 460px } .toolbar { display: flex; gap: 4px; margin-bottom: 14px } .glyph { display: inline-block; width: 34px; height: 30px; text-align: center; font-size: 19px; border: 1px solid #aab4c0; cursor: pointer } .line { display: flex; margin-bottom: 8px } .line span { width: 110px } .line input { flex: 1 }
+[data-screen=conformance] main > * { display: block; margin: 0 0 12px } .grid { position: fixed; inset: 0; background: #fff } .target { position: absolute; width: 64px; height: 64px; padding: 0; background: var(--accent) } .banner { background: #fdf0cf; border: 1px solid #d9b44a; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px }

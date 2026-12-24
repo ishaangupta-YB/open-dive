@@ -3,7 +3,7 @@
 One request does what would take a dozen calls to Daytona's own API, each a 70 ms round trip. The
 target is re-checked here, just before posting, so nothing can change in between unnoticed.
 """
-import base64, ctypes, http.server, json, os, select, socket, struct, subprocess, sys, threading, time
+import base64, ctypes, http.server, json, os, select, shutil, socket, struct, subprocess, sys, threading, time
 
 import gi
 gi.require_version("Gdk", "3.0")
@@ -113,10 +113,10 @@ def dictionary(b):
 
 # AT-SPI role numbers to the names macOS uses, so prompts and policy see the same thing on both.
 ROLES = {
-    7: "CheckBox", 8: "MenuItem", 11: "PopUpButton", 16: "Group", 23: "Window", 27: "Image", 31: "List", 32: "Group", 33: "Menu",
+    7: "CheckBox", 8: "MenuItem", 11: "PopUpButton", 16: "Group", 23: "Window", 27: "Image", 31: "List", 32: "Row", 33: "Menu",
     34: "MenuBar", 35: "MenuItem", 37: "RadioButton", 38: "TabGroup", 40: "TextField", 42: "ProgressIndicator", 43: "Button",
     44: "RadioButton", 45: "MenuItem", 51: "Slider", 52: "Incrementor", 55: "Table", 56: "Cell", 57: "Cell", 58: "Cell", 61: "TextField",
-    62: "CheckBox", 79: "TextField", 83: "Heading", 88: "Link", 90: "Row", 98: "List", 116: "StaticText", 129: "PopUpButton",
+    62: "CheckBox", 79: "TextField", 83: "Heading", 88: "Link", 90: "Row", 98: "List", 99: "Group", 110: "Group", 116: "StaticText", 129: "PopUpButton",
 }
 SUBROLES = {16: "ApplicationDialog", 37: "TabButton", 40: "SecureTextField", 62: "Toggle"}
 CONTROLS = {"CheckBox", "MenuItem", "PopUpButton", "RadioButton", "TextField", "TextArea", "Button", "Slider", "Incrementor", "Link"}
@@ -349,11 +349,14 @@ class Desktop:
     def open(self, url):
         with self.look:
             if self.process: self.process.kill(); self.process.wait()
-            subprocess.run(["rm", "-rf", "/tmp/opendive-profile"])
+            shutil.rmtree("/tmp/opendive-profile", ignore_errors=True)
+            os.makedirs("/tmp/opendive-profile/Default")
+            with open("/tmp/opendive-profile/Default/Preferences", "w") as f:
+                json.dump({"credentials_enable_service": False}, f)  # or it offers to save every password it sees
             # The container has no user namespaces for Chromium's own sandbox. Only our fixture page is ever loaded.
             self.process = subprocess.Popen(
                 ["chromium", "--kiosk", f"--app={url}", "--force-renderer-accessibility", "--no-sandbox", "--test-type", "--no-first-run",
-                 "--password-store=basic", "--disable-features=Translate,PasswordManagerOnboarding", "--disable-gpu",
+                 "--password-store=basic", "--disable-features=Translate", "--disable-gpu",
                  "--user-data-dir=/tmp/opendive-profile"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             deadline = time.time() + 20
             while True:

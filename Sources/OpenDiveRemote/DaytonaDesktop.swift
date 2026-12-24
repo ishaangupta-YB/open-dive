@@ -23,25 +23,29 @@ public final class DaytonaDesktop: DesktopDriver {
         var isFresh = false
     }
     private let state = Mutex(State())
-    private static let port = 8901
+    private static let port = 8901, sitePort = 8900
     private static let screen = Size(width: 1024, height: 768)
 
-    /// Creates a sandbox, uploads `files`, runs `command` in the background and shows `page` full screen.
-    public static func start(_ daytona: Daytona, files: [String: Data], command: String, page: URL,
+    /// Creates a sandbox, uploads the folder `site`, runs its `server.py` and shows the page full screen.
+    public static func start(_ daytona: Daytona, site: URL,
                              onTiming: @escaping @Sendable (Timing) -> Void = { _ in }) async throws -> DaytonaDesktop {
         let box = try await daytona.create()
         do {
             async let desktop: Void = daytona.startDesktop(box)
-            try await daytona.upload(files.merging(["/tmp/desktop.py": Data(PackageResources.desktop_py)]) { a, _ in a }, to: box)
+            var files = ["/tmp/desktop.py": Data(PackageResources.desktop_py)]
+            for file in try FileManager.default.contentsOfDirectory(at: site, includingPropertiesForKeys: nil) where !file.hasDirectoryPath {
+                files["/tmp/site/\(file.lastPathComponent)"] = try Data(contentsOf: file)
+            }
+            try await daytona.upload(files, to: box)
             try await desktop
             // The desktop's own session bus is where Chromium looks for accessibility.
             try await daytona.run("""
                 export DISPLAY=:0 $(tr '\\0' '\\n' < /proc/$(pgrep -o xfce4-session)/environ | grep ^DBUS_SESSION_BUS_ADDRESS)
-                (setsid nohup \(command) >/tmp/page.log 2>&1 &)
+                (setsid nohup /usr/bin/python3 /tmp/site/server.py \(sitePort) >/tmp/site.log 2>&1 &)
                 (setsid nohup /usr/bin/python3 /tmp/desktop.py \(port) >/tmp/desktop.log 2>&1 &)
                 """, in: box)
             let desk = DaytonaDesktop(daytona, box, Endpoint(try await daytona.link(box.id, port: port)), onTiming)
-            try await desk.open(page)
+            try await desk.restart()
             return desk
         } catch {
             // Not cancelled along with us, or a cancelled start would leave the sandbox behind.
@@ -57,14 +61,15 @@ public final class DaytonaDesktop: DesktopDriver {
         self.onTiming = onTiming
     }
 
-    /// Restarts the browser on `page`, in a new profile.
-    public func open(_ page: URL) async throws {
-        let _: Empty = try await helper.retrying(for: .seconds(15)) { try await $0.post("open", ["url": page.absoluteString], timeout: 40) }
+    /// Starts the browser again in a new profile, for when the last task closed or broke it.
+    public func restart() async throws {
+        let page = ["url": "http://127.0.0.1:\(Self.sitePort)/"]
+        let _: Empty = try await helper.retrying(for: .seconds(15)) { try await $0.post("open", page, timeout: 40) }
     }
 
-    /// Address and headers for reaching another port of the sandbox.
-    public func link(port: Int) async throws -> (URL, headers: [String: String]) {
-        let link = Endpoint(try await daytona.link(sandbox.id, port: port))
+    /// Address and headers for reaching the site's server from here.
+    public func siteLink() async throws -> (url: URL, headers: [String: String]) {
+        let link = Endpoint(try await daytona.link(sandbox.id, port: Self.sitePort))
         return (link.url, link.headers)
     }
 
