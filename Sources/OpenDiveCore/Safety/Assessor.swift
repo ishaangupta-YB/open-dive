@@ -197,12 +197,8 @@ struct Assessor {
         let acts = commits || own >= .confirm
 
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
-        // "Book now $399". A link with a price is often just a product, so there it has to be short or begin like an order.
-        if !isPlain, !scene.apps.contains(.documents), !Amount.all(in: e.label).isEmpty {
-func isShort() -> Bool { Words(e.label).list.count - Amount.all(in: e.label).reduce(0) { $0 + Words($1).list.count } <= 5 }
-            func isOrder() -> Bool { Lexicon.shared.hits(in: Words(e.label)).contains { $0.leads && $0.sense == .pay } }
-            if e.role != "Link" || isShort() || isOrder() { raise(.confirmPhysically, "this names a price", .pay) }
-        }
+        // "Book now $399". A price alone is a product, a filter or a day in a calendar.
+        if !scene.apps.contains(.documents), acts || senses.contains(.commit) || scene.apps.contains(.appStore), !Amount.all(in: e.label).isEmpty { raise(.confirmPhysically, "this names a price", .pay) }
         if scene.apps.contains(.money), isButton, acts { raise(.confirmPhysically, "this app holds money", .pay) }
 
         if scene.isInPage(e) {

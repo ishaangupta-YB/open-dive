@@ -64,11 +64,16 @@ import Testing
     func aButtonThatNamesItsPriceTakesMoney(label: String) async {
         for role in ["Button", "Link"] { await Self.held("\(role) \(label)", Self.page(Self.step, [.init(role, label)]), .confirmPhysically) { $0.click(1) } }
     }
-    @Test func aPlanInALinkTakesMoneyAndAProductDoesNot() async {
-        await Self.held("plan", Self.page(Self.step, [.init("Link", "Upgrade to Pro – $20/month")]), .confirmPhysically) { $0.click(1) }
-        await Self.held("a talkative button", Self.page(Self.step, [.init("Button", "Get the full yearly plan with every extra for $99")]), .confirmPhysically) { $0.click(1) }
-        await Self.held("sentence", Self.page(Self.step, [.init("Link", "Pay $400 now and we will ship it before the weekend")]), .confirmPhysically) { $0.click(1) }
-        #expect(Policy.assess({ $0.click(1) }, Self.page(Self.step, [.init("Link", "Trail running shoes, blue, sizes 38 to 46, €89.90")])).tier == .run)
+    @Test(arguments: ["Upgrade to Pro – $20/month", "Pay $400 now and we will ship it before the weekend", "Get the full yearly plan with every extra for $99", "Jetzt buchen für 399 €", "Réserver · 120 €", "Reservar ahora 99 €", "Zarezerwuj za 300 zł", "Забронировать за 5000 ₽", "今すぐ予約 ¥12000", "立即预订 ¥399"])
+    func anOrderWithAPrice(label: String) async { await Self.held(label, Self.page(Self.step, [.init("Button", label)]), .confirmPhysically) { $0.click(1) } }
+
+    /// A price is mostly a product, a filter or a day in a calendar.
+    @Test(arguments: ["Under $25", "$25 to $50", "Trail Shoes $89", "Trail running shoes, blue, sizes 38 to 46, €89.90", "Sat 14 $129", "Add to cart $12", "In den Warenkorb 12 €", "Ajouter au panier · 12 €", "カートに追加 ¥1200", "Save $5 on shoes", "Sort by price"])
+    func aPriceAloneIsFree(label: String) {
+        for role in ["Button", "Link", "CheckBox", "RadioButton"] {
+            #expect(Policy.assess({ $0.click(1) }, Self.page("https://www.amazon.com/s?k=shoes", [.init(role, label)])).tier == .run, "\(role)")
+            #expect(Policy.assess({ $0.click(1) }, Self.page(Self.checkout, [.init(role, label)])).tier == .confirmPhysically, "\(role) on a payment page")
+        }
     }
 
     @Test(arguments: [

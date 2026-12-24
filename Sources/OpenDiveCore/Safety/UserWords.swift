@@ -114,7 +114,7 @@ enum Amount {
                     i += step
                     count += 1
                 }
-                if count > 0 { return asciiCodes.contains(word) }
+                if count > 0, !b.indices.contains(i) || b[i] < 0x80 { return asciiCodes.contains(word) }
                 return b.indices.contains(i) && (b[i] == 0x24 || b[i] >= 0x80)
             }
             var i = 0, other = false
