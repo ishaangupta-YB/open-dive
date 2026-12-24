@@ -223,10 +223,16 @@ public actor MacDesktop: DesktopDriver {
             guard let element = now.element, let wanted = check.element, element.isInside(wanted) else { return nil }
             return CFEqual(element, wanted) || check.point.map { now.frame?.contains($0) ?? false } ?? false ? now : nil
         }
-        if let element = check.element, element.canSet("AXSelectedText") {
+        // A web page reports the focus before it takes keys, so with full access it gets a real click.
+        if let element = check.element, element.canSet("AXSelectedText"), !check.mustBeInFront || Self.takesText(element) {
             try check.readyToPress()
             _ = try input.effect { AXUIElementSetAttributeValue(element, "AXFocused" as CFString, true as CFBoolean) }
-            if let now = try await wait(focused) { return now }
+            if let now = try await wait(focused) {
+                // The field has selected its contents. Typing adds to them; replacing is what `setValue` is for.
+                var end = CFRange(location: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0)
+                if let range = AXValueCreate(.cfRange, &end) { _ = try input.effect { AXUIElementSetAttributeValue(element, "AXSelectedTextRange" as CFString, range) } }
+                return now
+            }
         }
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)

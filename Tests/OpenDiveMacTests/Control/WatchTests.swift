@@ -56,35 +56,20 @@ extension Live { @Suite struct WatchTests {
         #expect(try await !signals.next().isEmpty)
     }
 
-    /// The panel stands in for our own bar, with its text field focused.
-    @Test @MainActor func escapeWorksInOurOwnBar() async throws {
+    /// The panel stands in for our own bar, which takes the keyboard while another app stays in front.
+    @Test func escapeWorksInTheBar() async throws {
         let signals = Signals(), monitor = TakeoverMonitor(onSignal: signals.add)
         try #require(monitor.start())
         defer { monitor.stop() }
-        final class Bar: NSPanel { override var canBecomeKey: Bool { true } }
-        let app = NSApplication.shared, bar = Bar(contentRect: NSRect(x: 300, y: 500, width: 300, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        app.setActivationPolicy(.accessory)
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        bar.contentView?.addSubview(field)
-        bar.isReleasedWhenClosed = false
-        defer { bar.close() }
-        bar.makeKeyAndOrderFront(nil)
-        bar.makeFirstResponder(field)
-        func pump(_ seconds: Double) -> [UInt16] {
-            var keys: [UInt16] = []
-            let end = Date(timeIntervalSinceNow: seconds)
-            while let e = app.nextEvent(matching: .any, until: end, inMode: .default, dequeue: true) {
-                if e.type == .keyDown { keys.append(e.keyCode) }
-                app.sendEvent(e)
-            }
-            return keys
-        }
-        _ = pump(0.3)
-        _ = try await signals.next()
+        let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
+        try await other.run("bar")
+        _ = try await signals.next(after: 300)
+        let mark = other.mark
         Hardware.key(kVK_Escape)
         Hardware.key(kVK_Escape)
-        #expect(pump(0.3) == [UInt16(kVK_Escape), UInt16(kVK_Escape)], "the bar itself had the keyboard")
-        #expect(try await signals.next() == [.pause, .stop])
+        #expect(try await signals.next(after: 200) == [.pause, .stop])
+        #expect(other.records("event", since: mark).filter { $0.words[1] == "keyDown" }.map { $0.words[2] } == ["53", "53"], "the bar had the keyboard")
+        _ = stage
     }
 
     @Test func losingSightOfThePersonPauses() async throws {
