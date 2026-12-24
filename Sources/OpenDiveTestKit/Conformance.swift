@@ -86,6 +86,22 @@ public enum DriverConformance {
         return out
     }
 
+    private static func interrupt(_ w: ConformanceWorld, how: @Sendable (Task<Void, any Error>) async -> Void) async throws {
+        let s = try await w.look(), text = String(repeating: "abcdefghijklmnopqrstuvwxyz", count: 16)
+        let field = try s.labelled("Name").id
+        let work = Task { try await w.driver.perform(.type(text, into: .element(field)), in: s) }
+        try await w.until("some typed text") { !((try? $0.labelled("Name"))?.value ?? "").isEmpty }
+        await how(work)
+        await w.driver.releaseAll()
+        // Text already posted may still be on its way to the app.
+        try await Task.sleep(for: .milliseconds(200))
+        let a = try await w.look().labelled("Name").value ?? ""
+        try await Task.sleep(for: .milliseconds(500))
+        let b = try await w.look().labelled("Name").value ?? ""
+        try require(a == b, "text kept arriving after the stop")
+        try require(text.hasPrefix(b) && b.count < text.count, "got \(b.count) of \(text.count) characters: \(b.prefix(60))")
+    }
+
     public static let all: [ConformanceCheck] = [
         ConformanceCheck(name: "elements have unique ids, frames and a new generation each time") { w in
             let a = try await w.look(), b = try await w.look()
@@ -142,21 +158,9 @@ public enum DriverConformance {
                 throw ConformanceFailure("a stale element was accepted")
             } catch DriverError.staleElement {}
         },
-        ConformanceCheck(name: "cancelled typing stops, and leaves only a prefix") { w in
-            let s = try await w.look(), text = String(repeating: "abcdefghijklmnopqrstuvwxyz", count: 16)
-            let field = try s.labelled("Name").id
-            let work = Task { try await w.driver.perform(.type(text, into: .element(field)), in: s) }
-            try await w.until("some typed text") { !((try? $0.labelled("Name"))?.value ?? "").isEmpty }
-            work.cancel()
-            _ = await work.result
-            await w.driver.releaseAll()
-            try await Task.sleep(for: .milliseconds(200))
-            let a = try await w.look().labelled("Name").value ?? ""
-            try await Task.sleep(for: .milliseconds(500))
-            let b = try await w.look().labelled("Name").value ?? ""
-            try require(a == b, "text kept arriving after the stop")
-            try require(text.hasPrefix(b) && b.count < text.count, "got \(b.count) of \(text.count) characters: \(b.prefix(60))")
-        },
+        ConformanceCheck(name: "cancelled typing stops, and leaves only a prefix") { try await interrupt($0) { $0.cancel(); _ = await $0.result } },
+        // A cancellation can arrive late, so the driver must hold the line by itself.
+        ConformanceCheck(name: "releasing everything stops typing that was never cancelled") { try await interrupt($0) { _ in } },
         ConformanceCheck(name: "the screenshot fits the limits and covers the elements") { w in
             let limits = ImageLimits(maxLongEdge: 900, maxPixels: 500_000)
             let s = try await w.look(.full(limits))

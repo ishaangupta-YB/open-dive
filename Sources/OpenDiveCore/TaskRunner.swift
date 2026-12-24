@@ -51,6 +51,10 @@ public actor TaskRunner {
 
     private var history: [HistoryItem] = []
     private var turn: Task<Turn, any Error>?
+    /// Cancels work in progress. Cancelling only the turn is not enough: for an instant the work exists
+    /// and the turn is not yet waiting for it, and an action would slip out after a stop.
+    private var inFlight: [Int: @Sendable () -> Void] = [:]
+    private var nextWork = 0
     private var isStopped = false
     private var isPaused = false
     private var isRunning = false
@@ -91,7 +95,7 @@ public actor TaskRunner {
     /// Ends the task. Nothing is posted after this returns.
     public func stop() async {
         isStopped = true
-        turn?.cancel()
+        cancelTurn()
         wake()
         await driver.releaseAll()
     }
@@ -100,7 +104,7 @@ public actor TaskRunner {
     public func pause() async {
         guard isRunning, !isPaused, !isStopped else { return }
         isPaused = true
-        turn?.cancel()
+        cancelTurn()
         emit(.paused)
         await driver.releaseAll()
     }
@@ -117,7 +121,12 @@ public actor TaskRunner {
     public func steer(_ text: String) {
         inbox.append(.user(text))
         fruitless = 0
+        cancelTurn()
+    }
+
+    private func cancelTurn() {
         turn?.cancel()
+        for cancel in inFlight.values { cancel() }
     }
 
     private func wake() {
@@ -351,6 +360,11 @@ public actor TaskRunner {
         let task = Task {
             do { out.yield(try await work()); out.finish() } catch { out.finish(throwing: error) }
         }
+        // No suspension since the check above, so a stop sees either no work or all of it.
+        let id = nextWork
+        nextWork += 1
+        inFlight[id] = { task.cancel() }
+        defer { inFlight[id] = nil }
         out.onTermination = { if case .cancelled = $0 { task.cancel() } }
         for try await value in stream {
             try Task.checkCancellation()

@@ -21,6 +21,8 @@ public actor FakeDesktop: DesktopDriver {
     public private(set) var releases = 0
     public var installed: Set<String> = ["Notes", "Mail", "Safari", "Finder"]
     private var selectedAll = false
+    /// Raised by `releaseAll`. A `perform` from an earlier round may not touch anything.
+    private var round = 0
     private var generation = 0
     private var onClick: [String: @Sendable (isolated FakeDesktop) -> Void] = [:]
     private var onObserve: [Int: @Sendable (isolated FakeDesktop) -> Void] = [:]
@@ -66,6 +68,7 @@ public actor FakeDesktop: DesktopDriver {
     public func perform(_ action: Action, in snapshot: Snapshot) async throws {
         if hangs { try await Task.sleep(for: .seconds(3600)) }
         try Task.checkCancellation()
+        let mine = round
         if let error = nextError { nextError = nil; throw error }
         performed.append(action)
         guard !ignoresInput else { return }
@@ -81,6 +84,7 @@ public actor FakeDesktop: DesktopDriver {
             guard typingDelay > .zero else { items[i].value = (items[i].value ?? "") + text; return }
             for c in text {
                 try await Task.sleep(for: typingDelay)
+                guard mine == round else { throw CancellationError() }
                 items[i].value = (items[i].value ?? "") + String(c)
             }
         case .setValue(let id, let text):
@@ -98,7 +102,7 @@ public actor FakeDesktop: DesktopDriver {
         }
     }
 
-    public func releaseAll() async { releases += 1 }
+    public func releaseAll() async { releases += 1; round += 1 }
 }
 
 /// Replays decisions. Each turn is a closure over the history, so a script can look things up by label.

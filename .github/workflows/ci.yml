@@ -50,6 +50,7 @@ jobs:
       - name: Test on a live desktop
         env:
           FILTER: ${{ needs.scope.outputs.filter }}
+          STOP_RUNS: 3000
         run: OPENDIVE_LIVE_DESKTOP=1 swift test --filter "$FILTER" 2>&1 | tee test.log; exit "${PIPESTATUS[0]}"
       - name: Package and launch
         if: needs.scope.outputs.filter == '.'

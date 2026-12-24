@@ -11,7 +11,9 @@ public protocol DesktopDriver: Sendable {
     /// Throws `targetChanged` rather than letting an event land on something else.
     func perform(_ action: Action, in snapshot: Snapshot) async throws
 
-    /// Releases anything held down. Called on every stop, whatever state the driver is in.
+    /// Releases anything held down, and is a barrier: once it returns, no `perform` that started before it
+    /// posts another event, cancelled or not. Called on every stop, whatever state the driver is in, so
+    /// it must not wait for a stuck app.
     func releaseAll() async
 
     /// A coarse picture of the window in front, for noticing effects that accessibility does not

@@ -9,8 +9,22 @@ import OpenDiveCore
 final class InputPoster: Sendable {
     static let tag: Int64 = 0x0D17E
 
-    private struct Held { var keys: Set<CGKeyCode> = []; var button: (CGMouseButton, CGPoint)? }
+    /// `round` goes up on every release. Posting and releasing share this lock, so once `releaseAll` has
+    /// raised it, nothing from an earlier round can still get out.
+    private struct Held { var keys: Set<CGKeyCode> = []; var button: (CGMouseButton, CGPoint)?; var round = 0 }
     private let held = Mutex(Held())
+    @TaskLocal private static var round = 0
+
+    /// Everything posted inside `work` belongs to the round that is open now.
+    func inRound<T: Sendable>(isolation: isolated (any Actor)? = #isolation, _ work: () async throws -> T) async throws -> T {
+        try await Self.$round.withValue(held.withLock { $0.round }, operation: work)
+    }
+
+    /// For effects that are not events, such as an accessibility press.
+    func checkRound() throws {
+        try Task.checkCancellation()
+        guard held.withLock({ $0.round }) == Self.round else { throw CancellationError() }
+    }
 
     func move(to p: CGPoint) throws { try mouse(.mouseMoved, p, .left, [], 0) }
 
@@ -23,10 +37,10 @@ final class InputPoster: Sendable {
         try mouse(.mouseMoved, p, button, flags, 0)
         for n in 1...max(1, count) {
             held.withLock { $0.button = (button, p) }
-            defer { held.withLock { $0.button = nil } }
-            try mouse(down, p, button, flags, n)
-            // Always paired with its down event, even if we are cancelled in between.
-            try? mouse(up, p, button, flags, n, evenIfCancelled: true)
+            do { try mouse(down, p, button, flags, n) } catch { held.withLock { $0.button = nil }; throw error }
+            // Always paired with its down event, even if we are cancelled in between. A stop may have released it already.
+            let stillDown = held.withLock { h in defer { h.button = nil }; return h.button != nil }
+            if stillDown { try? mouse(up, p, button, flags, n, evenIfCancelled: true) }
         }
     }
 
@@ -49,7 +63,7 @@ final class InputPoster: Sendable {
         try mouse(.mouseMoved, p, .left, [], 0)
         guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(clamping: Int(-dy)),
                               wheel2: Int32(clamping: Int(-dx)), wheel3: 0) else { throw DriverError.unsupported("scroll") }
-        post(e)
+        try post(e)
     }
 
     /// Independent of the keyboard layout. One event pair per character, checked for cancellation each time.
@@ -67,7 +81,7 @@ final class InputPoster: Sendable {
                 guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { throw DriverError.unsupported("typing") }
                 e.flags = []
                 e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-                post(e)
+                try post(e)
             }
         }
     }
@@ -80,15 +94,16 @@ final class InputPoster: Sendable {
         down.flags = flags
         up.flags = flags
         held.withLock { _ = $0.keys.insert(code) }
-        post(down)
-        post(up)
-        held.withLock { _ = $0.keys.remove(code) }
+        defer { held.withLock { _ = $0.keys.remove(code) } }
+        try post(down)
+        try post(up, evenIfCancelled: true)
     }
 
     func releaseAll() {
+        held.withLock { $0.round += 1 }
         releaseButton()
         for code in held.withLock({ h in defer { h.keys = [] }; return h.keys }) {
-            if let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) { post(e) }
+            if let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) { try? post(e, evenIfCancelled: true) }
         }
     }
 
@@ -106,12 +121,16 @@ final class InputPoster: Sendable {
         }
         e.flags = flags
         if clicks > 0 { e.setIntegerValueField(.mouseEventClickState, value: Int64(clicks)) }
-        post(e)
+        try post(e, evenIfCancelled: evenIfCancelled)
     }
 
-    private func post(_ e: CGEvent) {
+    private func post(_ e: CGEvent, evenIfCancelled: Bool = false) throws {
         e.setIntegerValueField(.eventSourceUserData, value: Self.tag)
-        e.post(tap: .cghidEventTap)
+        let round = Self.round
+        try held.withLock { h in
+            guard evenIfCancelled || h.round == round else { throw CancellationError() }
+            e.post(tap: .cghidEventTap)
+        }
     }
 }
 

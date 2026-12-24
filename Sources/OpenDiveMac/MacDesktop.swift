@@ -30,6 +30,10 @@ public actor MacDesktop: DesktopDriver {
 
     public func perform(_ action: Action, in snapshot: Snapshot) async throws {
         try Task.checkCancellation()
+        try await input.inRound { try await act(action, in: snapshot) }
+    }
+
+    private func act(_ action: Action, in snapshot: Snapshot) async throws {
         switch action {
         case .click(let target, let button, let count, let modifiers):
             if case .element(let id) = target, button == .left, count == 1, modifiers.isEmpty, try await press(handle(id)) { return }
@@ -41,7 +45,9 @@ public actor MacDesktop: DesktopDriver {
             if let target { try await focus(target, in: snapshot) }
             try await input.type(text)
         case .setValue(let id, let text):
-            let error = try await AXUIElementSetAttributeValue(handle(id), "AXValue" as CFString, text as CFString)
+            let field = try await handle(id)
+            try input.checkRound()
+            let error = AXUIElementSetAttributeValue(field, "AXValue" as CFString, text as CFString)
             guard error == .success else { throw DriverError.unsupported("this field cannot be set directly") }
         case .key(let key, let modifiers):
             guard let code = await KeyboardLayout.code(for: key) else { throw DriverError.unsupported("no key for \(key.name)") }
@@ -54,9 +60,10 @@ public actor MacDesktop: DesktopDriver {
 
     private func handle(_ id: ElementID) async throws -> AXUIElement { try await perception.handle(id).ref }
 
-    private func press(_ e: AXUIElement) -> Bool {
+    private func press(_ e: AXUIElement) throws -> Bool {
         var names: CFArray?
         guard AXUIElementCopyActionNames(e, &names) == .success, (names as? [String])?.contains("AXPress") == true else { return false }
+        try input.checkRound()
         let error = AXUIElementPerformAction(e, "AXPress" as CFString)
         // A button that opens a modal dialog answers late. It was pressed; pressing again would be worse.
         return error == .success || error == .cannotComplete

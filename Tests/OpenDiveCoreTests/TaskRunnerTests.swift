@@ -141,7 +141,7 @@ import Testing
     /// Stops at random moments; afterwards nothing may be posted.
     @Test func nothingIsPostedAfterStopReturns() async throws {
         var rng = SplitMix(seed: 42)
-        for _ in 0..<200 {
+        for _ in 0..<(Int(ProcessInfo.processInfo.environment["STOP_RUNS"] ?? "") ?? 200) {
             let desk = FakeDesktop(items: [.init("TextArea", "Body", value: "")])
             let model = ScriptedModel(Array(repeating: { h in (0..<20).map { _ in .action(.type("a", into: h.find("Body"))) } }, count: 50))
             let runner = Self.runner(desk, model)
