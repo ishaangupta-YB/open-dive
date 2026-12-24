@@ -46,7 +46,10 @@
     "Sources/OpenDiveMac/Control/",
     "Sources/OpenDiveCore/Takeover.swift",
     "Tests/OpenDiveMacTests/Control/",
-    "Fixtures/Mac/Control/"
+    "Fixtures/Mac/Control/",
+    "Sources/OpenDiveCore/Control.swift",
+    "Tests/OpenDiveCoreTests/ControlTests.swift",
+    "Tests/OpenDiveCoreTests/TakeoverTests.swift"
    ],
    "features": [
     "F-10",

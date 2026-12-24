@@ -52,10 +52,13 @@ jobs:
           FILTER: ${{ needs.scope.outputs.filter }}
           OPENDIVE_LIVE_DESKTOP: 1
           STOP_RUNS: 1000
-        # `script` keeps the output flowing line by line. After four minutes something hangs: say where, and give up.
+          # "[full]" in the message asks for the acceptance run counts, which take minutes instead of seconds.
+          CONTROL_FULL: ${{ contains(github.event.head_commit.message, '[full]') && '1' || '' }}
+          HANG_AFTER: ${{ contains(github.event.head_commit.message, '[full]') && '540' || '240' }}
+        # `script` keeps the output flowing line by line. Past the limit something hangs: say where, and give up.
         run: |
           swift build --build-tests
-          (sleep 240; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
+          (sleep "$HANG_AFTER"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
           script -q -e test.log swift test --skip-build --filter "$FILTER"
       - name: Package and launch
         if: needs.scope.outputs.filter == '.'
