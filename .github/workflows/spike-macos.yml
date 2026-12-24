@@ -26,9 +26,16 @@ jobs:
         run: swiftc -parse-as-library -swift-version 5 -O spikes/macos-runner/probe.swift -o probe
       - name: Run probe
         run: ./probe | tee probe.jsonl
+      - name: Second probe
+        if: always()
+        run: |
+          say -o cmd.aiff "Open the calculator, multiply forty two by seventeen, and paste the result into my notes."
+          afconvert -f WAVE -d LEI16@16000 -c 1 cmd.aiff cmd.wav
+          swiftc -parse-as-library -swift-version 5 -O spikes/macos-runner/probe2.swift -o probe2
+          perl -e 'alarm 150; exec @ARGV' ./probe2 cmd.wav | tee probe2.jsonl
       - name: Screenshot
         if: always()
         run: screencapture -x screen.png && ls -l screen.png
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: macos-probe, path: "probe.jsonl\nscreen.png" }
+        with: { name: macos-probe, path: "probe.jsonl\nprobe2.jsonl\nscreen.png" }
