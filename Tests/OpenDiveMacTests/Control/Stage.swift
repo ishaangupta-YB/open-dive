@@ -96,14 +96,24 @@ extension Stage {
 
     /// What the app was told a field holds, once that is `text`.
     func told(_ field: String, _ text: String) async throws -> String {
-        for _ in 0..<60 where try await value(field).seen != text { try await Task.sleep(for: .milliseconds(10)) }
-        return try await value(field).seen
+        var told = ""
+        for _ in 0..<60 {
+            told = try await value(field).seen
+            if told == text { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return told
     }
 
     /// What a field shows, once it shows `text`. Keys arrive a little later than they are sent.
     func settled(_ field: String, at text: String) async throws -> String {
-        for _ in 0..<60 where try await value(field).shown != text { try await Task.sleep(for: .milliseconds(10)) }
-        return try await value(field).shown
+        var shown = ""
+        for _ in 0..<60 {
+            shown = try await value(field).shown
+            if shown == text { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return shown
     }
 
     /// What the page itself has stored. Keys arrive a little later than they are sent.
