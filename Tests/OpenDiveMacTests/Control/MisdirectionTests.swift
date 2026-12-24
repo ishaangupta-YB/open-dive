@@ -37,7 +37,7 @@ extension Live { @Suite struct MisdirectionTests {
 
     @Test func nothingLandsOnTheWrongThing() async throws {
         let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
-        var wrong: [String] = [], unnoticed: [String] = [], refused: [String: Int] = [:]
+        var wrong: [String] = [], unnoticed: [String] = [], refused: [String: Int] = [:], partly = 0
         let count = runs(44, full: 220)
         for i in 0..<count {
             let trial = Self.trials[i % Self.trials.count]
@@ -52,11 +52,17 @@ extension Live { @Suite struct MisdirectionTests {
             case "front": other.send("front", after: delay)
             default: stage.send(trial.change, after: delay)
             }
-            do { try await desktop.perform(trial.action(s), in: s) } catch let error as DriverError {
-                refused[trial.name, default: 0] += 1
-                if case .targetChanged = error {} else { Issue.record("\(trial.name): \(error)") }
-            }
+            var error: DriverError?
+            do { try await desktop.perform(trial.action(s), in: s) } catch let e as DriverError { error = e }
             try await Task.sleep(for: .milliseconds(40))
+            // Nothing arrived, or part of it did: the model must be told which.
+            let acted = (stage.records("event", since: here) + other.records("event", since: there)).contains { ["down", "keyDown"].contains($0.words[1]) }
+            switch error {
+            case nil: break
+            case .targetChanged? where !acted: refused[trial.name, default: 0] += 1
+            case .partlyDone? where acted: refused[trial.name, default: 0] += 1; partly += 1
+            default: Issue.record("\(trial.name): \(error!), although \(acted ? "something" : "nothing") arrived")
+            }
             let misses = stage.records("pressed", since: here).filter { $0.text(0) != trial.expected }
                 + other.records("event", since: there).filter { ["down", "keyDown", "scroll"].contains($0.words[1]) }
             guard let miss = misses.first else { continue }
@@ -73,6 +79,7 @@ extension Live { @Suite struct MisdirectionTests {
         // A change in that gap cannot be seen, only counted. Anything older must have been.
         #expect(unnoticed == [])
         #expect(wrong.count <= count / 50)
+        #expect(partly > 0)
         // Otherwise the changes came too late to prove anything.
         #expect(isFullRun ? refused.count == Self.trials.count : refused.count >= Self.trials.count / 2)
     }

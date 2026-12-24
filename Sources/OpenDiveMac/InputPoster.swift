@@ -25,7 +25,13 @@ final class InputPoster: Sendable {
     /// raised it, nothing from an earlier round can still get out.
     private struct State { var drag: Drag?; var holdsModifiers = false; var round = 0; var effects = 0 }
     private let state = Mutex(State())
-    @TaskLocal private static var round = 0
+    /// One action: the round it began in, and whether anything has reached the screen for it.
+    private final class Round: Sendable {
+        let number: Int
+        let hasActed = Atomic(false)
+        init(_ number: Int) { self.number = number }
+    }
+    @TaskLocal private static var round: Round?
 
     /// Modifiers the person is holding must not leak into our events, and our events must not mute their
     /// mouse, which macOS does for a quarter of a second by default. Never changed after this.
@@ -35,25 +41,36 @@ final class InputPoster: Sendable {
         return source
     }()
 
-    /// Everything posted inside `work` belongs to the round that is open now.
+    /// Everything posted inside `work` belongs to the round that is open now. A target that changes after the
+    /// first event is reported as an action half done, never as one that was not done.
     func inRound<T: Sendable>(isolation: isolated (any Actor)? = #isolation, _ work: () async throws -> T) async throws -> T {
-        try await Self.$round.withValue(state.withLock { $0.round }, operation: work)
+        let round = Round(state.withLock { $0.round })
+        do { return try await Self.$round.withValue(round, operation: work) } catch let error as DriverError {
+            guard round.hasActed.load(ordering: .relaxed) else { throw error }
+            switch error {
+            case .targetChanged(let why): throw DriverError.partlyDone(why)
+            case .secureInputActive: throw DriverError.partlyDone("\(error)")
+            default: throw error
+            }
+        }
     }
 
     /// For effects that are neither events nor accessibility calls, such as opening an app.
     func checkRound() throws {
         try Task.checkCancellation()
-        guard state.withLock({ $0.round }) == Self.round else { throw CancellationError() }
+        guard state.withLock({ $0.round }) == Self.round?.number else { throw CancellationError() }
     }
 
     /// For effects that are not events, such as an accessibility press. `releaseAll` knows about them.
-    func effect<T>(_ work: () -> T) throws -> T {
+    /// `isPreparation` changes nothing the person would notice, such as moving the focus.
+    func effect<T>(isPreparation: Bool = false, _ work: () -> T) throws -> T {
         try Task.checkCancellation()
         let round = Self.round
         try state.withLock { s in
-            guard s.round == round else { throw CancellationError() }
+            guard s.round == round?.number else { throw CancellationError() }
             s.effects += 1
         }
+        if !isPreparation { round?.hasActed.store(true, ordering: .relaxed) }
         defer { state.withLock { $0.effects -= 1 } }
         return work()
     }
@@ -190,10 +207,11 @@ final class InputPoster: Sendable {
         try check()
         let round = Self.round
         try state.withLock { s in
-            guard s.round == round else { throw CancellationError() }
+            guard s.round == round?.number else { throw CancellationError() }
             for e in events { Self.send(e, to: route) }
             note(&s)
         }
+        if events.contains(where: { $0?.type != .mouseMoved }) { round?.hasActed.store(true, ordering: .relaxed) }
     }
 
     private static func send(_ e: CGEvent?, to route: Route) {

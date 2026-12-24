@@ -153,7 +153,7 @@ public actor MacDesktop: DesktopDriver {
         case .actionUnsupported, .notImplemented: return false
         default:
             try TargetCheck.refuse(error, check.app)
-            throw DriverError.unsupported("the press failed and may have done something; look again")
+            throw DriverError.partlyDone("the press failed and may have done something")
         }
     }
 
@@ -188,7 +188,7 @@ public actor MacDesktop: DesktopDriver {
                     guard error == .success else {
                         try TargetCheck.refuse(error, check.app)
                         // Typing it again could enter it twice.
-                        throw DriverError.unsupported("some of the text may be missing; look at the field before going on")
+                        throw DriverError.partlyDone("some of the text may be missing")
                     }
                 } else { try input.text(s, to: .process(check.app.processID), check: check.readyToType) }
             case .key(let key):
@@ -236,11 +236,11 @@ public actor MacDesktop: DesktopDriver {
         // A web page reports the focus before it takes keys, so with full access it gets a real click.
         if let element = check.element, Self.textRoles.contains(check.role), !check.mustBeInFront || !element.isInWebPage {
             try check.readyToPress()
-            _ = try input.effect { AXUIElementSetAttributeValue(element, "AXFocused" as CFString, true as CFBoolean) }
+            _ = try input.effect(isPreparation: true) { AXUIElementSetAttributeValue(element, "AXFocused" as CFString, true as CFBoolean) }
             if let now = try await wait(focused) {
                 // The field has selected its contents. Typing adds to them; replacing is what `setValue` is for.
                 var end = CFRange(location: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0)
-                if let range = AXValueCreate(.cfRange, &end) { _ = try input.effect { AXUIElementSetAttributeValue(element, "AXSelectedTextRange" as CFString, range) } }
+                if let range = AXValueCreate(.cfRange, &end) { _ = try input.effect(isPreparation: true) { AXUIElementSetAttributeValue(element, "AXSelectedTextRange" as CFString, range) } }
                 return now
             }
         }
