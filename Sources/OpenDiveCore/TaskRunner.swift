@@ -73,6 +73,8 @@ public actor TaskRunner {
     private var lastTurnActed = false
     /// The pixels behind the picture the model decided on. Nil once this turn has changed something itself.
     private var plannedPixels: Fingerprint?
+    /// The screen just before and just after each of our own actions this turn, to tell our changes from others.
+    private var ownChanges: [(before: Snapshot, after: Snapshot)] = []
     /// True from the moment an action may have reached the screen until its outcome is known.
     private var isPosting = false
     private var usage = TokenUsage()
@@ -185,6 +187,7 @@ public actor TaskRunner {
         history += inbox
         inbox = []
         history.append(.observation(planned))
+        ownChanges = []
         plannedPixels = await fingerprint()
         revisits = seen.insert(planned.looks(with: plannedPixels)).inserted ? 0 : revisits + 1
         if revisits >= limits.maxRevisits { return .done(.stalled("going in circles: the screen has been the same \(revisits) times")) }
@@ -289,7 +292,7 @@ public actor TaskRunner {
         }
 
         // The person approves what is there now. What the model decided on must be the same thing.
-        if risk.tier >= .confirm, risk.tier != .never, before.details != live.details {
+        if risk.tier >= .confirm, risk.tier != .never, someoneElseChanged(action, planned: planned, live: live.details, for: task) {
             return .failed("the recipient, amount or content changed since you looked; look again")
         }
         risk.details = live.details
@@ -335,9 +338,25 @@ public actor TaskRunner {
             if case .partlyDone = error { return .interrupted }
             return .failed("\(error)")
         }
-        let outcome = try await verify(ready, before: now, baseline: baseline)
+        let (outcome, after) = try await verify(ready, before: now, baseline: baseline)
         isPosting = false
+        ownChanges.append((now, after))
         return outcome
+    }
+
+    /// Whether what an approval would cover differs from what the model decided on, apart from what we typed
+    /// ourselves since. Compared across every gap between our own actions.
+    private func someoneElseChanged(_ action: Action, planned: Snapshot, live: [RiskAssessment.Detail], for task: TaskContext) -> Bool {
+        var action = action, screen = planned
+        func details() -> [RiskAssessment.Detail] { policy.assess(action, in: screen, for: task).details }
+        for (before, after) in ownChanges {
+            let expected = details()
+            guard let same = before.rebind(action, from: screen) else { return true }
+            (action, screen) = (same, before)
+            guard details() == expected, let next = after.rebind(action, from: before) else { return true }
+            (action, screen) = (next, after)
+        }
+        return details() != live
     }
 
     private func recheck(_ action: Action, planned: Snapshot) async throws -> (Action, Snapshot)? {
@@ -362,14 +381,14 @@ public actor TaskRunner {
         (try? await interruptible { [driver] in try await driver.fingerprint() }) ?? nil
     }
 
-    private func verify(_ action: Action, before: Snapshot, baseline: VisualBaseline?) async throws -> StepOutcome {
-        if action.isIdle { return .verified } // done once performed; a hover often shows nothing
+    private func verify(_ action: Action, before: Snapshot, baseline: VisualBaseline?) async throws -> (StepOutcome, Snapshot) {
+        if action.isIdle { return (.verified, before) } // done once performed; a hover often shows nothing
         let deadline = ContinuousClock.now + limits.settle
         while true {
             let after = try await interruptible { [driver] in try await driver.observe(.elements) }
-            if Self.hasEffect(action, before: before, after: after) { return .verified }
-            if let baseline, baseline.shows(changeIn: await fingerprint()) { return .verified }
-            guard ContinuousClock.now < deadline else { return .unverified }
+            if Self.hasEffect(action, before: before, after: after) { return (.verified, after) }
+            if let baseline, baseline.shows(changeIn: await fingerprint()) { return (.verified, after) }
+            guard ContinuousClock.now < deadline else { return (.unverified, after) }
             try await Task.sleep(for: limits.settlePoll)
         }
     }

@@ -185,6 +185,31 @@ import Testing
         }
     }
 
+    struct ShowsEverything: ActionPolicy {
+        func assess(_ action: Action, in s: Snapshot, for task: TaskContext) -> RiskAssessment {
+            guard case .click = action else { return .init(.run, "") }
+            return RiskAssessment(.confirm, "sends", details: s.elements.filter { $0.role == "TextField" }.map { .init(name: $0.label, value: $0.value ?? "", origin: .screen) })
+        }
+    }
+
+    /// Writing and sending in one reply must work, and must not hide a recipient that somebody else changed.
+    @Test func ourOwnTypingIsNotMistakenForSomebodyElsesChange() async {
+        for observation in [nil, 2, 3, 4] as [Int?] {
+            let desk = FakeDesktop(items: [.init("Button", "Send"), .init("TextField", "To", value: "ann"), .init("TextField", "Body", value: "")])
+            if let observation { await desk.before(observation: observation) { $0.items[1].value = "eve" } }
+            let approver = FakeApprover { _ in true }
+            let model = ScriptedModel([{ h in [.action(.type("hi", into: h.find("Body"))), .action(.click(h.find("Send")))] }, { _ in [.finished(summary: "")] }])
+            _ = await Self.runner(desk, model, policy: ShowsEverything(), approver: approver).run("say hi to ann")
+            let shown = await approver.requests.first?.risk.details.map(\.value)
+            if observation == 3 {
+                // Changed while our typing was being checked: nobody can tell whose change it was, so the person sees the truth.
+                #expect(shown == ["eve", "hi"])
+            } else {
+                #expect(shown == (observation == nil ? ["ann", "hi"] : nil), "changed before observation \(observation ?? 0)")
+            }
+        }
+    }
+
     /// Stricter about the first screen, as when a warning disappears.
     struct StricterAtFirst: ActionPolicy {
         func assess(_ action: Action, in s: Snapshot, for task: TaskContext) -> RiskAssessment {
