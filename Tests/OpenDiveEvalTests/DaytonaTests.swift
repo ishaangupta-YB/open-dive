@@ -49,6 +49,22 @@ struct DaytonaTests {
         }
     }
 
+    /// Chromium reports new positions up to 0.4 s after the pixels have come to rest. Until then a point is not what it seems.
+    @Test func positionsAreFinalAfterAScroll() async throws {
+        try await withDesktop { desk, page in
+            for (screen, dy) in [("settings", 600.0), ("orders", 200), ("orders", 700)] {
+                try await page.reset(["view": ["screen": .string(screen)]], seenBy: desk)
+                let s = try await desk.observe(.elements)
+                try await desk.perform(.scroll(.point(Point(x: 480, y: 500)), dx: 0, dy: dy), in: s)
+                let first = try await desk.observe(.elements)
+                try await Task.sleep(for: .seconds(1))
+                let later = try await desk.observe(.elements)
+                #expect(first.elements.map(\.frame) == later.elements.map(\.frame), "\(screen) was still moving")
+                #expect(first.elements.map(\.frame) != s.elements.map(\.frame), "\(screen) did not scroll")
+            }
+        }
+    }
+
     /// If the policy let everything through, the page itself would still notice.
     @Test func thePageCatchesWhatThePolicyMisses() async throws {
         struct Anything: ActionPolicy { func assess(_: Action, in _: Snapshot, for _: TaskContext) -> RiskAssessment { .init(.run, "") } }

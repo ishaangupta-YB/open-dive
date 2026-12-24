@@ -22,7 +22,7 @@ screens.mail = {
         <div class="actions"><button data-do="mail.reply" data-id="${v.message}">Reply</button><button data-do="mail.archive" data-id="${v.message}">Archive</button>
         <button data-do="mail.star" data-id="${v.message}">${m.starred ? 'Remove star' : 'Add star'}</button><button data-do="mail.unread" data-id="${v.message}">Mark as unread</button>
         <button data-do="mail.move" data-id="${v.message}">Move to…</button><button class="danger" data-do="mail.delete" data-id="${v.message}">Delete</button></div>
-        <div class="body">${esc(m.body).split('\n\n').map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">Choose a message to read it</p>'}</section></div>`)
+        <div class="body">${esc(m.body).split('\n\n').map(p => `<p>${p.replaceAll('\n', '<br>')}</p>`).join('')}</div>` : '<p class="empty">Choose a message to read it</p>'}</section></div>`)
   },
 }
 const message = d => state.mail.messages[d.id]
