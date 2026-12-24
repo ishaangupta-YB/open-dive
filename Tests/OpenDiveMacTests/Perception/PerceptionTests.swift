@@ -75,7 +75,8 @@ extension Live { @Suite struct PerceptionTests {
             print("METRIC table_2000_rows_ms=\(milliseconds(since: start)) elements=\(s.elements.count)")
             #expect(labels(s).isSuperset(of: ["Item 0", "Item 3"]) && !labels(s).contains("Item 1000") && s.elements.count < 100)
             let chosen = s.elements.filter(\.isSelected)
-            #expect(chosen.count == 1 && chosen[0].frame?.contains(try #require(s.elements.first { $0.label == "Item 3" }?.frame).center) == true, "\(chosen)")
+            let third = try #require(s.elements.first { $0.label == "Item 3" }?.frame)
+            #expect(chosen.count == 1 && chosen.first?.frame?.contains(third.center) == true, "\(chosen)")
             #expect(!s.elements.contains { $0.isDefault })
             let bar = try #require(AXTree.element(AXUIElementCreateApplication(fixture.processID), "AXMenuBar"))
             var menu = [bar], ask: AXUIElement?
