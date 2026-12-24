@@ -85,6 +85,7 @@ extension Live { @Suite struct ScopedTests {
         #expect(monitor.start())
         #expect(ourTaps() == before + 1)
         monitor.stop()
+        for _ in 0..<50 where ourTaps() != before { try await Task.sleep(for: .milliseconds(10)) }
         #expect(ourTaps() == before)
     }
 
