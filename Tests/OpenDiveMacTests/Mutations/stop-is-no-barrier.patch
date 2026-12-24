@@ -1,4 +1,4 @@
-# tests: aStoppedDragDropsNothing
+# tests: nothingIsPostedAfterAStop
 --- a/Sources/OpenDiveMac/InputPoster.swift
 +++ b/Sources/OpenDiveMac/InputPoster.swift
 @@ -79,7 +79,7 @@
