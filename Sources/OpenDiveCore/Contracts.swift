@@ -42,8 +42,10 @@ public struct ImageLimits: Sendable, Hashable, Codable {
 public enum DriverError: Error, Hashable, Sendable {
     case staleElement(ElementID)
     case noSuchTarget
-    /// Something else is there now. Nothing was posted after noticing.
+    /// Something else is there now, and nothing at all was posted.
     case targetChanged(String)
+    /// Stopped after part of it was already posted, such as half a text. The model is told so, never that it was not done.
+    case partlyDone(String)
     /// Ends the task: without the permission nothing the agent sees or does can be trusted.
     case permissionLost(String)
     /// Scoped access (macOS 27.3): the person has not allowed control of this app.
@@ -59,6 +61,7 @@ extension DriverError: CustomStringConvertible {
         case .staleElement(let id): "\(id) is from an older screen"
         case .noSuchTarget: "there is nothing to act on at that target"
         case .targetChanged(let what): "the target changed before the action: \(what)"
+        case .partlyDone(let why): "stopped partway: \(why)"
         case .permissionLost(let name): "the \(name) permission is missing"
         case .appNotAllowed(let app): "control of \(app) has not been allowed"
         case .appNotFound(let name): "no app named \(name) was found"

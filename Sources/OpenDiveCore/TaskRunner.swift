@@ -317,6 +317,7 @@ public actor TaskRunner {
         } catch let error as DriverError {
             isPosting = false
             if case .permissionLost = error { throw error }
+            if case .partlyDone = error { return .interrupted }
             return .failed("\(error)")
         }
         let outcome = try await verify(ready, before: now, baseline: baseline)
