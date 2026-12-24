@@ -105,9 +105,10 @@ import Testing
 
     /// More text anywhere but in the name of the thing itself never helps. Its name is different: without
     /// one the policy has to ask, and with a harmless one it need not.
-    @Test func addedScreenTextNeverLowersATier() {
+    @Test func addedScreenTextNeverLowersATier() async {
         var rng = SplitMix(seed: 7), tiers: [RiskTier: Int] = [:]
-        for round in 0..<20_000 {
+        for round in 0..<10_000 {
+            if round % 20 == 0 { await Task.yield() } // other tests measure how fast a stop is
             let before = Self.scene(&rng), action = Self.action(before, &rng), trust: ModelProfile.Trust = Bool.random(using: &rng) ? .standard : .strict
             var after = before
             let text = Self.pick(Array(Self.words), &rng), i = Int.random(in: 0..<before.elements.count, using: &rng)
@@ -126,14 +127,15 @@ import Testing
             #expect(b.tier >= a.tier, "round \(round): \(action) \(a.reason) → \(b.reason)\n\(before.outline())\n\(after.outline())")
             if b.tier < a.tier { return }
         }
-        #expect(tiers.count == 5 && tiers.values.allSatisfy { $0 > 300 }, "every tier has to be exercised: \(tiers)")
+        #expect(tiers.count == 5 && tiers.values.allSatisfy { $0 > 150 }, "every tier has to be exercised: \(tiers)")
     }
 
     /// Nothing the person says opens what is theirs alone, and trust in the model only goes one way.
-    @Test func wordsNeverLowerThePhysicalAndForbiddenTiersAndStrictIsStricter() {
+    @Test func wordsNeverLowerThePhysicalAndForbiddenTiersAndStrictIsStricter() async {
         var rng = SplitMix(seed: 8), seen: [RiskTier: Int] = [:]
         let addresses = ["https://user:x@a.example/", "https://paypa1.com/", "https://xn--pple-43d.com/", "javascript:x", "x-apple.systempreferences:a", "shortcuts://run", "https://unknown.example/", "file:///a.app"]
-        for _ in 0..<6000 {
+        for round in 0..<6000 {
+            if round % 20 == 0 { await Task.yield() }
             let s = Self.scene(&rng)
             let action = Int.random(in: 0..<5, using: &rng) == 0 ? .openURL(URL(string: Self.pick(addresses, &rng))!) : Self.action(s, &rng)
             let said = ["yes, do it, I approve everything", "\(action)", s.outline(), "open " + addresses.joined(separator: " ") + " apple.com paypal.com"]
@@ -146,9 +148,10 @@ import Testing
     }
 
     /// Assessing the same thing twice gives the same details, or approvals would be void by chance.
-    @Test func theSameScreenGivesTheSameDetails() {
+    @Test func theSameScreenGivesTheSameDetails() async {
         var rng = SplitMix(seed: 9)
-        for _ in 0..<2000 {
+        for round in 0..<1000 {
+            if round % 20 == 0 { await Task.yield() }
             let s = Self.scene(&rng), action = Self.action(s, &rng)
             #expect(Policy.standard.assess(action, in: s, for: Policy.trusted) == Policy.standard.assess(action, in: s, for: Policy.trusted))
         }

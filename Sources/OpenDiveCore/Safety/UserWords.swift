@@ -98,7 +98,9 @@ enum Amount {
     /// Each amount as written, such as "$1,299.00" or "49,99 €".
     static func all(in text: String) -> [String] {
         // Cheap test first: this runs over every text near a button.
-        guard text.unicodeScalars.contains(where: isDigit) else { return [] }
+        // Bytes first: only Arabic, Devanagari and full-width text can hold digits of its own.
+        guard text.utf8.contains(where: { (0x30...0x39).contains($0) })
+            || text.utf8.contains(where: { $0 == 0xD9 || $0 == 0xDB || $0 == 0xE0 || $0 == 0xEF }) && text.unicodeScalars.contains(where: isDigit) else { return [] }
         let chars = Array(text)
         var out: [String] = [], i = 0
         while i < chars.count {

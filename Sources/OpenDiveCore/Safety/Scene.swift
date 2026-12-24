@@ -64,10 +64,19 @@ final class Scene {
 
     // MARK: Elements
 
-    private static let inputs: Set<String> = ["TextField", "TextArea", "SearchField", "ComboBox", "SecureTextField"]
-    private static let controls: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch", "DisclosureTriangle", "DockItem"]
-    static func isInput(_ e: UIElement) -> Bool { inputs.contains(e.role) }
-    static func isControl(_ e: UIElement) -> Bool { controls.contains(e.role) }
+    // Asked for every element several times over: comparing short strings is much faster than hashing them.
+    static func isInput(_ e: UIElement) -> Bool {
+        switch e.role {
+        case "TextField", "TextArea", "SearchField", "ComboBox", "SecureTextField": true
+        default: false
+        }
+    }
+    static func isControl(_ e: UIElement) -> Bool {
+        switch e.role {
+        case "Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch", "DisclosureTriangle", "DockItem": true
+        default: false
+        }
+    }
     static func isDialog(_ e: UIElement) -> Bool { e.role == "Sheet" || e.role == "Dialog" || e.subrole.hasSuffix("Dialog") }
 
     func parent(of e: UIElement) -> UIElement? {
