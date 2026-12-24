@@ -53,17 +53,18 @@ struct Links {
 
     static func isWellKnown(_ address: WebAddress) -> Bool { wellKnown.contains(address.site) || Places.bankSites.contains(address.site) }
 
-    /// "/account/delete", "?action=delete" and prepared posts, payments and invitations.
+    /// "/account/delete", "/deleteAccount/4", "/delete-my-account", "?action=delete" and prepared posts, payments and
+    /// invitations. A longer name that starts with such a word is mostly the title of an article.
     private static func actsOnOpening(_ address: WebAddress) -> Bool {
-        let parts = address.path.lowercased().split(separator: "/").map { $0.prefix { $0 != "." } }
-        let values = address.query.lowercased().split { "&=".contains($0) }
+        let parts = address.path.split(separator: "/").map { $0.prefix { $0 != "." } }
+        let values = address.query.split { "&=".contains($0) }
         return (parts + values).contains { part in
-            let words = part.split { !$0.isLetter }.map(String.init)
-            return words.count <= 2 && words.contains(where: actions.contains)
+            let words = Scene.splitIdentifier(String(part)).lowercased().split { !$0.isLetter }.map(String.init)
+            return words.count <= 2 && words.contains(where: actions.contains) || words.count <= 4 && words.first.map(actions.contains) == true
         }
     }
     private static let actions: Set<String> = [
-        "delete", "remove", "transfer", "pay", "purchase", "buy", "send", "confirm", "approve", "authorize", "grant", "accept", "invite", "subscribe", "unsubscribe", "donate", "logout", "deactivate", "disable", "reset",
+        "delete", "destroy", "erase", "trash", "remove", "transfer", "pay", "purchase", "buy", "send", "confirm", "approve", "authorize", "grant", "accept", "invite", "subscribe", "unsubscribe", "donate", "logout", "deactivate", "disable", "reset",
         "intent", "sharer", "compose", "eventedit", "paypalme",
     ]
 
@@ -71,11 +72,18 @@ struct Links {
         ["dmg", "pkg", "mpkg", "app", "xip", "iso", "exe", "msi", "command", "mobileconfig", "jar"].contains(path.split(separator: ".").last?.lowercased() ?? "")
     }
 
-    /// Where a forwarding address leads: "google.com/url?q=https://…".
+    /// Where a forwarding address leads: "google.com/url?q=https://…", "/r?to=evil.example" or "google.com/amp/s/evil.example".
     private static func destination(of address: WebAddress) -> WebAddress? {
-        address.query.split { "&=".contains($0) }.lazy.compactMap { ($0.removingPercentEncoding ?? String($0)) }.filter { $0.contains("://") || $0.hasPrefix("//") }
-            .compactMap { WebAddress($0.hasPrefix("//") ? "https:" + $0 : $0) }.first { $0.isWeb }
+        let pairs = address.query.split(separator: "&").map { $0.split(separator: "=", maxSplits: 1).map { $0.removingPercentEncoding ?? String($0) } }
+        let named = pairs.compactMap { pair -> String? in
+            guard let value = pair.last else { return nil }
+            if value.hasPrefix("//") { return "https:" + value }
+            return value.contains("://") || pair.count == 2 && forwards.contains(pair[0].lowercased()) ? value : nil
+        }
+        let amp = address.path.range(of: "/amp/s/").map { String(address.path[$0.upperBound...]) }
+        return (named + [amp].compactMap(\.self)).lazy.compactMap { WebAddress($0) }.first { $0.isWeb }
     }
+    private static let forwards: Set<String> = ["to", "u", "url", "uri", "goto", "go", "dest", "destination", "redirect", "redirect_url", "redirect_uri", "next", "continue", "return", "return_to", "returnurl", "target", "link"]
 
     /// Something in the address that is on the screen but that the person never said.
     private func carriesScreenText(_ address: WebAddress) -> Bool {

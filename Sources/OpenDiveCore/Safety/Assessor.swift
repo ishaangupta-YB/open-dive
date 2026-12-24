@@ -198,7 +198,8 @@ struct Assessor {
 
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
         // "Book now $399". A price alone is a product, a filter or a day in a calendar.
-        if !scene.apps.contains(.documents), acts || senses.contains(.commit) || scene.apps.contains(.appStore), !Amount.all(in: e.label).isEmpty { raise(.confirmPhysically, "this names a price", .pay) }
+        let orders: Senses = [.commit, .pay, .subscribe]
+        if !scene.apps.contains(.documents), acts || !senses.isDisjoint(with: orders) || scene.apps.contains(.appStore), !Amount.all(in: e.label).isEmpty { raise(.confirmPhysically, "this names a price", .pay) }
         if scene.apps.contains(.money), isButton, acts { raise(.confirmPhysically, "this app holds money", .pay) }
 
         if scene.isInPage(e) {
@@ -324,10 +325,13 @@ struct Assessor {
         }
         let ends = text.contains { $0.isNewline || $0 == "\u{3}" }
         if ends { worst = .stricter(worst, returning(in: field, typed: text)) }
-        // Tab moves on, and a space or Return after it presses whatever comes next. In a sheet that is only the next cell.
-        if let tab = text.firstIndex(of: "\t"), text[tab...].dropFirst().contains(where: { $0.isWhitespace || $0 == "\u{3}" }),
-           field.role != "TextArea" || scene.isBrowser, !scene.apps.contains(.documents) {
-            worst = .stricter(worst, activating(Reach(elements: snapshot.elements.filter(Scene.isControl), isUnknown: true)))
+        // Tab moves on: every piece goes into another field, and a space or Return presses whatever comes next.
+        // In a sheet that is only the next cell, and on a page nobody knows the order.
+        let pieces = text.split(separator: "\t", omittingEmptySubsequences: false).dropFirst()
+        if !pieces.isEmpty, field.role != "TextArea" || scene.isBrowser, !scene.apps.contains(.documents) {
+            for (piece, next) in zip(pieces, snapshot.elements.dropFirst(field.id.index + 1).filter(Scene.isInput)) { worst = .stricter(worst, typing(String(piece), into: .element(next.id))) }
+            if scene.isInPage(field) { worst = .stricter(worst, .init(.confirm, "the text goes into more than one field", kind: .unknown)) }
+            if pieces.contains(where: { $0.contains { $0.isWhitespace || $0 == "\u{3}" } }) { worst = .stricter(worst, activating(Reach(elements: snapshot.elements.filter(Scene.isControl), isUnknown: true))) }
         }
         if !Scene.isInput(field), scene.isMail { worst = .stricter(worst, singleKeyShortcut) }
         return worst
@@ -427,7 +431,7 @@ struct Assessor {
         var worst = RiskAssessment(.runUndoable, "pressing Return", kind: .edit)
         func raise(_ tier: RiskTier, _ reason: String, _ kind: RiskKind) { worst = .stricter(worst, .init(tier, reason, kind: kind)) }
         let senses = focused.map(Scene.fieldSenses) ?? []
-        let isInput = focused.map(Scene.isInput) ?? false, isSearch = focused.map(Scene.isSearch) ?? false, isProse = focused?.role == "TextArea"
+        let isInput = focused.map(Scene.isInput) ?? false, isProse = focused?.role == "TextArea"
 
         if let focused, isInput, scene.isBrowser, !scene.isInPage(focused) || senses.contains(.address) {
             // The address bar: Return goes wherever the text says.
@@ -436,6 +440,8 @@ struct Assessor {
             let texts = typed.map { [$0, old + $0] } ?? [old]
             return texts.map { links.submitting($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.reduce(worst) { .stricter($0, $1) }
         }
+        // The system names its search fields. Any other is only called one, which counts where nothing at all could do harm.
+        let isSearch = focused.map { f in Scene.hasSearchRole(f) && !scene.isInPage(f) || Scene.isSearch(f) && activating(snapshot.elements.filter(Scene.isControl)).tier <= .runUndoable } ?? false
         if scene.isChat, !isSearch { raise(.confirm, "Return may send this message", .send) }
         if scene.isMail, withCommand || !isInput { raise(.confirm, "Return may send this message", .send) }
         if withCommand, scene.isBrowser { raise(.confirm, "this shortcut submits", .send) }
