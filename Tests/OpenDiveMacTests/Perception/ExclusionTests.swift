@@ -27,15 +27,20 @@ extension Live { @Suite struct ExclusionTests {
         let perception = Perception(excluded: ["com.apple.calculator"]), fixture = FixtureApp()
         let app = try await openApp(path)
         defer { app.forceTerminate(); fixture.stop() }
-        let secret = try await window(of: app.processIdentifier)
+        let secret: ScreenWindow
+        do { secret = try await window(of: app.processIdentifier) } catch {
+            print("METRIC excluded_none \(path) \(WindowServer.windows().filter { $0.layer >= 0 && $0.layer < 20 })")
+            throw error
+        }
         // The runner may put a question in front of the app; then that is what must not be readable.
         let front = try await perception.observe(.full())
         if front.app.processID == app.processIdentifier { #expect(front.elements.isEmpty && front.screenshot == nil && front.app.windowTitle.isEmpty, "\(front.outline())") }
         // Now behind a small window of another app, beside which it still shows.
-        try await fixture.start("patch", ["0", "700", "60", "40"], in: MacDesktop())
+        try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
         let s = try await perception.observe(.full())
         let shot = try #require(s.screenshot, "\(s.notes)")
-        #expect(try isBlotted(secret, in: shot), "\(app.bundleIdentifier ?? "")")
+        let c = try #require(Pixels(shot)), at = shot.viewport.toImage(secret.frame.center)
+        #expect(try isBlotted(secret, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y)))")
         print("METRIC excluded_\(app.bundleIdentifier ?? "?") front=\(front.app.bundleID) window=\(secret.frame.size)")
     }
 
@@ -50,9 +55,9 @@ extension Live { @Suite struct ExclusionTests {
         }
         defer { fixture.stop(); Task { @MainActor in panel.orderOut(nil) } }
         try await fixture.start("hidden", in: MacDesktop())
-        #expect(try await unprotectedPicture().leak != nil, "our window was never on screen")
+        #expect(try await unprotectedPicture().leak() != nil, "our window was never on screen")
         let s = try await perception.observe(.full())
-        #expect(try #require(Pixels(s.screenshot)).leak == nil)
+        #expect(try #require(Pixels(s.screenshot)).leak() == nil)
 
         // The same for one window of an ordinary app, also one that opens while the capture runs.
         let other = FixtureApp()
@@ -63,7 +68,7 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try await perception.observe(.full()).elements.isEmpty)
         NSRunningApplication(processIdentifier: fixture.processID)?.activate()
         let behind = try await eventually("the other window in front") { let s = try await perception.observe(.full()); return s.app.processID == fixture.processID ? s : nil }
-        #expect(try #require(Pixels(behind.screenshot)).leak == nil)
+        #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
     /// A real administrator prompt.

@@ -47,6 +47,8 @@ enum AXTree {
     /// Drawn in a window of their own, so the window they belong to does not cut them off.
     private static let floating: Set<String> = ["Window", "Menu", "Sheet", "Popover", "Drawer"]
     private static let clipping: Set<String> = ["ScrollArea", "Window"]
+    /// Know which of their items are chosen, which saves asking every item.
+    private static let choosing: Set<String> = ["Table", "Outline", "List", "Browser", "Grid"]
 
     // MARK: Whole trees
 
@@ -61,7 +63,7 @@ enum AXTree {
     /// Reads everything visible below `roots`, a level at a time. `windows` is the front to back list.
     static func read(_ roots: [AXUIElement], focused: AXUIElement? = nil, for purpose: Purpose, windows: [ScreenWindow], displays: [Rect<ScreenSpace>],
                      limit: Int = 1500, budget: UInt64 = 400) throws -> Tree {
-        var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = []
+        var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = [], chosen: Set<AXHandle> = []
         let deadline = Moment.now + budget
         var pid: pid_t = 0
         if let root = roots.first { AXUIElementGetPid(root, &pid) }
@@ -87,7 +89,9 @@ enum AXTree {
                 let isVisible: Bool
                 if let frame = item.frame, !frame.size.isEmpty {
                     let parts = displays.compactMap { display in frame.intersection(display).flatMap { p in clip.map { p.intersection($0) } ?? p } }
-                    guard !parts.allSatisfy({ part in covers.contains { $0.contains(part) } }) else { tree.hasHidden = true; continue }
+                    // Browsers squeeze what is outside the page's visible part into a sliver at its edge.
+                    let isGone = { (part: Rect<ScreenSpace>) in min(part.size.width, part.size.height) <= 1 || covers.contains { $0.contains(part) } }
+                    guard !parts.allSatisfy(isGone) else { tree.hasHidden = true; continue }
                     isVisible = true
                 } else {
                     // A closed menu has no size. Its items would only be noise.
@@ -100,6 +104,9 @@ enum AXTree {
                     if !item.children.isEmpty { tree.hasWebContent = true }
                     // A page can place a field outside the element that contains it, where the walk would not look.
                     tree.secure += passwords(inPage: visit.handle.ref)
+                }
+                if choosing.contains(item.role), let sets = attributes(visit.handle.ref, ["AXSelectedRows", "AXSelectedChildren", "AXSelectedCells"]) {
+                    chosen.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
                 }
                 let isFocused = focused.map { CFEqual($0, visit.handle.ref) } ?? false
                 let isNamed = !item.label.isEmpty || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
@@ -115,6 +122,10 @@ enum AXTree {
             level = next
         }
         guard case .elements(let generation) = purpose else { return tree }
+        for i in nodes.indices where chosen.contains(nodes[i].handle) {
+            nodes[i].item.isSelected = true
+            nodes[i].isListed = true
+        }
         for i in nodes.indices where nodes[i].item.role == "Window" || nodes[i].item.role == "Sheet" {
             guard let button = element(nodes[i].handle.ref, "AXDefaultButton"), let hit = nodes.firstIndex(where: { CFEqual($0.handle.ref, button) }) else { continue }
             nodes[hit].isDefault = true
@@ -146,7 +157,7 @@ enum AXTree {
                 me = tree.elements.count
                 tree.elements.append(UIElement(id: ElementID(generation: generation, index: tree.elements.count), parent: parent, role: item.role, subrole: item.subrole,
                                                label: item.label, hints: item.hints, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
-                                               isFocused: item.isFocused, isSecure: item.isSecure, isDefault: node.isDefault))
+                                               isFocused: item.isFocused, isSecure: item.isSecure, isDefault: node.isDefault, isSelected: item.isSelected))
                 tree.handles.append(node.handle)
             }
             stack += node.children.reversed().map { ($0, me) }
@@ -190,7 +201,7 @@ enum AXTree {
     private struct Item {
         var role: String, subrole = "", label = "", hints: [String] = [], value: String? = nil, url: String? = nil
         var frame: Rect<ScreenSpace>?
-        var isEnabled = true, isFocused = false, isSecure = false
+        var isEnabled = true, isFocused = false, isSecure = false, isSelected = false
         var children: [AXUIElement] = []
     }
     /// `gone` answers with an error at once. `noAnswer` means the app is busy, and asking on would only wait.
@@ -238,13 +249,14 @@ enum AXTree {
         case let role where structural.contains(role): break
         default:
             // The value of a secure field is never even requested.
-            let names = ["AXEnabled", "AXHelp", "AXIdentifier"] + (valued.contains(item.role) ? ["AXPlaceholderValue"] + (item.isSecure ? [] : ["AXValue"]) : [])
+            let names = ["AXEnabled", "AXHelp", "AXIdentifier", "AXSelected"] + (valued.contains(item.role) ? ["AXPlaceholderValue"] + (item.isSecure ? [] : ["AXValue"]) : [])
             guard let more = attributes(e, names, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
             item.isEnabled = more[0] as? Bool ?? true
             item.hints = [v[4], v[5], more[1], more[2]].compactMap { $0 as? String }.filter { !$0.isEmpty && $0 != item.label }
-            if more.count > 4 { item.value = text(more[4]) }
-            if item.label.isEmpty, more.count > 3 {
-                item.label = more[3] as? String ?? ""
+            if more.count > 5 { item.value = text(more[5]) }
+            item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1")
+            if item.label.isEmpty, more.count > 4 {
+                item.label = more[4] as? String ?? ""
                 if item.label.isEmpty, let title = element(e, "AXTitleUIElement") { item.label = text(copy(title, "AXValue")) ?? "" }
             }
         }
