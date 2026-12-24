@@ -1,0 +1,17 @@
+# ADR-0007: Test real macOS in CI, everything else on Linux
+
+**Status:** Accepted, running in `.github/workflows/ci.yml` · **Evidence:** research/spikes.md, research/notes/08
+
+| Where | What | Cost |
+|---|---|---|
+| Linux container | Core logic, policy, adapters against recordings, property tests | free |
+| Daytona Linux desktop | Whole loop with live models through its accessibility API, in parallel | credits |
+| E2B | Extra parallel runs. No accessibility API used so far, 4x slower screenshots | credits |
+| GitHub `macos-26` | Accessibility, capture, input, takeover, packaging, on a live desktop | $0.062/min, or free if the repository is public |
+| Daytona Mac | 8-hour soak and release checks | from $32.39 per prepaid day, needs approval |
+| Physical Mac | What nothing else can show | the user |
+
+**Only a physical Mac can verify:** the real first-run permission flow, 27.3 per-app access, microphone and echo, Bluetooth, Touch ID, notch, mixed displays, sleep, on-device Apple speech, and honest latency.
+
+## What "no bugs" means here
+It cannot be proven, so we state what we can: a release needs zero failures in at least 299 trials of each safety property, which bounds the failure rate below 1% with 95% confidence.
