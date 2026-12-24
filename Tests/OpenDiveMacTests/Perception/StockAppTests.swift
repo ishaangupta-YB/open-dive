@@ -14,8 +14,10 @@ extension Live { @Suite struct StockAppTests {
     /// Asks macOS what lies under a grid of points, which does not use our tree at all, and looks each control up in it.
     @Test func controlsInStockAppsResolve() async throws {
         let perception = Perception(excluded: [])
+        // Twenty apps take a minute, so that many only in acceptance runs.
+        let wanted = ProcessInfo.processInfo.environment["CONTROL_FULL"] == "1" ? 20 : 4
         var hits = 0, total = 0, tested = 0
-        for name in Self.apps where tested < 20 {
+        for name in Self.apps where tested < wanted {
             let begun = ContinuousClock.now
             guard let app = try? await openApp("/System/Applications/\(name).app") else {
                 print("METRIC stock_\(name) did not open")
@@ -47,7 +49,7 @@ extension Live { @Suite struct StockAppTests {
             print("METRIC stock_\(name.replacingOccurrences(of: " ", with: "_")) resolved=\(found.count)/\(all.count) elements=\(s.elements.count) read_ms=\(Int(read)) open_ms=\(Int(opened)) notes=\(s.notes.count) missed=\(missed.prefix(4))")
         }
         print("METRIC stock_total apps=\(tested) resolved=\(hits)/\(total)")
-        #expect(tested >= 20)
+        #expect(tested >= wanted)
         #expect(Double(hits) >= 0.9 * Double(total))
     }
 } }

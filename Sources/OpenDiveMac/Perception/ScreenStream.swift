@@ -46,10 +46,12 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         guard Set(apps.map(\.processID)).isSuperset(of: setup.apps.intersection(present)) else { throw CaptureError.cannotHide }
 
         let me = ScreenStream(setup), filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: windows)
-        let scale = Double(filter.pointPixelScale)
-        let size = Viewport.fittedImageSize(for: Size(width: setup.area.size.width * scale, height: setup.area.size.height * scale),
+        // CoreGraphics in this process can be late to notice that a display changed size, and then every
+        // mask would be painted in the wrong place. The capture service is asked afresh.
+        let area = Rect<ScreenSpace>(display.frame), scale = Double(filter.pointPixelScale)
+        let size = Viewport.fittedImageSize(for: Size(width: area.size.width * scale, height: area.size.height * scale),
                                             maxLongEdge: setup.limits.maxLongEdge, maxPixels: setup.limits.maxPixels)
-        me.viewport = Viewport(screen: setup.area, image: size)
+        me.viewport = Viewport(screen: area, image: size)
         me.filter = filter
         me.config.width = Int(size.width)
         me.config.height = Int(size.height)

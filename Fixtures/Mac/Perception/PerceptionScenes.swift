@@ -7,15 +7,16 @@ import AppKit
     "hidden": { _ in hiddenScene() },
     "patch": patchScene,
     "flip": { _ in flipScene() },
+    "table": { _ in tableScene() },
 ]
 
 /// Pure magenta appears nowhere else on a Mac, so any magenta pixel in a picture is a leak.
 @MainActor private let leak = NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
 
-/// 400 visible controls and labels.
+/// About 400 accessibility nodes, all visible.
 @MainActor private func gridScene() {
-    let content = NSView(frame: NSRect(x: 0, y: 0, width: 960, height: 600))
-    for row in 0..<40 {
+    let content = NSView(frame: NSRect(x: 0, y: 0, width: 960, height: 525))
+    for row in 0..<35 {
         let field = NSTextField(string: "value \(row)")
         field.setAccessibilityLabel("Field \(row)")
         let views: [NSView] = [
@@ -25,11 +26,38 @@ import AppKit
         ]
         for (column, view) in views.enumerated() {
             (view as? NSControl)?.controlSize = .mini
-            view.frame = NSRect(x: column * 96, y: 585 - row * 15, width: 92, height: 15)
+            view.frame = NSRect(x: column * 96, y: 510 - row * 15, width: 92, height: 15)
             content.addSubview(view)
         }
     }
     window("Grid", [], size: content.frame.size).contentView = content
+}
+
+/// A long table with one chosen row, and a sheet whose first button is what Return presses.
+@MainActor private func tableScene() {
+    final class Rows: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+        func numberOfRows(in tableView: NSTableView) -> Int { 2_000 }
+        func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? { NSTextField(labelWithString: "Item \(row)") }
+    }
+    let rows = Rows(), table = NSTableView(), scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 480, height: 400))
+    table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name")))
+    table.dataSource = rows
+    table.delegate = rows
+    scroll.documentView = table
+    let made = window("Table", [], size: scroll.frame.size)
+    made.contentView = scroll
+    table.selectRowIndexes([3], byExtendingSelection: false)
+    retained.append(rows)
+    let menu = NSMenuItem(title: "Ask", action: #selector(Handler.fire), keyEquivalent: ""), ask = Handler {
+        let alert = NSAlert()
+        alert.messageText = "Really?"
+        alert.addButton(withTitle: "Proceed")
+        alert.addButton(withTitle: "Back")
+        alert.beginSheetModal(for: made)
+    }
+    retained.append(ask)
+    menu.target = ask
+    NSApp.mainMenu?.items.last?.submenu?.addItem(menu)
 }
 
 /// Changes its text and its colour together, so a picture can be checked against the text.
@@ -132,7 +160,6 @@ private final class Fixed: NSPanel {
     made.title = "Patch"
     made.backgroundColor = arguments.contains("plain") ? .white : leak
     made.contentView?.addSubview(NSTextField(labelWithString: "Patch"))
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { log("screens \(NSScreen.screens.map { "\($0.frame) @\($0.backingScaleFactor)" })") }
     made.hidesOnDeactivate = false
     made.makeKeyAndOrderFront(nil)
     retained.append(made)
