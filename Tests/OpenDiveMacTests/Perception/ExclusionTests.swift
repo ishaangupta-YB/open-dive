@@ -70,17 +70,78 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
-    /// A real administrator prompt.
+    /// A real administrator prompt, found by the name the window server gives and not by our own list.
     @Test func authenticationPromptsAreHidden() async throws {
-        let perception = Perception(excluded: []), prompt = try TestApp("/usr/bin/osascript", ["-e", "do shell script \"true\" with administrator privileges"])
+        try await Task.sleep(for: .milliseconds(300)) // the windows of the last test are still closing
+        let before = try await unprotectedPicture(), perception = Perception(excluded: [])
+        let prompt = try TestApp("/usr/bin/osascript", ["-e", "do shell script \"true\" with administrator privileges"])
         defer { prompt.stop(); quit("com.apple.SecurityAgent") }
-        let found = try? await eventually("a prompt", within: .seconds(8)) {
-            WindowServer.windows().first { w in NSRunningApplication(processIdentifier: w.processID)?.bundleIdentifier.map(Exclusions.contains) ?? false }
+        let agent = try await eventually("a prompt") { Self.owner(named: "SecurityAgent") }
+        let s = try await eventually("the prompt in front") { () async throws -> Snapshot? in
+            let s = try await perception.observe(.full())
+            return s.app.processID == agent ? s : nil
         }
-        let all = WindowServer.windows().map { "\($0.processID):\(NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier ?? "nil"):\($0.layer)" }
-        print("METRIC auth_prompt found=\(found != nil) windows=\(Set(all).sorted())")
-        let s = try await perception.observe(.full())
-        print("METRIC auth_prompt front=\(s.app.bundleID) notes=\(s.notes)")
-        if let found, let shot = s.screenshot { #expect(try isBlotted(found, in: shot)) }
+        #expect(s.elements.isEmpty && s.screenshot == nil && s.app.windowTitle.isEmpty, "\(s.outline())")
+
+        // Nothing else has to come to the front for this: the picture alone, with what perception would hide.
+        try await Task.sleep(for: .milliseconds(300))
+        let windows = WindowServer.windows(), frame = try #require(windows.first { $0.processID == agent }?.frame)
+        let area = Rect<ScreenSpace>(CGDisplayBounds(CGMainDisplayID()))
+        // No picture at all also keeps the secret: that is the answer when macOS cannot leave the prompt out.
+        let hidden = await perception.privateProcesses(in: windows)
+        let taken: Frame?
+        do { taken = try await perception.capture.frame(of: CGMainDisplayID(), area: area, limits: .standard, hiding: hidden, windows: [], after: .now) } catch is CaptureError { taken = nil }
+        let ours = taken.flatMap(Picture.init).flatMap { Pixels($0.screenshot()) }, open = try await unprotectedPicture()
+        /// How much of the prompt's place looks different from before.
+        func difference(_ picture: Pixels) -> Double {
+            var different = 0
+            for i in 1..<20 {
+                for j in 1..<20 {
+                    let x = (frame.minX + frame.size.width * Double(i) / 20) / area.size.width, y = (frame.minY + frame.size.height * Double(j) / 20) / area.size.height
+                    let a = picture.color(Int(x * Double(picture.width)), Int(y * Double(picture.height)))
+                    let b = before.color(Int(x * Double(before.width)), Int(y * Double(before.height)))
+                    let distance: Int = abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b)
+                    if distance > 60 { different += 1 }
+                }
+            }
+            return Double(different) / 361
+        }
+        print("METRIC auth_prompt shown=\(difference(open)) in_ours=\(ours.map(difference) as Any) frame=\(frame.size)")
+        #expect(difference(open) > 0.5, "the prompt was never on screen")
+        #expect(hidden.contains(agent) && ours.map(difference) ?? 0 < 0.02)
+    }
+
+    static func owner(named name: String) -> pid_t? {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.first { $0[kCGWindowOwnerName as String] as? String == name }?[kCGWindowOwnerPID as String] as? pid_t
+    }
+
+    /// An app that hangs cannot say whether it shows a password field.
+    @Test func windowsThatCannotBeCheckedAreNotShown() async throws {
+        let perception = Perception(excluded: []), hung = FixtureApp(), front = FixtureApp()
+        var isStopped = false
+        defer {
+            if isStopped { kill(hung.processID, SIGCONT) }
+            hung.stop()
+            front.stop()
+        }
+        try await hung.start("patch", ["300", "300", "300", "200"], in: MacDesktop())
+        let secret = try await window(of: hung.processID)
+        try await front.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
+        isStopped = kill(hung.processID, SIGSTOP) == 0
+        #expect(try await unprotectedPicture().leak() != nil, "the window was never on screen")
+        let s = try await perception.observe(.full()), shot = try #require(s.screenshot, "\(s.notes)")
+        #expect(try #require(Pixels(shot)).leak() == nil)
+        #expect(try isBlotted(secret, in: shot))
+        #expect(!AXTree.passwords(inPage: AXUIElementCreateApplication(hung.processID)).isComplete)
+    }
+
+    @Test func aProcessNobodyKnowsIsPrivateAndTheDesktopIsNot() async throws {
+        let perception = Perception(excluded: []), unknown = try TestApp("/bin/sleep", ["30"])
+        defer { unknown.stop() }
+        #expect(NSRunningApplication(processIdentifier: unknown.processID) == nil, "macOS knows it, so this proves nothing")
+        #expect(await perception.isPrivate(unknown.processID))
+        let others = await perception.privateProcesses(in: WindowServer.windows()).subtracting([getpid()])
+        #expect(others.isEmpty, "menu bar, Dock or Finder would be hidden: \(others)")
     }
 } }

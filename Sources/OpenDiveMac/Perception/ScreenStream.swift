@@ -10,7 +10,15 @@ struct Frame: @unchecked Sendable { // the pixels are never written after Screen
     /// The screen still looked like this then, even if the pixels were drawn earlier.
     var shownAt: Moment
     /// What was redrawn lately and when, in screen points.
-    var changes: [(at: Moment, area: Rect<ScreenSpace>)]
+    var changes: [Change]
+    typealias Change = (at: Moment, area: Rect<ScreenSpace>)
+
+    /// Keeps the latest changes. What is forgotten counts as a change of the whole screen.
+    static func log(_ old: [Change], adding new: [Change], on screen: Rect<ScreenSpace>) -> [Change] {
+        let all = old + new
+        guard let forgotten = all.dropLast(64).last else { return all }
+        return [(forgotten.at, screen)] + all.suffix(64)
+    }
 
     func changes(since t: Moment) -> [Rect<ScreenSpace>] { changes.filter { $0.at > t }.map(\.area) }
 }
@@ -119,9 +127,10 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
             let new = Frame(pixels: pixels, viewport: viewport, shownAt: shownAt, changes: areas.map { (shownAt, $0) })
             state.withLock { s in
                 guard !s.isStopped else { return }
-                let old = (s.frame?.changes ?? []).suffix(64)
+                // Nobody saw what changed before the first frame.
+                let old = s.frame?.changes ?? [(shownAt, viewport.screen)]
                 s.frame = new
-                s.frame?.changes.insert(contentsOf: old, at: 0)
+                s.frame?.changes = Frame.log(old, adding: new.changes, on: viewport.screen)
             }
         case .idle: state.withLock { $0.frame?.shownAt = shownAt }
         case .blank, .suspended, .stopped: state.withLock { $0.frame = nil }
@@ -144,6 +153,8 @@ actor ScreenCapture {
 
     /// A frame that shows the screen at `after` or later. `limits` nil takes whatever size is running.
     func frame(of display: CGDirectDisplayID, area: Rect<ScreenSpace>, limits: ImageLimits?, hiding apps: Set<pid_t>, windows: Set<UInt32>, after: Moment) async throws -> Frame {
+        // Whoever was cancelled no longer needs it, and must not start a capture that was just stopped.
+        try Task.checkCancellation()
         lastUse = .now
         let setup = ScreenStream.Setup(display: display, area: area, limits: limits ?? stream?.setup.limits ?? .standard, apps: apps, windows: windows)
         let stream = try await running(setup)

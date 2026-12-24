@@ -23,6 +23,8 @@ actor Perception {
     private var handles: [Int: [AXHandle]] = [:]
     private var last: Scene?
     private var privacy: [pid_t: Bool] = [:]
+    /// Password fields seen lately, for when one is no longer marked as such.
+    private var secrets: [(field: AXTree.SecureField, window: UInt32, title: String)] = []
     /// Text that the last picture proved invisible. Readings without a picture leave it out too, so that the
     /// same screen is described in the same way.
     private var unseen: Set<Text> = []
@@ -101,9 +103,9 @@ actor Perception {
         do {
             let input = try secureInput(in: scene)
             let shown = try await capture.frame(of: display.id, area: display.frame, limits: nil, hiding: scene.hidden, windows: excludedWindows, after: .now + Self.lag(scene))
-            let fields = scene.tree.secure.map { AXTree.SecureField(handle: $0.handle, frame: AXTree.frame(of: $0.handle.ref)) }
+            let fields = scene.tree.secure.map { AXTree.SecureField(handle: $0.handle, frame: AXTree.frame(of: $0.handle.ref), name: $0.name) }
             let windows = WindowServer.windows()
-            guard Set(windows.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden) else { return nil }
+            guard privateProcesses(in: windows).isSubset(of: scene.hidden) else { return nil }
             let picture = try paint(shown, masks: input + Self.sweep(scene.tree.secure, fields), unread: [], windows: windows, hidden: scene.hidden)
             guard let visible = area.intersection(picture.viewport.screen) else { return nil }
             let columns = min(max(Int(visible.size.width / 24), 1), 80), rows = min(max(Int(visible.size.height / 24), 1), 80)
@@ -137,7 +139,7 @@ actor Perception {
         let bundleID = running.bundleIdentifier ?? "pid.\(pid)"
         var scene = Scene(generation: generation, app: AppInfo(bundleID: bundleID, name: running.localizedName ?? bundleID, processID: pid))
         scene.windows = WindowServer.windows()
-        scene.hidden = Set(scene.windows.map(\.processID)).filter(isPrivate)
+        scene.hidden = privateProcesses(in: scene.windows)
         privacy = privacy.filter { entry in scene.windows.contains { $0.processID == entry.key } }
 
         let app = AXUIElementCreateApplication(pid)
@@ -152,7 +154,9 @@ actor Perception {
         // Without a window, whatever the app has: the desktop, for one.
         let roots = [window ?? app, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
         scene.tree = try AXTree.read(roots, focused: AXTree.element(app, "AXFocusedUIElement"), for: .elements(generation: generation, forPicture: forPicture),
-                                     windows: scene.windows, displays: WindowServer.displays().map(\.frame))
+                                     windows: scene.windows, displays: WindowServer.displays().map(\.frame),
+                                     secrets: knownSecrets(in: scene.app.windowID, titled: scene.app.windowTitle))
+        remember(scene.tree.secure, in: scene.app.windowID, titled: scene.app.windowTitle)
         scene.app.url = scene.tree.url
         scene.window = scene.windows.first { $0.id == scene.app.windowID }?.frame ?? window.flatMap(AXTree.frame)
         scene.end = scene.tree.readAt
@@ -174,11 +178,31 @@ actor Perception {
         accessUntil = .now + 1_000
     }
 
-    private func isPrivate(_ pid: pid_t) -> Bool {
+    private func knownSecrets(in window: UInt32, titled title: String?) -> AXTree.Secrets {
+        let here = secrets.filter { $0.window == window && (title == nil || $0.title == title) }
+        return AXTree.Secrets(handles: Set(secrets.map(\.field.handle)), places: here.map(\.field))
+    }
+
+    /// Kept while their app runs, the latest 200.
+    private func remember(_ fields: [AXTree.SecureField], in window: UInt32, titled title: String) {
+        for field in fields {
+            secrets.removeAll { $0.field.handle == field.handle }
+            secrets.append((field, window, title))
+        }
+        secrets = secrets.suffix(200).filter { secret in
+            var pid: pid_t = 0
+            return AXUIElementGetPid(secret.field.handle.ref, &pid) == .success && (kill(pid, 0) == 0 || errno != ESRCH)
+        }
+    }
+
+    func privateProcesses(in windows: [ScreenWindow]) -> Set<pid_t> { Set(windows.filter { !$0.isWindowServers }.map(\.processID)).filter(isPrivate) }
+
+    func isPrivate(_ pid: pid_t) -> Bool {
         if let known = privacy[pid] { return known }
         if pid == getpid() { return true }
-        // An app that has only just started may not be registered yet, so that answer is not kept.
-        guard let app = NSRunningApplication(processIdentifier: pid) else { return false }
+        // An app that has only just started may not be registered yet. Nobody knows what it is, so it stays
+        // hidden, and the answer is not kept.
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return true }
         let answer = app.bundleIdentifier.map { Exclusions.contains($0) || excluded.contains($0) } ?? false
         privacy[pid] = answer
         return answer
@@ -205,23 +229,24 @@ actor Perception {
             func frame(after: Moment) async throws -> Frame {
                 try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: current.hidden, windows: excludedWindows, after: after + Self.lag(current))
             }
-            async let others = passwordsBehind(current, on: display.frame)
+            let known = Dictionary(uniqueKeysWithValues: scene.windows.map { ($0.id, knownSecrets(in: $0.id, titled: nil)) })
+            async let others = passwordsBehind(current, on: display.frame, secrets: known)
             let shown = try await frame(after: scene.tree.secure.isEmpty ? scene.start : scene.end), behind = await others
             let input = try secureInput(in: scene)
-            let masks = try Self.located(scene.tree.secure.map(\.frame) + behind.fields.map(\.frame)) + input
+            let masks = try Self.located(scene.tree.secure.map(\.frame) + behind.fields.map(\.field.frame)) + input
             let now = WindowServer.windows()
             // Developed now, because the check below has to wait for the screen anyway.
             let photograph = try develop(scene, paint(shown, masks: masks, unread: behind.unread, windows: now, hidden: scene.hidden))
 
             // The elements were read while and after this was drawn. If nothing was redrawn until now, they belong together.
-            let watched = [scene.window].compactMap { $0 } + behind.fields.map(\.window)
+            let watched = [scene.window].compactMap { $0 } + behind.fields.map(\.window.frame)
             let later = try await frame(after: scene.end)
             let changes = later.changes(since: scene.start).filter { area in
                 // The blinking cursor inside a password field is not a movement.
                 watched.contains { $0.intersection(area) != nil } && !masks.contains { $0.union($0, margin: 8).contains(area) }
             }
             // Something private may have come up after the capture began.
-            func covers(_ windows: [ScreenWindow]) -> Bool { Set(windows.map(\.processID)).filter(isPrivate).isSubset(of: current.hidden) }
+            func covers(_ windows: [ScreenWindow]) -> Bool { privateProcesses(in: windows).isSubset(of: current.hidden) }
             if changes.isEmpty, covers(now) { return photograph }
 
             var next = try look(forPicture: true)
@@ -273,10 +298,10 @@ actor Perception {
         }
     }
 
-    private struct Behind: Sendable { var fields: [(frame: Rect<ScreenSpace>?, window: Rect<ScreenSpace>)] = [], unread: Set<UInt32> = [] }
+    private struct Behind: Sendable { var fields: [(field: AXTree.SecureField, window: ScreenWindow)] = [], unread: Set<UInt32> = [] }
 
     /// Password fields in the other visible windows. A window that cannot be checked in time is not shown.
-    private nonisolated func passwordsBehind(_ scene: Scene, on display: Rect<ScreenSpace>) async -> Behind {
+    private nonisolated func passwordsBehind(_ scene: Scene, on display: Rect<ScreenSpace>, secrets: [UInt32: AXTree.Secrets]) async -> Behind {
         let displays = WindowServer.displays().map(\.frame)
         let others = scene.windows.enumerated().filter { i, w in
             (0...8).contains(w.layer) && w.id != scene.app.windowID && !scene.hidden.contains(w.processID) && w.frame.intersection(display).map { seen in
@@ -289,12 +314,18 @@ actor Perception {
                 let found = Mutex(Behind())
                 DispatchQueue.concurrentPerform(iterations: others.count) { i in
                     let window = others[i]
-                    let list = AXTree.copy(AXUIElementCreateApplication(window.processID), "AXWindows") as? [AXUIElement] ?? []
-                    // A window that accessibility does not know has no field it could tell us about.
-                    guard let match = list.first(where: { WindowServer.number(of: $0, processID: window.processID, in: scene.windows) == window.id }) else { return }
-                    let tree = try? AXTree.read([match], for: .passwords, windows: scene.windows, displays: displays, budget: 100)
+                    var list: CFTypeRef?
+                    let error = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(window.processID), "AXWindows" as CFString, &list)
+                    let all = (list as? [AXUIElement] ?? []).map { ($0, WindowServer.number(of: $0, processID: window.processID, in: scene.windows)) }
+                    // An app that does not answer, or may not be asked, could have a password field on show.
+                    guard error == .success, let match = all.first(where: { $0.1 == window.id })?.0 else {
+                        // A window that is missing from a full list has no field accessibility could tell us about.
+                        if error != .success || all.contains(where: { $0.1 == 0 }) { found.withLock { _ = $0.unread.insert(window.id) } }
+                        return
+                    }
+                    let tree = try? AXTree.read([match], for: .passwords, windows: scene.windows, displays: displays, secrets: secrets[window.id] ?? .init(), budget: 100)
                     found.withLock { f in
-                        if let tree, tree.isComplete { f.fields += tree.secure.map { ($0.frame, window.frame) } } else { f.unread.insert(window.id) }
+                        if let tree, tree.isComplete { f.fields += tree.secure.map { ($0, window) } } else { f.unread.insert(window.id) }
                     }
                 }
                 done.resume(returning: found.withLock { $0 })

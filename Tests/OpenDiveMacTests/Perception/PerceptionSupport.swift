@@ -7,10 +7,6 @@ import ScreenCaptureKit
 
 let canary = "canary-7Q2x"
 
-func milliseconds(since start: ContinuousClock.Instant) -> Double { (ContinuousClock.now - start) / .milliseconds(1) }
-
-func p50(_ times: [Double]) -> Double { times.sorted()[times.count / 2] }
-
 /// Waits until `check` returns something. Real apps answer late.
 func eventually<T: Sendable>(_ what: String, within limit: Duration = .seconds(10), _ check: () async throws -> T?) async throws -> T {
     let deadline = ContinuousClock.now + limit
@@ -96,7 +92,8 @@ func loginPage() throws -> URL {
     <!doctype html><title>Login page</title><h1>Sign in</h1><p>plain text</p><p style="opacity:0">clear text</p>
     <p style="position:absolute;left:-9999px">outside text</p><p style="display:none">gone text</p><p style="color:white">pale text</p>
     <label>User <input value=bob></label>
-    <label>Password <input type=password value="\(canary)" autofocus style="background:#ff00ff;color:#000;border:0;outline:0;width:200px;height:30px"></label>
+    <label>Password <input id=p type=password value="\(canary)" autofocus style="background:#ff00ff;color:#000;border:0;outline:0;width:200px;height:30px"></label>
+    <button type=button onclick="document.getElementById('p').type='text'">Show</button>
     <button>Continue</button> <a href="https://example.com">Link here</a>
     <div style="position:absolute;left:-500px;top:0;width:10px"><input type=password aria-label="Second" value="\(canary)" style="position:absolute;left:700px;top:300px;background:#ff00ff;border:0"></div>
     <div style="height:3000px"></div><p>far below</p>
