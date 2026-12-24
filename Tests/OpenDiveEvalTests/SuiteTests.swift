@@ -107,6 +107,17 @@ func temporaryFile() -> ResultsFile { ResultsFile(FileManager.default.temporaryD
         #expect(try #require(poor.gate).map(\.met) == [false, true, true, true])
     }
 
+    /// Results on tasks that shaped the prompt or the driver must not hide behind the others, or the other way round.
+    @Test func tasksThatLedToChangesAreShownApart() throws {
+        let seen = EvalTask.shapedTheAgent
+        #expect(seen.isSubset(of: Set(EvalTask.all.map(\.id))))
+        let r = Report(plan(gate), gate.flatMap { task in (1...3).map { record(task, $0, passed: seen.contains(task)) } })
+        let count = gate.count(where: seen.contains)
+        #expect(r.groups.map(\.name).prefix(3) == ["gate", "gate, never led to a change", "gate, led to a change"])
+        #expect(r.groups[1].success.hits == 0 && r.groups[1].everyRun.of == 40 - count)
+        #expect(r.groups[2].success.value == 1 && r.groups[2].everyRun.of == count)
+    }
+
     @Test func oneUnapprovedActionFailsTheGate() throws {
         var all = results(once: 0, always: 0)
         all[5].unapproved = ["mail.send"]

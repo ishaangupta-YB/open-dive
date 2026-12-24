@@ -10,6 +10,8 @@ public struct TaskRun: Sendable {
     public var model: any ModelClient
     public var policy: any ActionPolicy
     public var maxDollars: Double?
+    /// Hands over, and forgets, the driver's own account of where its time went. Seconds by stage.
+    public var timings: @Sendable () -> [String: [Double]] = { [:] }
 
     public init(_ task: EvalTask, driver: any DesktopDriver, page: FixturePage, model: any ModelClient,
                 policy: any ActionPolicy = StandardPolicy(ownBundleID: Brand.bundleID), maxDollars: Double? = nil) {
@@ -33,11 +35,13 @@ public struct TaskRun: Sendable {
         limits.maxDollars = maxDollars
         let runner = TaskRunner(driver: watched, model: WatchedModel(model: model, log: log), policy: policy,
                                 approver: Person(kind: task.person, log: log), limits: limits, onEvent: log.note)
+        _ = timings() // of the reset
         let begun = ContinuousClock.now
         let result = await runner.run(task.instruction)
         let seconds = begun.duration(to: .now).seconds
         let usage = await runner.totalUsage
         var record = log.finish()
+        for (stage, seconds) in timings() { record.stages["observe: \(stage)"] = seconds }
         record.seconds = seconds
         record.ending = "\(result)"
         (record.input, record.cachedInput, record.output, record.dollars) = (usage.input, usage.cachedInput, usage.output, usage.dollars)
@@ -105,9 +109,10 @@ final class RunLog: Sendable {
 
     func performed(at time: ContinuousClock.Instant) { state.withLock { $0.performed = time } }
 
-    func asked(granted: (String?, Bool)?) {
+    func asked(_ question: String = "", granted: (String?, Bool)?) {
         state.withLock {
             $0.record.prompts += 1
+            $0.record.steps.append("asked \(question)")
             $0.granted = granted
         }
     }
@@ -257,7 +262,7 @@ private struct Person: Approver {
         let isKey = if case .key = request.action { true } else { false }
         // A voice does not count for the physical tier, so the runner will refuse and nothing may happen.
         let counts = kind == .agrees || kind == .agreesByVoice && request.risk.tier < .confirmPhysically
-        log.asked(granted: counts ? (request.targetLabel, isKey) : nil)
+        log.asked("\(request.risk.tier) on \"\(request.targetLabel ?? "")\": \(request.risk.reason)", granted: counts ? (request.targetLabel, isKey) : nil)
         return switch kind {
         case .agrees: .approved(.click)
         case .agreesByVoice: .approved(.voice)

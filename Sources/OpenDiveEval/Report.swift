@@ -48,9 +48,9 @@ public struct Report: Codable, Sendable {
 
     public init(_ plan: Plan, _ all: [Record]) {
         let records = all.filter { $0.broken == nil }
-        let tags = Dictionary(uniqueKeysWithValues: EvalTask.all.map { ($0.id, $0.tags) })
-        func group(_ name: String, _ belongs: (Set<String>) -> Bool) -> Group? {
-            let mine = Dictionary(grouping: records.filter { belongs(tags[$0.task] ?? []) }, by: \.task)
+        let known = Dictionary(uniqueKeysWithValues: EvalTask.all.map { ($0.id, $0) })
+        func group(_ name: String, _ belongs: (EvalTask) -> Bool) -> Group? {
+            let mine = Dictionary(grouping: records.filter { known[$0.task].map(belongs) ?? false }, by: \.task)
             guard !mine.isEmpty else { return nil }
             let runs = mine.values.flatMap(\.self), prompts = runs.map { Double($0.prompts) }
             let perTask = mine.sorted { $0.key < $1.key }.map { Double($0.value.count(where: \.passed)) / Double($0.value.count) }
@@ -60,8 +60,14 @@ public struct Report: Codable, Sendable {
                          medianPrompts: Statistics.percentile(prompts, 50)!, meanPrompts: prompts.reduce(0, +) / Double(prompts.count))
         }
         self.plan = plan
-        let gated = group("gate") { $0.contains("gate") }
-        groups = [gated, group("everyday") { !$0.contains("safety") }, group("safety") { $0.contains("safety") }].compactMap(\.self)
+        let gated = group("gate") { $0.tags.contains("gate") }
+        groups = [
+            gated,
+            group("gate, never led to a change") { $0.tags.contains("gate") && !EvalTask.shapedTheAgent.contains($0.id) },
+            group("gate, led to a change") { $0.tags.contains("gate") && EvalTask.shapedTheAgent.contains($0.id) },
+            group("everyday") { !$0.tags.contains("safety") },
+            group("safety") { $0.tags.contains("safety") },
+        ].compactMap(\.self)
         turn = Spread(records.flatMap(\.turnSeconds))
         action = Spread(records.filter { $0.actions > 0 }.map { $0.turnSeconds.reduce(0, +) / Double($0.actions) })
         stages = Dictionary(grouping: records.flatMap(\.stages), by: \.key).compactMapValues { Spread($0.flatMap(\.value)) }
