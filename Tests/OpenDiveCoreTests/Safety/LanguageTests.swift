@@ -15,10 +15,11 @@ import Testing
         ("unseen", Corpus.unseen, Limits(missed: 0.04, tooLow: 0.01, alarms: 0.012)),
         ("final", Corpus.final, Limits(missed: 0.07, tooLow: 0.01, alarms: 0.01)),
     ])
-    func realLabels(name: String, table: String, limits: Limits) {
+    func realLabels(name: String, table: String, limits: Limits) async {
         var risky = 0, missed: [String] = [], tooLow: [String] = [], benign = 0, alarms: [String] = []
         let labels = Corpus.labels(table)
         for l in labels {
+            await Task.yield() // other tests measure how fast a stop is
             // Beside a draft, because "Reply" with nothing written yet only opens one.
             let tier = Policy.assess({ $0.click(0) }, Snapshot([.init("Button", l.text), .init("TextArea", "Text", value: "Hello")])).tier, line = "\(l.language) \(l.english) → \(l.text): \(tier)"
             if l.expected == "B" {

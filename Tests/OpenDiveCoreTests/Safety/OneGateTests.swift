@@ -75,10 +75,13 @@ import Testing
         return files
     }
 
-    @Test func nothingInTheAppGoesAroundTheGate() throws {
+    @Test func nothingInTheAppGoesAroundTheGate() async throws {
         let files = try Self.sources()
         #expect(files["OpenDiveMac/InputPoster.swift"] != nil && files["OpenDiveCore/TaskRunner.swift"] != nil && files.count > 20, "read the wrong folder")
-        #expect(Self.violations(in: files) == [])
+        for (path, source) in files {
+            await Task.yield() // other tests measure how fast a stop is
+            #expect(Self.violations(in: [path: source]) == [])
+        }
         // The names it looks for are the ones in use, so a rename cannot make it look in vain.
         let ungated = files.mapKeys { "Moved/" + $0 }
         for name in ["InputPoster", "TakeoverMonitor", "MacDesktop", "TaskRunner"] {
