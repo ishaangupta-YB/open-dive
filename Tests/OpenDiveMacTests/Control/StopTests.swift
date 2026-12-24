@@ -96,7 +96,12 @@ extension Live { @Suite struct StopTests {
     }
 
     @Test func aStoppedDragDropsNothing() async throws {
-        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop)
+        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop), tap = try EventRecorder()
+        defer { tap.stop() }
+        let signals = WatchTests.Signals(), monitor = TakeoverMonitor(onSignal: signals.add)
+        try #require(monitor.start())
+        defer { monitor.stop() }
+        _ = try await signals.next(after: 300)
         for _ in 0..<runs(6, full: 30) {
             try await stage.run("reset")
             let s = try await desktop.observe(.elements), mark = stage.mark
@@ -109,6 +114,8 @@ extension Live { @Suite struct StopTests {
             #expect(stage.records("dropped", since: mark).map { $0.words } == [])
             #expect(!Hardware.isButtonDown)
         }
+        print("METRIC stopped_drags=\(runs(6, full: 30)) called_off_with_escape=\(tap.own.filter { $0.type == .keyDown }.count)")
+        #expect(try await signals.next() == [], "our Escape was taken for the person's")
     }
 
     /// Going back to the start would press the button the drag began on.
