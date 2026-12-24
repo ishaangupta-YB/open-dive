@@ -251,5 +251,5 @@ final class Scene {
         return out
     }
 
-    var conversation: String { Volatile.steady(snapshot.app.windowTitle) }
+    var conversation: String { ScreenText.clean(snapshot.app.windowTitle) }
 }

@@ -87,7 +87,6 @@ import Testing
         s.elements[4].isFocused = true
         s.generation = 9
         #expect(Self.details(Self.mail()) == Self.details(s))
-        #expect(Scene(Snapshot(app: "x", title: "(3) Ann — 2 new items", []), Policy.trusted).conversation == Scene(Snapshot(app: "x", title: "(12) Ann", []), Policy.trusted).conversation)
         // An advertisement with other prices.
         func shop(_ ad: String) -> Snapshot {
             Snapshot(app: "com.apple.Safari", url: "https://shop.example/checkout", [.init("Button", "Pay"), .init("StaticText", "Total: $40"), .init("StaticText", ad)])

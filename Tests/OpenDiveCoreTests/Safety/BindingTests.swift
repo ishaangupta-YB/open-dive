@@ -65,24 +65,62 @@ import Testing
 
     // MARK: What changes by itself
 
-    @Test func aRunningClockDoesNotVoidAnApproval() async {
-        func dialog(_ t: String) -> Snapshot { Snapshot(app: Self.safari, title: "Bank", url: "https://www.chase.com/transfer", [.init("Sheet", "Confirm transfer"), .init("StaticText", "Pay $5 to Acme?", in: 0), .init("StaticText", t, in: 0), .init("Button", "Confirm", in: 0)]) }
-        func mail(_ when: String, title: String = "Inbox") -> Snapshot { Self.page("https://mail.google.com/", title: title, [.init("Row", "Ann, lunch?, \(when)"), .init("Button", "Delete", in: 1)]) }
-        for (a, b, button) in [(dialog("Session ends in 0:29"), dialog("Session ends in 0:28"), 3), (dialog("Noch 59 Sekunden"), dialog("Noch 58 Sekunden"), 3), (mail("1 minute ago"), mail("2 minutes ago"), 2), (mail("vor 9 Minuten"), mail("vor 10 Minuten"), 2)] {
-            #expect(await Policy.run(a, after: b, answer: .approved(.click)) { $0.click(button) }.done == 1)
+    static let second = Duration.seconds(1)
+
+    @Test(arguments: [
+        ("Session ends in 0:29", "Session ends in 0:28", 1), ("Seats held for 9:41", "Seats held for 9:11", 30), ("14:59 left", "13:59 left", 60), ("1:59:58", "2:00:01", 3), ("10:41", "10:42", 1), ("9:59 am", "10:00 am", 2),
+        ("Noch 59 Sekunden", "Noch 49 Sekunden", 10), ("Ann, 1 minute ago", "Ann, 2 minutes ago", 1), ("vor 9 Minuten", "vor 10 Minuten", 5), ("il y a 3 minutes", "il y a 6 minutes", 130), ("3分前", "4分前", 9), ("2 hours ago", "3 hours ago", 5),
+    ])
+    func timeThatReallyPassedIsNoChange(a: String, b: String, seconds: Int) { #expect(Volatile.isSame(a, b, after: .seconds(seconds))) }
+
+    /// Equality is the default. Every number that is no clock counts, and a clock must not run ahead.
+    @Test(arguments: [
+        ("Session ends in 0:29", "Session ends in 0:59", 5), ("Dentist 3:30", "Dentist 4:15", 2), ("Dentist 3:30", "Dentist 4:15", 90), ("Il y a 3 fichiers", "Il y a 3000 fichiers", 60), ("Há 3 itens", "Há 3000 itens", 60), ("Il y a 3 minutes", "Il y a 30 minutes", 60),
+        ("Backup, 2 hours ago", "Backup, 300 days ago", 60), ("2 days ago", "3 days ago", 60), ("5 minutes ago", "4 minutes ago", 60), ("1 minute ago", "4 minutes ago", 61), ("Parking 2 hours", "Parking 3 hours", 60), ("Parking 20 minutes", "Parking 21 minutes", 60),
+        ("Fee $1", "Fee $2", 1), ("Invoice 12", "Invoice 13", 1), ("10%", "11%", 1), ("1.05", "1.06", 1), ("at 0:29 to Ann", "at 0:28 to Eve", 1), ("0:29", "0:28 0:28", 1), ("", "0:01", 1),
+    ])
+    func everythingElseIsAChange(a: String, b: String, seconds: Int) { #expect(!Volatile.isSame(a, b, after: .seconds(seconds))) }
+
+    @Test func onlyACounterMayDifferInATitle() {
+        for (a, b) in [("(3) Ann", "(12) Ann"), ("Inbox (3) - Gmail", "Inbox (4) - Gmail"), ("Chat (3) | Microsoft Teams", "Chat (4) | Microsoft Teams"), ("Inbox (9) - Gmail", "Inbox - Gmail"), ("(9+) Ann", "(3) Ann")] {
+            #expect(Volatile.isSameTitle(a, b), "\(a) / \(b)")
         }
-        for (a, b, button) in [(dialog("Fee $1"), dialog("Fee $100"), 3), (mail("Invoice 12"), mail("Invoice 13"), 2), (mail("at 9:30 am"), mail("at 9:45 am"), 2), (mail("at 14:30"), mail("at 15:30"), 2)] {
-            #expect(await Policy.run(a, after: b, answer: .approved(.click)) { $0.click(button) }.done == 0)
+        for (a, b) in [("(212) 555-0100", "(646) 555-0100"), ("Report (1)", "Report (2)"), ("Report (1).pdf", "Report (2).pdf"), ("(2024) Taxes.xlsx", "(2025) Taxes.xlsx"), ("Order (3) details", "Order (4) details"), ("Page 1", "Page 2"),
+                       ("Inbox (3) - Ann 1", "Inbox (4) - Ann 2"), ("(12345) Ann", "(12346) Ann"), ("0:29 - Timer", "0:28 - Timer")] {
+            #expect(!Volatile.isSameTitle(a, b), "\(a) / \(b)")
         }
     }
 
-    @Test func onlyCountersAreTakenOutOfATitle() {
-        for (a, b) in [("(3) Ann", "(12) Ann"), ("Inbox (3) - Gmail", "Inbox (4) - Gmail"), ("Inbox (3)", "Inbox (4)"), ("Posteingang (3) – ann@example.com", "Posteingang (4) – ann@example.com"), ("受信トレイ (3)", "受信トレイ (10)"), ("* general", "general"), ("Ann — 3 new items", "Ann"), ("Inbox (9) - Gmail", "Inbox - Gmail")] {
-            #expect(Volatile.steady(a) == Volatile.steady(b), "\(a) / \(b)")
+    @Test func timeRunsOnOnlyInWhatThePageShows() {
+        func detail(_ name: String, _ value: String) -> [RiskAssessment.Detail] { [.init(name: name, value: value, origin: .screen)] }
+        for name in [Name.question, Name.item, Name.option, Name.shown] { #expect(Volatile.isSame(detail(name, "0:29"), detail(name, "0:28"), after: Self.second)) }
+        for name in [Name.text, Name.amount, Name.recipient, Name.payee, Name.file, Name.site, Name.address, Name.account, Name.shownRecipient] { #expect(!Volatile.isSame(detail(name, "0:29"), detail(name, "0:28"), after: Self.second), "\(name)") }
+        #expect(!Volatile.isSame(detail(Name.item, "a"), detail(Name.question, "a"), after: Self.second))
+        #expect(!Volatile.isSame(detail(Name.item, "a"), detail(Name.item, "a") + detail(Name.item, "b"), after: Self.second))
+    }
+
+    /// The person sees what is there, not a tidied version, and a phone number in a title is not a counter.
+    @Test func aChangedNumberInATitleVoidsTheApprovalAndTheGrant() async {
+        func chat(_ title: String) -> Snapshot { var s = Snapshot(app: "com.apple.MobileSMS", title: title, [.init("TextArea", "iMessage", value: "my code is 1234", focused: true)]); s.app.windowID = 7; return s }
+        let (done, asked) = await Policy.run(chat("(212) 555-0100"), after: chat("(646) 555-0100"), answer: .approved(.click)) { _ in .key(.enter) }
+        #expect(done == 0 && asked[0].risk.details.contains(.init(name: Name.conversation, value: "(212) 555-0100", origin: .screen)))
+        func scope(_ s: Snapshot) -> Grant.Scope? { Grant.Scope(ApprovalRequest(action: .key(.enter), risk: Policy.assess({ _ in .key(.enter) }, s), app: s.app), trust: .standard) }
+        #expect(scope(chat("(212) 555-0100")) != scope(chat("(646) 555-0100")))
+    }
+
+    @Test func aTimerInADialogOrARowDoesNotVoidAnApproval() async {
+        func dialog(_ t: String) -> Snapshot { Snapshot(app: Self.safari, title: "Bank", url: "https://www.chase.com/transfer", [.init("Sheet", "Confirm transfer"), .init("StaticText", "Pay $5 to Acme?", in: 0), .init("StaticText", t, in: 0), .init("Button", "Confirm", in: 0)]) }
+        func rows(_ n: Int) -> Snapshot {
+            func at(_ x: Double, _ y: Double) -> Rect<ScreenSpace> { Rect(x: x, y: y, width: 100, height: 30) }
+            return Self.page("https://mail.example/", ["Ann", "Bob"].enumerated().flatMap { i, name -> [Thing] in
+                let y = Double(i) * 40, row = 1 + i * 3
+                return [.init("Row", name, frame: Rect(x: 0, y: y, width: 600, height: 30)), .init("StaticText", "\(n + i) minutes ago", in: row, frame: at(200, y)), .init("Button", "Delete", in: row, frame: at(400, y))]
+            })
         }
-        for (a, b) in [("Report (1)", "Report (2)"), ("Report (1).pdf", "Report (2).pdf"), ("Order (3) details", "Order (4) details"), ("Page 1", "Page 2"), ("Invoice 12 - Bank", "Invoice 13 - Bank"), ("Report (1) - Word", "Report (2) - Word"), ("(2024) Taxes.xlsx", "(2025) Taxes.xlsx")] {
-            #expect(Volatile.steady(a) != Volatile.steady(b), "\(a) / \(b)")
-        }
+        #expect(await Policy.run(dialog("Seats held for 9:41"), after: dialog("Seats held for 9:40"), answer: .approved(.click)) { $0.click(3) }.done == 1)
+        #expect(await Policy.run(dialog("Seats held for 9:41"), after: dialog("Fee $41"), answer: .approved(.click)) { $0.click(3) }.done == 0)
+        #expect(await Policy.run(rows(1), live: rows(2), after: rows(3), answer: .approved(.click)) { $0.click(3) }.done == 1)
+        #expect(await Policy.run(rows(1), live: rows(1), after: rows(30), answer: .approved(.click)) { $0.click(3) }.done == 0)
     }
 
     @Test func aTitleMayOnlyCountInTheSameWindowOnTheSamePage() {
