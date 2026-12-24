@@ -22,7 +22,7 @@ final class FixtureApp: Sendable {
 
     /// Lines the scene printed, oldest first.
     var log: [String] { state.withLock { $0.log.split(separator: "\n").map(String.init) } }
-    var processID: pid_t { state.withLock { $0.running }?.process.processIdentifier ?? 0 }
+    var processID: pid_t { state.withLock { $0.running?.process.processIdentifier ?? 0 } }
 
     /// Starts the scene afresh and returns once it is in front and `desktop` can see its window.
     func start(_ scene: String, _ arguments: [String] = [], in desktop: MacDesktop) async throws {
@@ -34,7 +34,8 @@ final class FixtureApp: Sendable {
         process.standardOutput = pipe
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
             let text = String(decoding: h.availableData, as: UTF8.self)
-            if text.isEmpty { h.readabilityHandler = nil } else { self?.state.withLock { $0.log += text } }
+            guard let self, !text.isEmpty else { h.readabilityHandler = nil; return }
+            append(text)
         }
         try process.run()
         let pid = process.processIdentifier
@@ -48,8 +49,14 @@ final class FixtureApp: Sendable {
         throw ConformanceFailure("scene \(scene) never came to the front")
     }
 
+    private func append(_ text: String) { state.withLock { $0.log += text } }
+
     func stop() {
-        let old = state.withLock { s in defer { s.running = nil }; return s.running }?.process
-        if let old, old.isRunning { old.terminate(); old.waitUntilExit() }
+        let old: Running? = state.withLock { s in
+            let running = s.running
+            s.running = nil
+            return running
+        }
+        if let old, old.process.isRunning { old.process.terminate(); old.process.waitUntilExit() }
     }
 }
