@@ -11,7 +11,7 @@ var targets: [Target] = [
     .target(name: "OpenDiveModels", dependencies: ["OpenDiveCore"]),
     .testTarget(name: "OpenDiveModelsTests", dependencies: ["OpenDiveModels", "OpenDiveTestKit"], resources: [.copy("Recordings")]),
     // Drives a remote Linux desktop, so whole tasks can run without a Mac.
-    .target(name: "OpenDiveRemote", dependencies: ["OpenDiveCore"]),
+    .target(name: "OpenDiveRemote", dependencies: ["OpenDiveCore"], resources: [.embedInCode("desktop.py")]),
     .target(name: "OpenDiveEval", dependencies: ["OpenDiveCore"]),
     .testTarget(name: "OpenDiveEvalTests", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveTestKit"]),
     .executableTarget(name: "OpenDiveEvalCLI", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveModels"]),

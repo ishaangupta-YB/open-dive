@@ -1,0 +1,198 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import OpenDiveCore
+import Synchronization
+
+/// One Chromium window on a Linux desktop in the cloud. The work happens in `desktop.py` inside the
+/// sandbox; this side translates, and keeps the round number that makes `releaseAll` a barrier.
+public final class DaytonaDesktop: DesktopDriver {
+    /// Where the time of an observation went: tree, capture, encode or network.
+    public struct Timing: Sendable { public var stage: String, seconds: Double }
+
+    private let daytona: Daytona
+    private let sandbox: Daytona.Sandbox
+    private let helper: Endpoint
+    private let onTiming: @Sendable (Timing) -> Void
+
+    private struct State {
+        var round = 0
+        /// Comes with every observation, which saves a round trip. Used once, and void after an action.
+        var fingerprint: Fingerprint?
+        var isFresh = false
+    }
+    private let state = Mutex(State())
+    private static let port = 8901
+    private static let screen = Size(width: 1024, height: 768)
+
+    /// Creates a sandbox, uploads `files`, runs `command` in the background and shows `page` full screen.
+    public static func start(_ daytona: Daytona, files: [String: Data], command: String, page: URL,
+                             onTiming: @escaping @Sendable (Timing) -> Void = { _ in }) async throws -> DaytonaDesktop {
+        let box = try await daytona.create()
+        do {
+            async let desktop: Void = daytona.startDesktop(box)
+            try await daytona.upload(files.merging(["/tmp/desktop.py": Data(PackageResources.desktop_py)]) { a, _ in a }, to: box)
+            try await desktop
+            // The desktop's own session bus is where Chromium looks for accessibility.
+            try await daytona.run("""
+                export DISPLAY=:0 $(tr '\\0' '\\n' < /proc/$(pgrep -o xfce4-session)/environ | grep ^DBUS_SESSION_BUS_ADDRESS)
+                (setsid nohup \(command) >/tmp/page.log 2>&1 &)
+                (setsid nohup /usr/bin/python3 /tmp/desktop.py \(port) >/tmp/desktop.log 2>&1 &)
+                """, in: box)
+            let desk = DaytonaDesktop(daytona, box, Endpoint(try await daytona.link(box.id, port: port)), onTiming)
+            try await desk.open(page)
+            return desk
+        } catch {
+            // Not cancelled along with us, or a cancelled start would leave the sandbox behind.
+            await Task { try? await daytona.delete(box.id) }.value
+            throw error
+        }
+    }
+
+    private init(_ daytona: Daytona, _ sandbox: Daytona.Sandbox, _ helper: Endpoint, _ onTiming: @escaping @Sendable (Timing) -> Void) {
+        self.daytona = daytona
+        self.sandbox = sandbox
+        self.helper = helper
+        self.onTiming = onTiming
+    }
+
+    /// Restarts the browser on `page`, in a new profile.
+    public func open(_ page: URL) async throws {
+        let _: Empty = try await helper.retrying(for: .seconds(15)) { try await $0.post("open", ["url": page.absoluteString], timeout: 40) }
+    }
+
+    /// Address and headers for reaching another port of the sandbox.
+    public func link(port: Int) async throws -> (URL, headers: [String: String]) {
+        let link = Endpoint(try await daytona.link(sandbox.id, port: port))
+        return (link.url, link.headers)
+    }
+
+    public func shutDown() async throws { try await daytona.delete(sandbox.id) }
+
+    // MARK: Seeing
+
+    public func observe(_ detail: ObservationDetail) async throws -> Snapshot {
+        let started = ContinuousClock.now
+        var image: Size?
+        if case .full(let limits) = detail {
+            image = Viewport.fittedImageSize(for: Self.screen, maxLongEdge: limits.maxLongEdge, maxPixels: limits.maxPixels)
+        }
+        let body = image.map { ["image": [Int($0.width), Int($0.height)]] } ?? [:]
+        let seen: Observation = try await helper.retrying { try await $0.post("observe", body) }
+        let snapshot = try seen.snapshot(image: image)
+        state.withLock { $0.fingerprint = seen.print; $0.isFresh = true }
+        for (stage, ms) in seen.ms { onTiming(Timing(stage: stage, seconds: ms / 1000)) }
+        onTiming(Timing(stage: "network", seconds: started.duration(to: .now).seconds - seen.ms.values.reduce(0, +) / 1000))
+        return snapshot
+    }
+
+    public func fingerprint() async throws -> Fingerprint? {
+        let ready = state.withLock { s -> Fingerprint?? in
+            guard s.isFresh else { return nil }
+            s.isFresh = false
+            return .some(s.fingerprint)
+        }
+        if let ready { return ready }
+        let seen: Observation = try await helper.retrying { try await $0.post("observe", [String: String]()) }
+        return seen.print
+    }
+
+    // MARK: Acting
+
+    public func perform(_ action: Action, in snapshot: Snapshot) async throws {
+        try Task.checkCancellation()
+        if case .wait(let ms) = action { return try await Task.sleep(for: .milliseconds(min(max(ms, 0), 10_000))) }
+        guard var order = try Order(action, in: snapshot) else { return }
+        let round = state.withLock { s in s.isFresh = false; return s.round }
+        (order.round, order.generation) = (round, snapshot.generation)
+        try await withTaskCancellationHandler { [order] in
+            let reply = try await helper.exchange("perform", order, timeout: order.timeout)
+            guard case .refused(let kind, let message) = reply else { return }
+            switch kind {
+            case "cancelled": throw CancellationError()
+            case "stale": throw DriverError.staleElement(action.target?.element ?? ElementID(generation: snapshot.generation, index: -1))
+            case "changed": throw DriverError.targetChanged(message)
+            case "missing": throw DriverError.noSuchTarget
+            case "secure": throw DriverError.secureInputActive
+            case "unsupported": throw DriverError.unsupported(message)
+            default: throw RemoteError("the desktop helper: \(message)")
+            }
+        } onCancel: {
+            // Closing the connection does not stop the helper. Ends only the round this action was in, not a later one.
+            let next = state.withLock { s -> Int? in
+                guard s.round == round else { return nil }
+                s.round += 1
+                return s.round
+            }
+            if let next { Task { await release(next) } }
+        }
+    }
+
+    public func releaseAll() async {
+        let round = state.withLock { s in s.round += 1; return s.round }
+        // A task of its own, because the caller may already be cancelled.
+        await Task { await release(round) }.value
+    }
+
+    /// If the sandbox cannot be reached at all, nothing here can stop it; a perform then ends by itself.
+    private func release(_ round: Int) async {
+        for _ in 0..<5 {
+            if (try? await helper.post("release", ["round": round], timeout: 3) as Empty) != nil { return }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+}
+
+struct Empty: Decodable {}
+
+/// A port of the sandbox, reached through Daytona's proxy.
+struct Endpoint: Sendable {
+    let url: URL
+    let headers: [String: String]
+
+    init(_ link: Daytona.Link) {
+        url = URL(string: link.url)!
+        headers = link.token.map { ["x-daytona-preview-token": $0] } ?? [:]
+    }
+
+    enum Reply: Sendable { case ok(Data), refused(String, String) }
+    private struct Refusal: Decodable { var kind: String, message: String }
+
+    func exchange(_ path: String, _ body: some Encodable & Sendable, timeout: Double = 20) async throws -> Reply {
+        var r = URLRequest(url: url.appending(path: path), timeoutInterval: timeout)
+        r.httpMethod = "POST"
+        for (name, value) in headers { r.setValue(value, forHTTPHeaderField: name) }
+        r.httpBody = try JSONEncoder().encode(body)
+        let (data, status) = try await HTTP.exchange(r)
+        if status == 200 { return .ok(data) }
+        guard let refusal = try? JSONDecoder().decode(Refusal.self, from: data) else { throw RemoteError("/\(path): HTTP \(status)") }
+        return .refused(refusal.kind, refusal.message)
+    }
+
+    func post<T: Decodable>(_ path: String, _ body: some Encodable & Sendable, timeout: Double = 20) async throws -> T {
+        switch try await exchange(path, body, timeout: timeout) {
+        case .ok(let data): return try JSONDecoder().decode(T.self, from: data)
+        case .refused(_, let message): throw RemoteError("/\(path): \(message)")
+        }
+    }
+
+    /// Only for requests that change nothing, or may safely happen twice.
+    func retrying<T: Sendable>(for patience: Duration = .seconds(5), _ work: @Sendable (Endpoint) async throws -> T) async throws -> T {
+        let deadline = ContinuousClock.now + patience
+        while true {
+            do { return try await work(self) } catch let error as RemoteError {
+                guard ContinuousClock.now < deadline else { throw error }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
+}
+
+extension Duration {
+    var seconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
+}
+
+extension Target {
+    var element: ElementID? { if case .element(let id) = self { id } else { nil } }
+}
