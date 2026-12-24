@@ -129,7 +129,7 @@ struct Lexicon: Sendable {
         }
         return senses
     }
-    private static let seen = Mutex<[Int: Senses]>([:])
+    private static let seen = Mutex(Dictionary<Int, Senses>(minimumCapacity: 8192))
 
     private static let koreanEndings = Set("하기합니다해요세할까됨".unicodeScalars.map(Words.Word.of))
     private static func isEnding(_ word: Words.Word) -> Bool {

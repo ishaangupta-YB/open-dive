@@ -44,6 +44,17 @@ final class Scene {
         return ["devtools", "web inspector", "developer tools", "browser console", "browser toolbox"].contains(where: title.hasPrefix)
     }
 
+    /// Text in a field that a button could send. A large field that does not tell its text may well have some.
+    private(set) lazy var hasWrittenText = fields.contains {
+        !$0.senses.contains(.address) && !$0.senses.contains(.search) && ($0.element.value.map { !$0.isEmpty } ?? ($0.element.role == "TextArea"))
+    }
+
+    /// Whether a click on something unnamed may go ahead. Nothing on such a screen could be sent, paid or
+    /// signed: accessibility works, no field is filled, no price is shown and the place is an ordinary one.
+    private(set) lazy var isHarmlessWhenUnclear = !isStrict && !snapshot.elements.isEmpty && !isMail && !isChat
+        && apps.isDisjoint(with: [.money, .appStore, .installer, .finder, .disks]) && (!isBrowser || address != nil && pages.isEmpty)
+        && !hasWrittenText && prices.isEmpty && !fields.contains { $0.element.isSecure || !$0.senses.isDisjoint(with: [.card, .code]) }
+
     /// Terminals name the shell in the title: "project — -zsh — 80×24".
     private var isUnknownTerminal: Bool {
         guard !takesFiles, apps.isDisjoint(with: [.documents, .finder]) else { return false }

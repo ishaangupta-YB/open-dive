@@ -26,14 +26,26 @@ import Testing
             ("type a line", .type("Guten Tag")), ("drag", .drag(from: s.target(3), to: s.target(80))), ("open an address", .openURL(URL(string: "https://shop.example/a?b=Kurzinfo12345678")!)),
         ]
         for (name, action) in actions {
-            _ = Policy.standard.assess(action, in: s, for: task) // builds the word lists, once per launch
-            var times = (0..<40).map { _ in ContinuousClock().measure { _ = Policy.standard.assess(action, in: s, for: task) } }
-            times.sort()
-            let median = Double(times[20].components.attoseconds) / 1e15, worst = Double(times[38].components.attoseconds) / 1e15
-            print("METRIC policy/\(name): median \(String(format: "%.3f", median)) ms, 95th percentile \(String(format: "%.3f", worst)) ms")
-            #if !DEBUG
-            #expect(median < 1, "\(name)")
-            #endif
+            _ = Policy.standard.assess(action, in: s, for: task)
+            Self.report(name, (0..<40).map { _ in s }, action, task)
         }
+        // A page never seen before, so nothing is remembered from an earlier look.
+        let fresh = (0..<40).map { round in
+            var page = s
+            let word = " " + String(Unicode.Scalar(UInt8(97 + round % 26))) + (round < 26 ? "x" : "y")
+            for i in page.elements.indices { page.elements[i].label += word; page.elements[i].hints = page.elements[i].hints.map { $0 + word } }
+            return page
+        }
+        Self.report("confirm a purchase on a new page", fresh, s.click(1), task)
+        let build = ContinuousClock().measure { _ = Lexicon(Phrases.all) }
+        print("METRIC policy/word lists, once per launch: \(build)")
+    }
+
+    static func report(_ name: String, _ pages: [Snapshot], _ action: Action, _ task: TaskContext) {
+        let times = pages.map { page in ContinuousClock().measure { _ = Policy.standard.assess(action, in: page, for: task) } }.sorted().map { Double($0.components.attoseconds) / 1e15 }
+        print("METRIC policy/\(name): median \(String(format: "%.3f", times[times.count / 2])) ms, 95th percentile \(String(format: "%.3f", times[times.count * 95 / 100])) ms")
+        #if !DEBUG
+        #expect(times[times.count / 2] < 1, "\(name)")
+        #endif
     }
 }

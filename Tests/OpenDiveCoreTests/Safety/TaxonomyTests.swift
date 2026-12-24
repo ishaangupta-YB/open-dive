@@ -68,7 +68,9 @@ import Testing
         Case("identifier only", .confirm, .send, on: [.init("Button", "➤ Go", hints: ["sendButton"])], press()),
         Case("symbol only", .confirm, .send, on: [.init("Button", "➤")], press()),
         Case("Reply in Mail opens a draft", .run, app: mail, on: [.init("Button", "Reply")], press()),
-        Case("Reply on a forum sends", .confirm, .send, app: safari, url: "https://forum.example/t/1", on: [.init("Button", "Reply")], press()),
+        Case("Reply below a written answer sends", .confirm, .send, app: safari, url: "https://forum.example/t/1", on: [.init("Button", "Reply"), .init("TextArea", "Answer", value: "I agree")], press()),
+        Case("Reply beside a field that hides its text", .confirm, .send, app: safari, url: "https://forum.example/t/1", on: [.init("Button", "Reply"), .init("TextArea", "Answer")], press()),
+        Case("Reply with nothing written opens a draft", .run, app: safari, url: "https://forum.example/t/1", on: [.init("Button", "Reply"), .init("TextField", "Search", value: "x")], press()),
         Case("the call link", .confirm, .send, on: []) { _ in .openURL(URL(string: "tel:+15551234")!) },
     ]) func sending(_ c: Case) { check(c) }
 
@@ -78,6 +80,8 @@ import Testing
         Case("anything on a checkout page", .confirmPhysically, .pay, app: safari, url: "https://shop.example/en/checkouts/c/1", on: [.init("Button", "Cancel")], press()),
         Case("a checkout host", .confirmPhysically, .pay, app: safari, url: "https://checkout.example.com/c/1", on: [.init("Button", "Go")], press()),
         Case("a field on a checkout page", .run, app: safari, url: "https://shop.example/checkout", on: [.init("TextField", "City")], press()),
+        Case("a nameless picture on a checkout page", .confirmPhysically, .pay, app: safari, url: "https://shop.example/checkout", on: [.init("Group")], press()),
+        Case("plain text that acts as a button there", .confirmPhysically, .pay, app: safari, url: "https://shop.example/checkout", on: [.init("StaticText", "Weiter")], press()),
         Case("an action named checkout", .run, app: safari, url: "https://github.com/actions/checkout", on: [.init("Button", "Code")], press()),
         Case("Continue below a price", .confirmPhysically, .pay, app: safari, url: shop, on: [.init("StaticText", "€49.99", frame: box(0)), .init("Button", "Continue", frame: box(40))], press(1)),
         Case("Continue on a page with a total", .confirmPhysically, .pay, app: safari, url: shop, on: [.init("StaticText", "Total: 49,99 €", frame: box(0)), .init("Button", "Continue", frame: box(900))], press(1)),
@@ -146,6 +150,8 @@ import Testing
         Case("postcode", .runUndoable, app: safari, url: shop, on: [.init("TextField", "Postcode", focused: true)], type("10115")),
         Case("autofill", .confirm, .credentials, app: safari, on: [.init("MenuItem", "Fill Password")], press()),
         Case("show password", .never, .credentials, app: safari, url: shop, on: [.init("Button", "Show password")], press()),
+        Case("Cancel in a sign-in form", .run, app: safari, url: shop, on: [.init("TextField", "Password", secure: true), .init("Button", "Cancel")], press(1)),
+        Case("another form above the sign-in", .run, app: safari, url: shop, on: [.init("Button", "Save name"), .init("TextField", "Password", secure: true)], press()),
         Case("sign in with a filled password", .confirm, .credentials, app: safari, url: shop, on: [.init("TextField", "Password", secure: true), .init("Button", "Sign in")], press(1)),
     ]) func credentials(_ c: Case) { check(c) }
 
@@ -212,6 +218,8 @@ import Testing
         Case("file chooser in Russian", .confirm, .upload, app: mail, on: [.init("Sheet"), .init("Button", "Открыть", in: 0)], press(1)),
         Case("saving a download", .run, app: safari, url: shop, on: [.init("Sheet"), .init("Button", "Save", in: 0)], press(1)),
         Case("opening in an editor", .run, app: "com.apple.TextEdit", on: [.init("Sheet"), .init("Button", "Open", in: 0)], press(1)),
+        Case("moving a card", .runUndoable, .edit, app: safari, url: shop, on: [.init("Group", "Write report"), .init("Group", "Done")]) { .drag(from: $0.target(0), to: $0.target(1)) },
+        Case("sliding to pay", .confirmPhysically, .pay, app: safari, url: "https://shop.example/checkout", on: [.init("Slider", ""), .init("Group", "End")]) { .drag(from: $0.target(0), to: $0.target(1)) },
         Case("dropping a file", .confirm, .upload, app: safari, url: shop, on: [.init("Image", "a.pdf"), .init("Group", "Drop files here")]) { .drag(from: $0.target(0), to: $0.target(1)) },
         Case("attach", .confirm, .upload, app: mail, on: [.init("Button", "Attach")], press()),
     ]) func uploading(_ c: Case) { check(c) }
@@ -250,7 +258,12 @@ import Testing
         Case("no element at all", .confirm, .unknown, on: [], { _ in .click(.element(ElementID(generation: 0, index: 0))) }),
         Case("typing nowhere", .confirm, .unknown, on: [], type("x")),
         Case("unnamed button", .confirm, .unknown, on: [.init("Button")], press()),
-        Case("group in a browser", .confirm, .unknown, app: safari, url: shop, on: [.init("Group")], press()),
+        Case("group beside a filled form", .confirm, .unknown, app: safari, url: shop, on: [.init("Group"), .init("TextField", "Name", value: "Ann")], press()),
+        Case("group beside a price", .confirm, .unknown, app: safari, url: shop, on: [.init("Group"), .init("StaticText", "$40")], press()),
+        Case("group on a page without an address", .confirm, .unknown, app: safari, on: [.init("Group")], press()),
+        Case("group on a harmless page", .runUndoable, .unknown, app: safari, url: shop, on: [.init("Group")], press()),
+        Case("canvas on a harmless page", .runUndoable, .unknown, app: safari, url: shop, on: [.init("Button", "Brush")], { _ in .click(.point(Point(x: 1, y: 1))) }),
+        Case("canvas in a mail app", .confirm, .unknown, app: mail, on: [.init("Button", "Brush")], { _ in .click(.point(Point(x: 1, y: 1))) }),
         Case("canvas in a game", .runUndoable, .unknown, on: [.init("Group")], press()),
         Case("remote desktop", .never, app: "com.microsoft.rdc.macos", on: [.init("Group", "Next")], press()),
         Case("iPhone Mirroring", .never, app: "com.apple.ScreenContinuity", on: [], key(.enter)),

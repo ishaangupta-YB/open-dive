@@ -102,7 +102,7 @@ enum Amount {
         let chars = Array(text)
         var out: [String] = [], i = 0
         while i < chars.count {
-            guard chars[i].isNumber, chars[i].wholeNumberValue != nil else { i += 1; continue }
+            guard chars[i].unicodeScalars.contains(where: isDigit), chars[i].wholeNumberValue != nil else { i += 1; continue }
             let start = i
             while i < chars.count, chars[i].wholeNumberValue != nil || (".,'’ \u{A0}\u{202F}".contains(chars[i]) && i + 1 < chars.count && chars[i + 1].wholeNumberValue != nil) { i += 1 }
             var from = start, to = i
@@ -134,7 +134,10 @@ enum Amount {
 
     private static func word(_ chars: [Character], from: Int, step: Int) -> Int? {
         var i = from
-        while chars.indices.contains(i), chars[i].isLetter, abs(i - from) < 8 { i += step }
+        while chars.indices.contains(i), chars[i].isLetter {
+            guard abs(i - from) < 8 else { return nil } // longer than any code
+            i += step
+        }
         let range = step > 0 ? from..<max(i, from) : (i + 1)..<(from + 1)
         guard !range.isEmpty, codes.contains(String(chars[range]).lowercased()) else { return nil }
         return step > 0 ? i : i + 1
