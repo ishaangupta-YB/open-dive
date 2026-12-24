@@ -7,6 +7,9 @@ import ScreenCaptureKit
 
 let canary = "canary-7Q2x"
 
+/// Acceptance runs, asked for with [full], also do what is slow or needs the network.
+let isFullRun = ProcessInfo.processInfo.environment["CONTROL_FULL"] == "1"
+
 func milliseconds(since start: ContinuousClock.Instant) -> Double { (ContinuousClock.now - start) / .milliseconds(1) }
 
 func p50(_ times: [Double]) -> Double { times.sorted()[times.count / 2] }
@@ -121,6 +124,16 @@ final class TestApp {
         try TestApp("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
             "--user-data-dir=\(NSTemporaryDirectory())chrome-\(UUID().uuidString)", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", page.absoluteString,
         ])
+    }
+
+    /// The runner has no Electron app, so this fetches Electron itself.
+    static func electron(_ page: URL) throws -> TestApp {
+        let folder = NSTemporaryDirectory() + "electron", setup = Process()
+        setup.executableURL = URL(filePath: "/bin/zsh")
+        setup.arguments = ["-lc", "mkdir -p '\(folder)' && cd '\(folder)' && npm install --silent --no-audit --no-fund electron@45 && node node_modules/electron/install.js"]
+        try setup.run()
+        setup.waitUntilExit()
+        return try TestApp(folder + "/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron", [page.path])
     }
 
     static func safari(_ page: URL) throws -> TestApp { try TestApp("/usr/bin/open", ["-a", "Safari", page.path]) }

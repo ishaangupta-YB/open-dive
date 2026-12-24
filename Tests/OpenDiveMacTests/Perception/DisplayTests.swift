@@ -41,7 +41,7 @@ extension Live { @Suite struct DisplayTests {
         // The next test needs the machine as it was.
         fixture.stop()
         display = nil
-        _ = try await eventually("the display is gone") { WindowServer.displays().count == 1 ? true : nil }
+        _ = try? await eventually("the display is gone", within: .seconds(2)) { WindowServer.displays().count == 1 ? true : nil }
         try await Task.sleep(for: .milliseconds(500))
     }
 

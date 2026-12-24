@@ -41,7 +41,10 @@ enum AXTree {
     /// What to look for. `passwords` only finds secure fields, at a third of the cost.
     enum Purpose: Sendable { case elements(generation: Int), passwords }
 
-    private static let valued: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField", "CheckBox", "RadioButton", "PopUpButton", "Slider", "Incrementor", "Switch"]
+    private static let fields: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
+    private static let valued: Set<String> = ["CheckBox", "PopUpButton", "Slider", "Incrementor", "Switch"]
+    /// One of several, such as a tab.
+    private static let choices: Set<String> = ["RadioButton", "MenuItem", "MenuBarItem"]
     private static let structural: Set<String> = [
         "Application", "Group", "ScrollArea", "SplitGroup", "Unknown", "LayoutArea", "LayoutItem", "Window", "ScrollBar", "ValueIndicator", "Splitter", "List", "Row",
         "Cell", "Column", "Table", "Outline", "WebArea", "Menu", "MenuBar",
@@ -236,10 +239,12 @@ enum AXTree {
     }
     private static let shape = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren")
     private static let basics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription")
-    private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected")
-    private static let valuedControl = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXPlaceholderValue", "AXTitleUIElement", "AXValue")
+    private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier")
+    private static let choice = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXValue")
     /// The value of a secure field is never even requested.
-    private static let secureField = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXSelected", "AXPlaceholderValue", "AXTitleUIElement")
+    private static let secureField = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXPlaceholderValue")
+    private static let valuedControl = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXValue")
+    private static let field = Names("AXEnabled", "AXHelp", "AXIdentifier", "AXTitleUIElement", "AXPlaceholderValue", "AXValue")
     private static let chosen = Names("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells")
     private static let place = Names("AXPosition", "AXSize")
 
@@ -267,16 +272,16 @@ enum AXTree {
         case "WebArea": item.url = (copy(e, "AXURL") as? URL)?.absoluteString
         case let role where structural.contains(role): break
         default:
-            guard let more = attributes(e, item.isSecure ? secureField : valued.contains(item.role) ? valuedControl : control, &error) else {
+            let isField = fields.contains(item.role), isChoice = choices.contains(item.role), isValued = valued.contains(item.role)
+            guard let more = attributes(e, item.isSecure ? secureField : isField ? field : isChoice ? choice : isValued ? valuedControl : control, &error) else {
                 return error == .cannotComplete ? .noAnswer : .gone
             }
             item.isEnabled = more[0] as? Bool ?? true
             for case let hint as String in [v[4], v[5], more[1], more[2]] where !hint.isEmpty && hint != item.label { item.hints.append(hint) }
-            if more.count > 6 { item.value = text(more[6]) }
-            item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1")
-            guard item.label.isEmpty, more.count > 5 else { break }
-            item.label = more[4] as? String ?? ""
-            if item.label.isEmpty, CFGetTypeID(more[5]) == AXUIElementGetTypeID() { item.label = text(copy(more[5] as! AXUIElement, "AXValue")) ?? "" }
+            if !item.isSecure, isField || isChoice || isValued { item.value = text(more.last) }
+            if isChoice { item.isSelected = more[3] as? Bool ?? false || (item.subrole == "TabButton" && item.value == "1") }
+            if item.label.isEmpty, isField { item.label = more[4] as? String ?? "" }
+            if item.label.isEmpty, isField || isValued, CFGetTypeID(more[3]) == AXUIElementGetTypeID() { item.label = text(copy(more[3] as! AXUIElement, "AXValue")) ?? "" }
         }
         return .item(item)
     }
