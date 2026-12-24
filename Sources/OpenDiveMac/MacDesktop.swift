@@ -164,7 +164,7 @@ public actor MacDesktop: DesktopDriver {
             guard case .character(let c) = key, modifiers.isEmpty else { throw DriverError.unsupported("this keyboard has no key for \(key.name)") }
             return try input.text(String(c), to: .process(check.app.processID), check: check.readyToType)
         }
-        let isGlobal = access == .full ? await KeyboardLayout.isSystemShortcut(stroke) : false
+        let isGlobal = access == .scoped
         try input.key(stroke, to: isGlobal ? .session : .process(check.app.processID), check: check.readyToType)
     }
 
@@ -263,7 +263,7 @@ public actor MacDesktop: DesktopDriver {
 
     /// Native text fields take text through accessibility: exact, not auto-corrected, only ever into that field, and
     /// done when the call returns. Web pages claim the same and drop it, so they get keys.
-    private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("AXSelectedText") && !e.isInWebPage }
+    private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("mutation") && !e.isInWebPage }
     private static let controlRoles: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton"]
     private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
 
