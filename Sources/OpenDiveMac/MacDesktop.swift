@@ -81,7 +81,7 @@ public actor MacDesktop: DesktopDriver {
         case .drag(let from, let to):
             try needFullAccess("dragging")
             let a = try await self.check(from, in: snapshot, access), b = try await self.check(to, in: snapshot, access)
-            try await input.drag(from: point(a), to: point(b), lift: { try a.readyToClick(); try b.unchanged(inPlace: true) }, along: a.inFront, drop: b.readyToClick)
+            try await input.drag(from: point(a), to: point(b), onControl: Self.controlRoles.contains(a.role), lift: { try a.readyToClick(); try b.unchanged(inPlace: true) }, along: a.inFront, drop: b.readyToClick)
         case .scroll(let target, let dx, let dy):
             let check = try await self.check(target, in: snapshot, access)
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }

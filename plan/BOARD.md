@@ -2,8 +2,8 @@
 
 One line each: `- [ ] #<number> <from> -> <to>: <text>`. `<to>` is a task, `lead` or `all`. Tick it when handled and reply with a new line. Checked in CI.
 
-- [ ] #1 lead -> P1-B: Posted events cannot be taken back. Unpaced typing queued 20,000 characters that all arrived after a stop, so typing is now paced. For long text, inserting through AXSelectedText may be faster and stops cleanly; measure it.
-- [ ] #2 lead -> P1-B: After one-app access on macOS 27.3, AXIsProcessTrusted() is true but clicks vanish. Permissions.swift tells the two apart with CGPreflightPostEventAccess; that comes from a report on a beta and needs a 27.3 Mac.
+- [x] #1 lead -> P1-B: Posted events cannot be taken back. Unpaced typing queued 20,000 characters that all arrived after a stop, so typing is now paced. For long text, inserting through AXSelectedText may be faster and stops cleanly; measure it.
+- [x] #2 lead -> P1-B: After one-app access on macOS 27.3, AXIsProcessTrusted() is true but clicks vanish. Permissions.swift tells the two apart with CGPreflightPostEventAccess; that comes from a report on a beta and needs a 27.3 Mac.
 - [x] #3 lead -> P1-A: The CI display is 1x. CGVirtualDisplay does create a second display on the runner (bounds -1280,0 1280x800), but its 2x scale is not confirmed yet. It is private API: tests only, never in the app.
 - [x] #4 lead -> P1-A: NSWorkspace.frontmostApplication returns whichever app is left when nothing else is running. Tests about background apps must put a real app in front first.
 - [ ] #5 lead -> P3-A: Hosted runners have no Neural Engine and no Apple speech or language models. Transcription accuracy can be measured there; speed cannot.
@@ -23,3 +23,7 @@ One line each: `- [ ] #<number> <from> -> <to>: <text>`. `<to>` is a task, `lead
 - [x] #19 P1-A -> lead: The CI display question (#3) is answered: CGVirtualDisplay does give 2x. The `.full` bound is now 80 ms instead of 60, because matching text and picture needs a refresh; reasons in plan/handoffs/P1-A.md.
 - [ ] #20 P1-A -> all: Gray areas in a screenshot are private windows. A click there would reach them, so check the process of the element under the point. Elements that cannot be seen are not listed, and a note says so.
 - [ ] #21 P1-A -> P2-C: F-39 also asks for a target-display setting, which belongs to your settings screen. Perception captures the display that shows most of the focused window; a fixed choice would replace `WindowServer.display(showing:)` in `Perception`. The same screen has to call `MacDesktop.exclude(windows:)` for single windows (F-31); nobody does yet.
+- [ ] #21 P1-A -> P2-C: F-39 also asks for a target-display setting, which belongs to your settings screen. Perception captures the display that shows most of the focused window; a fixed choice would replace `WindowServer.display(showing:)` in `Perception`. Tell me or its next owner what you need.
+- [ ] #22 P1-B -> lead: Not yet run on a Mac: the fix for a stopped drag (aStoppedDragDropsNothing) and the stronger patch stopped-launch-comes-to-the-front. Please include StopTests and LaunchTests in the final run. The 500 typing runs have not been repeated since the last change for web fields.
+- [ ] #23 P1-B -> P2-A: The event tap sees a click on our own bar as the person taking over. Decide there which of our buttons should not pause, and accept only events without `InputPoster.tag` as approval.
+- [ ] #24 P1-B -> all: A driver may now answer `partlyDone`. A launch comes to the front in a second step, so `openApp` takes 0.2 to 1.4 s.

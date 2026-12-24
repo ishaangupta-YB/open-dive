@@ -21,7 +21,7 @@ final class InputPoster: Sendable {
     /// Runs right before an event goes out, and throws when the target is no longer the one that was meant.
     typealias Check = () throws -> Void
 
-    private struct Drag { var at: CGPoint, home: CGPoint, isCarrying = false }
+    private struct Drag { var at: CGPoint, home: CGPoint, goesHome: Bool }
     /// `round` goes up on every release. Posting and releasing share this lock, so once `releaseAll` has
     /// raised it, nothing from an earlier round can still get out.
     private struct State { var drag: Drag?; var holdsModifiers = false; var round = 0; var effects = 0 }
@@ -116,22 +116,22 @@ final class InputPoster: Sendable {
         }
     }
 
-    /// `drop` runs right before the button is let go. Where an interrupted drag lets go depends on what it was.
-    /// If the app has picked something up, everything on the way may be a drop target, so it goes back to where
-    /// it came from; such a release is never a click. If not, as with a slider, a selection or a button, going
-    /// back would be a click there, so the button is released where the pointer is.
-    /// Beginning to carry something is what writes to the drag pasteboard.
-    func drag(from a: CGPoint, to b: CGPoint, isolation: isolated (any Actor)? = #isolation, lift: Check, along: Check, drop: Check) async throws {
+    /// `drop` runs right before the button is let go. An interrupted drag lets go where it began: the app may be
+    /// carrying something, and then everything on the way may be a drop target. Only when it began on something
+    /// that can be clicked, such as a button or a link, would that be a click, so there it lets go where it is,
+    /// unless something is being carried after all. Beginning to carry is what writes to the drag pasteboard,
+    /// but too late to decide alone: one stopped drag in six was dropped on the way.
+    func drag(from a: CGPoint, to b: CGPoint, onControl: Bool, isolation: isolated (any Actor)? = #isolation, lift: Check, along: Check, drop: Check) async throws {
         try await move(to: a, check: lift)
         let before = NSPasteboard(name: .drag).changeCount
-        try post([Self.mouse(.leftMouseDown, a, clicks: 1)], to: .session, note: { $0.drag = Drag(at: a, home: a) }, check: lift)
+        try post([Self.mouse(.leftMouseDown, a, clicks: 1)], to: .session, note: { $0.drag = Drag(at: a, home: a, goesHome: !onControl) }, check: lift)
         defer { state.withLock { Self.letGo(&$0) } }
         try await Task.sleep(for: .milliseconds(50))
         let steps = Int(min(60, max(12, hypot(b.x - a.x, b.y - a.y) / 12)))
         for i in 1...steps {
             let t = Double(i) / Double(steps), p = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
-            let isCarrying = NSPasteboard(name: .drag).changeCount != before
-            try post([Self.mouse(.leftMouseDragged, p, clicks: 1)], to: .session, note: { $0.drag?.at = p; $0.drag?.isCarrying = isCarrying }, check: along)
+            let goesHome = !onControl || NSPasteboard(name: .drag).changeCount != before
+            try post([Self.mouse(.leftMouseDragged, p, clicks: 1)], to: .session, note: { $0.drag?.at = p; $0.drag?.goesHome = goesHome }, check: along)
             try await Task.sleep(for: .milliseconds(8))
         }
         // Drop targets need a moment to notice what is above them.
@@ -195,7 +195,7 @@ final class InputPoster: Sendable {
         s.holdsModifiers = false
         guard let drag = s.drag else { return }
         s.drag = nil
-        let end = drag.isCarrying ? drag.home : drag.at
+        let end = drag.goesHome ? drag.home : drag.at
         if drag.at != end { send(mouse(.leftMouseDragged, end, clicks: 1), to: .session) }
         send(mouse(.leftMouseUp, end, clicks: 1), to: .session)
     }
