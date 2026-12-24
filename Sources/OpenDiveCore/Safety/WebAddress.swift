@@ -55,7 +55,7 @@ struct WebAddress: Hashable, Sendable {
         guard let colon = bytes.firstIndex(of: UInt8(ascii: ":")), let first = text.first, first.isASCII, first.isLetter else { return false }
         guard text[..<colon].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+.-".contains($0)) }) else { return false }
         let rest = text[text.index(after: colon)...]
-        return rest.hasPrefix("//") || rest.first.map { !$0.isNumber && $0 != "/" } ?? false
+        return rest.hasPrefix("//") || text[..<colon].lowercased() == "file" || rest.first.map { !$0.isNumber && $0 != "/" } ?? false
     }
 
     var isWeb: Bool { scheme == "http" || scheme == "https" }

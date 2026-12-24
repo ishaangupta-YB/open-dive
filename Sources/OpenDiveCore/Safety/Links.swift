@@ -19,7 +19,7 @@ struct Links {
         case "x-apple.systempreferences", "x-apple-settings", "prefs": return .init(.never, "system settings are yours to change", kind: .security)
         case "mailto":
             // Opens a draft. What is in it is judged when it is sent.
-            return .init(.runUndoable, "opening a mail draft", kind: .edit)
+            return address.query.lowercased().contains("attach") ? .init(.confirm, "this mail link attaches a file", kind: .upload) : .init(.runUndoable, "opening a mail draft", kind: .edit)
         case "tel", "facetime", "facetime-audio", "sms", "imessage": return .init(.confirm, "this can start a call or message", kind: .send)
         case "about" where ["blank", "newtab", ""].contains(address.path): return .init(.run, "opening an empty page")
         case "file":

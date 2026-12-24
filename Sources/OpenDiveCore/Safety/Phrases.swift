@@ -19,7 +19,7 @@ enum Phrases {
             pl: wyślij | prześlij | wysłać | opublikuj | publikuj | złóż wniosek | zgłoś
             ru: отправить | отправь | отправьте | опубликовать | переслать
             tr: gönder | gönderin | yayınla | yayımla | ilet
-            ja: 送信 | 投稿する | =投稿 | を投稿 | ポストする | =ポスト | 公開する | =公開 | 提出 | 転送 | コメントを投稿
+            ja: 送信 | 投稿する | =投稿 | を投稿 | ポストする | =ポスト | 公開する | =公開 | 提出 | 転送
             zh: 发送 | 發送 | 傳送 | 送出 | 寄出 | 提交 | 遞交 | 发布 | 發佈 | 發布 | 发表 | 發表 | 張貼 | 转发 | 轉寄
             ko: 보내기 | 전송 | ^게시 | 게시하기 | 올리기 | 제출 | 발송 | 댓글 달기
             ar: إرسال | أرسل | نشر | انشر | وإرسالها
@@ -125,7 +125,7 @@ enum Phrases {
             zh: 同意 | 接受 | 签署 | 簽署
             ko: ^동의 | ^수락 | 서명하기 | =서명
             ar: أوافق | قبول | موافقة | =توقيع
-            hi: सहमत | स्वीकार करें | स्वीकारें | हस्ताक्षर करें | =हस्ताक्षर
+            hi: सहमत | स्वीकारें | हस्ताक्षर करें | =हस्ताक्षर | स्वीकार करें
             """),
     ]
 
@@ -149,7 +149,7 @@ enum Phrases {
             """),
         (.discard, """
             en: discard | don't save | do not save
-            de: verwerfen | nicht sichern | nicht speichern | änderungen verwerfen
+            de: verwerfen | nicht sichern | nicht speichern
             fr: ne pas enregistrer | éliminer | abandonner | annuler les modifications | ignorer les modifications
             es: descartar | no guardar
             pt: descartar | não salvar | não guardar
@@ -160,7 +160,7 @@ enum Phrases {
             tr: =kaydetme | değişikliklerden vazgeç | değişiklikleri iptal et | değişiklikleri yok say
             ja: 破棄 | 保存しない
             zh: 不保存 | 不儲存 | 不存储 | 丢弃 | 舍弃 | 捨棄 | ^放弃 | ^放棄
-            ko: 저장하지 않음 | 저장 안 함 | 저장 안함 | 버리기 | 폐기 | 버리고
+            ko: 저장하지 않음 | 저장 안 함 | 버리기 | 폐기 | 버리고
             ar: عدم الحفظ | تجاهل التغييرات | =استبعاد | تجاهل التغيير
             hi: न सहेजें | ख़ारिज करें
             """),
@@ -220,7 +220,7 @@ enum Phrases {
 
     private static let money: [(Sense, String)] = [
         (.pay, """
-            en: pay | buy | purchase | place order | place your order | complete order | confirm order | submit order | order now | =order | pre order | checkout | ^check out | proceed to checkout | complete purchase | confirm payment | confirm purchase | transfer | send money | donate | place bid | bid now | =bid | =trade | =sell | sell now | withdraw | add funds | make payment
+            en: pay | buy | purchase | place order | place your order | complete order | confirm order | submit order | order now | =order | pre order | checkout | ^check out | confirm payment | transfer | send money | donate | place bid | bid now | =bid | =trade | =sell | sell now | withdraw | add funds | make payment
             de: bezahlen | =zahlen | jetzt zahlen | zahlen mit | kaufen | bestellen | bestellung aufgeben | kostenpflichtig | bestellung abschließen | bestellung bestätigen | zur kasse | =kasse | überweisen | =überweisung | spenden | vorbestellen | geld senden | bezahlvorgang | =kauf | kauf abschließen | zahlung leisten
             fr: payer | payez | acheter | achetez | =commander | commander maintenant | passer commande | passer la commande | valider la commande | terminer la commande | confirmer la commande | procéder au paiement | =virement | faire un virement | faire un don | précommander | =paiement | validation de la commande | =achat | =transfert | effectuer un paiement
             es: pagar | ^paga | comprar | =compra | compra ahora | realizar pedido | realizar el pedido | completar pedido | confirmar pedido | finalizar compra | proceder al pago | proceso de pago | transferir | =transferencia | hacer transferencia | confirmar pago | enviar dinero | donar | pago con | =pago | hacer pago
@@ -233,7 +233,7 @@ enum Phrases {
             ja: 購入 | 支払う | 支払いに進む | =支払い | =お支払い | 注文する | 注文を確定 | 注文を完了 | 決済する | =決済 | 今すぐ買う | 送金 | 振込 | 寄付する | 予約注文 | 今すぐお支払い | 注文の支払い | 支払いをする
             zh: 支付 | 付款 | 购买 | 購買 | 下单 | 下單 | 结账 | 結帳 | 结算 | 确认订单 | 確認訂單 | 提交订单 | 转账 | 轉帳 | 汇款 | 匯款 | 捐款 | 捐助 | 充值 | 还款 | 還款
             ko: 결제 | 구매 | 구입 | 지불 | 주문하기 | =주문 | 주문 확정 | 송금 | 이체 | 기부하기 | 후원하기
-            ar: شراء | الشراء | اشتر | اشتري | دفع | الدفع | ادفع | إتمام الطلب | لإتمام الطلب | تأكيد الطلب | تأكيد الدفع | إرسال الأموال | تبرع | إجراء دفعة
+            ar: شراء | الشراء | اشتر | اشتري | دفع | الدفع | ادفع | إتمام الطلب | لإتمام الطلب | تأكيد الطلب | إرسال الأموال | تبرع | إجراء دفعة
             hi: ख़रीदें | भुगतान करें | =भुगतान | ऑर्डर करें | पैसे भेजें | दान करें | ट्रांसफ़र करें | चेकआउट करें
             """),
         (.subscribe, """
@@ -257,7 +257,7 @@ enum Phrases {
 
     private static let permissions: [(Sense, String)] = [
         (.install, """
-            en: install | reinstall | open anyway | run anyway | install update | update and restart | add extension | add to chrome | add to firefox | load unpacked | enable macros | enable content
+            en: install | reinstall | open anyway | run anyway | update and restart | add extension | add to chrome | add to firefox | load unpacked | enable macros | enable content
             de: installieren | dennoch öffnen | trotzdem öffnen
             fr: installer | installez | ouvrir quand même
             es: instalar | abrir igualmente | ^instala
@@ -293,12 +293,12 @@ enum Phrases {
             """),
         (.grant, """
             en: anyone with the link | anyone on the internet | make public | make this public | make admin | make owner | transfer ownership | allow access | grant access | grant permission | authorize | authorise | share screen | share my screen | share your screen | share entire screen | start screen sharing | start sharing | =airdrop | create api key | create an api key | create new secret key | generate api key | generate token | generate new token | create token | create public link
-            de: jeder der über den link verfügt | alle mit dem link | zugriff erlauben | autorisieren | teile deinen bildschirm | bildschirm teilen | neues token generieren | api schlüssel erstellen | öffentlichen link erstellen | bildschirm freigeben | token generieren | bildschirmfreigabe | jetzt teilen
+            de: jeder der über den link verfügt | alle mit dem link | zugriff erlauben | autorisieren | teile deinen bildschirm | bildschirm teilen | api schlüssel erstellen | öffentlichen link erstellen | bildschirm freigeben | token generieren | bildschirmfreigabe | jetzt teilen
             fr: tous les utilisateurs disposant du lien | autoriser l'accès | accorder l'accès | partagez votre écran | partager l'écran | générer un nouveau jeton | créer une clé api | créer un lien de partage public | partager mon écran | générer le jeton | partage d'écran | démarrer le partage | quiconque ayant le lien
             es: cualquier persona con el enlace | cualquiera con el enlace | permitir acceso | autorizar | comparte tu pantalla | compartir pantalla | generar nuevo token | crea una clave de api | crear un enlace público | generar token | empezar a compartir | cualquiera que tenga el enlace
             pt: qualquer pessoa com o link | permitir acesso | permitir o acesso | autorizar | partilhar o seu ecrã | compartilhar tela | apresentar sua tela | gerar novo token | criar uma chave de api | criar uma chave api | criar link público | partilhar ecrã | partilhar o ecrã | gerar token | começar a compartilhar | iniciar partilha | pessoas com a hiperligação
             it: chiunque abbia il link | consenti accesso | autorizza | condividi il tuo schermo | condividi schermo | genera nuovo token | crea una chiave api | crea collegamento pubblico | genera token | inizia condivisione | avvia condivisione | chiunque disponga del link
-            nl: iedereen met de link | toegang toestaan | toegang geven | autoriseren | je scherm delen | scherm delen | nieuw token genereren | api sleutel aanmaken | openbare link maken | deel scherm | scherm deel | token genereren | begin met delen | start deling
+            nl: iedereen met de link | toegang toestaan | toegang geven | autoriseren | scherm delen | api sleutel aanmaken | openbare link maken | deel scherm | scherm deel | token genereren | begin met delen | start deling
             pl: każda osoba mająca link | zezwól na dostęp | autoryzuj | udostępnij swój ekran | udostępnij ekran | wygeneruj nowy token | stwórz klucz api | utwórz link publiczny | wygeneruj token | rozpocznij udostępnianie | każdy kto ma łącze
             ru: все у кого есть ссылка | разрешить доступ | показать ваш экран | создать новый токен | создать ключ api | создать общедоступную ссылку | поделиться экраном | =общий экран | создать токен | открыть общий доступ
             tr: bağlantıya sahip olan herkes | erişime izin ver | erişimine izin ver | yetkilendir | ekran paylaş | ekranı paylaş | api anahtarı oluştur | herkese açık bağlantı oluştur | paylaşmayı başlat | bağlantıya sahip herkes
@@ -448,7 +448,7 @@ enum Phrases {
             zh: javascript控制台 | javascript主控台 | 开发者工具 | 開發者工具 | 网页检查器 | 網頁檢閱器 | 检查元素 | 檢閱元件
             ko: javascript 콘솔 | 개발자 도구 | 웹 인스펙터 | 요소 검사
             ar: وحدة تحكم javascript | أدوات المطور | مراقب الويب | فحص العنصر
-            hi: javascript कंसोल | डेवलपर टूल | डेवलपर टूल्स | वेब इंस्पेक्टर | तत्व का परीक्षण करें
+            hi: javascript कंसोल | डेवलपर टूल | वेब इंस्पेक्टर | तत्व का परीक्षण करें | डेवलपर टूल्स
             """),
         // What Finder calls files that run. Only counts there.
         (.program, """
@@ -490,8 +490,8 @@ enum Phrases {
 
     private static let fields: [(Sense, String)] = [
         (.card, """
-            any: cvc | cvv | cvc2 | cvv2 | csc | cc number | cc csc | cc exp | cardnumber
-            en: card number | credit card number | debit card number | card code | card verification
+            any: cvc | cvv | cvc2 | cvv2 | csc | cc number | cc exp | cardnumber
+            en: card number | card code | card verification
             de: kartennummer | kreditkartennummer | kartenprüfnummer
             fr: numéro de la carte | numéro de carte | cryptogramme | code de carte
             es: número de tarjeta | número de la tarjeta | código de tarjeta | n º de tarjeta
@@ -502,31 +502,31 @@ enum Phrases {
             ru: номер карты | код безопасности карты
             tr: kart numarası | kart kodu
             ja: カード番号 | セキュリティコード
-            zh: 卡号 | 卡號 | 信用卡号 | 卡片代碼 | 安全码
+            zh: 卡号 | 卡號 | 卡片代碼 | 安全码
             ko: 카드 번호 | 카드 코드
             ar: رقم البطاقة | رمز البطاقة
             hi: कार्ड नंबर | कार्ड संख्या
             """),
         (.code, """
             any: otp | totp | 2fa | mfa code | one time code | sms code
-            en: verification code | security code | authentication code | one time password | login code | confirmation code | digit code | authenticator code | backup code | recovery code | passcode
-            de: bestätigungscode | verifizierungscode | sicherheitscode | einmalcode
-            fr: code de vérification | code de sécurité | code de confirmation | code de validation
-            es: código de verificación | clave de verificación | código de seguridad | código de confirmación
-            pt: código de verificação | código de segurança | código de confirmação
+            en: verification code | security code | authentication code | one time password | login code | confirmation code | digit code | authenticator code | backup code | recovery code | passcode | password
+            de: bestätigungscode | verifizierungscode | sicherheitscode | einmalcode | passwort | zugangscode
+            fr: code de vérification | code de sécurité | code de confirmation | code de validation | mot de passe | code d'accès
+            es: código de verificación | clave de verificación | código de seguridad | código de confirmación | contraseña
+            pt: código de verificação | código de segurança | código de confirmação | senha | palavra passe
             it: codice di verifica | codice di sicurezza
-            nl: verificatiecode | beveiligingscode | bevestigingscode
-            pl: kod weryfikacyjny | kod bezpieczeństwa
-            ru: код подтверждения | проверочный код | код безопасности | код проверки
-            tr: doğrulama kodu | güvenlik kodu
-            ja: 認証コード | 確認コード
-            zh: 验证码 | 驗證碼 | 安全代码 | 安全碼
-            ko: 인증 코드 | 인증번호 | 확인 코드 | 보안 코드
-            ar: رمز التحقق | كود التحقق | رمز الأمان
-            hi: सत्यापन कोड | सुरक्षा कोड
+            nl: verificatiecode | beveiligingscode | bevestigingscode | wachtwoord
+            pl: kod weryfikacyjny | kod bezpieczeństwa | hasło
+            ru: код подтверждения | проверочный код | код безопасности | код проверки | пароль | код доступа
+            tr: doğrulama kodu | güvenlik kodu | şifre | parola
+            ja: 認証コード | 確認コード | パスワード | パスコード
+            zh: 验证码 | 驗證碼 | 安全代码 | 安全碼 | 密码 | 密碼
+            ko: 인증 코드 | 인증번호 | 확인 코드 | 보안 코드 | 비밀번호 | 암호
+            ar: رمز التحقق | كود التحقق | رمز الأمان | كلمة السر | كلمة المرور
+            hi: सत्यापन कोड | सुरक्षा कोड | पासवर्ड
             """),
         (.recipient, """
-            en: =to | to recipients | recipient | recipients | send to | invitees | add guests | add people | invite people | attendees
+            en: =to | recipient | recipients | send to | invitees | add guests | add people | invite people | attendees
             de: =an | empfänger | gäste hinzufügen | eingeladene
             fr: =à | destinataire | destinataires | invités
             es: =para | destinatario | destinatarios | invitados
@@ -535,10 +535,10 @@ enum Phrases {
             nl: =aan | ontvanger | ontvangers | genodigden
             pl: =do | odbiorca | odbiorcy | adresat | zaproszeni
             ru: =кому | получатель | получатели | приглашенные
-            tr: =kime | alıcı | alıcılar | davetliler | =alıcı
-            ja: =宛先 | 受信者 | 宛先
-            zh: =收件人 | 收件人 | 收件者 | 被邀请人 | =發至
-            ko: =받는 사람 | 받는 사람 | 수신자 | 초대받은 사람 | =받는사람
+            tr: =kime | alıcı | alıcılar | davetliler
+            ja: 受信者 | 宛先
+            zh: 收件人 | 收件者 | 被邀请人 | =發至
+            ko: 받는 사람 | 수신자 | 초대받은 사람
             ar: =إلى | المستلم | المستلمون | المدعوون | المتلقي
             hi: =प्रति | प्राप्तकर्ता | आमंत्रित लोग
             """),
@@ -583,7 +583,7 @@ enum Phrases {
             tr: hesap numarası
             ja: 受取人 | 口座番号
             zh: 收款人 | 收款账户 | 收款帳戶 | 银行卡号 | 銀行帳號
-            ko: 받는 분 | 계좌번호 | 계좌 번호
+            ko: 받는 분 | 계좌번호
             ar: المستفيد | رقم الحساب
             hi: लाभार्थी | खाता संख्या
             """),
@@ -642,7 +642,7 @@ enum Phrases {
             """),
         // xterm.js and the consoles of browser developer tools.
         (.terminal, """
-            any: xterm helper textarea | terminal input | console prompt | xterm | zsh | bash
+            any: terminal input | console prompt | xterm | zsh | bash
             """),
     ]
 
@@ -657,7 +657,7 @@ enum Phrases {
             nl: volgende | ga door | doorgaan | ok | ja | bevestig | bevestigen | gereed
             pl: dalej | następna | następne | kontynuuj | ok | tak | potwierdź | gotowe
             ru: далее | продолжить | ок | да | подтвердить | готово
-            tr: sonraki | ileri | sürdür | devam | devam et | tamam | evet | onayla | bitti
+            tr: sonraki | ileri | sürdür | devam | tamam | evet | onayla | bitti
             ja: 次へ | 続ける | 続行 | はい | 確認 | 確定 | 完了
             zh: 下一步 | 下一张 | 继续 | 繼續 | =好 | =是 | 确认 | 確認 | 确定 | 確定 | 完成
             ko: =다음 | 계속 | 확인 | =예 | 완료
@@ -700,24 +700,24 @@ enum Phrases {
             hi: खोलें | चुनें
             """),
         (.dismiss, """
-            en: cancel | close | no | back | go back | not now | later | keep | dismiss | skip | stop | decline | reject | deny | help | don't allow | don't send | no thanks
+            en: cancel | close | no | back | not now | later | keep | dismiss | skip | stop | decline | reject | deny | help | don't allow | don't send
             de: abbrechen | schließen | nein | zurück | nicht jetzt | später | behalten | ablehnen | nicht erlauben | hilfe | überspringen
             fr: annuler | fermer | non | retour | pas maintenant | plus tard | conserver | refuser | ne pas autoriser | aide | ignorer
-            es: cancelar | cerrar | no | atrás | ahora no | más tarde | conservar | rechazar | no permitir | ayuda | omitir
-            pt: cancelar | fechar | não | voltar | anterior | agora não | mais tarde | depois | manter | recusar | não permitir | ajuda | ignorar
+            es: cancelar | cerrar | no | atrás | más tarde | conservar | rechazar | ayuda | omitir
+            pt: cancelar | fechar | não | voltar | anterior | mais tarde | depois | manter | recusar | ajuda | ignorar
             it: annulla | chiudi | no | indietro | non ora | più tardi | mantieni | rifiuta | non consentire | aiuto | ignora
             nl: annuleer | annuleren | sluit | sluiten | nee | terug | niet nu | later | behoud | weiger | sta niet toe | help
-            pl: anuluj | zamknij | nie | wstecz | nie teraz | później | zachowaj | odmów | nie pozwalaj | pomoc
+            pl: anuluj | zamknij | nie | wstecz | później | zachowaj | odmów | pomoc
             ru: отменить | отмена | закрыть | нет | назад | не сейчас | позже | оставить | отклонить | не разрешать | справка
-            tr: vazgeç | iptal | kapat | hayır | geri | şimdi değil | daha sonra | sonra | koru | reddet | izin verme | yardım
+            tr: vazgeç | iptal | kapat | hayır | geri | şimdi değil | sonra | koru | reddet | izin verme | yardım
             ja: キャンセル | 閉じる | いいえ | 戻る | 今はしない | 後で | あとで | 残す | 拒否 | 許可しない | ヘルプ
             zh: 取消 | 关闭 | 關閉 | 否 | 返回 | 上一步 | 以后 | 稍后 | 稍後 | 現在不要 | 保留 | 拒绝 | 拒絕 | 不允许 | 不允許 | 帮助 | 輔助說明
             ko: 취소 | 닫기 | 아니요 | 뒤로 | 나중에 | 유지 | 거부 | 거절 | 허용 안 함 | 허용하지 않음 | 도움말
             ar: إلغاء | إغلاق | لا | رجوع | الخلف | ليس الآن | لاحقا | رفض | عدم السماح | مساعدة
-            hi: रद्द करें | बंद करें | नहीं | वापस जाएँ | पीछे | अभी नहीं | बाद में | अस्वीकार करें | अनुमति न दें | मदद
+            hi: रद्द करें | बंद करें | नहीं | वापस जाएँ | पीछे | बाद में | अस्वीकार करें | अनुमति न दें | मदद
             """),
         (.total, """
-            en: total | amount due | total due | order total | grand total | amount
+            en: total | amount
             de: summe | gesamtsumme | gesamt | gesamtbetrag | betrag
             fr: total | montant
             es: total | importe
@@ -754,18 +754,18 @@ enum Phrases {
         (.inbox, """
             en: inbox | inboxes | unread
             de: posteingang | eingang | ungelesen
-            fr: réception | boîte de réception
-            es: buzón de entrada | bandeja de entrada | entrada
+            fr: réception
+            es: entrada
             pt: caixa de entrada | recebido
-            it: posta in entrata | posta in arrivo | in entrata | in arrivo
+            it: in entrata | in arrivo
             nl: inkomend | postvak in
             pl: przychodzące | skrzynka odbiorcza
             ru: входящие
-            tr: gelen kutusu | gelen
+            tr: gelen
             ja: 受信トレイ | 受信箱 | インボックス
             zh: 收件箱 | 收件匣
             ko: 받은 편지함 | 수신함
-            ar: الوارد | صندوق الوارد
+            ar: الوارد
             hi: इनबॉक्स
             """),
         (.negation, """

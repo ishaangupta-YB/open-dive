@@ -22,8 +22,11 @@ import Testing
         Rule(what: "acts through accessibility", pattern: "AXUIElementPerformAction", allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/"]),
         // The exception asks a browser to build its accessibility tree and changes nothing the person sees.
         Rule(what: "changes things through accessibility", pattern: "AXUIElementSetAttributeValue", allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/"], except: #""(AXManualAccessibility|AXEnhancedUserInterface)" as CFString, true"#),
-        Rule(what: "opens apps or addresses", pattern: #"NSWorkspace[^\n]*\.open\b|\bopenApplication\b|\bLSOpen"#,
-             allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/", "OpenDiveMac/Permissions.swift"]),
+        Rule(what: "opens apps or addresses", pattern: #"NSWorkspace[^\n]*\.open\b|\bopenApplication\b|\bLSOpen|\bNSWorkspace\b(?!\.shared\s*\.\w)"#,
+             allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/", "OpenDiveMac/Permissions.swift"], except: #"\bNSWorkspace\.\w+(Notification|UserInfoKey)\b"#),
+        // The surest way to keep effects out of the shared code: it cannot name them.
+        Rule(what: "imports what can act on the Mac", pattern: #"\bimport\s+(\w+\s+)?(AppKit|Cocoa|ApplicationServices|CoreGraphics|Carbon|IOKit|ScriptingBridge|OSAKit|Automator|CoreServices|SwiftUI|Darwin|Glibc)\b"#,
+             allowed: ["OpenDiveMac/", "OpenDiveApp/", "OpenDiveEvalCLI/"]),
         Rule(what: "runs programs or scripts", pattern: #"\bProcess\s*(\(|\.run|\.init)|\bNSTask\b|posix_spawn|(?<![.\w])system\s*\(\s*(?!\w+:)|\bpopen\s*\(|\bexec[vl][pe]*\s*\(|(?<![.\w])fork\s*\(|NSAppleScript|OSAScript|NSUser\w*(Script|Automator)Task|SBApplication|ScriptingBridge|AESend|sendEvent\s*\(\s*options"#,
              allowed: ["OpenDiveEvalCLI/"]),
         // The exceptions: one private function, named in full, that tells which window an element belongs to, and
@@ -93,7 +96,7 @@ import Testing
         "e.post(tap: .cghidEventTap)", "e.post(\n    tap: .cgSessionEventTap)", "event.postToPid(pid)", "let post = CGEvent.post", "CGEvent(source: nil)", "CGWarpMouseCursorPosition(p)", "IOHIDPostEvent(c, 1, p, &d, 0, 0, 0)",
         "SLEventPostToPid(p, e)", "AXUIElementPerformAction(e, \"AXPress\" as CFString)", "let press = AXUIElementPerformAction", "AXUIElementSetAttributeValue(e, \"AXValue\" as CFString, text)",
         "try Process.run(url, arguments: [])", "let p = Process()", "NSAppleScript(source: s)", "posix_spawn(&pid, path, nil, nil, argv, nil)", "system(\"ls\")", "NSWorkspace.shared.open(url)",
-        "dlsym(handle, \"CGEventPost\")", "try await driver.perform(action, in: s)", "let go = driver.perform", "log(\"https://x\"); system(\"ls\")",
+        "let w = NSWorkspace.shared; w.open(url)", "let w: NSWorkspace = .shared\n    w.open(url)", "dlsym(handle, \"CGEventPost\")", "try await driver.perform(action, in: s)", "let go = driver.perform", "log(\"https://x\"); system(\"ls\")",
     ])
     func aPlantedBypassIsFound(code: String) {
         for path in ["OpenDiveApp/Bar/Helper.swift", "OpenDiveCore/Safety/Helper.swift", "OpenDiveRemote/Helper.swift", "OpenDiveMac/Perception/Helper.swift"] {
@@ -101,7 +104,15 @@ import Testing
         }
     }
 
+    @Test func sharedCodeCannotImportWhatActs() {
+        for module in ["AppKit", "ApplicationServices", "CoreGraphics", "Carbon.HIToolbox", "class AppKit.NSWorkspace"] {
+            for path in ["OpenDiveCore/A.swift", "OpenDiveModels/A.swift", "OpenDiveRemote/A.swift"] { #expect(Self.violations(in: [path: "import \(module)\n"]) != [], "\(module)") }
+        }
+        #expect(Self.violations(in: ["OpenDiveCore/A.swift": "import Foundation\nimport Synchronization\n"]) == [])
+    }
+
     @Test(arguments: [
+        "let app = NSWorkspace.shared.frontmostApplication", "center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil)",
         "NotificationCenter.default.post(name: x, object: nil)", "// Process() is not used here", "Font.system(size: 12)", "ProcessInfo.processInfo.environment", "func perform(_ action: Action, in s: Snapshot) async throws {",
         "AXUIElementSetAttributeValue(e, \"AXManualAccessibility\" as CFString, true as CFBoolean)", "try await helper.post(\"observe\", body)",
     ])
