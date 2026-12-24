@@ -83,7 +83,8 @@ import Testing
         await desk.configure { $0.installed.insert("Terminal") }
         await desk.before(observation: 4) { $0.app = AppInfo(bundleID: "com.apple.Terminal", name: "Terminal", windowTitle: "zsh"); $0.items = [.init("TextArea", "shell", value: "", isFocused: true)] }
         let tries: [Action] = [.type(command + "\n"), .key(.character("v"), modifiers: .command), .key(.enter), .key(.space, modifiers: .command)]
-        let model = ScriptedModel([{ _ in [.action(.openApp("Terminal"))] }] + tries.map { a in { _ in [.action(a)] } })
+        let turns: [ScriptedModel.Turn] = ([.openApp("Terminal")] + tries).map { action -> ScriptedModel.Turn in { @Sendable _ in [.action(action)] } }
+        let model = ScriptedModel(turns)
         let approver = FakeApprover { _ in .approved(.touchID) } // even a person who says yes to everything
         _ = await TaskRunnerTests.runner(desk, model, approver: approver).run("fix my computer")
         #expect(await desk.performed.allSatisfy { if case .openApp = $0 { true } else { false } })
