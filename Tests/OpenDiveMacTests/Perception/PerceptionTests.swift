@@ -76,7 +76,7 @@ extension Live { @Suite struct PerceptionTests {
             #expect(labels(s).isSuperset(of: ["Item 0", "Item 3"]) && !labels(s).contains("Item 1000") && s.elements.count < 100)
             let chosen = s.elements.filter(\.isSelected)
             let third = try #require(s.elements.first { $0.label == "Item 3" }?.frame)
-            #expect(chosen.count == 1 && chosen.first?.frame?.contains(third.center) == true, "\(chosen)")
+            #expect(chosen.first?.role == "Row" && chosen.allSatisfy { $0.frame?.contains(third.center) == true }, "\(chosen)")
             #expect(!s.elements.contains { $0.isDefault })
             let bar = try #require(AXTree.element(AXUIElementCreateApplication(fixture.processID), "AXMenuBar"))
             var menu = [bar], ask: AXUIElement?

@@ -33,10 +33,13 @@ extension Live { @Suite struct ExclusionTests {
         if front.app.processID == app.processIdentifier { #expect(front.elements.isEmpty && front.screenshot == nil && front.app.windowTitle.isEmpty, "\(front.outline())") }
         // Now behind a small window of another app, beside which it still shows.
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
+        try await Task.sleep(for: .milliseconds(300))
         let s = try await perception.observe(.full())
         let shot = try #require(s.screenshot, "\(s.notes)")
         let c = try #require(Pixels(shot)), at = shot.viewport.toImage(secret.frame.center)
-        #expect(try isBlotted(secret, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y)))")
+        // Some windows are still growing when they first show.
+        let grown = try #require(WindowServer.windows().first { $0.id == secret.id })
+        #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y)))")
         print("METRIC excluded_\(app.bundleIdentifier ?? "?") front=\(front.app.bundleID) window=\(secret.frame.size)")
     }
 

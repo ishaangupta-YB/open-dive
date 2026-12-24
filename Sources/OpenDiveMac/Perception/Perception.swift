@@ -72,7 +72,7 @@ actor Perception {
                 scene = taken.scene
                 unseen = Set(scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(taken.picture.isFlat) ?? false }.map { text($0, in: scene) })
                 shot = taken.screenshot
-                print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000)")
+                print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) list=\((scene.done.nanoseconds - scene.end.nanoseconds) / 100_000) total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000)")
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
         }
@@ -100,7 +100,7 @@ actor Perception {
               let display = WindowServer.display(showing: area) else { return nil }
         do {
             let input = try secureInput(in: scene)
-            let shown = try await capture.frame(of: display.id, area: display.frame, limits: nil, hiding: scene.hidden, windows: excludedWindows, after: .now + Self.composing)
+            let shown = try await capture.frame(of: display.id, area: display.frame, limits: nil, hiding: scene.hidden, windows: excludedWindows, after: .now + Self.lag(scene))
             let fields = scene.tree.secure.map { AXTree.SecureField(handle: $0.handle, frame: AXTree.frame(of: $0.handle.ref)) }
             let windows = WindowServer.windows()
             guard Set(windows.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden) else { return nil }
@@ -119,7 +119,7 @@ actor Perception {
         var hidden: Set<pid_t> = []
         var isPrivate = false
         var notes: [String] = []
-        var start = Moment.now, end = Moment.now
+        var start = Moment.now, end = Moment.now, done = Moment.now
 
         func matches(_ other: Scene) -> Bool {
             app == other.app && tree.elements.count == other.tree.elements.count && zip(tree.elements, other.tree.elements).allSatisfy {
@@ -155,13 +155,14 @@ actor Perception {
                                      windows: scene.windows, displays: WindowServer.displays().map(\.frame))
         scene.app.url = scene.tree.url
         scene.window = scene.windows.first { $0.id == scene.app.windowID }?.frame ?? window.flatMap(AXTree.frame)
-        scene.end = .now
+        scene.end = scene.tree.readAt
         if !scene.tree.isComplete {
             scene.notes.append(scene.tree.elements.isEmpty ? "The app is not answering." : "Only part of the window could be read.")
         }
         if web.isWaiting(for: running, hasWebContent: scene.tree.hasWebContent) {
             scene.notes.append("The page's elements are not available yet. Use the screenshot, or wait and look again.")
         }
+        scene.done = .now
         return scene
     }
 
@@ -194,7 +195,7 @@ actor Perception {
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
             let current = scene
             func frame(after: Moment) async throws -> Frame {
-                try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: current.hidden, windows: excludedWindows, after: after + Self.composing)
+                try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: current.hidden, windows: excludedWindows, after: after + Self.lag(current))
             }
             async let others = passwordsBehind(current, on: display.frame)
             let shown = try await frame(after: scene.tree.secure.isEmpty ? scene.start : scene.end), behind = await others
@@ -224,8 +225,9 @@ actor Perception {
         throw Withheld(reason: "the screen keeps changing")
     }
 
-    /// A refresh is composed up to one frame before it is shown, in milliseconds.
-    private static let composing: UInt64 = 17
+    /// How much later than accessibility the picture can show the same change, in milliseconds: up to one
+    /// refresh for an ordinary app. Browsers draw pages in another process and took up to 32 when scrolling.
+    private static func lag(_ scene: Scene) -> UInt64 { scene.tree.hasWebContent ? 40 : 17 }
 
     private func paint(_ frame: Frame, masks: [Rect<ScreenSpace>], unread: Set<UInt32>, windows: [ScreenWindow], hidden: Set<pid_t>) throws -> Picture {
         guard let picture = Picture(frame) else { throw CaptureError.noFrame }
