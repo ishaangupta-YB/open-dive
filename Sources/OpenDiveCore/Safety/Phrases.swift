@@ -660,7 +660,7 @@ enum Phrases {
             """),
         // Fields whose name begins like a command. Whole names only, because a page may call its button a field.
         (.field, """
-            en: =transfer to | =transfer from | =transfer amount | =transfer date | =transfer reference | =pay from | =pay date | =amount to pay | =amount to transfer | =amount to send | =send from | =send a message | =purchase order | =purchase order number | =purchase date | =checkout date | =check out date
+            en: =transfer to | =transfer from | =transfer amount | =transfer date | =transfer reference | =pay from | =pay date | =amount to pay | =amount to transfer | =amount to send | =send from | =send a message | =purchase order | =purchase order number | =purchase date | =checkout date | =start date | =start time | =deposit amount | =check out date
             """),
         // xterm.js and the consoles of browser developer tools.
         (.terminal, """

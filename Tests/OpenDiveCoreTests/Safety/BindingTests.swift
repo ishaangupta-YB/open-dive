@@ -86,6 +86,11 @@ import Testing
         // The same for a message, where only what follows "To" can be told from the rest of the page.
         for role in ["Button", "PopUpButton"] {
             let mail: @Sendable (String) -> Snapshot = { Self.page("https://post.example/", [.init("StaticText", "To"), .init(role, $0), .init("TextArea", "Text", value: "hi"), .init("Button", "Send")]) }
+            let far: @Sendable (String) -> Snapshot = { Self.page("https://post.example/", [.init("StaticText", "To"), .init("Image", "Avatar"), .init("Group", ""), .init(role, $0), .init("TextArea", "Text", value: "hi"), .init("Button", "Send")]) }
+            #expect(await Policy.run(far("Ann"), after: far("Eve"), answer: .approved(.click)) { $0.click(6) }.done == 0)
+            // Without a name of its own, only its description says what was chosen.
+            let hinted: @Sendable (String) -> Snapshot = { Self.page("https://www.chase.com/transfer", [.init("StaticText", "Pay to"), .init(role, "", hints: [$0]), .init("Button", "Transfer")]) }
+            #expect(await Policy.run(hinted("Acme"), after: hinted("Mallory"), answer: .approved(.click)) { $0.click(3) }.done == 0)
             let joined: @Sendable (String) -> Snapshot = { Self.page("https://post.example/", [.init(role, "To: \($0)"), .init("TextArea", "Text", value: "hi"), .init("Button", "Send")]) }
             #expect(await Policy.run(mail("Ann"), after: mail("Eve"), answer: .approved(.click)) { $0.click(4) }.done == 0)
             #expect(await Policy.run(joined("Ann"), after: joined("Eve"), answer: .approved(.click)) { $0.click(3) }.done == 0)
