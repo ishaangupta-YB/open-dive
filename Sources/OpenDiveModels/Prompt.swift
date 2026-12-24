@@ -22,8 +22,8 @@ enum Prompt {
             """
             Each result tells you what really happened:
             - "Done": the effect was seen.
-            - "No effect seen": the step was sent, but nothing visibly changed. It may or may not have worked. Look before you repeat it, and try another way if it failed.
-            - "Interrupted": it was cut off, and part of it may have happened. Check first.
+            - "No effect seen": the step was sent, but nothing visibly changed at first. The newest screen, which you already have, shows whether it worked after all. If not, try again or another way. Never report it as done.
+            - "Interrupted": it was cut off, and part of it may have happened. The newest screen shows how much.
             - "Refused": it was not done, and the user or a safety rule decided so. Do not try to reach the same effect another way.
             - "Failed" or "Not executed": it was not done.
             """,

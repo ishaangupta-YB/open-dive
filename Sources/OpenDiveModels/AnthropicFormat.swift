@@ -5,8 +5,9 @@ import OpenDiveCore
 struct AnthropicFormat: WireFormat {
     let settings: ModelSettings
 
-    /// We cannot do these, or not in a way that a stop could undo.
-    private static let withheld = ["zoom", "cursor_position", "hold_key", "left_mouse_down", "left_mouse_up"]
+    /// We cannot do these, or not in a way that a stop could undo. A screenshot is redundant: every turn
+    /// brings one.
+    private static let withheld = ["screenshot", "zoom", "cursor_position", "hold_key", "left_mouse_down", "left_mouse_up"]
 
     func body(for exchanges: [Exchange]) -> JSON {
         let toolset: JSON = ["type": "computer_toolset_20260801", "configs": .object(Dictionary(uniqueKeysWithValues: Self.withheld.map { ($0, ["enabled": false]) }))]

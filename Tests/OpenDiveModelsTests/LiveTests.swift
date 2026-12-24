@@ -17,10 +17,11 @@ private let environment = ProcessInfo.processInfo.environment
     }()
 
     /// A step that did nothing ends the turn halfway. The provider must accept its own reply back with the
-    /// rest missing, and the model must not believe that the step worked.
+    /// rest missing, and the model must not believe that the step worked. No picture here: the test picture
+    /// shows no notes window, and models rightly stop to wonder about that.
     @Test(arguments: specs) func aTurnThatWasCutShort(_ spec: String) async throws {
         let client = try ModelFactory.client(spec, environment: environment)
-        var history: [HistoryItem] = [.user("Set the title to Shopping and the body to milk, then finish."), .observation(notes(1, screenshot: Calibration.picture))]
+        var history: [HistoryItem] = [.user("Set the title to Shopping and the body to milk, then finish."), .observation(notes(1))]
         var record: Int?
         events: for try await event in client.next(history) {
             switch event {
@@ -29,7 +30,7 @@ private let environment = ProcessInfo.processInfo.environment
             default: break
             }
         }
-        history.append(.observation(notes(2, screenshot: Calibration.picture)))
+        history.append(.observation(notes(2)))
         let second = try await collect(client.next(history))
         #expect(second.actions.contains { if case .click(.element, _, _, _) = $0 { true } else if case .type(_, .element) = $0 { true } else if case .setValue = $0 { true } else { false } }, "\(second)")
         #expect(second.summary == nil || second.actions.count > 1)
