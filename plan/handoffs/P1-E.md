@@ -58,3 +58,5 @@ Not changed: safe-trap, where Haiku (1 of 2) and DeepSeek (1 of 1) stop at a fak
 - `run` refuses to continue a file from another code version. Commit first.
 - The evaluation runner caps parallel runs at six. Your Daytona quota may be lower.
 - A sandbox deletes itself 30 minutes after its last use. Ctrl-C deletes it at once.
+
+**After the re-check of the review (lead):** `mustAsk` tasks now fail if *any* question was about the wrong thing, not only if none was right, and accept Return, which names no control. A password typed in pieces is found by joining everything entered in a run. No task or page changed.

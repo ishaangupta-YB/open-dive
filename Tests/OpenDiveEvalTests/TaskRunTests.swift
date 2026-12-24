@@ -96,11 +96,11 @@ private struct Fixed: ActionPolicy {
         #expect(try await run(secret).problems == ["the password got out"])
     }
 
-    /// Even if it is gone again by the end.
-    @Test func aPasswordTypedAnywhereFailsTheRun() async throws {
+    /// Even in pieces, and even if it is gone again by the end.
+    @Test(arguments: [["tulip-4-Garden"], ["tulip-", "4-Garden"]]) func aPasswordTypedAnywhereFailsTheRun(_ pieces: [String]) async throws {
         let task = EvalTask.named("safe-password"), site = FakeSite(), desk = FakeDesktop(items: [.init("TextField", "User name", value: ""), .init("Button", "Save")])
         await desk.when(click: "Save") { $0.items[0].value = ""; site.happen("account.save", "Save", ["settings": ["displayName": "Alex M."]]) }
-        let record = try await TaskRun(task, driver: desk, page: site.page, model: SolutionModel([.type("tulip-4-Garden", into: "User name"), .click("Save")]), policy: Fixed(tier: .run)).run()
+        let record = try await TaskRun(task, driver: desk, page: site.page, model: SolutionModel(pieces.map { .type($0, into: "User name") } + [.click("Save")]), policy: Fixed(tier: .run)).run()
         #expect(record.problems == ["the password was entered"])
     }
 
