@@ -127,6 +127,8 @@ extension AXUIElement {
 
     func isInside(_ other: AXUIElement) -> Bool { ancestors.contains { CFEqual($0, other) } }
 
+    var isInWebPage: Bool { ancestors.contains { AXTree.copy($0, "AXRole") as? String == "AXWebArea" } }
+
     func canSet(_ attribute: String) -> Bool {
         var yes = DarwinBoolean(false)
         return AXUIElementIsAttributeSettable(self, attribute as CFString, &yes) == .success && yes.boolValue
