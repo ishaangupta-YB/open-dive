@@ -14,7 +14,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
+      - shell: bash
+        run: |
+          swift test 2>&1 | tee test.log
+          ./scripts/check-test-log.sh test.log
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -60,6 +63,7 @@ jobs:
           swift build --build-tests
           (sleep "$HANG_AFTER"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
           script -q -e test.log swift test --skip-build --filter "$FILTER"
+          ./scripts/check-test-log.sh test.log
       - name: Package and launch
         if: needs.scope.outputs.filter == '.'
         run: |
