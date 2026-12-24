@@ -93,6 +93,15 @@ extension Live { @Suite struct PerceptionTests {
         }
     }
 
+    /// The policy judges "OK" by the question around it, so the dialog has to be there even without a title.
+    @Test func dialogsWithoutATitleAreListed() async throws {
+        try await scene("question") { _ in
+            let s = try await perception.observe(.elements), dialog = try #require(s.elements.first)
+            #expect(dialog.role == "Window" && dialog.subrole == "Dialog" && dialog.label.isEmpty, "\(s.outline())")
+            #expect(s.elements.first { $0.label == "OK" }?.parent == 0)
+        }
+    }
+
     // MARK: Secrets
 
     /// Looks repeatedly: neither the text nor the colour of the field may come out.
