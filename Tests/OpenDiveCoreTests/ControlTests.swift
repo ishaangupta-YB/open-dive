@@ -30,6 +30,7 @@ import Testing
         for case .text(let s) in units { #expect((1...16).contains(s.utf16.count)) }
         #expect(units.compactMap { if case .text(let s) = $0 { s.count } else { nil } }.reduce(0, +) == text.count - 2, "a character was cut")
         #expect(TypingUnit.split("a\r\nb") == [.text("a"), .key(.enter), .text("b")])
+        #expect(TypingUnit.split("a\tb\nc", keepsBreaks: true) == [.text("a\tb\nc")])
         #expect(TypingUnit.split("") == [])
     }
 

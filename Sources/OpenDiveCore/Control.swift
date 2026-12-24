@@ -30,12 +30,12 @@ public enum TypingUnit: Hashable, Sendable {
     case key(Key)
 
     /// macOS carries at most 20 UTF-16 units per key event. Characters stay whole, unless one alone is longer.
-    public static func split(_ text: String, limit: Int = 16) -> [TypingUnit] {
+    /// `keepsBreaks` treats line breaks and tabs as text, for fields that take text without keys.
+    public static func split(_ text: String, limit: Int = 16, keepsBreaks: Bool = false) -> [TypingUnit] {
         var out: [TypingUnit] = [], run = ""
         func flush() { if !run.isEmpty { out.append(.text(run)); run = "" } }
         for c in text {
-            if c.isNewline { flush(); out.append(.key(.enter)); continue }
-            if c == "\t" { flush(); out.append(.key(.tab)); continue }
+            if !keepsBreaks, c.isNewline || c == "\t" { flush(); out.append(.key(c == "\t" ? .tab : .enter)); continue }
             if run.utf16.count + c.utf16.count > limit { flush() }
             guard c.utf16.count > limit else { run.append(c); continue }
             for scalar in c.unicodeScalars {

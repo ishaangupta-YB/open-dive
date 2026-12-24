@@ -21,7 +21,7 @@ func quoted(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacte
         switch words[0] {
         case "freeze": record("frozen"); usleep(UInt32(words[1])! * 1000); record("thawed")
         case "quit": exit(0)
-        case "crash": abort()
+        case "crash": kill(getpid(), SIGKILL) // not abort(), which brings up the crash reporter
         case "front": NSApp.activate(ignoringOtherApps: true)
         default: run(words)
         }

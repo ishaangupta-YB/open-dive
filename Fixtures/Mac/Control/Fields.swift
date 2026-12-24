@@ -44,11 +44,13 @@ final class DigitMask: Formatter {
         default: break
         }
         seen[name] = field.stringValue
+        record("text", name, field.stringValue.count)
     }
 
     func textDidChange(_ notification: Notification) {
         guard let view = notification.object as? NSTextView, let name = view.accessibilityLabel() else { return }
         seen[name] = view.string
+        record("text", name, view.string.count)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {

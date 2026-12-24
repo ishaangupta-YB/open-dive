@@ -25,7 +25,10 @@ final class WebLog: NSObject, WKScriptMessageHandler {
             slot.firstChild.onclick = () => say('pressed ' + name)
         }
         let state = ''
-        field.addEventListener('input', () => { state = field.value })
+        field.addEventListener('input', () => { // slow, like a page that redraws on every change
+            for (const end = performance.now() + 10; performance.now() < end;) {}
+            state = field.value
+        })
         put('Target'); say('ready')
         </script></body>
         """, baseURL: nil)

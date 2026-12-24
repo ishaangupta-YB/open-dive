@@ -1,4 +1,5 @@
 import Foundation
+import OpenDiveCore
 import OpenDiveMac
 import OpenDiveTestKit
 
@@ -72,5 +73,75 @@ final class Stage: Sendable {
         send("value \(field)")
         let r = try await wait(for: "the value of \(field)", since: from) { $0.kind == "value" && $0.words.first == field }
         return (r.text(1), r.text(2))
+    }
+}
+
+extension Stage {
+    /// Waits until this scene is in front and its elements have stopped moving.
+    func settle(in desktop: MacDesktop) async throws {
+        var last: [UIElement] = []
+        for _ in 0..<200 {
+            let s = try await desktop.observe(.elements)
+            let now = s.elements.map { e in
+                var e = e
+                e.id = ElementID(generation: 0, index: 0)
+                return e
+            }
+            if s.app.processID == app.processID, now == last { return }
+            last = now
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        throw ConformanceFailure("the scene never settled in front")
+    }
+
+    /// What the page itself has stored. Keys arrive a little later than they are sent.
+    func webValue(expecting text: String) async throws -> String {
+        var value = ""
+        for _ in 0..<60 {
+            let from = mark
+            send("value")
+            value = try await wait(for: "the web value", since: from) { $0.kind == "web" }.text(0)
+            if value == "value " + text { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        return String(value.dropFirst(6))
+    }
+}
+
+/// The acceptance counts take minutes, so they run only when a commit says [full].
+let isFullRun = ProcessInfo.processInfo.environment["CONTROL_FULL"] == "1"
+func runs(_ short: Int, full: Int) -> Int { isFullRun ? full : short }
+
+func milliseconds(since start: UInt64) -> Double { Double(uptime() - start) / 1e6 }
+
+func percentile(_ values: [Double], _ p: Double) -> Double {
+    let sorted = values.sorted()
+    return sorted.isEmpty ? 0 : sorted[max(0, min(sorted.count - 1, Int((Double(sorted.count) * p).rounded(.up)) - 1))]
+}
+
+extension MacDesktop {
+    /// One action on what the screen shows now. Returns the error instead of throwing it.
+    @discardableResult
+    nonisolated func attempt(_ action: (Snapshot) throws -> Action) async throws -> DriverError? {
+        let s = try await observe(.elements)
+        do { try await perform(action(s), in: s); return nil } catch let error as DriverError { return error }
+    }
+
+    /// Waits until the snapshot has this element.
+    nonisolated func sees(_ label: String) async throws -> Snapshot {
+        for _ in 0..<200 {
+            let s = try await observe(.elements)
+            if s.elements.contains(where: { $0.label == label }) { return s }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        throw ConformanceFailure("\(label) never appeared")
+    }
+}
+
+extension Snapshot {
+    func id(_ label: String) throws -> ElementID { try labelled(label).id }
+    func center(_ label: String) throws -> Point<ScreenSpace> {
+        guard let c = try labelled(label).frame?.center else { throw ConformanceFailure("\(label) has no frame") }
+        return c
     }
 }

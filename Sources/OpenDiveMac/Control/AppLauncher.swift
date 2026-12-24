@@ -1,0 +1,51 @@
+import AppKit
+import OpenDiveCore
+
+extension MacDesktop {
+    func open(_ name: String) async throws {
+        let app = switch AppCandidate.find(name, in: Self.apps()) {
+        case .one(let app): app
+        case .none: throw DriverError.appNotFound(name)
+        case .several(let ids): throw DriverError.unsupported("\(name) could be any of \(ids.joined(separator: ", ")); use one of these")
+        }
+        guard !isOffLimits(app.bundleID) else { throw DriverError.unsupported("\(name) is off limits") }
+        try input.checkRound()
+        try await waitUntilInFront(NSWorkspace.shared.openApplication(at: app.url, configuration: .init()), name)
+    }
+
+    func open(_ url: URL) async throws {
+        guard let handler = NSWorkspace.shared.urlForApplication(toOpen: url) else { throw DriverError.unsupported("no app opens \(url.scheme ?? "such") links") }
+        guard !isOffLimits(Bundle(url: handler)?.bundleIdentifier ?? "") else { throw DriverError.unsupported("the app for this link is off limits") }
+        try input.checkRound()
+        try await waitUntilInFront(NSWorkspace.shared.open(url, configuration: .init()), "the app for the link")
+    }
+
+    private func waitUntilInFront(_ app: NSRunningApplication, _ name: String) async throws {
+        for _ in 0..<100 {
+            if Perception.front()?.processID == app.processIdentifier { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        throw DriverError.unsupported("\(name) was opened but did not come to the front")
+    }
+
+    /// Everything that can be opened by name: installed in the usual folders, one level of subfolders deep, or running.
+    private static func apps() -> [AppCandidate] {
+        let files = FileManager.default, home = files.homeDirectoryForCurrentUser
+        var bundles: [URL] = []
+        for folder in [URL(filePath: "/Applications"), URL(filePath: "/System/Applications"), home.appending(path: "Applications")] {
+            for item in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+                if item.pathExtension == "app" { bundles.append(item) } else if item.hasDirectoryPath {
+                    bundles += ((try? files.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "app" }
+                }
+            }
+        }
+        bundles.append(URL(filePath: "/System/Library/CoreServices/Finder.app"))
+        let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+        bundles += running.compactMap(\.bundleURL)
+        return bundles.compactMap { url in
+            guard let id = Bundle(url: url)?.bundleIdentifier else { return nil }
+            let shown = files.displayName(atPath: url.path)
+            return AppCandidate(names: [url.deletingPathExtension().lastPathComponent, shown.replacingOccurrences(of: ".app", with: "")], bundleID: id, url: url)
+        }
+    }
+}

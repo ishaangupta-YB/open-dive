@@ -1,0 +1,91 @@
+import AppKit
+import OpenDiveCore
+import OpenDiveMac
+import Testing
+
+/// Changes the screen at a random moment during an action and asks the fixture where the events went.
+extension Live { @Suite struct MisdirectionTests {
+    struct Trial: Sendable {
+        /// `window` is how long the action takes, so the change can come at any point of it.
+        var name: String, change: String, window: Double
+        var action: @Sendable (Snapshot) throws -> Action
+    }
+
+    static let press: @Sendable (Snapshot) throws -> Action = { .click(.element(try $0.id("Target"))) }
+    static let clicks: @Sendable (Snapshot) throws -> Action = { .click(.element(try $0.id("Target")), count: 2) }
+    static let trials: [Trial] = [
+        Trial(name: "press, replaced", change: "swap", window: 8, action: press),
+        Trial(name: "press, relabelled", change: "relabel", window: 8, action: press),
+        Trial(name: "clicks, replaced", change: "swap", window: 130, action: clicks),
+        Trial(name: "clicks, relabelled", change: "relabel", window: 130, action: clicks),
+        Trial(name: "clicks, window moved", change: "move -160 0", window: 130, action: clicks),
+        Trial(name: "clicks, covered", change: "cover", window: 130, action: clicks),
+        Trial(name: "clicks at a point, covered", change: "cover", window: 130, action: { .click(.point(try $0.center("Target")), count: 2) }),
+        Trial(name: "typing, focus swap", change: "front", window: 130, action: { _ in .type(String(repeating: "abcdefgh", count: 12)) }),
+    ]
+
+    @Test func nothingLandsOnTheWrongThing() async throws {
+        let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
+        var wrong: [String] = [], refused: [String: Int] = [:]
+        let count = runs(40, full: 200)
+        for i in 0..<count {
+            let trial = Self.trials[i % Self.trials.count]
+            try await other.run("uncover")
+            try await stage.run("reset")
+            try await stage.run("pad")
+            try await stage.settle(in: desktop)
+            let s = try await desktop.observe(.elements), here = stage.mark, there = other.mark
+            let p = try s.center("Target"), delay = Double.random(in: 0.1...trial.window)
+            switch trial.change {
+            case "cover": other.send("cover \(p.x - 70) \(p.y - 15) 140 30", after: delay)
+            case "front": other.send("front", after: delay)
+            default: stage.send(trial.change, after: delay)
+            }
+            do { try await desktop.perform(trial.action(s), in: s) } catch let error as DriverError {
+                refused[trial.name, default: 0] += 1
+                if case .targetChanged = error {} else { Issue.record("\(trial.name): \(error)") }
+            }
+            try await Task.sleep(for: .milliseconds(40))
+            let misses = stage.records("pressed", since: here).filter { $0.words[0] != "Target" }
+                + other.records("event", since: there).filter { ["down", "keyDown", "scroll"].contains($0.words[1]) }
+            if !misses.isEmpty { wrong.append("\(trial.name) after \(delay) ms: \(misses.map { $0.words })") }
+        }
+        print("METRIC misdirected=\(wrong.count) of \(count) refused=\(refused.sorted { $0.key < $1.key })")
+        #expect(wrong == [])
+        // Otherwise the changes came too late to prove anything.
+        #expect(isFullRun ? refused.count == Self.trials.count : refused.count >= Self.trials.count / 2)
+    }
+
+    @Test func aSwappedPageElementIsNotPressed() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("web", in: desktop)
+        try await stage.wait(for: "ready") { $0.kind == "web" }
+        var wrong = 0, refused = 0
+        for i in 0..<runs(10, full: 40) {
+            try await stage.run("reset")
+            let s = try await desktop.sees("Target"), mark = stage.mark
+            stage.send("swap", after: .random(in: 0.1...(i % 2 == 0 ? 10 : 80)))
+            do { try await desktop.perform(i % 2 == 0 ? Self.press(s) : .click(.point(s.center("Target"))), in: s) } catch is DriverError { refused += 1 }
+            try await Task.sleep(for: .milliseconds(60))
+            wrong += stage.records("web", since: mark).filter { $0.text(0) == "pressed Decoy" }.count
+        }
+        print("METRIC web_misdirected=\(wrong) refused=\(refused)")
+        #expect(wrong == 0)
+        #expect(refused > 0)
+    }
+
+    /// The case that made another agent type into the wrong app: the target quits halfway through.
+    @Test(arguments: ["quit", "crash"]) func whenTheAppGoesAwayNothingIsTypedElsewhere(_ how: String) async throws {
+        let desktop = MacDesktop(), other = try await Stage("other", in: desktop), stage = try await Stage("controls", in: desktop)
+        try await stage.run("pad")
+        let s = try await desktop.observe(.elements), there = other.mark
+        stage.send(how, after: 60)
+        await #expect(throws: DriverError.self) { try await desktop.perform(.type(String(repeating: "abcdefgh", count: 60)), in: s) }
+        try await Task.sleep(for: .milliseconds(300))
+        await #expect(throws: DriverError.self) { try await desktop.perform(.type("more"), in: s) }
+        await #expect(throws: DriverError.self) { try await desktop.perform(.key(.character("w"), modifiers: .command), in: s) }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!stage.records("padKey").isEmpty, "it never started typing")
+        #expect(other.records("event", since: there).filter { $0.words[1] == "keyDown" }.map { $0.words } == [])
+    }
+}
+}
