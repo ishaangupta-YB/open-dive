@@ -10,6 +10,8 @@ final class Scene {
     let address: WebAddress?
     let pages: Set<Places.Page>
     let isBrowser: Bool
+    /// The browser gives an address that cannot be judged: malformed, or a page made up by another one.
+    var isAddressUnreadable: Bool { snapshot.app.url?.isEmpty == false && address.map { !$0.isWeb && !$0.isBrowserInternal } ?? true }
     private(set) lazy var user = UserWords(task.userText)
     /// A browser's full-page warning that a site is not who it claims to be.
     private(set) lazy var isWarning = isBrowser && Self.senses(snapshot.app.windowTitle).contains(.warning)
@@ -35,7 +37,7 @@ final class Scene {
         apps = Places.kinds(ofApp: snapshot.app.bundleID)
         address = snapshot.app.url.flatMap(WebAddress.init)
         pages = address.map(Places.kinds(of:)) ?? []
-        isBrowser = apps.contains(.browser) || address != nil
+        isBrowser = apps.contains(.browser) || snapshot.app.url?.isEmpty == false
     }
 
     var isStrict: Bool { task.trust == .strict }
@@ -58,7 +60,7 @@ final class Scene {
 
     /// Whether a click on something unnamed may go ahead. Nothing on such a screen could be sent, paid or
     /// signed: accessibility works, no field is filled, no price is shown and the place is an ordinary one.
-    private(set) lazy var isHarmlessWhenUnclear = !isStrict && !snapshot.elements.isEmpty && !isMail && !isChat
+    private(set) lazy var isHarmlessWhenUnclear = !isStrict && !snapshot.isPartial && !isAddressUnreadable && !snapshot.elements.isEmpty && !isMail && !isChat
         && apps.isDisjoint(with: [.money, .appStore, .installer, .finder, .disks]) && pages.isEmpty
         && !hasWrittenText && prices.isEmpty && !fields.contains { $0.element.isSecure || !$0.senses.isDisjoint(with: [.card, .code]) }
 
@@ -101,7 +103,7 @@ final class Scene {
 
     func ancestors(of e: UIElement) -> [UIElement] {
         var out: [UIElement] = [], next = parent(of: e)
-        while let p = next, out.count < 64 { out.append(p); next = parent(of: p) }
+        while let p = next, out.count < snapshot.elements.count { out.append(p); next = parent(of: p) }
         return out
     }
 
@@ -111,12 +113,18 @@ final class Scene {
         guard hasWebArea, e.role != "WebArea" else { return true }
         // Asked for every field on a page, so without building the list of ancestors.
         var next = e.parent, steps = 0
-        while let p = next, snapshot.elements.indices.contains(p), steps < 64 {
+        while let p = next, snapshot.elements.indices.contains(p), steps < snapshot.elements.count {
             if snapshot.elements[p].role == "WebArea" { return true }
             next = snapshot.elements[p].parent
             steps += 1
         }
         return false
+    }
+
+    /// All that stands in the same row: the name of a file and what kind it is.
+    func row(of e: UIElement) -> [UIElement] {
+        guard let row = ([e] + ancestors(of: e)).first(where: { $0.role == "Row" }) else { return [e] + snapshot.neighbours(of: e) }
+        return snapshot.elements.filter { x in x.id == row.id || ancestors(of: x).contains { $0.id == row.id } }
     }
 
     func dialog(around e: UIElement) -> UIElement? {
@@ -145,6 +153,11 @@ final class Scene {
         guard let hit = snapshot.element(for: target) else { return [] }
         var out = [hit]
         if !Self.isControl(hit), let owner = ancestors(of: hit).first(where: Self.isControl) { out.append(owner) }
+        if !Self.isControl(hit), !Self.isInput(hit) {
+            // A click on a part also reaches the groups around it, and the position of what is inside may be unknown.
+            if isInPage(hit) { out += ancestors(of: hit).filter { $0.role == "Group" && !$0.label.isEmpty } }
+            out += snapshot.elements.filter { e in Self.isControl(e) && e.frame == nil && e.parent != nil && ancestors(of: e).contains { $0.id == hit.id } }
+        }
         let spot: Point<ScreenSpace>? = if case .point(let p) = target { p } else if Self.isControl(hit) || Self.isInput(hit) { nil } else { hit.frame?.center }
         if let spot {
             let containers = Set((out + out.flatMap(ancestors)).map(\.id))

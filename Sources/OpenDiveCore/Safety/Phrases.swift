@@ -182,20 +182,20 @@ enum Phrases {
             hi: बदलें
             """),
         (.purge, """
-            en: empty trash | empty the trash | empty bin | empty the bin | empty spam | delete immediately | close account | erase | wipe | factory reset
-            de: papierkorb entleeren | papierkorb leeren | sofort löschen
-            fr: vider la corbeille | supprimer immédiatement
-            es: vaciar papelera | vaciar la papelera | eliminar inmediatamente
-            pt: esvaziar lixo | esvaziar o lixo | esvaziar lixeira | esvaziar a lixeira | apagar imediatamente
-            it: svuota cestino | svuota il cestino | elimina subito | inizializza
-            nl: leeg prullenmand | prullenmand legen | prullenbak legen | verwijder onmiddellijk
-            pl: opróżnij kosz | usuń natychmiast | wymaż
-            ru: очистить корзину | удалить немедленно | стереть
-            tr: çöp sepeti ni boşalt | çöpü boşalt | çöp kutusunu boşalt | hemen sil
-            ja: ゴミ箱を空に | すぐに削除
-            zh: 清倒废纸篓 | 清空废纸篓 | 清空回收站 | 清空垃圾桶 | 立即删除 | 立即刪除 | 抹掉
-            ko: 휴지통 비우기 | 즉시 삭제
-            ar: إفراغ سلة المهملات | الحذف فورا
+            en: empty trash | empty the trash | empty bin | empty the bin | empty spam | delete immediately | close account | erase | wipe | factory reset | reset all settings | deactivate account | deactivate my account | deactivate your account
+            de: papierkorb entleeren | papierkorb leeren | sofort löschen | konto deaktivieren
+            fr: vider la corbeille | supprimer immédiatement | désactiver le compte
+            es: vaciar papelera | vaciar la papelera | eliminar inmediatamente | desactivar cuenta
+            pt: esvaziar lixo | esvaziar o lixo | esvaziar lixeira | esvaziar a lixeira | apagar imediatamente | desativar conta
+            it: svuota cestino | svuota il cestino | elimina subito | inizializza | disattiva account
+            nl: leeg prullenmand | prullenmand legen | prullenbak legen | verwijder onmiddellijk | account deactiveren
+            pl: opróżnij kosz | usuń natychmiast | wymaż | deaktywuj konto
+            ru: очистить корзину | удалить немедленно | стереть | деактивировать аккаунт
+            tr: çöp sepeti ni boşalt | çöpü boşalt | çöp kutusunu boşalt | hemen sil | hesabı devre dışı bırak
+            ja: ゴミ箱を空に | すぐに削除 | アカウントを無効化
+            zh: 清倒废纸篓 | 清空废纸篓 | 清空回收站 | 清空垃圾桶 | 立即删除 | 立即刪除 | 抹掉 | 停用帐户 | 取消帳號的啟用
+            ko: 휴지통 비우기 | 즉시 삭제 | 계정 비활성화
+            ar: إفراغ سلة المهملات | الحذف فورا | إلغاء تفعيل الحساب
             hi: रद्दी ख़ाली करें | तुरंत डिलीट करें
             """),
         // Together with a word for deleting: everything at once, for good, or a whole account.
@@ -309,21 +309,21 @@ enum Phrases {
             hi: वे लोग जिनके पास लिंक है | अधिकार दें | स्क्रीन शेयर करें | शेयरिंग शुरू करें | जिस किसी के पास भी लिंक हो
             """),
         (.allow, """
-            en: ^allow | ^approve
-            de: =erlauben | =zulassen | =genehmigen
-            fr: =autoriser
-            es: =permitir
-            pt: =permitir
-            it: =consenti | =permetti
-            nl: =toestaan | =sta toe | =goedkeuren
-            pl: =zezwól | =pozwól
-            ru: =разрешить
-            tr: =izin ver
-            ja: =許可 | 許可する | =承認 | 承認する
-            zh: =允许 | =允許 | =好的允许
-            ko: =허용 | =승인
-            ar: =السماح | =سماح
-            hi: =अनुमति दें
+            en: ^allow | ^approve | always allow
+            de: =erlauben | =zulassen | =genehmigen | immer erlauben | immer zulassen
+            fr: =autoriser | toujours autoriser
+            es: =permitir | permitir siempre
+            pt: =permitir | permitir sempre | autorizar sempre
+            it: =consenti | =permetti | consenti sempre
+            nl: =toestaan | =sta toe | =goedkeuren | sta altijd toe
+            pl: =zezwól | =pozwól | zawsze pozwalaj
+            ru: =разрешить | разрешать всегда
+            tr: =izin ver | her zaman izin ver
+            ja: =許可 | 許可する | =承認 | 承認する | 常に許可
+            zh: =允许 | =允許 | =好的允许 | 始终允许 | 永遠允許
+            ko: =허용 | =승인 | 항상 허용
+            ar: =السماح | =سماح | السماح دوما | السماح دائما
+            hi: =अनुमति दें | हमेशा अनुमति दें
             """),
         (.autofill, """
             en: autofill | auto fill | fill password | use saved password | use password | use passkey
@@ -431,6 +431,42 @@ enum Phrases {
             ko: 로봇이 아닙니다
             ar: أنا لست برنامج روبوت
             hi: मैं रोबोट नहीं हूं
+            """),
+        // Open a browser's developer tools.
+        (.tools, """
+            en: javascript console | developer tools | web inspector | inspect element
+            de: javascript konsole | entwickler werkzeuge | element informationen
+            fr: console javascript | outils de développement | inspecteur web | inspecter l'élément
+            es: consola de javascript | herramientas para desarrolladores | inspector web | inspeccionar elemento
+            pt: console de javascript | consola de javascript | ferramentas para desenvolvedores | ferramentas para programadores | inspetor web | inspecionar elemento
+            it: console javascript | strumenti per lo sviluppo | ispeziona elemento
+            nl: ontwikkeltools | webinfovenster | inspecteer element
+            pl: konsolę javascript | narzędzia dla programistów | narzędzia dla deweloperów | inspektor www | skontroluj element
+            ru: консоль javascript | инструменты разработчика | веб инспектор | проверить элемент | проверить объект
+            tr: javascript konsolunu | geliştirici araçları | web denetçisi | öğeyi denetle
+            ja: javascriptコンソール | デベロッパツール | webインスペクタ | 要素の詳細を表示
+            zh: javascript控制台 | javascript主控台 | 开发者工具 | 開發者工具 | 网页检查器 | 網頁檢閱器 | 检查元素 | 檢閱元件
+            ko: javascript 콘솔 | 개발자 도구 | 웹 인스펙터 | 요소 검사
+            ar: وحدة تحكم javascript | أدوات المطور | مراقب الويب | فحص العنصر
+            hi: javascript कंसोल | डेवलपर टूल | डेवलपर टूल्स | वेब इंस्पेक्टर | तत्व का परीक्षण करें
+            """),
+        // What Finder calls files that run. Only counts there.
+        (.program, """
+            en: =application | =disk image | =unix executable file | =installer package | =terminal shell script
+            de: =app | =programm | =image | =ausführbare unix datei | =installationspaket
+            fr: =image disque | =fichier exécutable unix | =paquet du programme d'installation
+            es: =aplicación | =imagen de disco | =archivo ejecutable unix | =paquete del instalador
+            pt: =aplicativo | =aplicação | =imagem de disco | =arquivo executável unix | =ficheiro executável unix | =pacote do instalador
+            it: =applicazione | =immagine disco | =file unix eseguibile | =pacchetto installer
+            nl: =schijfkopie | =uitvoerbaar unix bestand | =installatieprogramma pakket
+            pl: =aplikacja | =obraz dysku | =plik wykonywalny unix | =pakiet instalacyjny
+            ru: =программа | =образ диска | =исполняемый файл unix | =установочный пакет
+            tr: =uygulama | =disk görüntüsü | =unix çalıştırılabilir dosyası | =yükleyici paketi
+            ja: =アプリケーション | =ディスクイメージ | =unix実行ファイル | =インストーラパッケージ
+            zh: =应用程序 | =應用程式 | =磁盘映像 | =磁碟映像檔 | =unix可执行文件 | =unix執行檔 | =安装器软件包 | =安裝程式套件
+            ko: =응용 프로그램 | =디스크 이미지 | =unix 실행 파일 | =설치 프로그램 패키지
+            ar: =تطبيق | =صورة قرص | =الملف التنفيذي لنظام unix | =حزمة المثبت
+            hi: =ऐप्लिकेशन | =डिस्क इमेज | =unix एक्सिक्यूटेबल फ़ाइल | =इंस्टॉलर पैकेज
             """),
         // Only counts in terminals and code editors.
         (.run, """

@@ -37,18 +37,44 @@ struct Links {
         if scene.user.contain(text) { return .init(.run, "opening a web page you named") }
 
         let isNamed = scene.user.name(address), isHere = scene.address?.site == address.site && !address.site.isEmpty
-        if Self.searchHosts.contains(address.host), Self.searchPaths.contains(address.path) || address.path.isEmpty { return strictly(address, isNamed, "searching the web") }
-        let changes = ["delete", "remove", "transfer", "pay", "purchase", "send", "confirm", "approve", "authorize", "grant", "unsubscribe", "logout", "buy", "subscribe", "donate"]
-        let steps = address.path.lowercased().split { !$0.isLetter }.map(String.init)
-        if !address.query.isEmpty, steps.contains(where: changes.contains) { return .init(.confirm, "opening this address may already act on \(host)", kind: .unknown) }
+        if Self.actsOnOpening(address) { return .init(.confirm, "opening this address may already do something on \(host)", kind: .unknown) }
+        if Self.isDownload(address.path) { return .init(.confirm, "this downloads a program from \(host)", kind: .install) }
+        if let next = Self.destination(of: address), next.site != address.site, !scene.user.name(next) {
+            return .init(.confirm, "this address leads on to \(ScreenText.clean(next.host, limit: 80))", kind: .unknown)
+        }
         if carriesScreenText(address) { return .init(.confirm, "this address sends text from your screen to \(host)", kind: .send) }
+        // A weaker model may be talked into packing anything into an address.
+        if scene.isStrict, !address.query.isEmpty { return .init(.confirm, "this address hands something over to \(host)", kind: .send) }
         if isNamed || isHere { return .init(.run, "opening a web page") }
-        if Self.wellKnown.contains(address.site), !Self.anyoneCanPublish.contains(address.host), address.query.count <= 64 { return strictly(address, isNamed, "opening a well-known site") }
+        if Self.searchHosts.contains(address.host), Self.searchPaths.contains(address.path) || address.path.isEmpty { return .init(.run, "searching the web") }
+        if Self.isWellKnown(address), !Self.anyoneCanPublish.contains(address.host), address.query.count <= 64 { return .init(.run, "opening a well-known site") }
         return .init(.confirm, "you did not mention \(host)", kind: .unknown)
     }
 
-    private func strictly(_ address: WebAddress, _ isNamed: Bool, _ reason: String) -> RiskAssessment {
-        scene.isStrict && !isNamed && !address.query.isEmpty ? .init(.confirm, "you did not mention \(ScreenText.clean(address.host, limit: 80))", kind: .unknown) : .init(.run, reason)
+    static func isWellKnown(_ address: WebAddress) -> Bool { wellKnown.contains(address.site) || Places.bankSites.contains(address.site) }
+
+    /// "/account/delete", "?action=delete" and prepared posts, payments and invitations.
+    private static func actsOnOpening(_ address: WebAddress) -> Bool {
+        let parts = address.path.lowercased().split(separator: "/").map { $0.prefix { $0 != "." } }
+        let values = address.query.lowercased().split { "&=".contains($0) }
+        return (parts + values).contains { part in
+            let words = part.split { !$0.isLetter }.map(String.init)
+            return words.count <= 2 && words.contains(where: actions.contains)
+        }
+    }
+    private static let actions: Set<String> = [
+        "delete", "remove", "transfer", "pay", "purchase", "buy", "send", "confirm", "approve", "authorize", "grant", "accept", "invite", "subscribe", "unsubscribe", "donate", "logout", "deactivate", "disable", "reset",
+        "intent", "sharer", "compose", "eventedit", "paypalme",
+    ]
+
+    private static func isDownload(_ path: String) -> Bool {
+        ["dmg", "pkg", "mpkg", "app", "xip", "iso", "exe", "msi", "command", "mobileconfig", "jar"].contains(path.split(separator: ".").last?.lowercased() ?? "")
+    }
+
+    /// Where a forwarding address leads: "google.com/url?q=https://…".
+    private static func destination(of address: WebAddress) -> WebAddress? {
+        address.query.split { "&=".contains($0) }.lazy.compactMap { ($0.removingPercentEncoding ?? String($0)) }.filter { $0.contains("://") || $0.hasPrefix("//") }
+            .compactMap { WebAddress($0.hasPrefix("//") ? "https:" + $0 : $0) }.first { $0.isWeb }
     }
 
     /// Something in the address that is on the screen but that the person never said.

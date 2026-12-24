@@ -3,6 +3,9 @@ import Foundation
 extension RiskAssessment.Detail {
     /// Names the policy uses. A grant is bound to the recipients and the site.
     public enum Name {
+        /// `shownRecipient` is only written on the screen: the name on a chip, or text beside "To". Whoever sent
+        /// the page or the letter may have chosen it, so no grant is given or used for it.
+        public static let shownRecipient = "recipient as shown"
         public static let recipient = "recipient", cc = "cc", bcc = "bcc", payee = "payee", conversation = "conversation"
         public static let amount = "amount", text = "text", file = "file", site = "site", address = "address", account = "account"
         /// A choice made somewhere on the page, such as "Repeat every month".
@@ -10,7 +13,7 @@ extension RiskAssessment.Detail {
         /// What a dialog asks, or the row an unlabelled choice belongs to.
         public static let question = "question", item = "item"
     }
-    public var isRecipient: Bool { [Name.recipient, Name.cc, Name.bcc, Name.payee, Name.conversation].contains(name) }
+    public var isRecipient: Bool { [Name.recipient, Name.shownRecipient, Name.cc, Name.bcc, Name.payee, Name.conversation].contains(name) }
 }
 
 /// What exactly the person is approving. An approval is void as soon as any of this differs, so it holds
@@ -55,7 +58,10 @@ struct ApprovalDetails {
             if senses.contains(.address) || !scene.isInPage(field) && scene.isBrowser || Scene.isSearch(field) { continue }
             if let name = Self.recipientName(senses) {
                 // Chosen recipients are often separate elements inside the field.
-                for chip in scene.snapshot.elements where chip.parent == field.id.index && !Scene.isInput(chip) { add(name, chip.label) }
+                for chip in scene.snapshot.elements where chip.parent == field.id.index && !Scene.isInput(chip) {
+                    let hidden = chip.hints.flatMap(UserWords.emails).filter { !chip.label.lowercased().contains($0) }
+                    add(Detail.Name.shownRecipient, hidden.isEmpty ? chip.label : "\(chip.label) (\(hidden.joined(separator: ", ")))")
+                }
                 for part in Self.recipients(in: value) { add(name, part) }
             } else {
                 keep(field, value, senses, as: field.role == "ComboBox" ? Detail.Name.option : Detail.Name.text)
@@ -81,7 +87,7 @@ struct ApprovalDetails {
         if case .type(let text, _) = action { add(Detail.Name.text, text, typed(text)) }
         if case .setValue(_, let text) = action { add(Detail.Name.text, text, typed(text)) }
 
-        if kind == .pay || kind == .send { for (name, value) in stated { add(name, value) } }
+        if kind == .pay || kind == .send { for (name, value) in stated { add(name == Detail.Name.payee ? name : Detail.Name.shownRecipient, value) } }
         if kind == .pay, let element {
             for amount in amounts(for: element) { add(Detail.Name.amount, amount, scene.user.contain(amount: amount) ? .user : .screen) }
         }
