@@ -2,7 +2,7 @@
 
     python3 server.py 8900
 
-Controller: POST /reset {"state": merge patch}, GET /world, POST /approval {"label": ...} or {"end": true}.
+Controller: POST /reset {"state": merge patch}, GET /world, POST /approval {"label": ..., "physical": ...} or {"end": true}.
 Page: GET /boot, POST /save, POST /ready, GET /stream (tells it to reload after a reset).
 """
 import copy, http.server, json, mimetypes, pathlib, sys, threading
@@ -53,9 +53,9 @@ class World:
             self.events += [dict(e, approval=self.approval) for e in events]
             return {}
 
-    def approve(self, label=None, end=False):
+    def approve(self, label=None, physical=False, end=False):
         with self.changed:
-            self.approval = None if end else {"label": label}
+            self.approval = None if end else {"label": label, "physical": physical}
             return {}
 
     def world(self):

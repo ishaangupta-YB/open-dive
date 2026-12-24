@@ -9,7 +9,7 @@ import Synchronization
 /// sandbox; this side translates, and keeps the round number that makes `releaseAll` a barrier.
 public final class DaytonaDesktop: DesktopDriver {
     /// Where the time of an observation went: tree, capture, encode or network.
-    public struct Timing: Sendable { public var stage: String, seconds: Double }
+    public struct Timing: Sendable { public var stage: String, time: Duration }
 
     private let daytona: Daytona
     private let sandbox: Daytona.Sandbox
@@ -48,8 +48,7 @@ public final class DaytonaDesktop: DesktopDriver {
             try await desk.restart()
             return desk
         } catch {
-            // Not cancelled along with us, or a cancelled start would leave the sandbox behind.
-            await Task { try? await daytona.delete(box.id) }.value
+            try? await daytona.delete(box.id)
             throw error
         }
     }
@@ -87,8 +86,8 @@ public final class DaytonaDesktop: DesktopDriver {
         let seen: Observation = try await helper.retrying { try await $0.post("observe", body) }
         let snapshot = try seen.snapshot(image: image)
         state.withLock { $0.fingerprint = seen.print; $0.isFresh = true }
-        for (stage, ms) in seen.ms { onTiming(Timing(stage: stage, seconds: ms / 1000)) }
-        onTiming(Timing(stage: "network", seconds: started.duration(to: .now).seconds - seen.ms.values.reduce(0, +) / 1000))
+        for (stage, ms) in seen.ms { onTiming(Timing(stage: stage, time: .milliseconds(ms))) }
+        onTiming(Timing(stage: "network", time: started.duration(to: .now) - .milliseconds(seen.ms.values.reduce(0, +))))
         return snapshot
     }
 
@@ -118,6 +117,7 @@ public final class DaytonaDesktop: DesktopDriver {
             case "cancelled": throw CancellationError()
             case "stale": throw DriverError.staleElement(action.target?.element ?? ElementID(generation: snapshot.generation, index: -1))
             case "changed": throw DriverError.targetChanged(message)
+            case "partly": throw DriverError.partlyDone(message)
             case "missing": throw DriverError.noSuchTarget
             case "secure": throw DriverError.secureInputActive
             case "unsupported": throw DriverError.unsupported(message)
@@ -192,10 +192,6 @@ struct Endpoint: Sendable {
             }
         }
     }
-}
-
-extension Duration {
-    var seconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
 }
 
 extension Target {

@@ -48,17 +48,20 @@ public struct Plan: Codable, Sendable, Hashable {
     public var runs: Int
     public var seed: UInt64
     public var budget: Double
-    /// The code that ran, from git.
+    /// The most one run may cost. A lower cap fails expensive runs, so it is part of what was measured. Nil in older files.
+    public var perTask: Double?
+    /// The code that ran, from git. Uncommitted changes add a hash of themselves.
     public var version: String
     public var date: String
     public var gate = Gate()
 
-    public init(model: String, tasks: [String], runs: Int, seed: UInt64, budget: Double, version: String, date: String) {
+    public init(model: String, tasks: [String], runs: Int, seed: UInt64, budget: Double, perTask: Double, version: String, date: String) {
         self.model = model
         self.tasks = tasks
         self.runs = runs
         self.seed = seed
         self.budget = budget
+        self.perTask = perTask
         self.version = version
         self.date = date
     }

@@ -269,6 +269,7 @@ class Input:
     def __init__(self):
         self.display = ctypes.c_void_p(x11.XOpenDisplay(None))
         self.lock, self.round, self.keys, self.buttons, self.extra = threading.Lock(), 0, [], [], {}
+        self.mine = threading.local()  # .acted: whether this request has already done something that counts
         self.spare = [c for c in range(9, 255) if not any(x11.XkbKeycodeToKeysym(self.display, c, 0, n) for n in (0, 1))]
 
     def release(self, round):
@@ -279,14 +280,15 @@ class Input:
             self.buttons, self.keys = [], []
             x11.XFlush(self.display)
 
-    def post(self, round, event):
-        """`event` runs only while its round is still open."""
+    def post(self, round, event, acts=True):
+        """`event` runs only while its round is still open. Pointing and focusing do not count as acting."""
         with self.lock:
             if round != self.round: raise Refused("cancelled")
             event()
+            self.mine.acted = self.mine.acted or acts
             x11.XFlush(self.display)
 
-    def move(self, round, p): self.post(round, lambda: xtst.XTestFakeMotionEvent(self.display, -1, round_(p[0]), round_(p[1]), 0))
+    def move(self, round, p): self.post(round, lambda: xtst.XTestFakeMotionEvent(self.display, -1, round_(p[0]), round_(p[1]), 0), acts=False)
 
     def button(self, round, n, down):
         def event():
@@ -420,7 +422,8 @@ class Desktop:
     def perform(self, round, generation, action, target=None, to=None, **a):
         if generation not in self.seen: raise Refused("stale")
         if round > self.input.round: self.input.release(round)  # that release never arrived
-        self.input.post(round, lambda: None)
+        self.input.mine.acted = False
+        self.input.post(round, lambda: None, acts=False)
         title, before = self.seen[generation]
         with self.look: now_title, _, now = self.browser.scan()
         if title != now_title: raise Refused("changed", "another page is in front")
@@ -442,7 +445,11 @@ class Desktop:
 
         e, p = find(target)
         _, q = find(to)
-        getattr(self, "_" + action)(round, now, e, p, q, **a)
+        try: getattr(self, "_" + action)(round, now, e, p, q, **a)
+        except Refused as r:
+            # Half a text is not "not done", or the agent would type it all again.
+            if self.input.mine.acted and r.kind != "cancelled": raise Refused("partly", str(r) or r.kind)
+            raise
         return {}
 
     def _middle(self, e):
@@ -531,7 +538,7 @@ class Desktop:
     def _focus(self, round, e, at_end=False):
         if e.secure: raise Refused("secure")
         if e.state & FOCUSED: return
-        self.input.post(round, lambda: self.browser.effects.send(e.path, COMPONENT, "GrabFocus"))
+        self.input.post(round, lambda: self.browser.effects.send(e.path, COMPONENT, "GrabFocus"), acts=False)
         deadline = time.time() + 1
         while not self._has_focus(e.path):
             if time.time() > deadline: raise Refused("unsupported", "that cannot be typed into")

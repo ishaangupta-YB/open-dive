@@ -79,14 +79,16 @@ import Testing
 
     @Test func aGrantIsForOneActionOnly() {
         let log = RunLog(Record(task: "t", run: 1)), click = Action.click(.point(Point(x: 1, y: 1)))
-        log.asked(granted: ("Send", false))
-        #expect(!log.takeGrant(for: .key(.enter), label: "Send"))
-        #expect(!log.takeGrant(for: click, label: "Send"), "used up by the other action")
-        log.asked(granted: ("Send", false))
-        #expect(log.takeGrant(for: click, label: "Send"))
-        #expect(!log.takeGrant(for: click, label: "Send"))
-        log.asked(granted: nil)
-        #expect(!log.takeGrant(for: click, label: "Send"))
+        func ask(_ grant: Permit?) { log.asked("", .init(control: "Send", state: .null), granted: grant) }
+        let grant = Permit(label: "Send", isKey: false, physical: true)
+        ask(grant)
+        #expect(log.takeGrant(for: .key(.enter), label: "Send") == nil)
+        #expect(log.takeGrant(for: click, label: "Send") == nil, "used up by the other action")
+        ask(grant)
+        #expect(log.takeGrant(for: click, label: "Send")?.physical == true)
+        #expect(log.takeGrant(for: click, label: "Send") == nil)
+        ask(nil)
+        #expect(log.takeGrant(for: click, label: "Send") == nil)
     }
 }
 

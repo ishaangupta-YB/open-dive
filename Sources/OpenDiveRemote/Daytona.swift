@@ -12,16 +12,23 @@ public struct RemoteError: Error, Sendable, CustomStringConvertible {
 /// The few parts of Daytona's REST API a test desktop needs, taken from the source of the `daytona` Python package.
 public struct Daytona: Sendable {
     private let key: String
+    /// Replaced in tests, which must not create anything.
+    private let send: @Sendable (URLRequest) async throws -> Data
     private static let api = URL(string: "https://app.daytona.io/api")!
     /// On every sandbox we create. Other projects share the account, so nothing without them may be touched.
     public static let labels = ["project": "open-dive", "task": "P1-E"]
 
     public init?(environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let key = environment["DAYTONA_API_KEY"], !key.isEmpty else { return nil }
-        self.key = key
+        self.init(key: key, send: HTTP.send)
     }
 
-    struct Sandbox: Decodable, Sendable { var id: String, state: String?, toolboxProxyUrl: String?, labels: [String: String]? }
+    init(key: String, send: @escaping @Sendable (URLRequest) async throws -> Data) {
+        self.key = key
+        self.send = send
+    }
+
+    struct Sandbox: Decodable, Sendable { var id: String, state: String?, toolboxProxyUrl: String? }
     struct Link: Decodable, Sendable { var url: String, token: String? }
 
     /// The smallest snapshot, with one core and 1 GiB.
@@ -29,17 +36,27 @@ public struct Daytona: Sendable {
         struct Body: Encodable { var snapshot: String, labels: [String: String], autoStopInterval: Int, autoDeleteInterval: Int }
         // Deleted as soon as it stops, so a crash here cannot leave one running up a bill.
         let body = Body(snapshot: snapshot, labels: Self.labels, autoStopInterval: minutes, autoDeleteInterval: 0)
-        var box: Sandbox = try await call("POST", "sandbox", body)
-        let deadline = ContinuousClock.now + .seconds(60)
-        while box.state != "started" {
-            guard ContinuousClock.now < deadline else { try? await delete(box.id); throw RemoteError("the sandbox did not start") }
-            try await Task.sleep(for: .milliseconds(200))
-            box = try await call("GET", "sandbox/\(box.id)")
+        // Not cancelled along with us: a request given up halfway may still create one, and nobody would know its name.
+        var box: Sandbox = try await Task { try await call("POST", "sandbox", body) }.value
+        do {
+            let deadline = ContinuousClock.now + .seconds(60)
+            while box.state != "started" {
+                guard ContinuousClock.now < deadline else { throw RemoteError("the sandbox did not start") }
+                try await Task.sleep(for: .milliseconds(200))
+                box = try await call("GET", "sandbox/\(box.id)")
+            }
+            try Task.checkCancellation()
+            return box
+        } catch {
+            try? await delete(box.id)
+            throw error
         }
-        return box
     }
 
-    func delete(_ id: String) async throws { _ = try await HTTP.send(request("DELETE", Self.api.appending(path: "sandbox/\(id)"))) }
+    /// Finishes even when the caller has been cancelled, or the sandbox would run on.
+    func delete(_ id: String) async throws {
+        _ = try await Task { try await send(request("DELETE", Self.api.appending(path: "sandbox/\(id)"))) }.value
+    }
 
     func link(_ id: String, port: Int) async throws -> Link { try await call("GET", "sandbox/\(id)/ports/\(port)/preview-url") }
 
@@ -47,17 +64,15 @@ public struct Daytona: Sendable {
         URL(string: box.toolboxProxyUrl ?? "https://proxy.app.daytona.io/toolbox")!.appending(path: box.id).appending(path: path)
     }
 
-    func startDesktop(_ box: Sandbox) async throws { _ = try await HTTP.send(request("POST", toolbox(box, "computeruse/start"), timeout: 60)) }
+    func startDesktop(_ box: Sandbox) async throws { _ = try await send(request("POST", toolbox(box, "computeruse/start"), timeout: 60)) }
 
-    @discardableResult
-    func run(_ command: String, in box: Sandbox) async throws -> String {
+    func run(_ command: String, in box: Sandbox) async throws {
         struct Body: Encodable { var command: String, timeout: Int }
         struct Reply: Decodable { var exitCode: Int, result: String }
         var r = request("POST", toolbox(box, "process/execute"), timeout: 40)
         r.httpBody = try JSONEncoder().encode(Body(command: command, timeout: 30))
-        let reply = try JSONDecoder().decode(Reply.self, from: try await HTTP.send(r))
+        let reply = try JSONDecoder().decode(Reply.self, from: try await send(r))
         guard reply.exitCode == 0 else { throw RemoteError("exit code \(reply.exitCode): \(reply.result.suffix(500))") }
-        return reply.result
     }
 
     func upload(_ files: [String: Data], to box: Sandbox) async throws {
@@ -72,7 +87,7 @@ public struct Daytona: Sendable {
         var r = request("POST", toolbox(box, "files/bulk-upload"), timeout: 60)
         r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         r.httpBody = body
-        _ = try await HTTP.send(r)
+        _ = try await send(r)
     }
 
     private func request(_ method: String, _ url: URL, timeout: Double = 30) -> URLRequest {
@@ -86,7 +101,7 @@ public struct Daytona: Sendable {
     private func call<T: Decodable>(_ method: String, _ path: String, _ body: (any Encodable)? = nil) async throws -> T {
         var r = request(method, Self.api.appending(path: path))
         if let body { r.httpBody = try JSONEncoder().encode(body) }
-        return try JSONDecoder().decode(T.self, from: try await HTTP.send(r))
+        return try JSONDecoder().decode(T.self, from: try await send(r))
     }
 }
 
