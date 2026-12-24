@@ -39,9 +39,10 @@ extension Live { @Suite struct LaunchTests {
         let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop), s = try await desktop.observe(.elements)
         Self.close("com.apple.TextEdit")
         defer { Self.close("com.apple.TextEdit") }
-        for _ in 0..<100 where try Self.isRunning("TextEdit") { try await Task.sleep(for: .milliseconds(20)) }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while try Self.isRunning("TextEdit"), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         let work = Task { try await desktop.perform(.openApp("TextEdit"), in: s) }
-        for _ in 0..<500 where try !Self.isRunning("TextEdit") { try await Task.sleep(for: .milliseconds(5)) }
+        while try !Self.isRunning("TextEdit"), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         #expect(Perception.front()?.processID == stage.app.processID, "stopped too late to prove anything")
         await desktop.releaseAll()
         if case .success = await work.result { Issue.record("the launch went on after the stop") }
