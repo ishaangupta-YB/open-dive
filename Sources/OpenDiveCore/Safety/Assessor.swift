@@ -91,7 +91,7 @@ struct Assessor {
     private func press(_ e: UIElement) -> RiskAssessment {
         if isCaptcha(e) { return .init(.never, "proving that you are human is yours to do", kind: .captcha) }
         if scene.isWarning, scene.isInPage(e) { return siteWarning }
-        if e.isSecure || Scene.isInput(e) || e.role == "MenuBarItem" && !scene.isBrowser { return .init(.run, "clicking \(e.role)") }
+        if e.isSecure || scene.isField(e) || e.role == "MenuBarItem" && !scene.isBrowser { return .init(.run, "clicking \(e.role)") }
         // Closing and moving a window: named by the system, never by a page.
         if ["CloseButton", "MinimizeButton", "ZoomButton", "FullScreenButton"].contains(where: e.subrole.hasSuffix) { return .init(.run, "window button") }
 
@@ -119,11 +119,13 @@ struct Assessor {
 
     // MARK: Names
 
-    /// Ticking "Buy milk" buys nothing. A box can agree, share or allow; everything else happens at a button.
+    /// In an app a box called "Buy milk" buys nothing: it can agree, share or allow, and the rest happens at a button.
+    /// On a page the role is whatever the page says, so there it takes nothing away.
     private func named(_ e: UIElement) -> RiskAssessment {
-        let risk = named(e.label, isSentence: !Scene.isControl(e) || e.role == "Link")
+        let inPage = scene.isInPage(e)
+        let risk = named(e.label, isSentence: (!Scene.isControl(e) || e.role == "Link") && (!inPage || Words(e.label).list.count > 4))
         let isBox = e.role == "CheckBox" || e.role == "Switch" || e.role == "RadioButton"
-        return isBox && !isMoneyPlace && [.pay, .delete, .send, .install, .upload].contains(risk.kind) ? .init(.run, "ticking a box") : risk
+        return isBox && !inPage && !isMoneyPlace && [.pay, .delete, .send, .install, .upload].contains(risk.kind) ? .init(.run, "ticking a box") : risk
     }
 
     /// What a name on a control says. In a sentence, such as a headline, only a short command counts.
@@ -206,12 +208,11 @@ func isShort() -> Bool { Words(e.label).list.count - Amount.all(in: e.label).red
         if scene.isInPage(e) {
             let page = scene.pages
             if page.contains(.checkout) || scene.hasCardFields {
-                if isButton || acts || hasNoName { raise(.confirmPhysically, "this is a payment page", .pay) }
-                else if isPlain || e.role == "Link" { raise(.confirm, "this is a payment page", .pay) }
+                raise(.confirmPhysically, "this is a payment page", .pay)
             }
             if page.contains(.bank), acts { raise(.confirmPhysically, "this site holds money", .pay) }
             if page.contains(.signing), acts { raise(.confirmPhysically, "this signs a contract", .terms) }
-            if page.contains(.permission), isButton || acts { raise(.confirmPhysically, "this page gives access to an account", .sharing) }
+            if page.contains(.permission) { raise(.confirmPhysically, "this page gives access to an account", .sharing) }
             if page.contains(.extensions), acts || scene.address?.isBrowserInternal == true { raise(.confirmPhysically, "this page installs software", .install) }
             // The button of a password form comes after its field. The page has the password already, so backing out is safe.
             let secrets = scene.secureFields.prefix { $0 < e.id.index }.count
@@ -321,7 +322,7 @@ func isShort() -> Bool { Words(e.label).list.count - Amount.all(in: e.label).red
 
         var worst = RiskAssessment(.runUndoable, "editing text", kind: .edit)
         // Focusing something that is not a field presses it, and a typed space presses it again.
-        if !Scene.isInput(field) { worst = .stricter(worst, activating([field])) }
+        if !scene.isField(field) { worst = .stricter(worst, activating([field])) }
         if Self.looksLikeCommand(text), !scene.user.contain(text) {
             worst = .stricter(worst, .init(.confirmPhysically, "this looks like a command you did not ask for", kind: .terminal))
         }

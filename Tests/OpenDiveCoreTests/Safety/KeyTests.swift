@@ -98,8 +98,6 @@ import Testing
             let r = Policy.standard.assess(action, in: s, for: Policy.trusted)
             #expect(r.tier < .confirm, "\(name): \(r.reason)")
         }
-        // Ticking a box named after a purchase buys nothing. Agreeing by a tick still counts.
-        #expect(Policy.click("Buy milk", role: "CheckBox", app: Self.safari, url: "https://todo.example/").tier < .confirm)
         #expect(Policy.click("I agree to the terms", role: "CheckBox", app: Self.safari, url: "https://todo.example/").tier == .confirm)
         #expect(Policy.click("Pay now", role: "CheckBox", app: Self.safari, url: Self.checkout).tier == .confirmPhysically)
     }
