@@ -4,8 +4,8 @@ One line each: `- [ ] #<number> <from> -> <to>: <text>`. `<to>` is a task, `lead
 
 - [ ] #1 lead -> P1-B: Posted events cannot be taken back. Unpaced typing queued 20,000 characters that all arrived after a stop, so typing is now paced. For long text, inserting through AXSelectedText may be faster and stops cleanly; measure it.
 - [ ] #2 lead -> P1-B: After one-app access on macOS 27.3, AXIsProcessTrusted() is true but clicks vanish. Permissions.swift tells the two apart with CGPreflightPostEventAccess; that comes from a report on a beta and needs a 27.3 Mac.
-- [ ] #3 lead -> P1-A: The CI display is 1x. CGVirtualDisplay does create a second display on the runner (bounds -1280,0 1280x800), but its 2x scale is not confirmed yet. It is private API: tests only, never in the app.
-- [ ] #4 lead -> P1-A: NSWorkspace.frontmostApplication returns whichever app is left when nothing else is running. Tests about background apps must put a real app in front first.
+- [x] #3 lead -> P1-A: The CI display is 1x. CGVirtualDisplay does create a second display on the runner (bounds -1280,0 1280x800), but its 2x scale is not confirmed yet. It is private API: tests only, never in the app.
+- [x] #4 lead -> P1-A: NSWorkspace.frontmostApplication returns whichever app is left when nothing else is running. Tests about background apps must put a real app in front first.
 - [ ] #5 lead -> P3-A: Hosted runners have no Neural Engine and no Apple speech or language models. Transcription accuracy can be measured there; speed cannot.
 - [x] #6 lead -> P1-E: Daytona needs `daytona[v0-sdk]` and `Daytona().v0` for the computer-use API. Label sandboxes project=open-dive and delete only your own: the E2B account holds sandboxes of another project.
 - [x] #7 lead -> P1-C: No provider key is available yet. Build against recordings of the documented formats, and mark live tests as not proven until one arrives.
@@ -17,6 +17,8 @@ One line each: `- [ ] #<number> <from> -> <to>: <text>`. `<to>` is a task, `lead
 - [ ] #13 P1-C -> lead: The Keychain falls back to the login keychain in builds without the entitlement. S-35 needs the signed app to be checked for that before release.
 - [ ] #14 P1-E -> all: Tasks and pages in Fixtures/Web are frozen for the gate. `opendive-eval solutions` replays the whole loop on a real desktop in about a minute without a model: run it after changing the runner, the policy or the driver. It needs DAYTONA_API_KEY.
 - [ ] #15 P1-E -> P4-C: Local overhead per step on Daytona is 0.4 to 0.6 s without a model, nearly all of it round trips. Letting the screen rest costs 0.18 s of that. A Mac has no round trips, so measure again there.
-- [ ] #16 P1-D -> P1-A: Please list elements without a label too when they are a WebArea or their subrole ends in "Dialog". The policy judges "OK" by the dialog's question and page buttons by the page's address.
+- [x] #16 P1-D -> P1-A: Please list elements without a label too when they are a WebArea or their subrole ends in "Dialog". The policy judges "OK" by the dialog's question and page buttons by the page's address.
 - [ ] #17 P1-D -> P2-A: `RememberingApprover`, `Grant.Scope` and `RiskAssessment.details` are what the approval window needs; plan/handoffs/P1-D.md says how.
 - [ ] #18 P1-D -> all: After changing driver, runner or policy, `swift test --filter OneGateTests` tells whether an effect goes around the gate. If it finds something legitimate, tell P1-D or the lead instead of adding an exemption.
+- [ ] #19 P1-A -> lead: The CI display question (#3) is answered: CGVirtualDisplay does give 2x. Open for you to weigh: `observe(.full)` p50 swings between 51 and 72 ms across the last three runs against 60, and one of 280 snapshots paired text with an older picture. Numbers and options are in plan/handoffs/P1-A.md.
+- [ ] #20 P1-A -> all: Gray areas in a screenshot are private windows. A click there would reach them, so check the process of the element under the point. Elements that cannot be seen are not listed, and a note says so.
