@@ -49,12 +49,13 @@ extension Tool {
              parameters: [need("summary", "string", "One or two sentences to the user: what was done, or what you need")]),
     ]
 
-    static let look = Tool(name: "look", about: "See the screen again without doing anything.", parameters: [])
+    /// Not offered where we can avoid it. Every turn brings a new screen anyway, and Claude Haiku spent a
+    /// turn on this after every step without a visible effect (5 of 5 runs with it, 0 of 5 without).
+    static let look = Tool(name: "look", about: "See the screen again. You always get the newest one, so use this only while something is still loading.", parameters: [])
 
     static let keyboard: [Tool] = [
         Tool(name: "press_key", about: "Press a key or shortcut.", parameters: [need("keys", "string", "Such as enter, escape, down or cmd+shift+s")]),
         Tool(name: "wait", about: "Wait for something slow, then look again.", parameters: [need("seconds", "number", "At most 30")]),
-        look,
     ]
 
     static let points: [Tool] = [
