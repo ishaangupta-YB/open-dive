@@ -30,6 +30,7 @@ struct DaytonaTests {
             try await page.reset(start, seenBy: desk)
             let seen = try await desk.observe(.full()), print = try #require(await desk.fingerprint())
             #expect(seen.screenshot != nil)
+            #expect(seen.app.url == "http://127.0.0.1:8900/conformance")
             // The fingerprint comes from the same pixels as the screenshot, so a dark patch proves the mask.
             let secret = try #require(try seen.labelled("Secret").frame), width = Double(print.columns) / print.area.size.width, height = Double(print.rows) / print.area.size.height
             let cell = Int(secret.center.y * height) * print.columns + Int(secret.center.x * width)
@@ -90,13 +91,14 @@ struct DaytonaTests {
         try await withDesktop { desk, page in
             let start: JSON = ["view": ["screen": "orders"]]
             try await page.reset(start, seenBy: desk)
-            let whole = try await desk.observe(.elements).elements.count
-            #expect(whole > 100)
+            try await Task.sleep(for: .seconds(1))
+            let begun = ContinuousClock.now, still = try await desk.observe(.elements), whole = still.elements.count
+            #expect(whole > 100 && !still.isPartial, "at rest: \(whole), address \(still.app.url ?? "none"), \(begun.duration(to: .now))")
             for _ in 0..<6 {
                 let reset = Task { try await page.reset(start, seenBy: desk) } // loads the page again
                 for _ in 0..<6 {
                     let s = try await desk.observe(.elements)
-                    #expect(s.isPartial || s.elements.count == whole, "\(s.elements.count) of \(whole)")
+                    #expect(s.isPartial || s.elements.count == whole, "\(s.elements.count) of \(whole), address \(s.app.url ?? "none")")
                 }
                 try await reset.value
             }
