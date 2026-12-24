@@ -46,7 +46,7 @@ import Testing
     @Test func returnCountsAsSendingInChat() {
         #expect(policy.assess(.key(.enter), in: screen("com.tinyspeck.slackmacgap"), for: TaskContext()).tier == .confirm)
         #expect(policy.assess(.key(.enter), in: screen("com.example.app", [element("Button", "Buy now")]), for: TaskContext()).tier == .confirmPhysically)
-        #expect(policy.assess(.key(.enter), in: screen(), for: TaskContext()).tier == .runUndoable)
+        #expect(policy.assess(.key(.enter), in: screen(), for: TaskContext()).tier == .confirm, "nothing says where Return goes")
     }
 
     @Test func customLinksNeedAClick() {

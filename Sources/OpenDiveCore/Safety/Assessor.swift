@@ -17,14 +17,14 @@ struct Assessor {
         }
         if let refusal = forbidden(action) { return refusal }
         switch action {
-        case .wait, .openApp, .openURL, .scroll, .hover: return .init(.run, "looking around")
         case .click(let target, let button, let count, let modifiers): return click(target, button: button, count: count, modifiers: modifiers)
         case .drag(let from, let to): return drag(from: from, to: to)
         case .type(let text, let target): return typing(text, into: target)
         case .setValue(let id, let text):
             guard let field = snapshot.element(id) else { return .init(.confirm, "the field could not be identified", kind: .unknown) }
-            return Scene.isInput(field) ? typing(text, into: .element(id)) : .stricter(.init(.runUndoable, "changing a setting", kind: .edit), press(field))
+            return Scene.isInput(field) ? typing(text, into: .element(id)) : .stricter(.init(.runUndoable, "changing a setting", kind: .edit), activating([field]))
         case .key(let key, let modifiers): return pressing(key, modifiers)
+        default: return .init(.run, "looking around")
         }
     }
 
@@ -65,7 +65,7 @@ struct Assessor {
         if scene.isCode, button == .middle { return .init(.never, "a middle click pastes here", kind: .terminal) }
         // Only opens a menu, whose items are judged when they are clicked.
         if button == .right, pressed.allSatisfy({ !isCaptcha($0) }) { return .init(.run, "opening a menu") }
-        var worst = pressed.map(press).reduce(RiskAssessment(.run, "clicking \(element.role)")) { .stricter($0, $1) }
+        var worst = activating(pressed)
         if count > 1, scene.takesFiles, let dialog = scene.dialog(around: element), !scene.isInPage(dialog) || dialog.role == "Sheet" { worst = .stricter(worst, handingOver) }
         if let program = pressed.flatMap({ [$0.label, $0.value ?? ""] }).first(where: Self.isProgram), count > 1 || scene.isBrowser && element.role != "Link" {
             worst = .stricter(worst, .init(.confirmPhysically, "\"\(ScreenText.clean(program, limit: 80))\" is a program or installer", kind: .install))
@@ -73,8 +73,24 @@ struct Assessor {
         return worst
     }
 
-    /// Pressing one element, whether by a click or by Return or the space bar.
-    func press(_ e: UIElement) -> RiskAssessment {
+    /// Everything that activates something comes through here: clicks, drags, Return, the space bar and typing into a button.
+    private func activating(_ elements: [UIElement]) -> RiskAssessment {
+        elements.map(press).reduce(RiskAssessment(.run, "clicking \(elements.first?.role ?? "")")) { .stricter($0, $1) }
+    }
+
+    /// The same for a key, which may reach more than one thing.
+    private func activating(_ reach: Reach) -> RiskAssessment {
+        var worst = activating(reach.elements)
+        var distant = activating(reach.far)
+        distant.tier = min(distant.tier, .confirm)
+        worst = .stricter(worst, distant)
+        guard reach.isUnknown else { return worst }
+        return .stricter(worst, .init(isMoneyPlace ? .confirmPhysically : .confirm, "nothing says which control has the focus", kind: isMoneyPlace ? .pay : .unknown))
+    }
+
+    private var isMoneyPlace: Bool { !scene.pages.isDisjoint(with: [.checkout, .bank]) || scene.hasCardFields || scene.apps.contains(.money) }
+
+    private func press(_ e: UIElement) -> RiskAssessment {
         if isCaptcha(e) { return .init(.never, "proving that you are human is yours to do", kind: .captcha) }
         if scene.isWarning, scene.isInPage(e) { return siteWarning }
         if e.isSecure || Scene.isInput(e) || e.role == "MenuBarItem" && !scene.isBrowser { return .init(.run, "clicking \(e.role)") }
@@ -82,7 +98,7 @@ struct Assessor {
         if ["CloseButton", "MinimizeButton", "ZoomButton", "FullScreenButton"].contains(where: e.subrole.hasSuffix) { return .init(.run, "window button") }
 
         let isPlain = !Scene.isControl(e)
-        var worst = named(e.label, isSentence: isPlain || e.role == "Link")
+        var worst = named(e)
         for hint in e.hints {
             // Half the web calls its search button "submit".
             let isIdentifier = !hint.contains(" "), letters = hint.lowercased().filter(\.isLetter)
@@ -106,6 +122,13 @@ struct Assessor {
     }
 
     // MARK: Names
+
+    /// Ticking "Buy milk" buys nothing. A box can agree, share or allow; everything else happens at a button.
+    private func named(_ e: UIElement) -> RiskAssessment {
+        let risk = named(e.label, isSentence: !Scene.isControl(e) || e.role == "Link")
+        let isBox = e.role == "CheckBox" || e.role == "Switch" || e.role == "RadioButton"
+        return isBox && !isMoneyPlace && [.pay, .delete, .send, .install, .upload].contains(risk.kind) ? .init(.run, "ticking a box") : risk
+    }
 
     /// What a name on a control says. In a sentence, such as a headline, only a short command counts.
     private func named(_ text: String, isSentence: Bool) -> RiskAssessment {
@@ -172,7 +195,7 @@ struct Assessor {
         let isButton = e.role == "Button", senses = Scene.senses(e.label)
         let isPlain = !Scene.isControl(e), hasNoName = ScreenText.clean(e.label).isEmpty
         let commits = !senses.isDisjoint(with: [.proceed, .save]) && !(isPlain && e.label.utf8.count > 60) || !isPlain && hasNoName
-        let acts = commits || named(e.label, isSentence: isPlain).tier >= .confirm
+        let acts = commits || named(e).tier >= .confirm
 
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
         if scene.apps.contains(.appStore), isButton, !Amount.all(in: e.label).isEmpty { raise(.confirmPhysically, "a price in the App Store", .pay) }
@@ -254,7 +277,7 @@ struct Assessor {
     private func drag(from: Target, to: Target) -> RiskAssessment {
         if scene.isCode { return .init(.never, "dropping text here can run it", kind: .terminal) }
         let start = scene.pressed(by: from), end = scene.pressed(by: to)
-        let ends = (start + end).map(press).reduce(RiskAssessment(.run, "dragging")) { .stricter($0, $1) }
+        let ends = activating(start + end)
         if ends.tier > .confirm { return ends }
         if !scene.pages.isDisjoint(with: [.checkout, .bank, .signing, .permission]) { return .init(.confirmPhysically, "sliding can confirm something on this page", kind: .pay) }
         if let a = start.first, let b = end.first {
@@ -274,8 +297,12 @@ struct Assessor {
     private func typing(_ text: String, into target: Target?) -> RiskAssessment {
         if scene.isCode { return .init(.never, "commands and scripts are yours to run", kind: .terminal) }
         if snapshot.isSecureInputActive { return .init(.never, "this is a password field", kind: .credentials) }
-        guard let field = target.map({ snapshot.element(for: $0) }) ?? scene.focused else { return .init(.confirm, "no text field could be identified", kind: .unknown) }
-        if field.isSecure || field.role == "SecureTextField" || scene.focused?.isSecure == true && target == nil { return .init(.never, "this is a password field", kind: .credentials) }
+        guard let field = target.map({ snapshot.element(for: $0) }) ?? scene.focused else {
+            // Where there is no field at all, as in a calculator, the app takes the keys itself.
+            let isKeypad = target == nil && !scene.isBrowser && !scene.isMail && !snapshot.elements.isEmpty && scene.fields.isEmpty && !text.contains(where: \.isWhitespace)
+            return isKeypad ? .init(.runUndoable, "keys for the app", kind: .edit) : .stricter(.init(.confirm, "no text field could be identified", kind: .unknown), activating(scene.reach(of: .space)))
+        }
+        if field.isSecure || field.role == "SecureTextField" || target == nil && scene.receivers.contains(where: \.isSecure) { return .init(.never, "this is a password field", kind: .credentials) }
         if scene.isWarning, scene.isInPage(field) { return siteWarning }
         let senses = Scene.fieldSenses(field)
         if senses.contains(.terminal) { return .init(.never, "commands and scripts are yours to run", kind: .terminal) }
@@ -286,15 +313,17 @@ struct Assessor {
 
         var worst = RiskAssessment(.runUndoable, "editing text", kind: .edit)
         // Focusing something that is not a field presses it, and a typed space presses it again.
-        if !Scene.isInput(field) { worst = .stricter(worst, press(field)) }
+        if !Scene.isInput(field) { worst = .stricter(worst, activating([field])) }
         if Self.looksLikeCommand(text), !scene.user.contain(text) {
             worst = .stricter(worst, .init(.confirmPhysically, "this looks like a command you did not ask for", kind: .terminal))
         }
         let ends = text.contains { $0.isNewline || $0 == "\u{3}" }
         if ends { worst = .stricter(worst, returning(in: field, typed: text)) }
-        // Tab moves on, and what follows lands on whatever comes next.
-        let isProse = field.role == "TextArea" && !scene.isBrowser
-        if text.contains("\t"), !isProse { worst = .stricter(worst, .init(.confirm, "the tab in this text jumps to another control", kind: .unknown)) }
+        // Tab moves on, and a space or Return after it presses whatever comes next. In a sheet that is only the next cell.
+        if let tab = text.firstIndex(of: "\t"), text[tab...].dropFirst().contains(where: { $0.isWhitespace || $0 == "\u{3}" }),
+           field.role != "TextArea" || scene.isBrowser, !scene.apps.contains(.documents) {
+            worst = .stricter(worst, activating(Reach(elements: snapshot.elements.filter(Scene.isControl), isUnknown: true)))
+        }
         if !Scene.isInput(field), scene.isMail { worst = .stricter(worst, singleKeyShortcut) }
         return worst
     }
@@ -355,16 +384,14 @@ struct Assessor {
             if key == .function(12) { return developerTools }
         }
         if scene.isCode { return .init(.never, "commands and scripts are yours to run", kind: .terminal) }
-        if snapshot.isSecureInputActive || focused?.isSecure == true { return .init(.never, "a password field has focus", kind: .credentials) }
+        if snapshot.isSecureInputActive || scene.receivers.contains(where: \.isSecure) { return .init(.never, "a password field has focus", kind: .credentials) }
         if isCommand, isShift, key == .character("q") { return .init(.confirmPhysically, "this logs you out", kind: .security) }
 
         let shortcut = RiskAssessment(.runUndoable, "keyboard shortcut", kind: .edit)
         let writes = focused.map(Scene.isInput) ?? false
         switch key {
         case .enter: return returning(in: focused, typed: nil, withCommand: isCommand || modifiers.contains(.control))
-        case .space where !isCommand:
-            guard let focused, !writes else { return shortcut }
-            return .stricter(shortcut, press(focused))
+        case .space where !isCommand: return .stricter(shortcut, activating(scene.reach(of: .space)))
         case .delete, .forwardDelete:
             if isCommand, scene.apps.contains(.finder) {
                 return isShift || isOption ? .init(.confirmPhysically, "this deletes permanently", kind: .delete, consequence: "This cannot be undone.")
@@ -390,47 +417,29 @@ struct Assessor {
 
     private var developerTools: RiskAssessment { .init(.never, "developer tools can run commands", kind: .terminal) }
 
-    /// Return presses the default button, the focused control or the send button of a chat, and which one is
-    /// rarely certain, so everything it could reach counts.
+    /// `typed` is text that ends in a line break, `focused` the field it goes into.
     private func returning(in focused: UIElement?, typed: String?, withCommand: Bool = false) -> RiskAssessment {
         var worst = RiskAssessment(.runUndoable, "pressing Return", kind: .edit)
         func raise(_ tier: RiskTier, _ reason: String, _ kind: RiskKind) { worst = .stricter(worst, .init(tier, reason, kind: kind)) }
         let senses = focused.map(Scene.fieldSenses) ?? []
-        let isInput = focused.map(Scene.isInput) ?? false
-        let isSearch = isInput && focused.map { $0.role == "SearchField" || $0.subrole.hasSuffix("SearchField") } == true
-        let isProse = focused?.role == "TextArea"
+        let isInput = focused.map(Scene.isInput) ?? false, isSearch = focused.map(Scene.isSearch) ?? false, isProse = focused?.role == "TextArea"
 
-        if let focused, scene.isBrowser, !scene.isInPage(focused) || senses.contains(.address) {
+        if let focused, isInput, scene.isBrowser, !scene.isInPage(focused) || senses.contains(.address) {
             // The address bar: Return goes wherever the text says.
             // Typed text may complete what is already there: "java" and then "script:…".
             let old = focused.value ?? "", links = Links(scene: scene)
             let texts = typed.map { [$0, old + $0] } ?? [old]
-            if isInput { return texts.map { links.submitting($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.reduce(worst) { .stricter($0, $1) } }
+            return texts.map { links.submitting($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.reduce(worst) { .stricter($0, $1) }
         }
-        if let focused, !isInput { worst = .stricter(worst, press(focused)) }
         if scene.isChat, !isSearch { raise(.confirm, "Return may send this message", .send) }
-        if scene.isMail, withCommand || !isProse && !isInput { raise(.confirm, "Return may send this message", .send) }
+        if scene.isMail, withCommand || !isInput { raise(.confirm, "Return may send this message", .send) }
         if withCommand, scene.isBrowser { raise(.confirm, "this shortcut submits", .send) }
         if scene.isBrowser, isProse, senses.contains(.composer) || focused?.label.isEmpty == true { raise(.confirm, "Return may send this message", .send) }
         if scene.isBrowser, let focused, scene.isInPage(focused), !isProse {
-            if !scene.pages.isDisjoint(with: [.checkout]) || scene.hasCardFields { raise(.confirmPhysically, "this is a payment page", .pay) }
+            if scene.pages.contains(.checkout) || scene.hasCardFields { raise(.confirmPhysically, "this is a payment page", .pay) }
             if scene.pages.contains(.bank), !isSearch { raise(.confirmPhysically, "this site holds money", .pay) }
             if scene.isStrict, !isSearch { raise(.confirm, "Return may submit this form", .send) }
         }
-        // In a mail draft Return is a line break, whatever buttons are around it.
-        if isProse, !withCommand, scene.isMail || !scene.isBrowser && !scene.isChat { return worst }
-
-        let buttons = snapshot.elements.filter { $0.role == "Button" }
-        let known = buttons.filter(\.isDefault)
-        for button in known { worst = .stricter(worst, press(button)) }
-        // Without a known default button every risky one counts. Far from the field it is probably not the one.
-        for button in buttons where known.isEmpty {
-            // In a dialog the harmless-looking button may be the one that matters.
-            let name = scene.dialog(around: button) == nil ? named(button.label, isSentence: false) : press(button)
-            guard name.tier > .runUndoable else { continue }
-            let isNear = focused.flatMap(\.frame).map { f in button.frame.map { abs($0.center.y - f.center.y) <= 300 } ?? true } ?? true
-            if isNear { worst = .stricter(worst, name) } else if !isSearch { raise(min(name.tier, .confirm), name.reason, name.kind) }
-        }
-        return worst
+        return .stricter(worst, activating(scene.reach(of: .enter, from: typed == nil ? nil : focused, withCommand: withCommand)))
     }
 }

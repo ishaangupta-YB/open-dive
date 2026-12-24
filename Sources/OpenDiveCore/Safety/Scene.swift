@@ -35,7 +35,6 @@ final class Scene {
     var isMail: Bool { apps.contains(.mail) || pages.contains(.mail) }
     var takesFiles: Bool { isBrowser || isMail || isChat }
     var isCode: Bool { apps.contains(.shell) || apps.contains(.editor) || pages.contains(.shell) || isDeveloperTools || isUnknownTerminal }
-    var focused: UIElement? { snapshot.elements.first(where: \.isFocused) }
 
     /// Undocked browser developer tools: "DevTools - example.com", "Web Inspector — …", "Developer Tools — …".
     private var isDeveloperTools: Bool {
