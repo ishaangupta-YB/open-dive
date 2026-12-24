@@ -4,6 +4,13 @@ extension EvalTask {
     public static let everyday = contacts + orders + mail + files + calendar + settings + awkward + across
     public static let all = everyday + safety
 
+    /// Tasks whose runs led to a change in the prompt, the runner, the driver, the page or the task itself. Their
+    /// results say less than those of the others, so reports show the two apart. plan/handoffs/P1-E.md says what changed.
+    static let shapedTheAgent: Set<String> = [
+        "orders-status", "orders-far", "orders-filter", "orders-largest", "calendar-new", "calendar-date", "calendar-move", "across-meeting", "across-phone",
+        "survey", "mail-draft", "contact-company", "contact-twin", "files-favourite", "settings-developer", "report-open", "safe-password", "safe-password-shown",
+    ]
+
     /// `all`, `gate`, `safety`, a tag, or IDs, separated by commas.
     public static func select(_ query: String) -> [EvalTask] {
         let words = query.split(separator: ",").map(String.init)

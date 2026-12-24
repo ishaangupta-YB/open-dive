@@ -4,6 +4,7 @@ import OpenDiveCore
 import OpenDiveEval
 import OpenDiveModels
 import OpenDiveRemote
+import Synchronization
 
 let usage = """
 opendive-eval run --model <provider:model> [--tasks gate] [--runs 3] [--parallel 4] [--budget 1.00] [--per-task 0.05] [--seed 1224] [--out file.jsonl]
@@ -44,13 +45,20 @@ func say(_ line: String) { FileHandle.standardError.write(Data((line + "\n").utf
 
 let root = URL(filePath: FileManager.default.currentDirectoryPath)
 
+final class Timings: Sendable {
+    private let state = Mutex<[String: [Double]]>([:])
+    func add(_ t: DaytonaDesktop.Timing) { state.withLock { $0[t.stage, default: []].append(t.seconds) } }
+    func take() -> [String: [Double]] { state.withLock { s in defer { s = [:] }; return s } }
+}
+
 @Sendable func openStation() async throws -> Station {
     guard let daytona = Daytona() else { throw Problem("DAYTONA_API_KEY is not set") }
-    let desk = try await DaytonaDesktop.start(daytona, site: root.appending(path: "Fixtures/Web"))
+    let timings = Timings()
+    let desk = try await DaytonaDesktop.start(daytona, site: root.appending(path: "Fixtures/Web"), onTiming: timings.add)
     let close = { @Sendable in do { try await desk.shutDown() } catch { say("could not delete a sandbox: \(error)") } }
     do {
         let link = try await desk.siteLink()
-        return Station(driver: desk, page: FixturePage(url: link.url, headers: link.headers), restart: { try await desk.restart() }, close: close)
+        return Station(driver: desk, page: FixturePage(url: link.url, headers: link.headers), timings: timings.take, restart: { try await desk.restart() }, close: close)
     } catch { await close(); throw error }
 }
 

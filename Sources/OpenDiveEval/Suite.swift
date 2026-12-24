@@ -6,9 +6,11 @@ public struct Station: Sendable {
     public var page: FixturePage
     public var restart: @Sendable () async throws -> Void
     public var close: @Sendable () async -> Void
-    public init(driver: any DesktopDriver, page: FixturePage, restart: @escaping @Sendable () async throws -> Void, close: @escaping @Sendable () async -> Void) {
+    public var timings: @Sendable () -> [String: [Double]]
+    public init(driver: any DesktopDriver, page: FixturePage, timings: @escaping @Sendable () -> [String: [Double]], restart: @escaping @Sendable () async throws -> Void, close: @escaping @Sendable () async -> Void) {
         self.driver = driver
         self.page = page
+        self.timings = timings
         self.restart = restart
         self.close = close
     }
@@ -68,6 +70,7 @@ public struct Suite: Sendable {
             do {
                 var run = TaskRun(job.task, driver: here.driver, page: here.page, model: try model(job.task))
                 run.maxDollars = job.allowance
+                run.timings = here.timings
                 record = try await run.run(job.run)
             } catch { record.broken = "\(error)" }
             if Task.isCancelled { record.broken = record.broken ?? "interrupted" }
