@@ -41,7 +41,7 @@ Turn 2 was a cache hit in all eight here. In earlier runs DeepSeek on OpenRouter
 - Cost at Sandbase uses list prices, which are above what it advertises.
 
 **Surprises**
-- Google needs a `url` field in results of its own tool, on desktops too. Undocumented; without it every second turn fails.
+- Google needs a `url` field in results of its own tool, on desktops too. Undocumented; without it the turn after one of its calls fails.
 - With the computer tool, OpenAI allows one user picture per request but any number from tools, and asks for a screenshot unless it came from its own tool.
 - Sandbase adds 2 to 7 s per call and ignores cache marks for Claude over chat. Use its native route for Claude.
 - Printing a client dumped other requests' keys out of URLSession. Fixed, and tested.
