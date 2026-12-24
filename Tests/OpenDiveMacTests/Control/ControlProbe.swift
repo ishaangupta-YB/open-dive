@@ -45,7 +45,7 @@ extension Live { @Suite struct ControlProbe {
         let p = try s.center("Page")
         var hit: AXUIElement?
         AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &hit)
-        for e in hit?.ancestors.prefix(3) ?? [] { print("METRIC scroll_area \(AXTree.copy(e, "AXRole") as? String ?? "") actions=\(Self.actions(e)) bar=\(AXTree.element(e, "AXVerticalScrollBar") != nil)") }
+        for e in hit.map({ Array($0.ancestors.prefix(3)) }) ?? [] { print("METRIC scroll_area \(AXTree.copy(e, "AXRole") as? String ?? "") actions=\(Self.actions(e)) bar=\(AXTree.element(e, "AXVerticalScrollBar") != nil)") }
         _ = stage
     }
 }
