@@ -1,0 +1,55 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      app: ${{ steps.f.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: f
+        # macOS minutes cost ten times more than Linux ones on a private repository.
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if git cat-file -e "$base^{commit}" 2>/dev/null && ! git diff --name-only "$base" HEAD | grep -qE '^(Sources|Tests|scripts|Package|\.github/workflows/ci)'; then
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          else echo "app=true" >> "$GITHUB_OUTPUT"; fi
+  macos:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test on a live desktop
+        run: OPENDIVE_LIVE_DESKTOP=1 swift test 2>&1 | tee test.log; exit "${PIPESTATUS[0]}"
+      - name: Package and launch
+        run: |
+          ./scripts/make-app.sh
+          open "dist/Open Dive.app"
+          sleep 4
+          pgrep -x OpenDive
+          screencapture -x app.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos
+          path: |
+            test.log
+            app.png
