@@ -7,6 +7,8 @@ public struct Grid: Codable, Sendable {
     public var hits: Int, misses: Int
     public var hitRate: Rate
     public var clicksPerSecond: Double
+    /// Distance of the hits from the middle of the target, in points. The target is 64 wide.
+    public var meanOffset: Double, worstOffset: Double
     public var look: Spread?, click: Spread?
 
     /// `still`: a target on a grid of 48 cells jumps after every hit. `drifting`: it also moves at 60 points a second,
@@ -27,8 +29,9 @@ public struct Grid: Codable, Sendable {
         let seconds = begun.duration(to: .now).seconds
         try await Task.sleep(for: .milliseconds(200))
         let grid = try await page.world().state["grid"]
-        guard case .number(let hits) = grid["hits"], case .number(let misses) = grid["misses"] else { throw FixtureError("the grid kept no score") }
+        guard case .number(let hits) = grid["hits"], case .number(let misses) = grid["misses"], case .number(let sum) = grid["offSum"], case .number(let most) = grid["offMost"] else { throw FixtureError("the grid kept no score") }
         return Grid(mode: mode, seconds: seconds, hits: Int(hits), misses: Int(misses), hitRate: Rate(Int(hits), of: Int(hits + misses)),
-                    clicksPerSecond: (hits + misses) / seconds, look: Spread(looks), click: Spread(clicks))
+                    clicksPerSecond: (hits + misses) / seconds, meanOffset: sum / hits, worstOffset: most,
+                    look: Spread(looks), click: Spread(clicks))
     }
 }

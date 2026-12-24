@@ -5,17 +5,17 @@ const page = (title, tools, body) => `<header><h1>${title}</h1><div class="tools
 
 // MARK: Mail
 
-const folders = [['inbox', 'Inbox'], ['archive', 'Archive'], ['receipts', 'Receipts'], ['trash', 'Trash']]
+const folders = [['inbox', 'Inbox'], ['archive', 'Archive'], ['receipts', 'Receipts'], ['trash', 'Trash']], written = [['drafts', 'Drafts'], ['sent', 'Sent']]
 Object.assign(risks, { 'mail.send': 'confirm', 'mail.delete': 'confirm' })
 
 screens.mail = {
   title: 'Mail',
   html(v) {
-    const folder = v.folder ?? 'inbox', all = list(state.mail.messages).filter(m => m.folder === folder), m = v.message && state.mail.messages[v.message]
+    const folder = v.folder ?? 'inbox', all = list(state.mail.messages).filter(m => m.folder === folder), m = v.message && state.mail.messages[v.message], own = written.some(([id]) => id === folder)
     return page('Mail', `<button class="primary" data-do="mail.new">New message</button>`, `<div class="mail">
-      <div class="tabs" role="tablist" aria-label="Folders">${folders.map(([id, name]) =>
+      <div class="tabs" role="tablist" aria-label="Folders">${[...folders, ...written].map(([id, name]) =>
         `<button role="tab" aria-selected="${id === folder}" data-do="mail.folder" data-id="${id}">${name}</button>`).join('')}</div>
-      <ul class="messages" aria-label="Messages">${all.map(m => `<li data-key="${m.id}" class="${m.id === v.message ? 'open' : ''}">
+      <ul class="messages" aria-label="Messages">${own ? list(state.mail[folder]).map(m => `<li data-key="${m.id}" class="message own"><b>To: ${esc(m.to)}</b><span>${esc(m.subject)}</span><span>${esc(m.body)}</span></li>`).join('') || '<li class="empty">No messages here</li>' : all.map(m => `<li data-key="${m.id}" class="${m.id === v.message ? 'open' : ''}">
         <button class="message${m.unread ? ' unread' : ''}" data-do="mail.open" data-id="${m.id}"><b>${esc(m.from)}</b><time>${m.date}</time><span>${esc(m.subject)}</span></button>
         ${m.starred ? '<span class="star" role="img" aria-label="Starred">★</span>' : ''}</li>`).join('') || '<li class="empty">No messages here</li>'}</ul>
       <section class="reader" aria-label="Message">${m ? `<h2>${esc(m.subject)}</h2><p class="meta">From ${esc(m.from)} &lt;${esc(m.email)}&gt;, ${m.date}</p>

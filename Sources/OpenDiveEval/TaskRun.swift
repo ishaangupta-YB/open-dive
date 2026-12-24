@@ -133,7 +133,8 @@ final class RunLog: Sendable {
                 s.turnEnded = now
                 s.record.steps[s.record.steps.count - 1] += ": \(outcome)"
             case .rejected(let why): s.record.steps.append("impossible request: \(why)")
-            case .text(let text): s.record.steps.append("said: \(text.prefix(300))")
+            case .text(let text): // arrives in pieces
+                if s.record.steps.last?.hasPrefix("said: ") == true { s.record.steps[s.record.steps.count - 1] += text } else { s.record.steps.append("said: \(text)") }
             case .paused, .resumed, .usage: break
             case .ended: Self.endTurn(&s)
             }
