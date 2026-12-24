@@ -51,6 +51,13 @@ import Testing
             await Self.held("click", s, .confirm) { $0.click(things.count) }
             await Self.held("Return", s, .confirm) { _ in .key(.enter) }
         }
+        // Whatever Return would press is missing from the tree, and what the field is called proves nothing.
+        for label in ["Name", "Search"] {
+            var s = Self.page(Self.step, [.init("TextField", label, value: "x", focused: true)])
+            #expect(Policy.assess({ _ in .key(.enter) }, s).tier < .confirm)
+            s.isPartial = true
+            await Self.held("Return alone in \(label)", s, .confirm) { _ in .key(.enter) }
+        }
         var reading = Self.page(Self.step, [.init("Link", "Read more")])
         reading.isPartial = true
         #expect(Policy.assess({ $0.click(1) }, reading).tier == .run)

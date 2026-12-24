@@ -441,7 +441,7 @@ struct Assessor {
             return texts.map { links.submitting($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.reduce(worst) { .stricter($0, $1) }
         }
         // The system names its search fields. Any other is only called one, which counts where nothing at all could do harm.
-        let isSearch = focused.map { f in Scene.hasSearchRole(f) && !scene.isInPage(f) || Scene.isSearch(f) && activating(snapshot.elements.filter(Scene.isControl)).tier <= .runUndoable } ?? false
+        let isSearch = focused.map { f in Scene.hasSearchRole(f) && !scene.isInPage(f) || !snapshot.isPartial && Scene.isSearch(f) && activating(snapshot.elements.filter(Scene.isControl)).tier <= .runUndoable } ?? false
         if scene.isChat, !isSearch { raise(.confirm, "Return may send this message", .send) }
         if scene.isMail, withCommand || !isInput { raise(.confirm, "Return may send this message", .send) }
         if withCommand, scene.isBrowser { raise(.confirm, "this shortcut submits", .send) }
