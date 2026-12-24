@@ -29,7 +29,7 @@ extension Live { @Suite struct StopTests {
             guard let stage else { break }
             try await stage.run("reset")
             try await stage.run("pad")
-            try await stage.settle(in: desktop)
+            if i % 200 == 0 { try await stage.settle(in: desktop) }
             let s = try await desktop.observe(.elements), action = try Self.action(i, s), mark = stage.mark
             tap.clear()
             if freezing { stage.send("freeze 400", after: .random(in: 0.1...40)) }

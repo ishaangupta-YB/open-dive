@@ -66,7 +66,7 @@ public actor MacDesktop: DesktopDriver {
             let isPlain = count == 1 && modifiers.isEmpty
             let isElement = if case .element = target { true } else { false }
             if isPlain, isElement || access != .full, try self.press(check, button) { return }
-            if isPlain, access != .full, button == .left, check.element?.canSet("AXSelectedText") == true {
+            if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
                 _ = try await focus(check)
                 return
             }
@@ -206,12 +206,15 @@ public actor MacDesktop: DesktopDriver {
         func plain(_ s: String) -> String { String(s.map { "“”".contains($0) ? "\"" : "‘’".contains($0) ? "'" : $0 }) }
         func shown() -> String? { (AXTree.copy(field, "AXValue") as? String).flatMap { plain($0).contains(plain(text)) ? $0 : nil } }
         guard try await wait(shown) != nil else { return }
-        try await Task.sleep(for: .milliseconds(60)) // the last quote is curled a moment after it appears
-        guard let now = shown(), !now.contains(text), let range = plain(now).range(of: text) else { return }
-        let start = plain(now).distance(from: plain(now).startIndex, to: range.lowerBound)
-        let fixed = String(now.prefix(start)) + text + String(now.dropFirst(start + text.count))
-        guard (try? check.readyToType()) != nil else { return } // the page has moved on; the text went in
-        _ = try input.effect { AXUIElementSetAttributeValue(field, "AXValue" as CFString, fixed as CFString) }
+        // The last quote is curled some time after it appears.
+        for _ in 0..<12 {
+            try await Task.sleep(for: .milliseconds(25))
+            guard let now = shown(), !now.contains(text), let range = plain(now).range(of: text) else { continue }
+            let start = plain(now).distance(from: plain(now).startIndex, to: range.lowerBound)
+            let fixed = String(now.prefix(start)) + text + String(now.dropFirst(start + text.count))
+            guard (try? check.readyToType()) != nil else { return } // the page has moved on; the text went in
+            _ = try input.effect { AXUIElementSetAttributeValue(field, "AXValue" as CFString, fixed as CFString) }
+        }
     }
 
     /// Gives the target the keyboard focus and returns a check for whatever has it then.
@@ -226,7 +229,7 @@ public actor MacDesktop: DesktopDriver {
             return CFEqual(element, wanted) || check.point.map { now.frame?.contains($0) ?? false } ?? false ? now : nil
         }
         // A web page reports the focus before it takes keys, so with full access it gets a real click.
-        if let element = check.element, element.canSet("AXSelectedText"), !check.mustBeInFront || Self.takesText(element) {
+        if let element = check.element, Self.textRoles.contains(check.role), !check.mustBeInFront || !element.isInWebPage {
             try check.readyToPress()
             _ = try input.effect { AXUIElementSetAttributeValue(element, "AXFocused" as CFString, true as CFBoolean) }
             if let now = try await wait(focused) {
@@ -255,15 +258,13 @@ public actor MacDesktop: DesktopDriver {
 
     /// Native text fields take text through accessibility: exact, not auto-corrected, only ever into that field, and
     /// done when the call returns. Web pages claim the same and drop it, so they get keys.
-    private static func takesText(_ e: AXUIElement) -> Bool {
-        guard e.canSet("AXSelectedText") else { return false }
-        return !e.ancestors.contains { AXTree.copy($0, "AXRole") as? String == "AXWebArea" }
-    }
+    private static func takesText(_ e: AXUIElement) -> Bool { e.canSet("AXSelectedText") && !e.isInWebPage }
+    private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
 
     private func set(_ id: ElementID, to text: String, in snapshot: Snapshot, _ access: ControlAccess) async throws {
         let check = try await self.check(.element(id), in: snapshot, access)
         guard let element = check.element else { throw DriverError.noSuchTarget }
-        if element.canSet("AXSelectedText"), !Self.takesText(element) {
+        if Self.textRoles.contains(check.role), element.isInWebPage {
             // A web field: replace the text the way a person would.
             let field = try await focus(check)
             try await press(.character("a"), .command, check: field, access)
