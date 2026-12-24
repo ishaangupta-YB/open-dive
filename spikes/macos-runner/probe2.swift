@@ -94,6 +94,12 @@ func speechCheck(_ path: String) async {
                 return s.joined(separator: "|").replacingOccurrences(of: "\u{200E}", with: "")
             }
             let front = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil" }
+            // Put a real app in front, otherwise the only running app counts as frontmost.
+            let fg = NSWorkspace.OpenConfiguration(); fg.activates = true
+            let blank = FileManager.default.temporaryDirectory.appending(path: "front.txt"); try? "".write(to: blank, atomically: true, encoding: .utf8)
+            let editor = try? await NSWorkspace.shared.open([blank], withApplicationAt: URL(filePath: "/System/Applications/TextEdit.app"), configuration: fg)
+            for _ in 0..<50 where front() != "com.apple.TextEdit" { try? await Task.sleep(for: .milliseconds(100)) }
+            defer { editor?.forceTerminate() }
             if let five {
                 let t = clock.now
                 let r = AXUIElementPerformAction(five, "AXPress" as CFString); let d = ms(clock.now - t)

@@ -33,6 +33,11 @@ jobs:
           afconvert -f WAVE -d LEI16@16000 -c 1 cmd.aiff cmd.wav
           swiftc -parse-as-library -swift-version 5 -O spikes/macos-runner/probe2.swift -o probe2
           perl -e 'alarm 150; exec @ARGV' ./probe2 cmd.wav | tee probe2.jsonl
+      - name: Virtual Retina display
+        if: always()
+        run: |
+          clang -fobjc-arc -framework AppKit -framework CoreGraphics spikes/macos-runner/retina.m -o retina
+          perl -e 'alarm 30; exec @ARGV' ./retina
       - name: Screenshot
         if: always()
         run: screencapture -x screen.png && ls -l screen.png
