@@ -83,7 +83,12 @@ struct Assessor {
 
         let isPlain = !Scene.isControl(e)
         var worst = named(e.label, isSentence: isPlain || e.role == "Link")
-        for hint in e.hints { worst = .stricter(worst, named(Scene.splitIdentifier(hint), isSentence: true)) }
+        for hint in e.hints {
+            // Half the web calls its search button "submit".
+            let isIdentifier = !hint.contains(" "), letters = hint.lowercased().filter(\.isLetter)
+            if isIdentifier, !e.label.isEmpty, ["submit", "submitbutton", "submitbtn", "btnsubmit", "buttonsubmit"].contains(letters) { continue }
+            worst = .stricter(worst, named(Scene.splitIdentifier(hint), isSentence: !isIdentifier))
+        }
         let name = ScreenText.clean(e.label)
         if name.isEmpty {
             if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: .unknown)) }
