@@ -68,12 +68,11 @@ actor Perception {
         var shot: Screenshot?
         if case .full(let limits) = detail, !scene.isPrivate {
             do {
-                let picture: Picture
-                (scene, picture) = try await photograph(scene, limits: limits)
-                unseen = Set(scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(picture.isFlat) ?? false }.map { text($0, in: scene) })
-                let t = Moment.now
-                shot = picture.screenshot()
-                print("TRACE total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000) jpeg=\((Moment.now.nanoseconds - t.nanoseconds) / 100_000)")
+                let taken = try await photograph(scene, limits: limits)
+                scene = taken.scene
+                unseen = Set(scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(taken.picture.isFlat) ?? false }.map { text($0, in: scene) })
+                shot = taken.screenshot
+                print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) total=\((Moment.now.nanoseconds - scene.start.nanoseconds) / 100_000)")
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
         }
@@ -92,13 +91,20 @@ actor Perception {
 
     private func text(_ e: UIElement, in scene: Scene) -> Text { Text(handle: scene.tree.handles[e.id.index], label: e.label, frame: e.frame) }
 
+    /// Runs many times per action, so it trusts the last reading for where the password fields are, and only
+    /// asks those fields again.
     func fingerprint() async throws -> Fingerprint? {
         guard let front = Self.front() else { return nil }
-        var scene = last
-        if scene?.app.processID != front.processID || scene?.app.windowID != front.windowID || scene.map({ $0.end + 1_000 < .now }) ?? true { scene = try look() }
-        guard let scene, !scene.isPrivate, let area = scene.window else { return nil }
+        let isKnown = last.map { ($0.app.processID, $0.app.windowID) == front && $0.end + 1_000 > .now } ?? false
+        guard let scene = isKnown ? last : try look(), !scene.isPrivate, scene.tree.isComplete, let area = scene.window,
+              let display = WindowServer.display(showing: area) else { return nil }
         do {
-            let picture = try await photograph(scene, limits: nil, settles: false).1
+            let input = try secureInput(in: scene)
+            let shown = try await capture.frame(of: display.id, area: display.frame, limits: nil, hiding: scene.hidden, windows: excludedWindows, after: .now + Self.composing)
+            let fields = scene.tree.secure.map { AXTree.SecureField(handle: $0.handle, frame: AXTree.frame(of: $0.handle.ref)) }
+            let windows = WindowServer.windows()
+            guard Set(windows.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden) else { return nil }
+            let picture = try paint(shown, masks: input + Self.sweep(scene.tree.secure, fields), unread: [], windows: windows, hidden: scene.hidden)
             guard let visible = area.intersection(picture.viewport.screen) else { return nil }
             let columns = min(max(Int(visible.size.width / 24), 1), 80), rows = min(max(Int(visible.size.height / 24), 1), 80)
             return picture.brightness(of: visible, columns: columns, rows: rows).flatMap { Fingerprint(area: visible, columns: columns, rows: rows, cells: $0) }
@@ -174,60 +180,66 @@ actor Perception {
     /// Why a picture must not leave this process.
     private struct Withheld: Error { var reason: String }
 
+    private struct Photograph { var scene: Scene, picture: Picture, screenshot: Screenshot? }
+
     /// Takes a picture that shows the same moment as the elements, with every secret painted over.
     ///
-    /// When something was redrawn in between, both are taken again: once for ordinary windows, and until
-    /// the screen is calm when there is a password field, because an animation shows it where
-    /// accessibility says it no longer is.
-    private func photograph(_ first: Scene, limits: ImageLimits?, settles: Bool = true) async throws -> (Scene, Picture) {
-        var scene = first, attempt = 0
-        let asked = Moment.now
-        guard let display = WindowServer.display(showing: scene.window) else { throw CaptureError.noFrame }
-        while true {
-            let known = scene
-            async let others = passwordsBehind(known, on: display.frame)
-            // A refresh is composed up to one frame before it is shown.
-            let after = (!settles ? asked : scene.tree.secure.isEmpty ? scene.start : scene.end) + 17
-            let frame = try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: scene.hidden, windows: excludedWindows, after: after)
-            let behind = await others
-            let input = try secureInput(in: scene)
-            print("TRACE look=\((scene.end.nanoseconds - scene.start.nanoseconds) / 100_000) frame=\((Moment.now.nanoseconds - scene.end.nanoseconds) / 100_000) attempt=\(attempt) changes=\(frame.changes(since: known.start).map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.size.width))x\(Int($0.size.height))" }.prefix(6))")
-
-            let secrets = scene.tree.secure.map(\.frame) + behind.fields + input.map(Optional.some)
+    /// When the window was redrawn in between, both are taken again: once for ordinary windows, and until
+    /// nothing moves when there is a password field, because an animation shows it where accessibility
+    /// says it no longer is.
+    private func photograph(_ first: Scene, limits: ImageLimits?) async throws -> Photograph {
+        guard let display = WindowServer.display(showing: first.window) else { throw CaptureError.noFrame }
+        var scene = first
+        for attempt in 0..<40 {
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
-            let masks = try secrets.map { frame in
-                guard let frame else { throw Withheld(reason: "a password field could not be located") }
-                return frame
+            let current = scene
+            func frame(after: Moment) async throws -> Frame {
+                try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: current.hidden, windows: excludedWindows, after: after + Self.composing)
             }
-            // The blinking cursor inside a password field is not a movement.
-            let changes = frame.changes(since: known.start).filter { area in !masks.contains { $0.union($0, margin: 8).contains(area) } }
-            let isCalm = changes.allSatisfy { area in masks.isEmpty && scene.window.map { area.intersection($0) == nil } ?? false }
-            var next = scene, moved: [Rect<ScreenSpace>] = []
-            if !isCalm {
-                if settles || !masks.isEmpty { next = try look() }
-                attempt += 1
-                let isDone = settles ? (masks.isEmpty && (attempt > 1 || next.matches(scene))) || Moment.now > first.start + 600 : true
-                guard isDone, next.app.isSameWindow(as: scene.app) else {
-                    if attempt > 40 { throw Withheld(reason: "the screen keeps changing") }
-                    scene = next
-                    continue
-                }
-                moved = try Self.sweep(scene.tree.secure, next.tree.secure)
+            async let others = passwordsBehind(current, on: display.frame)
+            let shown = try await frame(after: scene.tree.secure.isEmpty ? scene.start : scene.end), behind = await others
+            let input = try secureInput(in: scene)
+            let masks = try Self.located(scene.tree.secure.map(\.frame) + behind.fields.map(\.frame)) + input
+            let now = WindowServer.windows()
+            let picture = try paint(shown, masks: masks, unread: behind.unread, windows: now, hidden: scene.hidden), screenshot = limits.flatMap { _ in picture.screenshot() }
+
+            // The elements were read while and after this was drawn. If nothing was redrawn until now, they belong together.
+            let watched = [scene.window].compactMap { $0 } + behind.fields.map(\.window)
+            let changes = try await frame(after: scene.end).changes(since: scene.start).filter { area in
+                // The blinking cursor inside a password field is not a movement.
+                watched.contains { $0.intersection(area) != nil } && !masks.contains { $0.union($0, margin: 8).contains(area) }
             }
             // Something private may have come up after the capture began.
-            let now = WindowServer.windows()
-            guard Set(now.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden) else {
-                scene = try look()
-                attempt += 1
-                if attempt > 40 { throw Withheld(reason: "the screen keeps changing") }
-                continue
+            let isPrivate = Set(now.map(\.processID)).filter(isPrivate).isSubset(of: scene.hidden)
+            if changes.isEmpty, isPrivate { return Photograph(scene: scene, picture: picture, screenshot: screenshot) }
+
+            let next = try look()
+            if isPrivate, next.tree.isComplete, next.app.isSameWindow(as: scene.app),
+               masks.isEmpty && next.tree.secure.isEmpty ? attempt > 0 || next.matches(scene) : Moment.now > first.start + 600 {
+                let picture = try paint(shown, masks: masks + Self.sweep(scene.tree.secure, next.tree.secure), unread: behind.unread, windows: now, hidden: scene.hidden)
+                return Photograph(scene: next, picture: picture, screenshot: picture.screenshot())
             }
-            guard let picture = Picture(frame) else { throw CaptureError.noFrame }
-            for area in masks + moved { picture.cover(area) }
-            for (i, window) in now.enumerated() where behind.unread.contains(window.id) || scene.hidden.contains(window.processID) || excludedWindows.contains(window.id) {
-                picture.cover(window.frame, behind: now[..<i].filter { $0.hidesWhatIsBehind && !scene.hidden.contains($0.processID) }.map(\.frame), gray: 0.5)
-            }
-            return (next, picture)
+            scene = next
+        }
+        throw Withheld(reason: "the screen keeps changing")
+    }
+
+    /// A refresh is composed up to one frame before it is shown, in milliseconds.
+    private static let composing: UInt64 = 17
+
+    private func paint(_ frame: Frame, masks: [Rect<ScreenSpace>], unread: Set<UInt32>, windows: [ScreenWindow], hidden: Set<pid_t>) throws -> Picture {
+        guard let picture = Picture(frame) else { throw CaptureError.noFrame }
+        for area in masks { picture.cover(area) }
+        for (i, window) in windows.enumerated() where unread.contains(window.id) || hidden.contains(window.processID) || excludedWindows.contains(window.id) {
+            picture.cover(window.frame, behind: windows[..<i].filter { $0.hidesWhatIsBehind && !hidden.contains($0.processID) }.map(\.frame), gray: 0.5)
+        }
+        return picture
+    }
+
+    private static func located(_ frames: [Rect<ScreenSpace>?]) throws -> [Rect<ScreenSpace>] {
+        try frames.map { frame in
+            guard let frame else { throw Withheld(reason: "a password field could not be located") }
+            return frame
         }
     }
 
@@ -241,18 +253,20 @@ actor Perception {
         }
     }
 
+    private struct Behind: Sendable { var fields: [(frame: Rect<ScreenSpace>?, window: Rect<ScreenSpace>)] = [], unread: Set<UInt32> = [] }
+
     /// Password fields in the other visible windows. A window that cannot be checked in time is not shown.
-    private nonisolated func passwordsBehind(_ scene: Scene, on display: Rect<ScreenSpace>) async -> (fields: [Rect<ScreenSpace>?], unread: Set<UInt32>) {
+    private nonisolated func passwordsBehind(_ scene: Scene, on display: Rect<ScreenSpace>) async -> Behind {
         let displays = WindowServer.displays().map(\.frame)
         let others = scene.windows.enumerated().filter { i, w in
             (0...8).contains(w.layer) && w.id != scene.app.windowID && !scene.hidden.contains(w.processID) && w.frame.intersection(display).map { seen in
                 !scene.windows[..<i].contains { $0.hidesWhatIsBehind && $0.frame.contains(seen) }
             } ?? false
         }.map(\.element)
-        guard !others.isEmpty else { return ([], []) }
+        guard !others.isEmpty else { return Behind() }
         return await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInteractive).async {
-                let found = Mutex<(fields: [Rect<ScreenSpace>?], unread: Set<UInt32>)>(([], []))
+                let found = Mutex(Behind())
                 DispatchQueue.concurrentPerform(iterations: others.count) { i in
                     let window = others[i]
                     let list = AXTree.copy(AXUIElementCreateApplication(window.processID), "AXWindows") as? [AXUIElement] ?? []
@@ -260,7 +274,7 @@ actor Perception {
                     guard let match = list.first(where: { WindowServer.number(of: $0, processID: window.processID, in: scene.windows) == window.id }) else { return }
                     let tree = try? AXTree.read([match], for: .passwords, windows: scene.windows, displays: displays, budget: 100)
                     found.withLock { f in
-                        if let tree, tree.isComplete { f.fields += tree.secure.map(\.frame) } else { f.unread.insert(window.id) }
+                        if let tree, tree.isComplete { f.fields += tree.secure.map { ($0.frame, window.frame) } } else { f.unread.insert(window.id) }
                     }
                 }
                 done.resume(returning: found.withLock { $0 })

@@ -22,8 +22,8 @@ extension Live { @Suite struct StockAppTests {
                 continue
             }
             defer { app.forceTerminate() }
-            guard var s = try? await eventually("\(name)", within: .seconds(4), { let s = try await perception.observe(.elements); return s.app.processID == app.processIdentifier && s.app.windowID != 0 ? s : nil }) else {
-                print("METRIC stock_\(name) shows no window")
+            guard var s = try? await eventually("\(name)", within: .seconds(4), { () async throws -> Snapshot? in let s = try await perception.observe(.elements); return s.app.processID == app.processIdentifier && s.app.windowID != 0 ? s : nil }) else {
+                print("METRIC stock_\(name) shows no window: \(Set(WindowServer.windows().filter { $0.layer >= 0 && $0.layer < 20 }.map(\.processID))) front=\(String(describing: Perception.front())) pid=\(app.processIdentifier)")
                 continue
             }
             let opened = milliseconds(since: begun)
@@ -38,7 +38,7 @@ extension Live { @Suite struct StockAppTests {
                 for column in 0..<24 {
                     let p = Point<ScreenSpace>(x: window.minX + (Double(column) + 0.5) * window.size.width / 24, y: window.minY + (Double(row) + 0.5) * window.size.height / 16)
                     guard let hit = AXTree.live(at: p), hit.processID == app.processIdentifier, Self.controls.contains(hit.role), all.insert(hit.handle).inserted else { continue }
-                    if ours.contains(hit.handle) { found.insert(hit.handle) } else { missed.append("\(hit.role) '\(hit.label.prefix(20))'") }
+                    if ours.contains(hit.handle) { found.insert(hit.handle) } else { missed.append("\(hit.role) '\(hit.label.prefix(20))' \(hit.frame.map { "\($0.minX),\($0.minY) \($0.size.width)x\($0.size.height)" } ?? "-")") }
                 }
             }
             tested += 1
