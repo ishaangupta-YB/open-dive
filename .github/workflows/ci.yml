@@ -75,7 +75,7 @@ jobs:
           OPENDIVE_LIVE_DESKTOP: 1
         run: ./scripts/mutate.sh Tests/OpenDiveMacTests/Mutations
       - name: Package and launch
-        if: needs.plan.outputs.filter == '.'
+        if: ${{ needs.plan.outputs.filter == '.' || contains(github.event.head_commit.message, '[package]') }}
         run: |
           ./scripts/make-app.sh
           open "dist/Open Dive.app"
