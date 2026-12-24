@@ -5,7 +5,7 @@ import OpenDiveCore
 struct Observation: Decodable, Sendable {
     struct Element: Decodable, Sendable {
         var role: String, subrole: String, label: String, value: String?, frame: [Double]?, parent: Int?, hints: [String]
-        var enabled: Bool, focused: Bool, secure: Bool
+        var enabled: Bool, focused: Bool, secure: Bool, selected: Bool
     }
     var generation: Int, title: String, url: String?, size: [Double], pid: Int32
     var elements: [Element]
@@ -21,7 +21,7 @@ struct Observation: Decodable, Sendable {
         var s = Snapshot(generation: generation, app: app, elements: elements.enumerated().map { i, e in
             UIElement(id: ElementID(generation: generation, index: i), parent: e.parent, role: e.role, subrole: e.subrole, label: e.label, hints: e.hints,
                       value: e.value, frame: e.frame.map { Rect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) },
-                      isEnabled: e.enabled, isFocused: e.focused, isSecure: e.secure)
+                      isEnabled: e.enabled, isFocused: e.focused, isSecure: e.secure, isSelected: e.selected)
         }, isSecureInputActive: elements.contains { $0.secure && $0.focused })
         guard let wanted else { return s }
         if let data = image.flatMap({ Data(base64Encoded: $0) }), let viewport = Viewport(screen: area, image: wanted) {
