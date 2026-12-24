@@ -13,10 +13,10 @@ import Testing
     static let menu = Snapshot(app: "com.apple.finder", [.init("Row", "a.pdf", focused: true, selected: true), .init("Menu"), .init("MenuItem", "Delete Immediately…", in: 1, selected: true)])
     static let editorMenu = Snapshot([.init("TextArea", "x", focused: true), .init("MenuItem", "Send Now", selected: true)])
 
-    static func alert(selected: Bool = false, sheetFocused: Bool = false, document: Bool = false) -> Snapshot {
+    static func alert(selected: Bool = false, sheetFocused: Bool = false, document: Bool = false, isKnown: Bool = true) -> Snapshot {
         Snapshot(app: "com.apple.finder", title: "Documents", [
             .init("Window", "Documents"), .init(document ? "TextArea" : "Row", "a.pdf", in: 0, focused: document, selected: selected), .init("Sheet", in: 0, focused: sheetFocused),
-            .init("StaticText", "Are you sure you want to permanently erase the items in the Trash?", in: 2), .init("Button", "Cancel", in: 2), .init("Button", "Empty Trash", in: 2, isDefault: true),
+            .init("StaticText", "Are you sure you want to permanently erase the items in the Trash?", in: 2), .init("Button", "Cancel", in: 2), .init("Button", "Empty Trash", in: 2, isDefault: isKnown),
         ])
     }
 
@@ -48,6 +48,8 @@ import Testing
             ("Return, focus unknown, an icon", Snapshot([.init("Button")]), Self.enter, .confirm),
             ("Return, a sheet over a selected row", Self.alert(selected: true), Self.enter, .confirmPhysically),
             ("Return, the sheet itself has the focus", Self.alert(sheetFocused: true), Self.enter, .confirmPhysically),
+            ("Space, the sheet itself has the focus", Self.alert(sheetFocused: true), Self.space, .confirmPhysically),
+            ("Return, a sheet over a document, no default known", Self.alert(document: true, isKnown: false), Self.enter, .confirmPhysically),
             ("Return, a sheet over a document", Self.alert(document: true), Self.enter, .confirmPhysically),
             ("Space, a sidebar row is selected", Snapshot([.init("Row", "General", selected: true), .init("Button", "Erase")]), Self.space, .confirmPhysically),
             ("Return, the same", Snapshot([.init("Row", "General", selected: true), .init("Button", "Erase", isDefault: true)]), Self.enter, .confirmPhysically),

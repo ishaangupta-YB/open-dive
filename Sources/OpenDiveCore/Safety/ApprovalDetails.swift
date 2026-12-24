@@ -71,7 +71,7 @@ struct ApprovalDetails {
                 keep(field, value, senses, as: field.role == "ComboBox" ? Detail.Name.option : Detail.Name.text)
             }
         }
-        let form = element.flatMap { form(around: $0, kind) }
+        let form = element.flatMap { self.form(around: $0, kind) }
         for choice in scene.choices where scene.isInPage(choice) || !scene.isBrowser {
             let value = choice.value ?? ""
             switch choice.role {

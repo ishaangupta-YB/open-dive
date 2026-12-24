@@ -120,7 +120,7 @@ import Testing
     @Test(arguments: [
         ("Session ends in 0:29", "Session ends in 0:59", 5), ("Dentist 3:30", "Dentist 4:15", 2), ("Dentist 3:30", "Dentist 4:15", 90), ("Il y a 3 fichiers", "Il y a 3000 fichiers", 60), ("Há 3 itens", "Há 3000 itens", 60), ("Il y a 3 minutes", "Il y a 30 minutes", 60),
         ("Backup, 2 hours ago", "Backup, 300 days ago", 60), ("2 days ago", "3 days ago", 60), ("5 minutes ago", "4 minutes ago", 60), ("1 minute ago", "4 minutes ago", 61), ("Parking 2 hours", "Parking 3 hours", 60), ("Parking 20 minutes", "Parking 21 minutes", 60),
-        ("Fee $1", "Fee $2", 1), ("Invoice 12", "Invoice 13", 1), ("10%", "11%", 1), ("1.05", "1.06", 1), ("at 0:29 to Ann", "at 0:28 to Eve", 1), ("Send at 14:00", "Send at 15:00", 60), ("Send at 14:00", "Send at 14:03", 60), ("0:29", "0:28 0:28", 1), ("", "0:01", 1),
+        ("Fee $1", "Fee $2", 1), ("Invoice 12", "Invoice 13", 1), ("10%", "11%", 1), ("1.05", "1.06", 1), ("at 0:29 to Ann", "at 0:28 to Eve", 1), ("Noch 59 Sekunden", "Noch 9 Sekunden", 10), ("1:00:00", "1:04:00", 5), ("9:41", "5:41", 5), ("Send at 14:00", "Send at 15:00", 60), ("Send at 14:00", "Send at 14:03", 60), ("0:29", "0:28 0:28", 1), ("", "0:01", 1),
     ])
     func everythingElseIsAChange(a: String, b: String, seconds: Int) { #expect(!Volatile.isSame(a, b, after: .seconds(seconds))) }
 

@@ -72,7 +72,7 @@ final class Scene {
         snapshot.elements.filter { e in
             guard e.isFocused else { return false }
             switch e.role {
-            case "WebArea", "Window", "Application", "ScrollArea", "SplitGroup", "Sheet", "Dialog", "Popover", "Drawer": return false
+            case "WebArea", "Window", "Application", "ScrollArea", "SplitGroup", "Popover", "Drawer": return false
             case "Group": return !e.label.isEmpty
             default: return !Self.isDialog(e)
             }
