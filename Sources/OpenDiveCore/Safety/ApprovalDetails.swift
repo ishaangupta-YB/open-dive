@@ -137,8 +137,8 @@ struct ApprovalDetails {
 
     private func typed(_ text: String) -> Detail.Origin {
         if scene.user.contain(text) { return .user }
-        let wanted = Self.tidy(text)
-        let isOnScreen = wanted.count >= 4 && scene.snapshot.elements.contains { Self.tidy($0.label + " " + ($0.value ?? "")).contains(wanted) }
+        let wanted = Array(Self.tidy(text).lowercased().utf8)
+        let isOnScreen = wanted.count >= 4 && scene.snapshot.elements.contains { Scene.contains(wanted, in: $0.label) || Scene.contains(wanted, in: $0.value ?? "") }
         return isOnScreen ? .screen : .model
     }
 

@@ -85,21 +85,7 @@ struct Links {
         guard !pieces.isEmpty else { return false }
         let needles = pieces.map { Array($0.utf8) }
         return scene.snapshot.elements.contains { e in
-            [e.label, e.value ?? ""].contains { text in needles.contains { Self.contains($0, in: text) } }
-        }
-    }
-
-    /// Ignores the case of ASCII letters only. Runs over the whole screen, where `lowercased()` would dominate.
-    private static func contains(_ needle: [UInt8], in text: String) -> Bool {
-        var text = text
-        return text.withUTF8 { bytes in
-            guard bytes.count >= needle.count else { return false }
-            return (0...(bytes.count - needle.count)).contains { start in
-                needle.indices.allSatisfy { i in
-                    let b = bytes[start + i]
-                    return (65...90).contains(b) ? b + 32 == needle[i] : b == needle[i]
-                }
-            }
+            [e.label, e.value ?? ""].contains { text in needles.contains { Scene.contains($0, in: text) } }
         }
     }
 
