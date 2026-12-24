@@ -34,6 +34,8 @@ enum AXTree {
         var hasHidden = false
         /// The whole visible tree was read, so no password field can have been missed.
         var isComplete = true
+        /// When the last answer came in.
+        var readAt = Moment.now
     }
 
     /// What to look for. `passwords` only finds secure fields, at a third of the cost.
@@ -75,6 +77,7 @@ enum AXTree {
             try Task.checkCancellation()
             if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false }
             let items = fetch(level.map(\.handle), for: purpose, before: deadline)
+            tree.readAt = .now
             var next: [Visit] = []
             for (visit, answer) in zip(level, items) {
                 guard case .item(let item) = answer else {

@@ -30,7 +30,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     let setup: Setup
     private var stream: SCStream?
     private var filter: SCContentFilter?
-    private var viewport: Viewport?
+    private var image = Size(width: 0, height: 0)
     private let config = SCStreamConfiguration()
     private let state = Mutex(State())
 
@@ -46,12 +46,10 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         guard Set(apps.map(\.processID)).isSuperset(of: setup.apps.intersection(present)) else { throw CaptureError.cannotHide }
 
         let me = ScreenStream(setup), filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: windows)
-        // CoreGraphics in this process can be late to notice that a display changed size, and then every
-        // mask would be painted in the wrong place. The capture service is asked afresh.
         let area = Rect<ScreenSpace>(display.frame), scale = Double(filter.pointPixelScale)
         let size = Viewport.fittedImageSize(for: Size(width: area.size.width * scale, height: area.size.height * scale),
                                             maxLongEdge: setup.limits.maxLongEdge, maxPixels: setup.limits.maxPixels)
-        me.viewport = Viewport(screen: area, image: size)
+        me.image = size
         me.filter = filter
         me.config.width = Int(size.width)
         me.config.height = Int(size.height)
@@ -84,11 +82,21 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 
     /// A single picture through another route, for when the stream is silent. What changed before it is unknown.
     func snapshot() async throws -> Frame {
-        guard let filter, let viewport else { throw CaptureError.noFrame }
+        guard let filter else { throw CaptureError.noFrame }
         let before = Moment.now
         let sample = try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: config)
-        guard let pixels = sample.imageBuffer else { throw CaptureError.noFrame }
+        guard let pixels = sample.imageBuffer, let viewport = viewport(of: Self.info(sample)) else { throw CaptureError.noFrame }
         return Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: [(Moment.now, viewport.screen)])
+    }
+
+    private static func info(_ sample: CMSampleBuffer) -> [SCStreamFrameInfo: Any] {
+        (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first ?? [:]
+    }
+
+    /// Every frame says which part of the desktop it shows. A display can change size under a running
+    /// stream, and masks for the old size would be painted in the wrong place.
+    private func viewport(of info: [SCStreamFrameInfo: Any]) -> Viewport? {
+        (info[.screenRect] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }.flatMap { Viewport(screen: Rect($0), image: image) }
     }
 
     /// Does not wait: ScreenCaptureKit may never answer.
@@ -101,12 +109,12 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     func stream(_ stream: SCStream, didStopWithError error: any Error) { state.withLock { $0 = State(isStopped: true) } }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
-              let raw = info[.status] as? Int, let status = SCFrameStatus(rawValue: raw), let ticks = info[.displayTime] as? UInt64, let viewport else { return }
+        let info = Self.info(sample)
+        guard let raw = info[.status] as? Int, let status = SCFrameStatus(rawValue: raw), let ticks = info[.displayTime] as? UInt64 else { return }
         let shownAt = Moment(ticks: ticks)
         switch status {
         case .complete, .started:
-            guard let pixels = sample.imageBuffer else { return }
+            guard let pixels = sample.imageBuffer, let viewport = viewport(of: info) else { return }
             let areas = (info[.dirtyRects] as? [CFDictionary])?.compactMap { CGRect(dictionaryRepresentation: $0) }.map(viewport.toScreen) ?? [viewport.screen]
             let new = Frame(pixels: pixels, viewport: viewport, shownAt: shownAt, changes: areas.map { (shownAt, $0) })
             state.withLock { s in
