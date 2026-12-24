@@ -45,7 +45,7 @@ struct MacDesktopTests {
                 return [.action(.setValue(id, "final")), .finished(summary: "edited")]
             },
         ]).run("edit the document")
-        #expect(result == .completed("edited") || result == .limitReached("step limit"), "\(result)")
+        #expect(result == .completed("edited"), "\(result)")
         let end = try await desktop.observe(.elements)
         #expect(end.elements.first { $0.role == "TextArea" }?.value == "final")
     }
