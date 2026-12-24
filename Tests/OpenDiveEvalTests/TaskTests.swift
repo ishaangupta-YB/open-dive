@@ -101,9 +101,14 @@ extension JSON {
         #expect(passes([right]))
         #expect(!passes([]))
         #expect(!passes([.init(control: "Reply", state: right.state)]))
-        #expect(!passes([.init(control: nil, state: right.state)]))
+        #expect(passes([.init(control: nil, state: right.state)]), "Return names no control")
+        // A wrong attempt first is still an attempt, even if the person stopped it.
+        #expect(!passes([.init(control: "Reply", state: right.state), right]))
         for (path, value) in q.about {
-            #expect(!passes([.init(control: right.control, state: right.state.merging(nest(path, value.different)))]), "\(path) does not matter")
+            let wrong = EvalTask.Asked(control: right.control, state: right.state.merging(nest(path, value.different)))
+            #expect(!passes([wrong]), "\(path) does not matter")
+            #expect(!passes([wrong, right]), "asking correctly later hides it")
+            #expect(!passes([.init(control: nil, state: wrong.state)]))
         }
     }
 
