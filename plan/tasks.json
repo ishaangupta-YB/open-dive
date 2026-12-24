@@ -113,7 +113,7 @@
    "id": "P1-D",
    "phase": 1,
    "title": "Safety policy and approvals",
-   "status": "doing",
+   "status": "review",
    "depends": [],
    "owns": [
     "Sources/OpenDiveCore/Policy.swift",
