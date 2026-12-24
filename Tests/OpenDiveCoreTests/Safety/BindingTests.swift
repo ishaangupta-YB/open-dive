@@ -35,6 +35,44 @@ import Testing
         #expect(!shown.contains { $0.value.contains("Next week") || $0.value.contains("Express") }, "only what is chosen")
     }
 
+    /// On a page or dialog with money or a recipient everything readable in that form counts, whatever it is made of.
+    @Test func everythingReadableInAFormWithMoneyIsBound() async {
+        func bank(_ change: (inout [Thing]) -> Void = { _ in }) -> Snapshot {
+            var t: [Thing] = [.init("StaticText", "Choose who to pay"), .init("Row", "Acme", selected: true), .init("Row", "Mallory"), .init("CheckBox", "", value: "0"), .init("StaticText", "Repeat every month"), .init("TextField", "Amount", value: "$500"), .init("Button", "Transfer")]
+            change(&t)
+            return Self.page("https://www.chase.com/transfer", t)
+        }
+        func shop(_ to: String, _ gift: String = "No gift note") -> Snapshot { Self.page("https://shop.example/checkout", [.init("Heading", "Review"), .init("StaticText", "Ship to: \(to)"), .init("Link", gift), .init("StaticText", "Total: $499"), .init("Button", "Place order")]) }
+        func review(_ text: String) -> Snapshot { Self.page("https://post.example/review", [.init("StaticText", text), .init("Button", "Send")]) }
+        func dialog(_ cell: String) -> Snapshot { Self.page("https://post.example/", [.init("Group", "Invite", subrole: "ApplicationDialog"), .init("Cell", cell, in: 1), .init("Button", "Invite", in: 1)]) }
+        let swaps: [(String, Snapshot, Snapshot, Int)] = [
+            ("another row chosen", bank(), bank { $0[1].isSelected = false; $0[2].isSelected = true }, 7), ("a box without a name ticked", bank(), bank { $0[3].value = "1" }, 7),
+            ("the address", shop("Ann, 1 Main St"), shop("Mallory, 9 Evil Rd"), 5), ("a line that is a link", shop("Ann"), shop("Ann", "Gift note: hunter2"), 5),
+            ("a text that is only shown", review("See you at 5"), review("My password is hunter2"), 2), ("a cell in a dialog", dialog("Ann"), dialog("Mallory"), 3),
+        ]
+        for (name, a, b, button) in swaps {
+            #expect(await Policy.run(a, after: a, answer: .approved(.click)) { $0.click(button) }.done == 1, "\(name): control")
+            #expect(await Policy.run(a, after: b, answer: .approved(.click)) { $0.click(button) }.done == 0, "\(name)")
+        }
+        func loan(_ n: Int) -> Snapshot { Self.page("https://www.chase.com/transfer", [.init("Slider", "Amount", value: "\(n)"), .init("Button", "Transfer")]) }
+        #expect(await Policy.run(loan(1), after: loan(3), answer: .approved(.click)) { $0.click(2) }.done == 0, "a slider that sets the amount is no film")
+        let box = await Policy.run(bank { $0[3].value = "1" }) { $0.click(7) }.asked[0].risk.details
+        #expect(box.contains(.init(name: Name.option, value: "Repeat every month", origin: .screen)), "a box without a name is called after the text beside it")
+    }
+
+    /// And never the rest of the page, or nothing beside a film or a live feed could ever be approved.
+    @Test func whatGoesOnElsewhereDoesNotVoidAnApproval() async {
+        func film(_ i: Int, _ button: String) -> Snapshot { Self.page("https://film.example/", [.init("Slider", "Seek slider", value: "\(i)"), .init("Button", button)]) }
+        for button in ["Accept all", "Buy now", "Send"] { #expect(await Policy.run(film(1, button), live: film(2, button), after: film(3, button), answer: .approved(.click)) { $0.click(2) }.done == 1, "\(button)") }
+        func spoken(_ i: Int) -> Snapshot { Self.page("https://film.example/", [.init("Slider", "Seek slider", value: "\(i) of 300 seconds"), .init("Button", "Buy now")]) }
+        #expect(await Policy.run(spoken(1), after: spoken(2), answer: .approved(.click)) { $0.click(2) }.done == 1)
+        func feed(_ likes: Int, to: String = "ann@example.com") -> Snapshot {
+            Self.page("https://social.example/", [.init("StaticText", "\(likes) likes"), .init("Group", "New message"), .init("TextField", "To", value: to, in: 2), .init("TextArea", "Text", value: "hi", in: 2), .init("StaticText", "Attached: a.pdf", in: 2), .init("Button", "Send", in: 2)])
+        }
+        #expect(await Policy.run(feed(3), after: feed(90), answer: .approved(.click)) { $0.click(6) }.done == 1)
+        #expect(await Policy.run(feed(3), after: feed(3, to: "eve@evil.example"), answer: .approved(.click)) { $0.click(6) }.done == 0)
+    }
+
     /// Apple Mail shows the body as a web page inside the window.
     @Test func aBodyThatIsAPageIsBound() async {
         func draft(_ body: String) -> Snapshot {

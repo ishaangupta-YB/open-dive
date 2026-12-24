@@ -28,9 +28,20 @@ public enum Volatile {
             return switch x.name {
             case Name.conversation: isSameTitle(x.value, y.value)
             case Name.question, Name.item, Name.option, Name.shown: isSame(x.value, y.value, after: elapsed)
+            case Name.slider: isSame(x.value, y.value, after: elapsed) || isPlaying(x.value, y.value, after: elapsed)
             default: x.value == y.value
             }
         }
+    }
+
+    /// A film played on: only the first number grew, by the seconds that passed.
+    private static func isPlaying(_ a: String, _ b: String, after elapsed: Duration) -> Bool {
+        func split(_ s: String) -> (String, Double, String)? {
+            guard let r = s.range(of: "\\d+(\\.\\d+)?", options: .regularExpression), let n = Double(s[r]) else { return nil }
+            return (String(s[..<r.lowerBound]), n, String(s[r.upperBound...]))
+        }
+        guard let x = split(a), let y = split(b), x.0 == y.0, x.2 == y.2 else { return false }
+        return y.1 >= x.1 && abs(y.1 - x.1 - Double(elapsed.components.seconds)) <= 3
     }
 
     /// "(3) Ann" and "(4) Ann", "Chat (3) | Teams" and "Chat (4) | Teams". Not "(212) 555-0100", which is a phone number,
