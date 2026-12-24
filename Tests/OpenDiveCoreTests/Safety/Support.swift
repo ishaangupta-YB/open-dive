@@ -1,4 +1,5 @@
 import Foundation
+import OpenDiveTestKit
 @testable import OpenDiveCore
 
 /// Short ways to put something on a screen and ask the policy about it.
@@ -34,4 +35,41 @@ extension Snapshot {
     }
     func click(_ i: Int) -> Action { .click(.element(elements[i].id)) }
     func target(_ i: Int) -> Target { .element(elements[i].id) }
+}
+
+/// Shows exactly the screens it is given, one per look (1-based), and records what is done to them.
+struct SlideShow: DesktopDriver {
+    actor Record {
+        var looks = 0, performed: [Action] = []
+        func look() -> Int { looks += 1; return looks }
+        func add(_ a: Action) { performed.append(a) }
+    }
+    let record = Record()
+    let screen: @Sendable (Int) async -> Snapshot
+
+    func observe(_ detail: ObservationDetail) async throws -> Snapshot {
+        let n = await record.look()
+        var s = await screen(n)
+        s.generation = n
+        for i in s.elements.indices { s.elements[i].id = ElementID(generation: n, index: i) }
+        return s
+    }
+    func perform(_ action: Action, in snapshot: Snapshot) async throws { await record.add(action) }
+    func releaseAll() async {}
+}
+
+extension Policy {
+    /// One action through the real runner. `after` replaces the screen once the person has been asked.
+    static func run(_ screen: Snapshot, live: Snapshot? = nil, after: Snapshot? = nil, said: String = "carry on", trust: ModelProfile.Trust = .standard, warning: String? = nil,
+                    judge: (any ActionJudge)? = nil, answer: ApprovalAnswer = .denied, _ act: @escaping @Sendable (Snapshot) -> Action) async -> (done: Int, asked: [ApprovalRequest]) {
+        let person = FakeApprover { _ in answer }
+        let desk = SlideShow { n in await person.requests.isEmpty ? (n == 1 ? screen : live ?? screen) : after ?? live ?? screen }
+        let model = ScriptedModel([{ @Sendable h in [.action(act(h.lastSnapshot), warning: warning)] }], profile: ModelProfile(id: "x", trust: trust))
+        var limits = RunLimits()
+        limits.settle = .zero
+        limits.rest = .zero
+        limits.maxTurns = 1
+        _ = await TaskRunner(driver: desk, model: model, policy: standard, approver: person, judge: judge, limits: limits).run(said)
+        return await (desk.record.performed.count, person.requests)
+    }
 }

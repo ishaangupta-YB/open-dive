@@ -42,7 +42,7 @@ struct ApprovalDetails {
         var account: String?
         for (field, senses) in scene.fields where !field.isSecure && kind != .delete {
             let value = field.value ?? ""
-            if senses.contains(.address) || !scene.isInPage(field) && scene.isBrowser || isSearch(field, senses) { continue }
+            if senses.contains(.address) || !scene.isInPage(field) && scene.isBrowser || Scene.isSearch(field) { continue }
             if let name = Self.recipientName(senses) {
                 // Chosen recipients are often separate elements inside the field.
                 for chip in scene.snapshot.elements where chip.parent == field.id.index && !Scene.isInput(chip) { add(name, chip.label) }
@@ -112,10 +112,6 @@ struct ApprovalDetails {
         let wanted = Self.tidy(text)
         let isOnScreen = wanted.count >= 4 && scene.snapshot.elements.contains { Self.tidy($0.label + " " + ($0.value ?? "")).contains(wanted) }
         return isOnScreen ? .screen : .model
-    }
-
-    private func isSearch(_ field: UIElement, _ senses: Senses) -> Bool {
-        field.role == "SearchField" || field.subrole.hasSuffix("SearchField") || senses == [.search]
     }
 
     /// The price on the button, then totals, then prices beside it. Only when there is none of these does

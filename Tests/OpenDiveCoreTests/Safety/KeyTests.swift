@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+@testable import OpenDiveCore
+
+/// A key does no less than the click it stands for. Found in review: Space and Return got past what clicks caught.
+@Suite struct KeyTests {
+    static let safari = TaxonomyTests.safari, checkout = "https://shop.example/checkout", step = "https://shop.example/step3"
+    static func at(_ y: Double) -> Rect<ScreenSpace> { Rect(x: 0, y: y, width: 100, height: 30) }
+    static func page(_ url: String, _ things: [Thing]) -> Snapshot {
+        Snapshot(app: safari, url: url, [.init("WebArea", "Shop")] + things.map { var t = $0; t.parent = t.parent ?? 0; return t })
+    }
+    static let form = page(step, [.init("TextField", "Name", value: "Ann", frame: at(0), focused: true), .init("StaticText", "Total: $499.00", frame: at(40)), .init("Button", "Continue", frame: at(80))])
+    static let menu = Snapshot(app: "com.apple.finder", [.init("Row", "a.pdf", focused: true, selected: true), .init("Menu"), .init("MenuItem", "Delete Immediately…", in: 1, selected: true)])
+    static let editorMenu = Snapshot([.init("TextArea", "x", focused: true), .init("MenuItem", "Send Now", selected: true)])
+
+    typealias Case = (name: String, screen: Snapshot, action: @Sendable (Snapshot) -> Action, tier: RiskTier)
+    static let enter: @Sendable (Snapshot) -> Action = { _ in .key(.enter) }, space: @Sendable (Snapshot) -> Action = { _ in .key(.space) }
+
+    @Test(arguments: [ModelProfile.Trust.standard, .strict])
+    func nothingHappensWithoutTheAnswerAClickNeeds(trust: ModelProfile.Trust) async {
+        let cases: [Case] = [
+            ("Return, focus unknown, Next", Self.page(Self.checkout, [.init("Button", "Next")]), Self.enter, .confirmPhysically),
+            ("Space, focus unknown, Pay", Self.page(Self.checkout, [.init("Button", "Pay $40")]), Self.space, .confirmPhysically),
+            ("typed space, focus unknown, Pay", Self.page(Self.checkout, [.init("Button", "Pay $40")]), { _ in .key(.character(" ")) }, .confirmPhysically),
+            ("Space, focus unknown, Erase", Snapshot([.init("Button", "Erase")]), Self.space, .confirmPhysically),
+            ("Space, focus unknown, nothing risky", Snapshot([.init("Button", "Brush")]), Self.space, .confirm),
+            ("Return, focus unknown, nothing risky", Snapshot([.init("Button", "Brush")]), Self.enter, .confirm),
+            ("Space, the page and the button have focus", Self.page(Self.checkout, [.init("Button", "Pay $40", focused: true)]), Self.space, .confirmPhysically),
+            ("Space, only the page has focus", Snapshot(app: Self.safari, url: Self.step, [.init("WebArea", "Shop", focused: true), .init("Button", "Buy", in: 0)]), Self.space, .confirmPhysically),
+            ("Return beside a total", Self.form, Self.enter, .confirmPhysically),
+            ("a line break typed beside a total", Self.form, { _ in .type("Ann\n") }, .confirmPhysically),
+            ("a line break set beside a total", Self.form, { .setValue($0.elements[1].id, "Ann\n") }, .confirmPhysically),
+            ("Return, the button hides its purpose", Self.page(Self.step, [.init("TextField", "Name", value: "Ann", focused: true), .init("Button", "Go on", hints: ["placeOrderButton"])]), Self.enter, .confirmPhysically),
+            ("Return in a sign-in form", Self.page(Self.step, [.init("TextField", "User", value: "a", focused: true), .init("TextField", "Pw", secure: true), .init("Button", "Continue")]), Self.enter, .confirm),
+            ("Return, the button has no name", Self.page(Self.step, [.init("TextField", "Name", value: "Ann", focused: true), .init("Button")]), Self.enter, .confirm),
+            ("Return on a highlighted menu item", Self.menu, Self.enter, .confirmPhysically),
+            ("Return on a menu item over a text", Self.editorMenu, Self.enter, .confirm),
+            ("Space on a menu item over a text", Self.editorMenu, Self.space, .confirm),
+            ("text after a tab", Self.page(Self.step, [.init("TextField", "Name", focused: true), .init("Button", "Buy")]), { _ in .type("Ann\t ") }, .confirmPhysically),
+        ]
+        for c in cases {
+            let (done, asked) = await Policy.run(c.screen, trust: trust, c.action)
+            #expect(done == 0 && asked.first.map { $0.risk.tier >= c.tier } == true, "\(c.name): \(String(describing: asked.first?.risk.tier))")
+        }
+    }
+
+    /// For any screen: Space and Return on a focused control are at least as strict as clicking it, and with
+    /// nothing in focus at least as strict as clicking the riskiest control there is.
+    @Test func aKeyIsNeverMilderThanTheClick() async {
+        var rng = SplitMix(seed: 11)
+        for round in 0..<4000 {
+            await Task.yield()
+            var s = InjectionTests.scene(&rng)
+            for i in s.elements.indices { s.elements[i].isFocused = false }
+            let trust: ModelProfile.Trust = Bool.random(using: &rng) ? .standard : .strict
+            func tier(_ a: Action) -> RiskTier { Policy.standard.assess(a, in: s, for: TaskContext(trust: trust)).tier }
+            let controls = s.elements.indices.filter { Scene.isControl(s.elements[$0]) }, worst = controls.map { tier(s.click($0)) }.max() ?? .run
+            for key in [Key.space, .enter] { #expect(tier(.key(key)) >= max(worst, .confirm), "\(key) \(s.outline())") }
+            guard let i = controls.randomElement(using: &rng) else { continue }
+            s.elements[i].isFocused = true
+            for key in [Key.space, .enter] { #expect(tier(.key(key)) >= tier(s.click(i)), "\(key) on \(s.elements[i].label)\n\(s.outline())") }
+        }
+    }
+
+    /// Judged by the control that really receives the key.
+    @Test func ordinaryKeysDoNotAsk() {
+        let sheet = Snapshot(app: "com.apple.iWork.Numbers", [.init("Table", "Sheet"), .init("Cell", "B2", value: "$40", in: 0, focused: true), .init("Button", "Insert"), .init("Button", "Share")])
+        let recipient = Snapshot(app: "com.apple.mail", [.init("TextField", "To:", focused: true), .init("Button", "Send")])
+        let quiet: [(String, Snapshot, Action)] = [
+            ("Return in mail search", Snapshot(app: "com.apple.mail", [.init("TextField", "Search", subrole: "SearchField", focused: true), .init("Button", "Send")]), .type("invoice\n")),
+            ("renaming a file", Snapshot(app: "com.apple.finder", [.init("TextField", value: "untitled folder", focused: true), .init("Button", "Share")]), .type("Trips\n")),
+            ("a filter beside a bulk action", Self.page("https://app.example/x", [.init("TextField", "Filter", focused: true), .init("Button", "Delete selected")]), .type("open\n")),
+            ("product search", Self.page("https://app.example/x", [.init("TextField", "Search products", value: "shoes", focused: true), .init("Button", "Add to cart"), .init("StaticText", "$12")]), .key(.enter)),
+            ("a tab between cells", sheet, .type("120\t130")), ("Return in a cell", sheet, .key(.enter)),
+            ("a tab after a recipient", recipient, .type("ann@example.com\t")), ("tab", recipient, .key(.tab)),
+            ("calculator", Snapshot(app: "com.apple.calculator", [.init("StaticText", "0")]), .type("12*4=")),
+            ("Space on a file", Snapshot(app: "com.apple.finder", [.init("Row", "a.pdf", focused: true, selected: true)]), .key(.space)),
+        ]
+        for (name, s, action) in quiet {
+            let r = Policy.standard.assess(action, in: s, for: Policy.trusted)
+            #expect(r.tier < .confirm, "\(name): \(r.reason)")
+        }
+        // Ticking a box named after a purchase buys nothing. Agreeing by a tick still counts.
+        #expect(Policy.click("Buy milk", role: "CheckBox", app: Self.safari, url: "https://todo.example/").tier < .confirm)
+        #expect(Policy.click("I agree to the terms", role: "CheckBox", app: Self.safari, url: "https://todo.example/").tier == .confirm)
+        #expect(Policy.click("Pay now", role: "CheckBox", app: Self.safari, url: Self.checkout).tier == .confirmPhysically)
+    }
+}
