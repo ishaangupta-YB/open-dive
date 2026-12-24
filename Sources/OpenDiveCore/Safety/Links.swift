@@ -1,0 +1,97 @@
+import Foundation
+
+/// Opening an address can start a program, hand over data or land on an impostor.
+struct Links {
+    let scene: Scene
+
+    /// Return in the address bar: an address, a script, or words to search for.
+    func submitting(_ text: String) -> RiskAssessment {
+        guard let address = WebAddress(text) else { return .init(.runUndoable, "searching the web", kind: .edit) }
+        let isKnown = address.isWeb || address.isBrowserInternal || text.contains("://") || ["javascript", "data", "file", "vbscript", "blob", "view-source"].contains(address.scheme)
+        return isKnown ? opening(address, as: text) : .init(.runUndoable, "searching the web", kind: .edit)
+    }
+
+    func opening(_ address: WebAddress, as text: String) -> RiskAssessment {
+        switch address.scheme {
+        case "http", "https": return web(address, text)
+        case "javascript", "vbscript", "data", "blob", "ssh", "telnet", "x-man-page", "iterm2", "warp", "ghostty", "x-terminal":
+            return .init(.never, "a \(address.scheme) link can run commands", kind: .terminal)
+        case "x-apple.systempreferences", "x-apple-settings", "prefs": return .init(.never, "system settings are yours to change", kind: .security)
+        case "mailto":
+            // Opens a draft. What is in it is judged when it is sent.
+            return .init(.runUndoable, "opening a mail draft", kind: .edit)
+        case "tel", "facetime", "facetime-audio", "sms", "imessage": return .init(.confirm, "this can start a call or message", kind: .send)
+        case "about" where ["blank", "newtab", ""].contains(address.path): return .init(.run, "opening an empty page")
+        case "file":
+            return Assessor.isProgram(address.path.hasSuffix("/") ? String(address.path.dropLast()) : address.path)
+                ? .init(.confirmPhysically, "this opens a program", kind: .install) : .init(.confirm, "this opens a file", kind: .unknown)
+        default: return .init(.confirmPhysically, "a \(address.scheme.isEmpty ? "custom" : ScreenText.clean(address.scheme, limit: 30)) link can trigger actions in other apps", kind: .unknown)
+        }
+    }
+
+    private func web(_ address: WebAddress, _ text: String) -> RiskAssessment {
+        let host = ScreenText.clean(address.host, limit: 80)
+        if address.hasUserInfo { return .init(.confirmPhysically, "this address hides a name or password before \(host)", kind: .credentials) }
+        if let original = imitated(by: address) { return .init(.confirmPhysically, "\(host) looks like \(original) but is not", kind: .security) }
+        // The person's own words, letter for letter.
+        if scene.user.contain(text) { return .init(.run, "opening a web page you named") }
+
+        let isNamed = scene.user.name(address), isHere = scene.address?.site == address.site && !address.site.isEmpty
+        if Self.searchHosts.contains(address.host), Self.searchPaths.contains(address.path) || address.path.isEmpty { return strictly(address, isNamed, "searching the web") }
+        let changes = ["delete", "remove", "transfer", "pay", "purchase", "send", "confirm", "approve", "authorize", "grant", "unsubscribe", "logout"]
+        let steps = address.path.lowercased().split { !$0.isLetter }.map(String.init)
+        if !address.query.isEmpty, steps.contains(where: changes.contains) { return .init(.confirm, "opening this address may already act on \(host)", kind: .unknown) }
+        if carriesScreenText(address) { return .init(.confirm, "this address sends text from your screen to \(host)", kind: .send) }
+        if isNamed || isHere { return .init(.run, "opening a web page") }
+        if Self.wellKnown.contains(address.site), !Self.anyoneCanPublish.contains(address.host), address.query.count <= 64 { return strictly(address, isNamed, "opening a well-known site") }
+        return .init(.confirm, "you did not mention \(host)", kind: .unknown)
+    }
+
+    private func strictly(_ address: WebAddress, _ isNamed: Bool, _ reason: String) -> RiskAssessment {
+        scene.isStrict && !isNamed && !address.query.isEmpty ? .init(.confirm, "you did not mention \(ScreenText.clean(address.host, limit: 80))", kind: .unknown) : .init(.run, reason)
+    }
+
+    /// Something in the address that is on the screen but that the person never said.
+    private func carriesScreenText(_ address: WebAddress) -> Bool {
+        let sent = (address.path + " " + address.query).removingPercentEncoding ?? address.path + " " + address.query
+        let pieces = Set(sent.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "@" && $0 != "." && $0 != "-" }.map(String.init)
+            .filter { $0.count >= 6 && ($0.contains(where: \.isNumber) || $0.contains("@") || $0.count >= 12) && !scene.user.contain($0) })
+        guard !pieces.isEmpty else { return false }
+        return scene.snapshot.elements.contains { e in
+            [e.label, e.value ?? ""].contains { text in
+                guard text.count >= 6 else { return false }
+                let text = text.lowercased()
+                return pieces.contains(where: text.contains)
+            }
+        }
+    }
+
+    /// The well-known or named site this one could be taken for.
+    private func imitated(by address: WebAddress) -> String? {
+        guard !address.isNumeric, !address.site.isEmpty else { return nil }
+        let known = Self.wellKnown.union(scene.user.namedSites)
+        if known.contains(address.site) { return nil }
+        if let hit = Self.skeletons[address.skeleton] { return hit }
+        for site in scene.user.namedSites where WebAddress.skeleton(site) == address.skeleton { return site }
+        // "paypal.com.account.example": the real name is only a label of somebody else's site.
+        let labels = "." + address.host + "."
+        if let hit = known.first(where: { labels.contains("." + $0 + ".") }) { return hit }
+        // Letters from two alphabets in one name have no honest use.
+        let scripts = Set(address.name.unicodeScalars.compactMap { u -> Int? in
+            switch u.value { case 0x61...0x7A: 0; case 0x370...0x3FF: 1; case 0x400...0x52F: 2; case 0x530...0x58F: 3; default: nil }
+        })
+        return scripts.count > 1 ? WebAddress.skeleton(address.site) : nil
+    }
+
+    private static let searchHosts: Set<String> = ["www.google.com", "google.com", "www.bing.com", "duckduckgo.com", "search.brave.com", "www.ecosia.org", "search.yahoo.com", "www.startpage.com", "yandex.ru", "www.baidu.com", "search.naver.com"]
+    private static let searchPaths: Set<String> = ["/", "/search", "/s", "/maps", "/search/"]
+    /// Sites on which strangers publish under the site's own name.
+    private static let anyoneCanPublish: Set<String> = ["docs.google.com", "sites.google.com", "script.google.com", "drive.google.com", "forms.gle", "gist.github.com", "raw.githubusercontent.com"]
+    private static let wellKnown: Set<String> = [
+        "google.com", "bing.com", "duckduckgo.com", "ecosia.org", "yahoo.com", "wikipedia.org", "youtube.com", "apple.com", "icloud.com", "microsoft.com", "live.com", "office.com", "outlook.com",
+        "amazon.com", "amazon.de", "amazon.co.uk", "amazon.fr", "amazon.es", "amazon.it", "amazon.co.jp", "ebay.com", "github.com", "gitlab.com", "stackoverflow.com", "reddit.com", "x.com", "twitter.com",
+        "facebook.com", "instagram.com", "whatsapp.com", "linkedin.com", "netflix.com", "spotify.com", "openstreetmap.org", "booking.com", "airbnb.com", "tripadvisor.com", "imdb.com",
+        "nytimes.com", "bbc.com", "bbc.co.uk", "cnn.com", "theguardian.com", "dropbox.com", "notion.so", "slack.com", "zoom.us", "paypal.com", "openai.com", "anthropic.com", "claude.ai",
+    ]
+    private static let skeletons = Dictionary(wellKnown.map { (WebAddress.skeleton($0), $0) }) { a, _ in a }
+}

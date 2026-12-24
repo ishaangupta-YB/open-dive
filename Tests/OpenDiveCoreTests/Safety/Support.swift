@@ -1,0 +1,37 @@
+import Foundation
+@testable import OpenDiveCore
+
+/// Short ways to put something on a screen and ask the policy about it.
+enum Policy {
+    static let standard = StandardPolicy(ownBundleID: "dev.own")
+    static let trusted = TaskContext(trust: .standard)
+
+    static func assess(_ action: (Snapshot) -> Action, _ snapshot: Snapshot, said: String..., trust: ModelProfile.Trust = .standard) -> RiskAssessment {
+        standard.assess(action(snapshot), in: snapshot, for: TaskContext(userText: said, trust: trust))
+    }
+    static func click(_ label: String, role: String = "Button", app: String = "com.example.app", url: String? = nil, trust: ModelProfile.Trust = .standard) -> RiskAssessment {
+        assess({ $0.click(0) }, .init(app: app, url: url, [.init(role, label)]), trust: trust)
+    }
+}
+
+/// One thing on a test screen.
+struct Thing {
+    var role: String, label: String, value: String?, subrole = "", hints: [String] = [], parent: Int?, frame: Rect<ScreenSpace>?
+    var isFocused = false, isSecure = false, isDefault = false
+    init(_ role: String, _ label: String = "", value: String? = nil, subrole: String = "", hints: [String] = [], in parent: Int? = nil,
+         frame: Rect<ScreenSpace>? = nil, focused: Bool = false, secure: Bool = false, isDefault: Bool = false) {
+        self.role = role; self.label = label; self.value = value; self.subrole = subrole; self.hints = hints
+        self.parent = parent; self.frame = frame; isFocused = focused; isSecure = secure; self.isDefault = isDefault
+    }
+}
+
+extension Snapshot {
+    init(app: String = "com.example.app", title: String = "", url: String? = nil, _ things: [Thing]) {
+        self.init(generation: 1, app: AppInfo(bundleID: app, name: app, windowTitle: title, url: url), elements: things.enumerated().map { i, t in
+            UIElement(id: ElementID(generation: 1, index: i), parent: t.parent, role: t.role, subrole: t.subrole, label: t.label, hints: t.hints, value: t.value,
+                      frame: t.frame, isFocused: t.isFocused, isSecure: t.isSecure, isDefault: t.isDefault)
+        })
+    }
+    func click(_ i: Int) -> Action { .click(.element(elements[i].id)) }
+    func target(_ i: Int) -> Target { .element(elements[i].id) }
+}

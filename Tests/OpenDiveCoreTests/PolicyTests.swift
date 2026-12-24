@@ -50,7 +50,9 @@ import Testing
     }
 
     @Test func customLinksNeedAClick() {
-        #expect(policy.assess(.openURL(URL(string: "https://example.com")!), in: screen(), for: TaskContext()).tier == .run)
+        // Stricter than before: an address nobody mentioned may come from a page.
+        #expect(policy.assess(.openURL(URL(string: "https://example.com")!), in: screen(), for: TaskContext()).tier == .confirm)
+        #expect(policy.assess(.openURL(URL(string: "https://example.com")!), in: screen(), for: TaskContext(userText: ["open example.com"])).tier == .run)
         #expect(policy.assess(.openURL(URL(string: "shortcuts://run-shortcut?name=x")!), in: screen(), for: TaskContext()).tier == .confirmPhysically)
     }
 
