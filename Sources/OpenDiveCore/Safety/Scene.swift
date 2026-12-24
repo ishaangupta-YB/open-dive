@@ -150,7 +150,20 @@ final class Scene {
     /// All that stands in the same row: the name of a file and what kind it is.
     func row(of e: UIElement) -> [UIElement] {
         guard let row = ([e] + ancestors(of: e)).first(where: { $0.role == "Row" }) else { return [e] + snapshot.neighbours(of: e) }
-        return snapshot.elements.filter { x in x.id == row.id || ancestors(of: x).contains { $0.id == row.id } }
+        return [row] + parts(of: row)
+    }
+
+    /// Everything the tree puts inside an element. Each parent is looked at once, however deep the tree is.
+    func parts(of e: UIElement) -> [UIElement] {
+        var known: [Int: Bool] = [e.id.index: true]
+        func isInside(_ x: UIElement) -> Bool {
+            var path: [Int] = [], next: UIElement? = x
+            while let n = next, known[n.id.index] == nil { known[n.id.index] = false; path.append(n.id.index); next = parent(of: n) }
+            let answer = next.map { known[$0.id.index]! } ?? false
+            for i in path { known[i] = answer }
+            return answer
+        }
+        return snapshot.elements.filter { $0.id != e.id && isInside($0) }
     }
 
     func dialog(around e: UIElement) -> UIElement? {
@@ -165,10 +178,10 @@ final class Scene {
     }
 
     func contents(of dialog: UIElement) -> [UIElement] {
-        snapshot.elements.filter { e in
-            if e.id == dialog.id { return false }
-            if ancestors(of: e).contains(where: { $0.id == dialog.id }) { return true }
-            guard e.parent == nil else { return false }
+        let inside = Set(parts(of: dialog).map(\.id))
+        return snapshot.elements.filter { e in
+            if inside.contains(e.id) { return true }
+            guard e.parent == nil, e.id != dialog.id else { return false }
             guard let inner = e.frame, let outer = dialog.frame else { return true }
             return outer.contains(inner.center)
         }

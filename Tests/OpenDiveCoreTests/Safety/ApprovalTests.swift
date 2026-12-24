@@ -39,7 +39,7 @@ import Testing
         let r = Policy.assess({ $0.click(0) }, s, said: "buy it on shop.example for 1299 dollars")
         #expect(r.tier == .confirmPhysically)
         #expect(r.details == [.init(name: Name.site, value: "shop.example", origin: .user), .init(name: Name.payee, value: "Acme Ltd", origin: .screen),
-                              .init(name: Name.amount, value: "$1,299.00", origin: .user), .init(name: Name.account, value: "ann@example.com", origin: .screen)])
+                              .init(name: Name.amount, value: "$1,299.00", origin: .user), .init(name: Name.shown, value: "Order total · $1,299.00", origin: .screen), .init(name: Name.account, value: "ann@example.com", origin: .screen)])
     }
 
     @Test func anUploadShowsTheFileAndADeletionTheQuestion() {
@@ -89,9 +89,10 @@ import Testing
         #expect(Self.details(Self.mail()) == Self.details(s))
         // An advertisement with other prices.
         func shop(_ ad: String) -> Snapshot {
-            Snapshot(app: "com.apple.Safari", url: "https://shop.example/checkout", [.init("Button", "Pay"), .init("StaticText", "Total: $40"), .init("StaticText", ad)])
+            Snapshot(app: "com.apple.Safari", url: "https://shop.example/checkout", [.init("StaticText", ad), .init("Group", "Order"), .init("TextField", "Name", value: "Ann", in: 1), .init("StaticText", "Total: $40", in: 1), .init("Button", "Pay", in: 1)])
         }
-        #expect(Self.details(shop("Only $9.99!")) == Self.details(shop("Now $5!")))
+        func pay(_ s: Snapshot) -> [RiskAssessment.Detail] { Policy.assess({ $0.click(4) }, s).details }
+        #expect(pay(shop("Only $9.99!")) == pay(shop("Now $5!")))
     }
 
     /// Through the real runner: what changes between yes and the click decides whether the click happens.

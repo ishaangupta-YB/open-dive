@@ -10,6 +10,8 @@ extension RiskAssessment.Detail {
         public static let amount = "amount", text = "text", file = "file", site = "site", address = "address", account = "account"
         /// A choice made somewhere on the page, such as "Repeat every month".
         public static let option = "option"
+        /// Where a slider stands. It may also be the position in a film, which moves by itself.
+        public static let slider = "slider"
         /// Whatever else can be read in the dialog or form that is about to be sent.
         public static let shown = "shown"
         /// What a dialog asks, or the row an unlabelled choice belongs to.
@@ -69,12 +71,13 @@ struct ApprovalDetails {
                 keep(field, value, senses, as: field.role == "ComboBox" ? Detail.Name.option : Detail.Name.text)
             }
         }
+        let form = element.flatMap { form(around: $0, kind) }
         for choice in scene.choices where scene.isInPage(choice) || !scene.isBrowser {
             let value = choice.value ?? ""
             switch choice.role {
-            case "CheckBox", "RadioButton", "Switch": if !["0", "false", "off"].contains(value.lowercased()) { add(Detail.Name.option, choice.label) }
-            // A slider may be the position in a film, which moves by itself.
-            case "Slider" where [.send, .upload, .delete, .edit].contains(kind): continue
+            case "CheckBox", "RadioButton", "Switch": if !["0", "false", "off"].contains(value.lowercased()) { add(Detail.Name.option, caption(of: choice)) }
+            // Where money is due, a slider may be the amount.
+            case "Slider": add(kind == .pay && form?.contains { $0.id == choice.id } == true ? Detail.Name.option : Detail.Name.slider, "\(choice.label): \(value)")
             default:
                 let senses = Scene.fieldSenses(choice)
                 if let name = Self.recipientName(senses) { add(name, value) } else { keep(choice, value, senses, as: Detail.Name.option) }
@@ -101,6 +104,12 @@ struct ApprovalDetails {
         if element.map({ scene.dialog(around: $0) == nil }) ?? true, [.delete, .install, .upload].contains(kind) {
             for e in scene.selection { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
         }
+        if let form {
+            for e in form where e.isSelected && !Scene.isControl(e) { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
+            let set = Set(scene.choices.map(\.id))
+            let text = form.filter { ($0.role == "Link" || !Scene.isControl($0)) && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [$0.label, $0.value ?? ""] }.filter { !$0.isEmpty }
+            add(Detail.Name.shown, text.joined(separator: " · "), .screen)
+        }
         if let element {
             if let dialog = scene.dialog(around: element) {
                 let words = ([dialog.label] + scene.contents(of: dialog).filter { $0.role == "StaticText" || $0.role == "Heading" }.map(\.label)).filter { !$0.isEmpty }
@@ -113,6 +122,32 @@ struct ApprovalDetails {
         }
         if let account = account ?? signedIn { add(Detail.Name.account, account) }
         return out
+    }
+
+    /// The dialog or form a control belongs to, when money, a recipient or a message goes out with it.
+    ///
+    /// Beside a message still being written the rest of a page is somebody else's: a feed, a film, an inbox. So a
+    /// form there has to be marked as one, while a page that only reviews or that takes money counts as a whole.
+    private func form(around e: UIElement, _ kind: RiskKind) -> [UIElement]? {
+        guard [.pay, .send, .upload, .sharing].contains(kind) else { return nil }
+        if let dialog = scene.dialog(around: e) { return scene.contents(of: dialog) }
+        guard scene.isInPage(e) else { return nil }
+        // The smallest group around the control that also holds the total, or else something filled in.
+        let elements = scene.snapshot.elements
+        let anchors = kind == .pay && !scene.totals.isEmpty ? scene.prices.filter { !Set($0.amounts).isDisjoint(with: scene.totals) }.map { elements[$0.index] }
+            : scene.fields.map(\.element).filter { $0.value?.isEmpty == false }
+        let around = Set(anchors.flatMap(scene.ancestors).filter { $0.role != "WebArea" }.map(\.id))
+        if let group = scene.ancestors(of: e).first(where: { around.contains($0.id) }) { return scene.parts(of: group) }
+        let isWhole = kind == .pay ? !scene.totals.isEmpty || !scene.pages.isDisjoint(with: [.checkout, .bank]) || scene.hasCardFields : !scene.hasWrittenText
+        return isWhole ? elements.filter { $0.role != "WebArea" && scene.isInPage($0) } : nil
+    }
+
+    /// A box without a name is called after the text beside it.
+    private func caption(of box: UIElement) -> String {
+        guard Scene.isBlank(box.label) else { return box.label }
+        let elements = scene.snapshot.elements, i = box.id.index
+        let beside = [i + 1, i - 1].lazy.filter(elements.indices.contains).map { elements[$0] }.first { !Scene.isControl($0) && !Scene.isInput($0) && !Scene.isBlank($0.label) }
+        return beside?.label ?? "an unnamed box (number \(i))"
     }
 
     /// Recipients on a page that only reviews them: "Payee" with "Acme Ltd" after it, or "To: ann@example.com".
@@ -174,5 +209,5 @@ struct ApprovalDetails {
     }
 
     /// Whole and readable. Not shortened: the person approves all of it, and a change at the end must count.
-    private static func tidy(_ s: String) -> String { ScreenText.clean(s) }
+    private static func tidy(_ s: String) -> String { s.utf8.allSatisfy { (0x20...0x7E).contains($0) } ? s : ScreenText.clean(s) }
 }
