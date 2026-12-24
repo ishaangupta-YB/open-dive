@@ -112,7 +112,7 @@ import Testing
     // MARK: Approval
 
     @Test func onlyARealClickOrTouchIDApprovesThePhysicalTier() async {
-        for method in [ApprovalMethod.voice, .keyboard, .click, .touchID] {
+        for method in [ApprovalMethod.voice, .keyboard, .grant, .click, .touchID] {
             for (label, physical) in [("Pay $40", true), ("Send", false)] {
                 let desk = await Self.desk(label)
                 _ = await Self.runner(desk, Self.click(label), approver: FakeApprover { _ in .approved(method) }).run("x")
@@ -125,7 +125,7 @@ import Testing
     @Test func aProviderWarningAlwaysReachesThePerson() async {
         let desk = await Self.desk(), approver = FakeApprover { _ in false }
         _ = await Self.runner(desk, Self.click("Next", warning: "looks like a phishing page"), approver: approver).run("x")
-        #expect(await approver.requests.first?.risk.reason.contains("looks like a phishing page") == true)
+        #expect(await approver.requests.first?.warning == "looks like a phishing page")
         #expect(await desk.performed.isEmpty)
     }
 

@@ -184,6 +184,8 @@ public enum ApprovalMethod: String, Sendable, Hashable, Codable {
     /// A click from hardware. Synthetic events must be ignored by whoever reports this.
     case click
     case touchID
+    /// An earlier "always allow" that still applies.
+    case grant
 }
 
 public struct ApprovalRequest: Sendable, Hashable {
@@ -191,10 +193,13 @@ public struct ApprovalRequest: Sendable, Hashable {
     public var risk: RiskAssessment
     public var app: AppInfo
     public var targetLabel: String?
-    public init(action: Action, risk: RiskAssessment, app: AppInfo, targetLabel: String? = nil) {
+    /// The model provider's own safety flag. A grant never covers a flagged action.
+    public var warning: String?
+    public init(action: Action, risk: RiskAssessment, app: AppInfo, targetLabel: String? = nil, warning: String? = nil) {
         self.action = action
         self.risk = risk
         self.app = app
         self.targetLabel = targetLabel
+        self.warning = warning
     }
 }

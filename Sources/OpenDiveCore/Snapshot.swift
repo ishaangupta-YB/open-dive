@@ -17,9 +17,11 @@ public struct UIElement: Hashable, Sendable, Codable {
     public var isEnabled: Bool
     public var isFocused: Bool
     public var isSecure: Bool
+    /// The button Return presses.
+    public var isDefault: Bool
 
     public init(id: ElementID, parent: Int? = nil, role: String, subrole: String = "", label: String = "", hints: [String] = [], value: String? = nil,
-                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false) {
+                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false, isDefault: Bool = false) {
         self.id = id
         self.parent = parent
         self.role = role
@@ -31,6 +33,7 @@ public struct UIElement: Hashable, Sendable, Codable {
         self.isEnabled = isEnabled
         self.isFocused = isFocused
         self.isSecure = isSecure
+        self.isDefault = isDefault
     }
 }
 

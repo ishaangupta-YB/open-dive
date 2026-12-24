@@ -258,10 +258,8 @@ public actor TaskRunner {
         // The planned screen can only make it stricter: relabelling a button must not help.
         let live = policy.assess(ready, in: now, for: task)
         var risk = RiskAssessment.stricter(live, policy.assess(action, in: planned, for: task))
-        if let warning {
-            risk.tier = max(risk.tier, .confirm)
-            risk.reason = "the model's provider flagged this: \(ScreenText.clean(warning, limit: 300)). Also: \(risk.reason)"
-        }
+        let flag = warning.map { ScreenText.clean($0, limit: 300) }
+        if flag != nil { risk.tier = max(risk.tier, .confirm) }
         if let judge, risk.tier == .runUndoable || risk.tier == .confirm {
             let label = ready.target.flatMap { now.element(for: $0)?.label }
             if let opinion = try await interruptible({ [ready, risk] in await judge.review(ready, targetLabel: label, risk: risk, for: task) }) {
@@ -273,7 +271,7 @@ public actor TaskRunner {
         case .run, .runUndoable: break
         case .never: return .refused(risk.reason)
         case .confirm, .confirmPhysically:
-            let request = ApprovalRequest(action: ready, risk: risk, app: now.app, targetLabel: ready.target.flatMap { now.element(for: $0)?.label })
+            let request = ApprovalRequest(action: ready, risk: risk, app: now.app, targetLabel: ready.target.flatMap { now.element(for: $0)?.label }, warning: flag)
             guard case .approved(let method, _) = try await interruptible({ [approver] in await approver.approve(request) }) else {
                 return .refused("the user did not approve")
             }
