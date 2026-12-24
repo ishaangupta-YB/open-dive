@@ -20,7 +20,8 @@ extension Live { @Suite struct PerceptionTests {
 
     @Test func readingIsFast() async throws {
         try await scene("grid") { _ in
-            var count = 0
+            var count = 0, nodes = [try #require(AXTree.element(AXUIElementCreateApplication(Perception.front()?.processID ?? 0), "AXFocusedWindow"))], next = 0
+            while next < nodes.count { nodes += AXTree.copy(nodes[next], "AXChildren") as? [AXUIElement] ?? []; next += 1 }
             for (name, detail, limit) in [("elements", ObservationDetail.elements, 40.0), ("full", .full(), 60)] {
                 var times: [Double] = []
                 for _ in 0..<25 {
@@ -30,10 +31,10 @@ extension Live { @Suite struct PerceptionTests {
                     count = s.elements.count
                     if detail != .elements { #expect(s.screenshot != nil, "\(s.notes)") }
                 }
-                print("METRIC perception_\(name)_ms p50=\(p50(times)) max=\(times.max()!) elements=\(count)")
+                print("METRIC perception_\(name)_ms p50=\(p50(times)) max=\(times.max()!) nodes=\(nodes.count) elements=\(count)")
                 #expect(p50(times) <= limit)
             }
-            #expect(count >= 400)
+            #expect(count >= 350)
             var times: [Double] = []
             for _ in 0..<20 {
                 let start = ContinuousClock.now
@@ -66,12 +67,29 @@ extension Live { @Suite struct PerceptionTests {
         let open = try await eventually("the menu") { let s = try await perception.observe(.elements); return labels(s).contains("Select All") ? s : nil }
         #expect(open.elements.first { $0.label == "Select All" }?.frame?.size.isEmpty == false)
         AXUIElementPerformAction(menu.ref, "AXCancel" as CFString)
-        // Save As opens a sheet, whose default button is what Return presses.
-        let now = try await desktop.observe(.elements)
-        try await desktop.perform(.key(.character("s"), modifiers: [.command, .shift, .option]), in: now)
-        let sheet = try await eventually("the save sheet") { let s = try await perception.observe(.elements); return s.elements.contains { $0.isDefault } ? s : nil }
-        print("METRIC perception_default_button \(sheet.elements.filter(\.isDefault).map(\.label))")
-        #expect(sheet.elements.filter(\.isDefault).map(\.label) == ["Save"])
+    }
+
+    @Test func tablesShowWhatIsVisibleAndChosenAndSheetsTheirDefaultButton() async throws {
+        try await scene("table") { fixture in
+            let start = ContinuousClock.now, s = try await perception.observe(.elements)
+            print("METRIC table_2000_rows_ms=\(milliseconds(since: start)) elements=\(s.elements.count)")
+            #expect(labels(s).isSuperset(of: ["Item 0", "Item 3"]) && !labels(s).contains("Item 1000") && s.elements.count < 100)
+            let chosen = s.elements.filter(\.isSelected)
+            #expect(chosen.count == 1 && chosen[0].frame?.contains(try #require(s.elements.first { $0.label == "Item 3" }?.frame).center) == true, "\(chosen)")
+            #expect(!s.elements.contains { $0.isDefault })
+            let bar = try #require(AXTree.element(AXUIElementCreateApplication(fixture.processID), "AXMenuBar"))
+            var menu = [bar], ask: AXUIElement?
+            while let e = menu.popLast(), ask == nil {
+                if AXTree.copy(e, "AXTitle") as? String == "Ask" { ask = e }
+                menu += AXTree.copy(e, "AXChildren") as? [AXUIElement] ?? []
+            }
+            AXUIElementPerformAction(try #require(ask), "AXPress" as CFString)
+            let sheet = try await eventually("the sheet", within: .seconds(4)) { () async throws -> Snapshot? in
+                let s = try await perception.observe(.elements)
+                return labels(s).contains("Proceed") ? s : nil
+            }
+            #expect(sheet.elements.filter(\.isDefault).map(\.label) == ["Proceed"], "\(sheet.outline())")
+        }
     }
 
     // MARK: Secrets

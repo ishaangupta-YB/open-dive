@@ -34,11 +34,6 @@ final class VirtualDisplay: @unchecked Sendable {
         guard id != 0 else { return nil }
     }
 
-    var scale: Double {
-        guard let mode = CGDisplayCopyDisplayMode(id), mode.width > 0 else { return 0 }
-        return Double(mode.pixelWidth) / Double(mode.width)
-    }
-
     /// Places the display at global top-left points.
     func move(x: Int32, y: Int32) {
         var config: CGDisplayConfigRef?

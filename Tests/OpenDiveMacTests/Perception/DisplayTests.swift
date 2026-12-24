@@ -14,18 +14,17 @@ extension Live { @Suite struct DisplayTests {
     @Test(arguments: [Layout(width: 1280, height: 800, retina: true, x: -1280, y: 0, serial: 1), Layout(width: 800, height: 1280, retina: false, x: 1024, y: -300, serial: 2),
                       Layout(width: 1280, height: 800, retina: false, x: 0, y: -800, serial: 3)])
     func everyDisplayMapsWithinOnePoint(layout: Layout) async throws {
-        let display = try #require(VirtualDisplay(width: layout.width, height: layout.height, retina: layout.retina, serial: layout.serial))
-        display.move(x: Int32(layout.x), y: Int32(layout.y))
+        var display = VirtualDisplay(width: layout.width, height: layout.height, retina: layout.retina, serial: layout.serial)
+        let id = try #require(display?.id)
+        display?.move(x: Int32(layout.x), y: Int32(layout.y))
         try await Task.sleep(for: .milliseconds(700))
-        let area = Rect<ScreenSpace>(CGDisplayBounds(display.id))
+        let area = Rect<ScreenSpace>(CGDisplayBounds(id))
         let perception = Perception(excluded: []), fixture = FixtureApp()
-        defer { fixture.stop(); withExtendedLifetime(display) {} }
+        defer { fixture.stop() }
         var worst = 0.0, scale = 0.0
         for (dx, dy) in [(40.0, 60.0), (area.size.width - 260, area.size.height - 180)] {
             let wanted = Rect<ScreenSpace>(x: area.minX + dx, y: area.minY + dy, width: 200, height: 100)
             try await fixture.start("patch", [wanted.minX, wanted.minY, 200, 100].map { "\($0)" }, in: MacDesktop())
-            try await Task.sleep(for: .milliseconds(1_100))
-            print("METRIC screens \(fixture.log) mode_scale=\(display.scale)")
             for limits in [ImageLimits(maxLongEdge: 10_000, maxPixels: 1e9), .standard] {
                 let s = try await perception.observe(.full(limits)), shot = try #require(s.screenshot, "\(s.notes)")
                 #expect(shot.viewport.screen == area)
@@ -39,6 +38,11 @@ extension Live { @Suite struct DisplayTests {
         print("METRIC display_\(layout.testDescription.replacingOccurrences(of: " ", with: "_")) bounds=\(area.minX),\(area.minY),\(area.size.width)x\(area.size.height) scale=\(scale) worst_points=\(worst)")
         #expect(worst <= 1)
         if layout.retina { #expect(scale == 2, "the display is not 2x, so this proves nothing about Retina") }
+        // The next test needs the machine as it was.
+        fixture.stop()
+        display = nil
+        _ = try await eventually("the display is gone") { WindowServer.displays().count == 1 ? true : nil }
+        try await Task.sleep(for: .milliseconds(500))
     }
 
     /// Our points count from the top left, AppKit's from the bottom left.
