@@ -50,6 +50,11 @@ enum Hardware {
     static func key(_ code: Int) {
         for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down)?.post(tap: .cghidEventTap) }
     }
+    static func hold(_ code: Int, milliseconds: Int) async throws {
+        CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true)?.post(tap: .cghidEventTap)
+        try await Task.sleep(for: .milliseconds(milliseconds))
+        CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: false)?.post(tap: .cghidEventTap)
+    }
     static func move(to p: CGPoint) { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
     static var isButtonDown: Bool { CGEventSource.buttonState(.combinedSessionState, button: .left) || CGEventSource.buttonState(.combinedSessionState, button: .right) }

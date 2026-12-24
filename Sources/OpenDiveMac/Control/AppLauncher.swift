@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import OpenDiveCore
 
 extension MacDesktop {
@@ -9,21 +10,35 @@ extension MacDesktop {
         case .several(let ids): throw DriverError.unsupported("\(name) could be any of \(ids.joined(separator: ", ")); use one of these")
         }
         guard !isOffLimits(app.bundleID) else { throw DriverError.unsupported("\(name) is off limits") }
+        // A launch cannot be recalled once asked for. So it happens in the background, and coming to the front
+        // is a step of its own that a stop still prevents.
+        let quietly = NSWorkspace.OpenConfiguration()
+        quietly.activates = false
         try input.checkRound()
-        try await waitUntilInFront(NSWorkspace.shared.openApplication(at: app.url, configuration: .init()), name)
+        try await bringToFront(NSWorkspace.shared.openApplication(at: app.url, configuration: quietly), name)
     }
 
     func open(_ url: URL) async throws {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: url) else { throw DriverError.unsupported("no app opens \(url.scheme ?? "such") links") }
         guard !isOffLimits(Bundle(url: handler)?.bundleIdentifier ?? "") else { throw DriverError.unsupported("the app for this link is off limits") }
+        let quietly = NSWorkspace.OpenConfiguration()
+        quietly.activates = false
         try input.checkRound()
-        try await waitUntilInFront(NSWorkspace.shared.open(url, configuration: .init()), "the app for the link")
+        try await bringToFront(NSWorkspace.shared.open(url, configuration: quietly), "the app for the link")
     }
 
-    private func waitUntilInFront(_ app: NSRunningApplication, _ name: String) async throws {
-        for _ in 0..<100 {
-            if Perception.front()?.processID == app.processIdentifier { return }
+    private func bringToFront(_ app: NSRunningApplication, _ name: String) async throws {
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        for i in 0..<100 {
+            if i % 10 == 0 {
+                // Asked twice over: macOS ignores the first from an app that is not in front itself.
+                _ = try input.effect(isPreparation: true) {
+                    app.activate()
+                    return AXUIElementSetAttributeValue(element, "AXFrontmost" as CFString, true as CFBoolean)
+                }
+            }
             try await Task.sleep(for: .milliseconds(50))
+            if Perception.front()?.processID == app.processIdentifier { return }
         }
         throw DriverError.unsupported("\(name) was opened but did not come to the front")
     }

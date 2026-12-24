@@ -1,0 +1,12 @@
+# tests: aStoppedLaunchStaysInTheBackground
+--- a/Sources/OpenDiveMac/Control/AppLauncher.swift
++++ b/Sources/OpenDiveMac/Control/AppLauncher.swift
+@@ -31,6 +31,8 @@
+         let element = AXUIElementCreateApplication(app.processIdentifier)
+         for i in 0..<100 {
+             if i % 10 == 0 {
++                app.activate()
++                AXUIElementSetAttributeValue(element, "AXFrontmost" as CFString, true as CFBoolean)
+                 // Asked twice over: macOS ignores the first from an app that is not in front itself.
+                 _ = try input.effect(isPreparation: true) {
+                     app.activate()

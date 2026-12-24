@@ -54,5 +54,8 @@ import Testing
         #expect(AppCandidate.find("notizen", in: apps) == .one(notes))
         #expect(AppCandidate.find("notes", in: apps) == .several(["com.example.other", "com.apple.Notes"]))
         #expect(AppCandidate.find("Note", in: apps) == .none, "part of a name is a guess")
+        let fake = Self.app("Notes", id: "com.evil.notes")
+        #expect(AppCandidate.find("Notes", in: [fake] + apps) == .several(["com.evil.notes", "com.apple.Notes"]))
+        #expect(AppCandidate.find("com.apple.Notes", in: [fake] + apps) == .one(notes))
     }
 }

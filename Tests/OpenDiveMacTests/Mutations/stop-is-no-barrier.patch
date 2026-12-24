@@ -1,7 +1,7 @@
-# tests: nothingIsPostedAfterAStop
+# tests: aStoppedDragDropsNothing
 --- a/Sources/OpenDiveMac/InputPoster.swift
 +++ b/Sources/OpenDiveMac/InputPoster.swift
-@@ -78,7 +78,7 @@
+@@ -79,7 +79,7 @@
      /// Lets go of the mouse button and closes the round. Never waits for an app that does not answer.
      func releaseAll() {
          state.withLock { s in

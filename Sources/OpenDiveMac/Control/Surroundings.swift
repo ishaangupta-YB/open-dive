@@ -25,13 +25,17 @@ struct Surroundings: Sendable, Equatable {
                     clock: .now, awake: .now)
     }
 
-    var needsPause: Bool { access != .full || isSecureInput || isAway || isAsleep }
+    var needsPause: Bool { access == .none || isSecureInput || isAway || isAsleep }
 
     /// Something went wrong since `old`, or, without one, is wrong already.
     func isWorse(than old: Self?) -> Bool {
         guard let old else { return needsPause }
         let slept = (clock - old.clock) - (awake - old.awake) > .seconds(1)
-        return slept || displays != old.displays || access != .full && old.access == .full || isSecureInput && !old.isSecureInput
+        return slept || displays != old.displays || access.isLess(than: old.access) || isSecureInput && !old.isSecureInput
             || isAway && !old.isAway || isAsleep && !old.isAsleep
     }
+}
+
+extension ControlAccess {
+    func isLess(than other: Self) -> Bool { self != other && (self == .none || other == .full) }
 }

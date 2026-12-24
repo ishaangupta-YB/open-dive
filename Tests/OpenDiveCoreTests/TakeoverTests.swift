@@ -19,7 +19,14 @@ import Testing
 
     @Test func bumpsFarApartAreNotAMovement() {
         var d = TakeoverDetector()
-        for i in 0..<20 { #expect(d.handle(.pointerMoved(dx: 30, dy: 0), at: .milliseconds(i * 200), isOwn: false) == nil) }
+        for i in 0..<20 { #expect(d.handle(.pointerMoved(dx: 30, dy: 0), at: .milliseconds(i * 600), isOwn: false) == nil) }
+    }
+
+    /// 40 points a second: too slow for any quarter of a second, yet clearly a hand.
+    @Test func aSlowSteadyMovementPauses() {
+        var d = TakeoverDetector()
+        let signals = (0..<60).compactMap { d.handle(.pointerMoved(dx: 40.0 / 60, dy: 0), at: .milliseconds($0 * 1000 / 60), isOwn: false) }
+        #expect(signals.first == .pause)
     }
 
     @Test func aSingleLargeJumpPauses() {

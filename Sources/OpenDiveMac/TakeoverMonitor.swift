@@ -7,11 +7,18 @@ import Synchronization
 /// Watches for the person using the mouse or keyboard. Listen-only, so it can never swallow or delay their
 /// input. Four times a second it also checks that it can still see them and that the desktop is still theirs
 /// and awake; when not, it asks for a pause, because an agent nobody can interrupt must not go on.
+///
+/// With scoped access there is no tap: it could slow the whole Mac down. The agent then works behind the
+/// person's back, so their mouse and keys are no reason to pause, but Escape twice still stops it. That is
+/// seen by asking for the state of the key, thirty times a second.
 public final class TakeoverMonitor: Sendable {
     private struct State: @unchecked Sendable {
         var detector = TakeoverDetector()
         var port: CFMachPort?, loop: CFRunLoop?
+        /// What we were allowed when watching began. Nil when not watching.
+        var access: ControlAccess?
         var surroundings: Surroundings?
+        var isEscapeDown = false, ticks = 0
         var pointer: CGPoint?
     }
     private let state = Mutex(State())
@@ -28,26 +35,25 @@ public final class TakeoverMonitor: Sendable {
         self.onSignal = onSignal
     }
 
-    /// False when macOS refuses. With partial access a tap can slow the whole Mac down, so none is installed then.
+    /// False when macOS refuses, or there is no access at all.
     public func start() -> Bool {
-        guard look().access == .full else { return false }
-        let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
-                                    .scrollWheel, .keyDown, .flagsChanged]
-        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
-        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask,
-                                           callback: { _, type, event, info in
-            Unmanaged<TakeoverMonitor>.fromOpaque(info!).takeUnretainedValue().received(type, event)
-            return Unmanaged.passUnretained(event)
-        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
+        let access = look().access
+        guard access != .none else { return false }
+        var port: CFMachPort?
+        if access == .full {
+            port = makeTap()
+            guard port != nil else { return false }
+        }
         state.withLock { s in
-            s.port = port
+            (s.port, s.access) = (port, access)
             s.detector.begin()
         }
         let thread = Thread { [self] in
-            guard let port = state.withLock({ s in s.loop = CFRunLoopGetCurrent(); return State(port: s.port) }).port else { return }
-            CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
-            let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), 0.25, 0, 0) { [weak self] _ in self?.watch() }
-            CFRunLoopTimerSetTolerance(timer, 0.05)
+            let now = state.withLock { s in s.loop = CFRunLoopGetCurrent(); return State(port: s.port, access: s.access) }
+            guard now.access != nil else { return } // stopped before it began
+            let port = now.port
+            if let port { CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes) }
+            let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), port == nil ? 0.03 : 0.25, 0, 0) { [weak self] _ in self?.tick() }
             CFRunLoopAddTimer(CFRunLoopGetCurrent(), timer, .commonModes)
             CFRunLoopRun()
         }
@@ -56,8 +62,19 @@ public final class TakeoverMonitor: Sendable {
         return true
     }
 
+    private func makeTap() -> CFMachPort? {
+        let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+                                    .scrollWheel, .keyDown, .flagsChanged]
+        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        return CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask,
+                                           callback: { _, type, event, info in
+            Unmanaged<TakeoverMonitor>.fromOpaque(info!).takeUnretainedValue().received(type, event)
+            return Unmanaged.passUnretained(event)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+    }
+
     public func stop() {
-        let old = state.withLock { s in defer { (s.port, s.loop, s.surroundings) = (nil, nil, nil) }; return State(port: s.port, loop: s.loop) }
+        let old = state.withLock { s in defer { (s.port, s.loop, s.surroundings, s.access) = (nil, nil, nil, nil) }; return State(port: s.port, loop: s.loop) }
         if let port = old.port { CGEvent.tapEnable(tap: port, enable: false); CFMachPortInvalidate(port) }
         if let loop = old.loop { CFRunLoopStop(loop) }
     }
@@ -71,7 +88,12 @@ public final class TakeoverMonitor: Sendable {
     }
 
     /// False when input could be missed. No task may run then.
-    public var isWatching: Bool { state.withLock { s in s.port.map { CGEvent.tapIsEnabled(tap: $0) } ?? false } && !look().needsPause }
+    public var isWatching: Bool {
+        let (began, isBlind) = state.withLock { s in (s.access, s.port.map { !CGEvent.tapIsEnabled(tap: $0) } ?? false) }
+        guard let began, !isBlind else { return false }
+        let now = look()
+        return !now.needsPause && !now.access.isLess(than: began)
+    }
 
     /// What macOS does when a tap is too slow.
     func disableTap() { state.withLock { s in if let port = s.port { CGEvent.tapEnable(tap: port, enable: false) } } }
@@ -98,13 +120,27 @@ public final class TakeoverMonitor: Sendable {
         if let signal = state.withLock({ $0.detector.handle(input, at: Self.now, isOwn: isOwn) }) { onSignal(signal) }
     }
 
+    private func tick() {
+        let (ticks, hasTap, isRunning) = state.withLock { s in s.ticks += 1; return (s.ticks, s.port != nil, s.access != nil) }
+        if hasTap || ticks % 8 == 1 { watch() }
+        guard !hasTap, isRunning else { return }
+        // Keys we send go straight to an app and never show here.
+        let isDown = CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_Escape))
+        let signal: TakeoverDetector.Signal? = state.withLock { s in
+            defer { s.isEscapeDown = isDown }
+            return isDown && !s.isEscapeDown ? s.detector.handle(.escape, at: Self.now, isOwn: false) : nil
+        }
+        // Once is for whatever app the person is using.
+        if signal == .stop { onSignal(.stop) }
+    }
+
     private func watch() {
         let now = look()
         let signal: TakeoverDetector.Signal? = state.withLock { s in
             defer { s.surroundings = now }
-            guard let port = s.port else { return nil }
+            guard s.access != nil else { return nil }
             var isBlind = false
-            if !CGEvent.tapIsEnabled(tap: port) {
+            if let port = s.port, !CGEvent.tapIsEnabled(tap: port) {
                 CGEvent.tapEnable(tap: port, enable: true)
                 isBlind = true // whatever happened meanwhile was missed
             }

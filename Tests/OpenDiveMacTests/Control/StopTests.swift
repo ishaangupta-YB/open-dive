@@ -111,6 +111,37 @@ extension Live { @Suite struct StopTests {
         }
     }
 
+    /// Going back to the start would press the button the drag began on.
+    @Test func aStoppedDragFromAButtonDoesNotPressIt() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop), s = try await desktop.observe(.elements)
+        let work = Task { try await desktop.perform(.drag(from: .element(s.id("Target")), to: .element(s.id("Pad"))), in: s) }
+        try await stage.wait(for: "the drag") { $0.kind == "event" && $0.words[1] == "dragged" || $0.kind == "event" && $0.words[1] == "down" }
+        try await Task.sleep(for: .milliseconds(160))
+        await desktop.releaseAll()
+        _ = await work.result
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(stage.records("pressed").isEmpty)
+        #expect(!Hardware.isButtonDown)
+    }
+
+    @Test func aStopDuringAPressNeitherWaitsNorPressesAgain() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop), s = try await desktop.observe(.elements)
+        for _ in 0..<runs(5, full: 20) {
+            let mark = stage.mark
+            stage.send("freeze 400", after: .random(in: 0.1...6))
+            let work = Task { try await desktop.perform(.click(.element(s.id("Target"))), in: s) }
+            try await Task.sleep(for: .milliseconds(.random(in: 3...30)))
+            let start = uptime()
+            await desktop.releaseAll()
+            #expect(milliseconds(since: start) <= 50)
+            _ = await work.result
+            try await stage.run("done")
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(stage.records("pressed", since: mark).count <= 1)
+            #expect(stage.records("event", since: mark).filter { $0.words[1] == "down" }.isEmpty)
+        }
+    }
+
     @Test func nothingStaysPressedWhenTheTargetCrashes() async throws {
         let desktop = MacDesktop()
         for i in 0..<runs(2, full: 6) {

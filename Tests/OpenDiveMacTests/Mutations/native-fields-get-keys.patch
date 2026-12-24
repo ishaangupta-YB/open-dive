@@ -1,9 +1,9 @@
-# tests: everyCharacterArrivesExactlyOnce
+# tests: nativeTextIsNotAutoCorrected
 --- a/Sources/OpenDiveMac/MacDesktop.swift
 +++ b/Sources/OpenDiveMac/MacDesktop.swift
-@@ -182,7 +182,7 @@
- 
-     private static func entry(for check: TargetCheck) -> Entry {
+@@ -189,7 +189,7 @@
+     /// `atEnd` when we gave the field the focus: the click that did so left the caret in the middle.
+     private static func entry(for check: TargetCheck, atEnd: Bool = false) -> Entry {
          guard let field = check.element else { return .keys }
 -        guard field.isInWebPage else { return field.canSet("AXSelectedText") ? .insertion : .keys }
 +        guard field.isInWebPage else { return .keys }

@@ -1,4 +1,4 @@
-# tests: nothingLandsOnTheWrongThing
+# tests: aChangeSinceTheLookIsRefused
 --- a/Sources/OpenDiveMac/Control/TargetCheck.swift
 +++ b/Sources/OpenDiveMac/Control/TargetCheck.swift
 @@ -46,7 +46,7 @@

@@ -1,7 +1,7 @@
 # tests: scopedModeNeverPostsToTheSession
 --- a/Sources/OpenDiveMac/MacDesktop.swift
 +++ b/Sources/OpenDiveMac/MacDesktop.swift
-@@ -164,7 +164,7 @@
+@@ -170,7 +170,7 @@
              guard case .character(let c) = key, modifiers.isEmpty else { throw DriverError.unsupported("this keyboard has no key for \(key.name)") }
              return try input.text(String(c), to: .process(check.app.processID), check: check.readyToType)
          }

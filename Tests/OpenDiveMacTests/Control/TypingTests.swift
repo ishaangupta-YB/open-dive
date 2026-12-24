@@ -27,7 +27,7 @@ extension Live { @Suite struct TypingTests {
     @Test func everyCharacterArrivesExactlyOnce() async throws {
         let desktop = MacDesktop(), count = runs(35, full: 500)
         let native = ["Plain", "Slow", "Masked", "Formatting", "Completing", "Correcting"]
-        var wrong: [String] = []
+        var wrong: [String] = [], reported = 0
         do {
             let stage = try await Stage("fields", in: desktop)
             for i in 0..<count where i % 7 != 6 {
@@ -47,10 +47,12 @@ extension Live { @Suite struct TypingTests {
                 try await stage.run("reset")
                 let error = try await desktop.attempt { .type(typed, into: .element(try $0.id("Web field"))) }
                 let value = try await stage.webValue(expecting: expected)
+                // A page may insist on its own quotes. That has to be said, and nothing may be missing or doubled.
+                if case .partlyDone? = error, value.map({ "“”".contains($0) ? "\"" : $0 }) == Array(expected) { reported += 1; continue }
                 if error != nil || value != expected { wrong.append("Web: \(error?.description ?? "") \(typed) -> \(value)") }
             }
         }
-        print("METRIC typing_wrong=\(wrong.count) of \(count)")
+        print("METRIC typing_wrong=\(wrong.count) reported=\(reported) of \(count)")
         #expect(wrong == [])
     }
 
@@ -94,6 +96,22 @@ extension Live { @Suite struct TypingTests {
             #expect(try await desktop.attempt { .type(" two", into: .element(try $0.id(field))) } == nil)
             #expect(try await stage.value(field).seen == "one two")
         }
+        let web = try await Stage("web", in: desktop)
+        try await web.wait(for: "ready") { $0.kind == "web" }
+        // Long enough for a click in the middle of the field to land in the middle of the text.
+        let first = "the first of two parts of one text", second = ", and the second"
+        #expect(try await desktop.attempt { .type(first, into: .element(try $0.id("Web field"))) } == nil)
+        try await web.run("blur")
+        #expect(try await desktop.attempt { .type(second, into: .element(try $0.id("Web field"))) } == nil)
+        #expect(try await web.webValue(expecting: first + second) == first + second)
+    }
+
+    @Test func nativeTextIsNotAutoCorrected() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("fields", in: desktop), text = "teh \"quoted\" omw dont -- ok "
+        try await stage.run("clear Correcting")
+        #expect(try await desktop.attempt { .type(text, into: .element(try $0.id("Correcting"))) } == nil)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(try await stage.value("Correcting").seen == text)
     }
 
     @Test func passwordFieldsAreRefused() async throws {
@@ -115,15 +133,21 @@ extension Live { @Suite struct TypingTests {
         let desktop = MacDesktop()
         do {
             let stage = try await Stage("fields", in: desktop)
-            try await stage.run("clear Plain")
-            for text in ["first", "second", ""] {
-                #expect(try await desktop.attempt { .setValue(try $0.id("Plain"), text) } == nil)
-                #expect(try await stage.value("Plain").shown == text)
+            for (field, focused) in [("Plain", "Plain"), ("Plain", "Slow"), ("Correcting", "Plain")] {
+                try await stage.run("clear \(focused)")
+                for text in ["first", "second", ""] {
+                    try await stage.run("focus \(focused)")
+                    #expect(try await desktop.attempt { .setValue(try $0.id(field), text) } == nil)
+                    // What it shows is not enough: the app has to have been told.
+                    let told = try await stage.told(field, text), shown = try await stage.value(field).shown
+                    #expect(told == text && shown == text, "\(field) with the focus on \(focused)")
+                }
             }
         }
         let web = try await Stage("web", in: desktop)
         try await web.wait(for: "ready") { $0.kind == "web" }
         for text in ["first", "second", ""] {
+            try await web.run("blur")
             #expect(try await desktop.attempt { .setValue(try $0.id("Web field"), text) } == nil)
             let value = try await web.webValue(expecting: text)
             #expect(value == text)

@@ -38,6 +38,8 @@ public actor MacDesktop: DesktopDriver {
 
     public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await perception.observe(detail) }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
+    /// Single windows the person does not want seen, by window number.
+    public nonisolated func exclude(windows: Set<UInt32>) async { await perception.exclude(windows: windows) }
 
     public func perform(_ action: Action, in snapshot: Snapshot) async throws {
         try Task.checkCancellation()
@@ -67,7 +69,7 @@ public actor MacDesktop: DesktopDriver {
             let isElement = if case .element = target { true } else { false }
             if isPlain, isElement || access != .full, try self.press(check, button) { return }
             if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
-                _ = try await focus(check)
+                _ = try await focus(check, atEnd: isElement)
                 return
             }
             try needFullAccess("a real click")
@@ -85,7 +87,7 @@ public actor MacDesktop: DesktopDriver {
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
-        case .key(let key, let modifiers): try await press(key, modifiers, check: try focused(in: snapshot, access), access)
+        case .key(let key, let modifiers): try await press(key, modifiers, check: focused(in: snapshot, access), access)
         case .openApp, .openURL, .wait: break // handled above
         }
     }
@@ -130,10 +132,14 @@ public actor MacDesktop: DesktopDriver {
     }
 
     /// What has the keyboard focus, which must be what had it in the snapshot.
-    private func focused(in snapshot: Snapshot, _ access: ControlAccess) throws -> TargetCheck {
-        let expected = snapshot.elements.first(where: \.isFocused)
+    private func focused(in snapshot: Snapshot, _ access: ControlAccess) async throws -> TargetCheck {
+        var expected: AXUIElement?
+        if let e = snapshot.elements.first(where: \.isFocused) { expected = try await perception.handle(e.id).ref }
         let now = TargetCheck.focused(in: snapshot.app, mustBeInFront: access == .full)
-        if let expected, now.role != expected.role || now.label != expected.label { throw DriverError.targetChanged("the focus moved") }
+        // The very same element: another field may have the same name. And none is not the same as a new one.
+        guard expected.map({ e in now.element.map { CFEqual($0, e) } ?? false }) ?? (now.element == nil) else {
+            throw DriverError.targetChanged("the focus moved")
+        }
         return now
     }
 
@@ -180,14 +186,15 @@ public actor MacDesktop: DesktopDriver {
         case keys
     }
 
-    private static func entry(for check: TargetCheck) -> Entry {
+    /// `atEnd` when we gave the field the focus: the click that did so left the caret in the middle.
+    private static func entry(for check: TargetCheck, atEnd: Bool = false) -> Entry {
         guard let field = check.element else { return .keys }
         guard field.isInWebPage else { return field.canSet("AXSelectedText") ? .insertion : .keys }
         // Chromium may show a value set this way without telling the page. A text area may be a rich editor, which has none.
         guard check.role == "TextField", field.canSet("AXValue"), AXTree.copy(field, "ChromeAXNodeId") == nil,
               let value = AXTree.copy(field, "AXValue") as? NSString else { return .keys }
         var caret = CFRange(location: value.length, length: 0)
-        if let selected = AXTree.copy(field, "AXSelectedTextRange"), CFGetTypeID(selected) == AXValueGetTypeID() {
+        if !atEnd, let selected = AXTree.copy(field, "AXSelectedTextRange"), CFGetTypeID(selected) == AXValueGetTypeID() {
             AXValueGetValue(selected as! AXValue, .cfRange, &caret)
         }
         guard caret.location >= 0, caret.length >= 0, caret.location + caret.length <= value.length else { return .keys }
@@ -195,9 +202,16 @@ public actor MacDesktop: DesktopDriver {
     }
 
     private func type(_ text: String, into target: Target?, in snapshot: Snapshot, _ access: ControlAccess) async throws {
-        var check = if let target { try await focus(self.check(target, in: snapshot, access)) } else { try focused(in: snapshot, access) }
-        var entry = Self.entry(for: check), entered = ""
+        var check: TargetCheck, isNew = false
+        if let target {
+            // An element gets the text after what is there, a point gets it at that point.
+            let isElement = if case .element = target { true } else { false }
+            (check, isNew) = try await focus(self.check(target, in: snapshot, access), atEnd: isElement)
+            isNew = isNew && isElement
+        } else { check = try await focused(in: snapshot, access) }
+        var entry = Self.entry(for: check, atEnd: isNew), entered = ""
         let takesKeys = if case .keys = entry { true } else { false }
+        if isNew, takesKeys, Self.textRoles.contains(check.role) { try await press(.down, .command, check: check, access) }
         // A line break in a text area is text. In a one-line field it submits, so it has to be the key.
         let keepsBreaks = !takesKeys && check.role == "TextArea"
         let fitsOneField = keepsBreaks || !text.contains { $0.isNewline || $0 == "\t" }
@@ -221,6 +235,24 @@ public actor MacDesktop: DesktopDriver {
             // What has been posted cannot be taken back, so never get far ahead of the app.
             try await Task.sleep(for: .milliseconds(8))
         }
+        if case .value(let before, let after) = entry { try await keepQuotes(before + entered + after, check) }
+    }
+
+    /// Safari's engine may still curl the quotes of the last word, some time after it was entered. Then the value
+    /// is set again, which cannot enter anything twice, until it has stayed as it was meant for a while.
+    private func keepQuotes(_ text: String, _ check: TargetCheck) async throws {
+        guard text.contains(where: { $0 == "\"" || $0 == "'" }), let field = check.element else { return }
+        func plain(_ s: String) -> String { String(s.map { "“”„".contains($0) ? "\"" : "‘’‚".contains($0) ? "'" : $0 }) }
+        var calm = 0
+        for _ in 0..<60 {
+            try await Task.sleep(for: .milliseconds(25))
+            // Gone, or changed in another way, as by a page that formats numbers: not ours to undo.
+            guard let now = AXTree.copy(field, "AXValue") as? String, plain(now) == plain(text) else { return }
+            calm = now == text ? calm + 1 : 0
+            if calm == 12 { return }
+            if now != text { try enter(text, as: "AXValue", check) }
+        }
+        throw DriverError.partlyDone("the page keeps changing the quotes in the text")
     }
 
     private func enter(_ text: String, as attribute: String, _ check: TargetCheck) throws {
@@ -234,10 +266,11 @@ public actor MacDesktop: DesktopDriver {
         throw DriverError.partlyDone("some of the text may be missing")
     }
 
-    /// Gives the target the keyboard focus and returns a check for whatever has it then.
-    private func focus(_ check: TargetCheck) async throws -> TargetCheck {
+    /// Gives the target the keyboard focus and returns a check for whatever has it then, and whether it is new.
+    /// `atEnd` leaves the caret where it is in a field that had the focus, and else puts it after the text.
+    private func focus(_ check: TargetCheck, atEnd: Bool) async throws -> (TargetCheck, isNew: Bool) {
         let before = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
-        if let has = before.element, let wanted = check.element, CFEqual(has, wanted) { return before }
+        if atEnd || !check.mustBeInFront, let has = before.element, let wanted = check.element, CFEqual(has, wanted) { return (before, false) }
         /// A field inside a combo box or a web editor takes the focus for the element around it. In a window it
         /// has to be the one at that spot, not one that had the focus all along.
         func focused() -> TargetCheck? {
@@ -246,22 +279,30 @@ public actor MacDesktop: DesktopDriver {
             return CFEqual(element, wanted) || check.point.map { now.frame?.contains($0) ?? false } ?? false ? now : nil
         }
         // A web page reports the focus before it takes keys, so with full access it gets a real click.
-        if let element = check.element, Self.textRoles.contains(check.role), !check.mustBeInFront || !element.isInWebPage {
+        if let element = check.element, Self.textRoles.contains(check.role), !check.mustBeInFront || atEnd && !element.isInWebPage {
             try check.readyToPress()
             _ = try input.effect(isPreparation: true) { AXUIElementSetAttributeValue(element, "AXFocused" as CFString, true as CFBoolean) }
             if let now = try await wait(focused) {
                 // The field has selected its contents. Typing adds to them; replacing is what `setValue` is for.
-                var end = CFRange(location: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0)
-                if let range = AXValueCreate(.cfRange, &end) { _ = try input.effect(isPreparation: true) { AXUIElementSetAttributeValue(element, "AXSelectedTextRange" as CFString, range) } }
-                return now
+                if atEnd { try select(from: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0, in: element) }
+                return (now, true)
             }
         }
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
-        if let now = try await wait(focused) { return now }
+        if let now = try await wait(focused) {
+            if atEnd, let element = now.element, !element.isInWebPage { try select(from: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0, in: element) }
+            return (now, true)
+        }
         // A canvas reports no focus at all; typing there still checks the app and the window.
         guard check.element == nil else { throw DriverError.unsupported("this element does not take text") }
-        return check
+        return (check, true)
+    }
+
+    private func select(from start: Int, length: Int, in field: AXUIElement) throws {
+        var range = CFRange(location: start, length: length)
+        guard let value = AXValueCreate(.cfRange, &range) else { return }
+        _ = try input.effect(isPreparation: true) { AXUIElementSetAttributeValue(field, "AXSelectedTextRange" as CFString, value) }
     }
 
     /// Apps answer a little late, some on the next turn of their main thread.
@@ -279,10 +320,16 @@ public actor MacDesktop: DesktopDriver {
     private func set(_ id: ElementID, to text: String, in snapshot: Snapshot, _ access: ControlAccess) async throws {
         let check = try await self.check(.element(id), in: snapshot, access)
         guard let element = check.element else { throw DriverError.noSuchTarget }
-        if Self.textRoles.contains(check.role), element.isInWebPage, case .keys = Self.entry(for: check) {
-            // Replace the text the way a person would.
-            let field = try await focus(check)
-            try await press(.character("a"), .command, check: field, access)
+        if Self.textRoles.contains(check.role) {
+            // Setting the value of a field without the focus changes what it shows, and its app may never hear of it.
+            let field = try await focus(check, atEnd: true).0
+            if case .value = Self.entry(for: field), !text.isEmpty {
+                try enter(text, as: "AXValue", field)
+                return try await keepQuotes(text, field)
+            }
+            if case .insertion = Self.entry(for: field), let field = field.element {
+                try select(from: 0, length: AXTree.copy(field, "AXNumberOfCharacters") as? Int ?? 0, in: field)
+            } else { try await press(.character("a"), .command, check: field, access) }
             guard !text.isEmpty else { return try await press(.delete, [], check: field, access) }
             return try await type(text, into: .element(id), in: snapshot, access)
         }

@@ -78,8 +78,10 @@ extension Live { @Suite struct ScopedTests {
         let before = ourTaps()
         for access in ControlAccess.allCases where access != .full {
             let monitor = TakeoverMonitor(look: { var s = Surroundings.now(); s.access = access; return s }, onSignal: { _ in })
-            #expect(!monitor.start())
+            #expect(monitor.start() == (access != .none))
+            try await Task.sleep(for: .milliseconds(50))
             #expect(ourTaps() == before)
+            monitor.stop()
         }
         let monitor = TakeoverMonitor { _ in }
         #expect(monitor.start())
