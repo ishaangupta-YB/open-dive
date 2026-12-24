@@ -274,8 +274,8 @@ public actor TaskRunner {
         }
         let task = context
         // The planned screen can only make it stricter: relabelling a button must not help.
-        let live = policy.assess(ready, in: now, for: task)
-        var risk = RiskAssessment.stricter(live, policy.assess(action, in: planned, for: task))
+        let live = policy.assess(ready, in: now, for: task), before = policy.assess(action, in: planned, for: task)
+        var risk = RiskAssessment.stricter(live, before)
         let flag = warning.map { ScreenText.clean($0, limit: 300) }
         if flag != nil { risk.tier = max(risk.tier, .confirm) }
         if let judge, risk.tier == .runUndoable || risk.tier == .confirm {
@@ -284,6 +284,12 @@ public actor TaskRunner {
                 risk = .stricter(risk, opinion)
             }
         }
+
+        // The person approves what is there now. What the model decided on must be the same thing.
+        if risk.tier >= .confirm, risk.tier != .never, before.details != live.details {
+            return .failed("the recipient, amount or content changed since you looked; look again")
+        }
+        risk.details = live.details
 
         switch risk.tier {
         case .run, .runUndoable: break
