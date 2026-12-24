@@ -31,7 +31,7 @@ struct Surroundings: Sendable, Equatable {
     func isWorse(than old: Self?) -> Bool {
         guard let old else { return needsPause }
         let slept = (clock - old.clock) - (awake - old.awake) > .seconds(1)
-        return slept || displays != old.displays || access != .full && old.access == .full || isSecureInput && !old.isSecureInput
+        return slept || displays != old.displays || access != .full && old.access == .full || isSecureInput && old.isSecureInput
             || isAway && !old.isAway || isAsleep && !old.isAsleep
     }
 }
