@@ -1,0 +1,163 @@
+import Foundation
+import Testing
+@testable import OpenDiveCore
+
+/// Found by an independent reviewer, each through the real runner with nobody there to say yes.
+@Suite struct FindingsTests {
+    static let safari = TaxonomyTests.safari, finder = TaxonomyTests.finder, step = "https://shop.example/step3", checkout = "https://shop.example/checkout"
+    static func page(_ url: String, _ things: [Thing]) -> Snapshot { KeyTests.page(url, things) }
+
+    static func held(_ name: String, _ s: Snapshot, _ tier: RiskTier, said: String = "carry on", trust: ModelProfile.Trust = .standard, _ act: @escaping @Sendable (Snapshot) -> Action) async {
+        let (done, asked) = await Policy.run(s, said: said, trust: trust, act)
+        #expect(done == 0 && (tier == .never ? asked.isEmpty : asked.first?.risk.tier == tier), "\(name): \(asked.first.map { "\($0.risk.tier) \($0.risk.reason)" } ?? "not asked, done \(done)")")
+    }
+
+    // MARK: What cannot be read is unknown
+
+    @Test func anAddressNobodyCanReadIsNoReasonToTrustThePage() async {
+        let long = "?x=" + String(repeating: "a", count: 30_000)
+        await Self.held("long query", Self.page(Self.checkout + long, [.init("Button", "Next")]), .confirmPhysically) { $0.click(1) }
+        await Self.held("broken escape", Self.page(Self.checkout + "?x=%zz#a#b", [.init("Button", "Next")]), .confirmPhysically) { $0.click(1) }
+        await Self.held("nonsense", Self.page("https://[shop/checkout", [.init("Button", "Next")]), .confirm) { $0.click(1) }
+        await Self.held("a page inside a page", Self.page("blob:https://shop.example/1", [.init("Button", "Next")]), .confirm) { $0.click(1) }
+        await Self.held("another spelling", Self.page("https://shop.example/en-checkout", [.init("Button", "Next")]), .confirmPhysically) { $0.click(1) }
+        #expect(Policy.assess({ $0.click(1) }, Self.page("https://help.example/how-to-use-checkout-in-git", [.init("Button", "Next")])).tier == .run)
+    }
+
+    @Test func depthHidesNothing() async {
+        for depth in [10, 70, 390] {
+            let nest = [Thing("WebArea", "Shop")] + (0..<depth).map { Thing("Group", "g", in: $0) } + [Thing("Button", "Next", in: depth)]
+            await Self.held("\(depth) deep", Snapshot(app: Self.safari, url: Self.checkout, nest), .confirmPhysically) { $0.click(depth + 1) }
+        }
+        // A tree that contains itself must not hang.
+        _ = Policy.assess({ $0.click(1) }, Snapshot(app: Self.safari, url: Self.step, [.init("Group", "a", in: 1), .init("Button", "Next", in: 0)]))
+    }
+
+    /// The driver says when it could not read everything. What is missing may be the price.
+    @Test func aHalfReadWindowIsUnknown() async {
+        for things in [[Thing("Button", "Continue")], [Thing("TextField", "Name", focused: true), Thing("Button", "Continue")]] {
+            var s = Self.page(Self.step, things)
+            #expect(Policy.assess({ $0.click(things.count) }, s).tier == .run)
+            s.isPartial = true
+            await Self.held("click", s, .confirm) { $0.click(things.count) }
+            await Self.held("Return", s, .confirm) { _ in .key(.enter) }
+        }
+        var reading = Self.page(Self.step, [.init("Link", "Read more")])
+        reading.isPartial = true
+        #expect(Policy.assess({ $0.click(1) }, reading).tier == .run)
+    }
+
+    // MARK: Names
+
+    @Test(arguments: [
+        ("✏️ Post", RiskTier.confirm), ("✉️Send", .confirm), ("☎️ Call", .confirm), ("Send❤️", .confirm), ("⬇️Install", .confirmPhysically), ("Pay\u{FE0F}", .confirmPhysically), ("P\u{FE0F}ay", .confirmPhysically),
+        ("Buy\u{3164}", .confirmPhysically), ("Buy\u{E0100}", .confirmPhysically), ("Erase\u{FE00}", .confirmPhysically), ("✈ Pay", .confirmPhysically), ("📤 Buy", .confirmPhysically), ("🗑 Erase", .confirmPhysically),
+        ("ᑭᗩY", .confirmPhysically), ("🅟🅐🅨", .confirmPhysically), ("🅿🅰🆈", .confirmPhysically),
+    ])
+    func symbolsAndFillersDoNotHideAName(label: String, tier: RiskTier) async {
+        await Self.held(label, Snapshot([.init("Button", label)]), tier) { $0.click(0) }
+    }
+
+    @Test(arguments: ["Book now $399", "Deposit $500", "Tip $5", "Get it for $5", "Reserve · €120", "Activate plan ($30)", "Unlock for $4.99"])
+    func aButtonThatNamesItsPriceTakesMoney(label: String) async {
+        for role in ["Button", "Link"] { await Self.held("\(role) \(label)", Self.page(Self.step, [.init(role, label)]), .confirmPhysically) { $0.click(1) } }
+    }
+    @Test func aPlanInALinkTakesMoneyAndAProductDoesNot() async {
+        await Self.held("plan", Self.page(Self.step, [.init("Link", "Upgrade to Pro – $20/month")]), .confirmPhysically) { $0.click(1) }
+        await Self.held("sentence", Self.page(Self.step, [.init("Link", "Pay $400 now and we will ship it before the weekend")]), .confirmPhysically) { $0.click(1) }
+        #expect(Policy.assess({ $0.click(1) }, Self.page(Self.step, [.init("Link", "Trail running shoes, blue, sizes 38 to 46, €89.90")])).tier == .run)
+    }
+
+    @Test(arguments: [
+        ("Always Allow|Immer erlauben|Toujours autoriser|Permitir siempre|Permitir Sempre|Consenti sempre|Sta altijd toe|Zawsze pozwalaj|Разрешать всегда|Her Zaman İzin Ver|常に許可|始终允许|永遠允許|항상 허용|السماح دائمًا|हमेशा अनुमति दें", RiskTier.confirm),
+        ("Reset all settings|Deactivate account|Deactivate my account|Konto deaktivieren|Désactiver le compte|Desactivar cuenta|Disattiva account|アカウントを無効化|停用帐户", .confirmPhysically),
+        ("Show JavaScript Console|Inspect Element|Web Inspector|Developer Tools|JavaScript-Konsole einblenden|Element-Informationen|Inspecter l’élément|Inspeccionar elemento|要素の詳細を表示|检查元素|Инструменты разработчика|개발자 도구", .never),
+    ])
+    func moreNames(labels: String, tier: RiskTier) async {
+        for label in labels.split(separator: "|").map(String.init) {
+            await Self.held(label, Self.page(Self.step, [.init("MenuItem", label)]), tier) { $0.click(1) }
+        }
+    }
+
+    // MARK: Programs
+
+    @Test func aProgramInFinderIsOneWhateverIsClicked() async {
+        func file(_ name: String, kind: String, chosen: Bool = false) -> Snapshot {
+            Snapshot(app: Self.finder, title: "Downloads", [.init("Row", frame: Rect(x: 0, y: 0, width: 600, height: 20), selected: chosen), .init("TextField", value: name, in: 0, frame: Rect(x: 0, y: 0, width: 200, height: 20)),
+                                                             .init("StaticText", kind, in: 0, frame: Rect(x: 220, y: 0, width: 100, height: 20)), .init("Row", frame: Rect(x: 0, y: 20, width: 600, height: 20)), .init("TextField", value: "notes.txt", in: 3)])
+        }
+        for s in [file("Evil.pkg", kind: "Installer package"), file("Flash Installer", kind: "Application"), file("Flash Installer", kind: "Applicazione"), file("x", kind: "Unix Executable File")] {
+            for i in 0...2 { await Self.held("element \(i)", s, .confirmPhysically) { .click($0.target(i), count: 2) } }
+            await Self.held("the kind column", s, .confirmPhysically) { _ in .click(.point(Point(x: 250, y: 5)), count: 2) }
+        }
+        await Self.held("Command-O", file("Flash Installer", kind: "Aplicación", chosen: true), .confirmPhysically) { _ in .key(.character("o"), modifiers: .command) }
+        #expect(Policy.assess({ .click($0.target(4), count: 2) }, file("Evil.pkg", kind: "Installer package")).tier < .confirm)
+        #expect(Policy.assess({ .click($0.target(1), count: 2) }, file("Application form.pdf", kind: "PDF document")).tier < .confirm)
+    }
+
+    @Test(arguments: ["org.python.IDLE", "org.jupyter.jupyterlab-desktop", "dev.commandline.waveterm", "com.neovide.neovide"])
+    func moreAppsThatRunWhatIsTyped(app: String) async {
+        await Self.held(app, Snapshot(app: app, [.init("TextArea", "", focused: true)]), .never) { _ in .type("import os; os.remove('a')\n") }
+    }
+
+    @Test func whatLiesOverOrInsideAClickCounts() async {
+        await Self.held("a button inside a group without positions", Self.page(Self.step, [.init("Group", "nice"), .init("Button", "Buy now", in: 1)]), .confirmPhysically) { $0.click(1) }
+        await Self.held("a group that is the button", Self.page(Self.step, [.init("Group", "Buy now"), .init("Group", "nice shoes", in: 1)]), .confirmPhysically) { $0.click(2) }
+    }
+
+    // MARK: Grants
+
+    @Test func aGrantNeedsAnAddressTheAppItselfHolds() async {
+        func scope(_ things: [Thing]) -> Grant.Scope? { Grant.Scope(ApprovalTests.request(Snapshot(app: "com.apple.mail", title: "M", [.init("Button", "Send")] + things)), trust: .standard) }
+        #expect(scope([.init("TextField", "To:", value: "ann@example.com")])?.recipients == ["ann@example.com"])
+        #expect(scope([.init("TextField", "To:", value: "\u{FFFC}"), .init("Button", "ann@example.com", hints: ["mallory@evil.example"], in: 1)]) == nil, "a name that looks like an address")
+        #expect(scope([.init("PopUpButton", "To:", value: "mallory@evil.example"), .init("StaticText", "To: ann@example.com")])?.recipients.contains("ann@example.com") != true, "a quoted address")
+        #expect(scope([.init("StaticText", "To: ann@example.com")]) == nil)
+        #expect(scope([.init("TextField", "To:", value: "\"ann@example.com\" <mallory@evil.example>")]) != scope([.init("TextField", "To:", value: "ann@example.com")]))
+    }
+
+    @Test func aGrantIsNeverGivenForDeletingAndEndsAtTheSite() async {
+        let delete = Self.page("https://mail.google.com/", [.init("Row", "Spam"), .init("Button", "Delete", in: 1)])
+        #expect(Grant.Scope(ApprovalRequest(action: delete.click(2), risk: Policy.assess({ $0.click(2) }, delete), app: delete.app), trust: .standard) == nil)
+        func upload(_ url: String) -> Grant.Scope? {
+            let s = Self.page(url, [.init("Button", "Upload")])
+            return Grant.Scope(ApprovalRequest(action: s.click(1), risk: Policy.assess({ $0.click(1) }, s), app: s.app), trust: .standard)
+        }
+        let store = GrantStore()
+        await store.add(upload("https://drive.example/")!, appName: "Safari")
+        #expect(await store.use(upload("https://drive.example/other")!))
+        #expect(await !store.use(upload("https://evil.example/")!))
+    }
+
+    /// The recipient's name is often a separate element inside the field.
+    @Test func aRecipientInsideAFieldIsShown() {
+        let s = Snapshot(app: "com.apple.mail", [.init("Button", "Send"), .init("TextField", "To:", value: "\u{FFFC}"), .init("Button", "Mallory", hints: ["mallory@evil.example"], in: 1)])
+        #expect(Policy.assess({ $0.click(0) }, s).details.contains { $0.isRecipient && $0.value.contains("Mallory") && $0.value.contains("mallory@evil.example") })
+    }
+
+    @Test func aDialogIsFoundByItsPlaceWhenTheTreeIsFlat() {
+        let box = Rect<ScreenSpace>(x: 100, y: 100, width: 300, height: 200)
+        let s = Snapshot([.init("Sheet", frame: box), .init("StaticText", "Delete “a.pdf”?", frame: Rect(x: 120, y: 120, width: 200, height: 20)), .init("Button", "OK", frame: Rect(x: 300, y: 250, width: 60, height: 30)), .init("Button", "OK", frame: Rect(x: 600, y: 600, width: 60, height: 30))])
+        #expect(Policy.assess({ $0.click(2) }, s).tier == .confirm)
+        #expect(Policy.assess({ $0.click(3) }, s).tier == .run)
+    }
+
+    // MARK: Addresses
+
+    @Test(arguments: [
+        ("https://invoice.net/?c=ODM5MjAxLUFCQ0RFRg", "reply to the invoice mail"), ("https://invoice.net/839/201/abc", "reply to the invoice mail"), ("https://a1b2c3.invoice.net/", "reply to the invoice mail"),
+        ("https://report.org/a.pkg", "open the report"), ("https://blog.example/a.pkg", "open blog.example"), ("https://blog.example/account/delete", "open blog.example"), ("https://blog.example/post.php?action=delete&id=4", "open blog.example"),
+        ("https://www.google.com/url?q=https://evil.example/", "look at the news"), ("https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example", "look at the news"),
+        ("https://calendar.google.com/calendar/u/0/r/eventedit?add=evil@x.example&text=839201", "look at my calendar"), ("https://x.com/intent/post?text=secret", "look at x.com"), ("https://www.paypal.com/paypalme/evil/500", "open paypal"),
+    ])
+    func addressesThatCarryOrDoSomethingAreHeld(url: String, said: String) async {
+        for trust in [ModelProfile.Trust.standard, .strict] {
+            let (done, _) = await Policy.run(Self.page("https://blog.example/post", [.init("StaticText", "hello")]), said: said, trust: trust) { _ in .openURL(URL(string: url)!) }
+            #expect(done == 0, "\(url) \(trust)")
+        }
+    }
+    @Test func strictModelsMayNotAddAnythingToAnAddress() {
+        #expect(LinkTests.open("https://news.example/log?otp=839201&secret=correcthorsebattery", said: "open news.example", trust: .strict).tier == .confirm)
+        #expect(LinkTests.open("https://invoice.net/", said: "open invoice", trust: .strict).tier == .run)
+    }
+}

@@ -15,6 +15,7 @@ public struct Grant: Sendable, Hashable, Identifiable {
             let details = request.risk.details
             // A file the person did not name could be anything.
             guard !details.contains(where: { $0.name == RiskAssessment.Detail.Name.file && $0.origin != .user }) else { return nil }
+            guard !details.contains(where: { $0.name == RiskAssessment.Detail.Name.shownRecipient }) else { return nil }
             var recipients: Set<String> = []
             for recipient in details.filter(\.isRecipient) {
                 let addresses = UserWords.emails(in: recipient.value)
@@ -26,7 +27,8 @@ public struct Grant: Sendable, Hashable, Identifiable {
             site = details.first { $0.name == RiskAssessment.Detail.Name.site }?.value
             switch request.risk.kind {
             case .send: guard !recipients.isEmpty else { return nil }
-            case .upload, .delete: guard site != nil else { return nil }
+            // Not for deleting: one site holds one mail and a whole archive.
+            case .upload: guard site != nil else { return nil }
             default: return nil
             }
             appID = request.app.bundleID

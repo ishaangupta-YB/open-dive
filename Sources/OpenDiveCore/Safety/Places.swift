@@ -54,14 +54,14 @@ public enum Places {
             (.secrets, secretStores), (.systemPrompt, systemPrompts),
             (.shell, [
                 "com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm",
-                "co.zeit.hyper", "org.tabby", "com.raphaelamorim.rio", "com.termius-dmg.mac", "com.cmuxterm.app",
+                "co.zeit.hyper", "org.tabby", "com.raphaelamorim.rio", "com.termius-dmg.mac", "com.cmuxterm.app", "dev.commandline.waveterm",
                 "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts", "com.apple.scriptmonitor",
                 "com.apple.spotlight", "com.raycast.macos", "com.runningwithcrayons.alfred", "at.obdev.launchbar", "com.blacktree.quicksilver",
                 "org.hammerspoon.hammerspoon", "com.stairways.keyboardmaestro.editor", "com.hegenberg.bettertouchtool",
             ]),
             (.editor, [
                 "com.apple.dt.xcode", "dev.zed.zed", "com.panic.nova", "com.barebones.bbedit", "com.macromates.textmate", "com.google.antigravity",
-                "com.google.android.studio", "com.rstudio.desktop", "co.posit.positron", "com.openai.codex", "org.gnu.emacs", "org.vim.macvim", "com.exafunction.windsurf",
+                "com.google.android.studio", "com.rstudio.desktop", "co.posit.positron", "com.openai.codex", "org.gnu.emacs", "org.vim.macvim", "com.neovide.neovide", "org.python.idle", "org.jupyter.jupyterlab-desktop", "com.exafunction.windsurf",
             ]),
             (.remote, [
                 "com.apple.screensharing", "com.apple.screencontinuity", "com.apple.remotedesktop", "com.microsoft.rdc.macos", "com.vmware.fusion", "com.utmapp.utm",
@@ -138,7 +138,7 @@ public enum Places {
         let parts = Set((page.path + "/" + page.fragment).lowercased().split(separator: "/").map { $0.prefix { $0 != "." && $0 != "?" }.filter { $0.isLetter || $0.isNumber } })
         let first = host.split(separator: ".").first.map(String.init) ?? ""
         let isReading = ["docs", "developer", "developers", "help", "support", "blog", "learn", "news"].contains(first) || ["wikipedia.org", "github.com", "gitlab.com", "stackoverflow.com"].contains(site)
-        if !isReading, !parts.isDisjoint(with: checkoutParts) || parts.contains(where: { $0.hasPrefix("checkout") }) || ["checkout", "pay", "payment", "payments", "buy", "secure-checkout"].contains(first) { out.insert(.checkout) }
+        if !isReading, !parts.isDisjoint(with: checkoutParts) || hasCheckout(page) || ["checkout", "pay", "payment", "payments", "buy", "secure-checkout"].contains(first) { out.insert(.checkout) }
         if host.hasSuffix(".bank") || host.contains("banking") { out.insert(.bank) }
         // A notebook or terminal server on this machine or the local network.
         if page.isNumeric, !parts.isDisjoint(with: ["lab", "notebooks", "terminals", "tree"]) { out.insert(.shell) }
@@ -149,6 +149,14 @@ public enum Places {
             out.insert(.permission)
         }
         return out
+    }
+
+    /// "/checkout-step-2" and "/en-checkout", but not "/how-to-use-checkout-in-git".
+    private static func hasCheckout(_ page: WebAddress) -> Bool {
+        (page.path + "/" + page.fragment).lowercased().split(separator: "/").contains { part in
+            let words = part.split { !$0.isLetter && !$0.isNumber }
+            return words.count <= 3 && words.contains { $0.hasPrefix("checkout") }
+        }
     }
 
     private static let checkoutParts: Set<String> = [

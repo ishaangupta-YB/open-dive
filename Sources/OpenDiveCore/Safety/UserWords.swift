@@ -60,12 +60,16 @@ final class UserWords {
     }
 
     /// Whether the person named this site, as an address or as a plain name ("open github").
+    ///
+    /// A plain name may be an ordinary word: "reply to the invoice mail" says nothing about invoice.net. So for
+    /// a site nobody has heard of it opens the front page and no more, where nothing can be handed over.
     func name(_ address: WebAddress) -> Bool {
         if namedSites.contains(address.site) { return true }
         // Anyone can register a known name under an unusual ending, so a plain name covers only the usual ones.
         let usual = ["com", "org", "net", "gov", "edu"].contains(address.ending) || (address.ending.count <= 6 && address.ending.split(separator: ".").last?.count == 2
             && !["tk", "ml", "ga", "cf", "gq", "co", "cm", "ws", "cc", "to", "su"].contains(address.ending))
-        return usual && address.name.count >= 3 && names.contains(address.name)
+        guard usual, address.name.count >= 3, names.contains(address.name) else { return false }
+        return Links.isWellKnown(address) || address.isFrontPage
     }
 
     static func emails(in text: String) -> [String] {

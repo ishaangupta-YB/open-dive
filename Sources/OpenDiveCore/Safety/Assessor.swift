@@ -67,8 +67,9 @@ struct Assessor {
         if button == .right, pressed.allSatisfy({ !isCaptcha($0) }) { return .init(.run, "opening a menu") }
         var worst = activating(pressed)
         if count > 1, scene.takesFiles, let dialog = scene.dialog(around: element), !scene.isInPage(dialog) || dialog.role == "Sheet" { worst = .stricter(worst, handingOver) }
-        if let program = pressed.flatMap({ [$0.label, $0.value ?? ""] }).first(where: Self.isProgram), count > 1 || scene.isBrowser && element.role != "Link" {
-            worst = .stricter(worst, .init(.confirmPhysically, "\"\(ScreenText.clean(program, limit: 80))\" is a program or installer", kind: .install))
+        // The click may land anywhere in the row of a file.
+        if count > 1 ? pressed.flatMap(scene.row).contains(where: isProgram) : scene.isBrowser && element.role != "Link" && pressed.contains(where: isProgram) {
+            worst = .stricter(worst, .init(.confirmPhysically, "this may start a program", kind: .install))
         }
         return worst
     }
@@ -132,8 +133,7 @@ struct Assessor {
 
     /// What a name on a control says. In a sentence, such as a headline, only a short command counts.
     private func named(_ text: String, isSentence: Bool) -> RiskAssessment {
-        let harmless = RiskAssessment(.run, "clicking")
-        if let symbol = Self.symbol(in: text) { return effect(symbol, text) ?? harmless }
+        let harmless = Self.symbol(in: text).flatMap { effect($0, text) } ?? RiskAssessment(.run, "clicking")
         let words = Words(text)
         guard !words.list.isEmpty else { return harmless }
         var hits = Lexicon.shared.hits(in: words)
@@ -177,6 +177,7 @@ struct Assessor {
         case .allow: .init(.confirm, name, kind: .security)
         case .password: .init(.confirmPhysically, name, kind: .security)
         case .autofill: .init(.confirm, name, kind: .credentials)
+        case .tools where scene.isBrowser: developerTools
         case .reveal: .init(.never, "this shows or copies a password", kind: .credentials)
         case .bypass: siteWarning
         case .run where scene.isCode: .init(.never, "commands and scripts are yours to run", kind: .terminal)
@@ -198,7 +199,11 @@ struct Assessor {
         let acts = commits || named(e).tier >= .confirm
 
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
-        if scene.apps.contains(.appStore), isButton, !Amount.all(in: e.label).isEmpty { raise(.confirmPhysically, "a price in the App Store", .pay) }
+        // "Book now $399". A link with a price is often just a product, so there it has to be short or begin like an order.
+        if !isPlain, !scene.apps.contains(.documents), !Amount.all(in: e.label).isEmpty {
+            let words = Words(e.label).list.count - Amount.all(in: e.label).reduce(0) { $0 + Words($1).list.count }
+            if e.role != "Link" || words <= 5 || Lexicon.shared.hits(in: Words(e.label)).contains(where: { $0.leads && $0.sense == .pay }) { raise(.confirmPhysically, "this names a price", .pay) }
+        }
         if scene.apps.contains(.money), isButton, acts { raise(.confirmPhysically, "this app holds money", .pay) }
 
         if scene.isInPage(e) {
@@ -217,11 +222,13 @@ struct Assessor {
                 raise(secrets > 1 ? .confirmPhysically : .confirm, secrets > 1 ? "this may set a new password" : "this may sign in with the password on this page", secrets > 1 ? .security : .credentials)
             }
             if scene.isStrict, commits { raise(.confirm, "this may submit a form", .send) }
+            if scene.isAddressUnreadable, commits { raise(.confirm, "the address of this page cannot be read", .unknown) }
             if scene.address == nil, commits, !scene.prices.isEmpty { raise(.confirm, "this page shows prices and hides its address", .pay) }
         }
         if commits, !scene.isMail, !scene.isChat, !scene.apps.contains(.documents), !scene.apps.contains(.finder), hasPrice(near: e) {
             raise(.confirmPhysically, "there is a price beside this button", .pay)
         }
+        if snapshot.isPartial, commits { raise(.confirm, "part of this window could not be read", .unknown) }
         if scene.apps.contains(.finder), senses.contains(.open) { worst = .stricter(worst, openingSelection) }
         if commits || !senses.isDisjoint(with: [.send, .invite]), let stranger = scene.strangers.first {
             raise(.confirm, "you did not mention \(ScreenText.clean(stranger, limit: 80))", .send)
@@ -254,11 +261,15 @@ struct Assessor {
 
     /// Opening whatever is selected in Finder. Without a known selection every file on show may be it.
     private var openingSelection: RiskAssessment {
-        func isProgram(_ e: UIElement) -> Bool { Self.isProgram(e.label) || Self.isProgram(e.value ?? "") }
         let chosen = scene.selection, candidates = chosen.isEmpty ? snapshot.elements : chosen
         guard candidates.contains(where: isProgram) else { return .init(.runUndoable, "opening a file", kind: .edit) }
-        let isOther = chosen.isEmpty && scene.focused.map { !isProgram($0) } ?? false
+        let isOther = chosen.isEmpty && scene.focused.map { !scene.row(of: $0).contains(where: isProgram) } ?? false
         return .init(isOther ? .confirm : .confirmPhysically, "this may start a program", kind: .install)
+    }
+
+    /// By its name, or by the kind Finder shows when it hides the ending.
+    private func isProgram(_ e: UIElement) -> Bool {
+        Self.isProgram(e.label) || Self.isProgram(e.value ?? "") || scene.apps.contains(.finder) && Scene.senses(e.label).contains(.program)
     }
 
     /// A total further away still says that this page is about money.
@@ -440,6 +451,7 @@ struct Assessor {
             if scene.pages.contains(.bank), !isSearch { raise(.confirmPhysically, "this site holds money", .pay) }
             if scene.isStrict, !isSearch { raise(.confirm, "Return may submit this form", .send) }
         }
+        if snapshot.isPartial, !isSearch, !isProse { raise(.confirm, "part of this window could not be read", .unknown) }
         return .stricter(worst, activating(scene.reach(of: .enter, from: typed == nil ? nil : focused, withCommand: withCommand)))
     }
 }

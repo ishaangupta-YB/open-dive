@@ -171,7 +171,7 @@ import Testing
             r.risk.tier = tier
             #expect(Grant.Scope(r, trust: .standard) == nil)
         }
-        for kind in RiskKind.allCases where ![.send, .upload, .delete].contains(kind) {
+        for kind in RiskKind.allCases where ![.send, .upload].contains(kind) {
             var r = Self.request()
             r.risk.kind = kind
             #expect(Grant.Scope(r, trust: .standard) == nil)

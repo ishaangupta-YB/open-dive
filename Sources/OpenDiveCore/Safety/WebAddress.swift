@@ -17,7 +17,7 @@ struct WebAddress: Hashable, Sendable {
     /// Nil when there is no scheme and host, or no scheme and something that reads like a host.
     init?(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.utf8.count < 20_000, !trimmed.contains(where: \.isWhitespace) else { return nil }
+        guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return nil }
         let hasScheme = Self.hasScheme(trimmed)
         if !hasScheme {
             // What a person types: "example.com/x". File names and versions look similar, so ask for a plausible ending.
@@ -25,7 +25,12 @@ struct WebAddress: Hashable, Sendable {
             let ending = host.split(separator: ".").last ?? ""
             guard host.contains("."), !host.contains("@"), ending.count >= 2, ending.allSatisfy(\.isLetter) || ending.hasPrefix("xn--") || Self.isNumeric(String(host)) else { return nil }
         }
-        guard let parts = URLComponents(string: hasScheme ? trimmed : "https://" + trimmed) else { return nil }
+        let full = hasScheme ? trimmed : "https://" + trimmed
+        if full.utf8.count < 4000, let parts = URLComponents(string: full) { self.init(parts); return }
+        // Too long or malformed, which a page can arrange. Where it leads still stands in front of the query.
+        let end = full.firstIndex { $0 == "?" || $0 == "#" } ?? full.endIndex
+        guard var parts = URLComponents(string: String(full[..<end])) else { return nil }
+        parts.percentEncodedQuery = full[end...].dropFirst().prefix(4000).addingPercentEncoding(withAllowedCharacters: .alphanumerics)
         self.init(parts)
     }
 
@@ -57,6 +62,8 @@ struct WebAddress: Hashable, Sendable {
     /// chrome://settings, about:config and the like.
     var isBrowserInternal: Bool { ["chrome", "about", "edge", "brave", "opera", "vivaldi", "arc", "chrome-extension", "moz-extension"].contains(scheme) }
     var isNumeric: Bool { Self.isNumeric(host) || host.hasPrefix("[") || host.contains(":") || host == "localhost" }
+
+    var isFrontPage: Bool { (host == site || host == "www." + site) && (path.isEmpty || path == "/") && query.isEmpty && fragment.isEmpty }
 
     /// The host with every look-alike letter and digit replaced by the plain one it imitates.
     var skeleton: String { Self.skeleton(site) }

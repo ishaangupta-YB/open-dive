@@ -72,6 +72,13 @@ struct Words: Hashable, Sendable {
         case 0x901: return ([0x902], .word)
         default: break
         }
+        // Variation selectors, fillers and joiners show nothing.
+        if u.properties.isDefaultIgnorableCodePoint { return ([0], .nothing) }
+        switch u.value { // white on black letters
+        case 0x1F150...0x1F169: return ([u.value - 0x1F150 + 0x61], .word)
+        case 0x1F170...0x1F189: return ([u.value - 0x1F170 + 0x61], .word)
+        default: break
+        }
         switch u.properties.generalCategory {
         case .format, .privateUse, .unassigned, .surrogate: return ([0], .nothing)
         default: break
@@ -100,7 +107,9 @@ struct Words: Hashable, Sendable {
     private static let lookalikes: [Unicode.Scalar: Unicode.Scalar] = {
         let table = """
             aɑαаᴀ bƅьʙβв cᴄϲс dԁđᴅ eеҽεᴇ fꞙƒʄϝ gɡƍցԍ hһհʜηн iıɪɩιіւ jȷϳјյʝᴊ kκкᴋ lꞁǀӏłʟ mμϻмᴍ nոռɴ oᴏᴑοσϭоօø \
-            pƿρϱϸрᴘ qԛգզ rᴦгʀɍ sꜱƽѕտ tτтᴛ uꞟᴜʋυս vνᴠѵ wɯꟺᴡѡшԝա xхꭓχ yɣʏγуү zᴢζ
+            pƿρϱϸрᴘ qԛգզ rᴦгʀɍ sꜱƽѕտ tτтᴛ uꞟᴜʋυս vνᴠѵ wɯꟺᴡѡшԝա xхꭓχ yɣʏγуү zᴢζ \
+            aᎪᗅꓮᗩ bᏏᑲᖯᏴᗷꓐ cꮯᏟꓚ dᏧᑯꓒᎠᗞᗪꓓ eᎬꓰ fᖴꓝ gᏀᏳꓖ hᏂᎻᕼꓧ iꭵᎥ jᎫᒍꓙ kᏦꓗ lꓲᏞᒪꓡ mᎷᗰꓟ nꓠ oꓳ pᏢᑭꓑ \
+            rꮁᎡᏒᖇꓣ sꮪᏕᏚꓢ tᎢꓔ uᑌꓴ vꮩᏙᐯꓦ wꮃꮤᎳᏔꓪ x᙮ᕁᕽ᙭ꓫ yᎩᎽꓬ zꮓᏃꓜ
             """
         var map: [Unicode.Scalar: Unicode.Scalar] = [:]
         for group in table.split(separator: " ") {
