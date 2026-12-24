@@ -49,6 +49,60 @@ struct DaytonaTests {
         }
     }
 
+    /// Keys reach whatever has the focus, so the helper itself has to look, whatever the policy thinks.
+    @Test func noKeyReachesAFocusedPasswordField() async throws {
+        try await withDesktop { desk, page in
+            try await page.reset(["view": ["screen": "conformance"]], seenBy: desk)
+            var s = try await desk.observe(.elements)
+            try await desk.perform(.click(.point(#require(try s.labelled("Secret").frame).center)), in: s)
+            for _ in 0..<50 where !s.isSecureInputActive { s = try await desk.observe(.elements) }
+            #expect(s.isSecureInputActive)
+            for action: Action in [.key(.character("x")), .key(.enter), .type("x"), .type("x", into: .element(try s.labelled("Secret").id)), .setValue(try s.labelled("Secret").id, "x")] {
+                await #expect(throws: DriverError.secureInputActive) { try await desk.perform(action, in: s) }
+            }
+        }
+    }
+
+    /// Half a text is reported as such, or the agent types it all again.
+    @Test func textCutOffByAFocusChangeIsPartlyDone() async throws {
+        try await withDesktop { desk, page in
+            try await page.reset(["view": ["screen": "conformance"]], seenBy: desk)
+            let s = try await desk.observe(.elements), text = String(repeating: "abcdefghij", count: 60)
+            let typing = Task { try await desk.perform(.type(text, into: .element(s.labelled("Name").id)), in: s) }
+            var seen = s
+            for _ in 0..<100 where try seen.labelled("Name").value?.isEmpty != false { seen = try await desk.observe(.elements) }
+            try await desk.perform(.click(.point(#require(try s.labelled("Secret").frame).center)), in: seen)
+            let error = await #expect(throws: DriverError.self) { try await typing.value }
+            guard case .partlyDone? = error else { Issue.record("\(String(describing: error))"); return }
+            let typed = try await desk.observe(.elements).labelled("Name").value ?? ""
+            #expect(!typed.isEmpty && typed.count < text.count && text.hasPrefix(typed), "\(typed.count) of \(text.count)")
+
+            // Before anything was posted it is a plain no.
+            let now = try await desk.observe(.elements)
+            try await page.reset(["view": ["screen": "account"]], seenBy: desk)
+            let refused = await #expect(throws: DriverError.self) { try await desk.perform(.type("x", into: .element(now.labelled("Name").id)), in: now) }
+            guard case .targetChanged? = refused else { Issue.record("\(String(describing: refused))"); return }
+        }
+    }
+
+    /// While a page loads, accessibility shows it bit by bit: 1 of 155 elements after 90 ms, without a word about it.
+    @Test func aHalfLoadedPageIsNeverPassedOffAsWhole() async throws {
+        try await withDesktop { desk, page in
+            let start: JSON = ["view": ["screen": "orders"]]
+            try await page.reset(start, seenBy: desk)
+            let whole = try await desk.observe(.elements).elements.count
+            #expect(whole > 100)
+            for _ in 0..<6 {
+                let reset = Task { try await page.reset(start, seenBy: desk) } // loads the page again
+                for _ in 0..<6 {
+                    let s = try await desk.observe(.elements)
+                    #expect(s.isPartial || s.elements.count == whole, "\(s.elements.count) of \(whole)")
+                }
+                try await reset.value
+            }
+        }
+    }
+
     /// Chromium reports new positions up to 0.4 s after the pixels have come to rest. Until then a point is not what it seems.
     @Test func positionsAreFinalAfterAScroll() async throws {
         try await withDesktop { desk, page in

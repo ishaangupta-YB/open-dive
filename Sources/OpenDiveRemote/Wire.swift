@@ -7,7 +7,7 @@ struct Observation: Decodable, Sendable {
         var role: String, subrole: String, label: String, value: String?, frame: [Double]?, parent: Int?, hints: [String]
         var enabled: Bool, focused: Bool, secure: Bool, selected: Bool
     }
-    var generation: Int, title: String, url: String?, size: [Double], pid: Int32
+    var generation: Int, title: String, url: String?, size: [Double], pid: Int32, partial: Bool
     var elements: [Element]
     var fingerprint: [UInt8]?
     var image: String?
@@ -22,7 +22,7 @@ struct Observation: Decodable, Sendable {
             UIElement(id: ElementID(generation: generation, index: i), parent: e.parent, role: e.role, subrole: e.subrole, label: e.label, hints: e.hints,
                       value: e.value, frame: e.frame.map { Rect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) },
                       isEnabled: e.enabled, isFocused: e.focused, isSecure: e.secure, isSelected: e.selected)
-        }, isSecureInputActive: elements.contains { $0.secure && $0.focused })
+        }, isSecureInputActive: elements.contains { $0.secure && $0.focused }, isPartial: partial)
         guard let wanted else { return s }
         if let data = image.flatMap({ Data(base64Encoded: $0) }), let viewport = Viewport(screen: area, image: wanted) {
             s.screenshot = Screenshot(data: data, mimeType: "image/jpeg", viewport: viewport)

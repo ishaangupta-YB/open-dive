@@ -121,7 +121,7 @@ ROLES = {
 SUBROLES = {16: "ApplicationDialog", 37: "TabButton", 40: "SecureTextField", 62: "Toggle"}
 CONTROLS = {"CheckBox", "MenuItem", "PopUpButton", "RadioButton", "TextField", "TextArea", "Button", "Slider", "Incrementor", "Link"}
 PRESSABLE = {"CheckBox", "MenuItem", "PopUpButton", "RadioButton", "Button", "Link"}
-CHECKED, EDITABLE, ENABLED, FOCUSED, MULTILINE, SELECTED, SHOWING = 1 << 4, 1 << 7, 1 << 8, 1 << 12, 1 << 17, 1 << 23, 1 << 25
+CHECKED, ENABLED, FOCUSED, MULTILINE, SELECTED, SHOWING = 1 << 4, 1 << 8, 1 << 12, 1 << 17, 1 << 23, 1 << 25
 
 
 class Element:
@@ -136,6 +136,8 @@ class Element:
 class Browser:
     def __init__(self):
         self.bus = self.effects = None
+        self.partial = False  # whether the last scan missed something
+        self.document = self.known = None  # the page of the last scan, and the last page that was read completely
 
     def connect(self):
         """Chromium registers with the accessibility bus a moment after it starts."""
@@ -157,8 +159,10 @@ class Browser:
         """Everything showing, in document order: (title, address, elements)."""
         name = pad(marshal(ACCESSIBLE), 4) + marshal("Name")
         info, children, level, title, document, listed = {}, {}, [ROOT], "", None, set()
+        self.partial = False
         while level:
             states = self.bus.calls([(p, ACCESSIBLE, "GetState") for p in level])
+            self.partial |= None in states
             states = {p: struct.unpack_from("<I", s, 4)[0] for p, s in zip(level, states) if s}
             level = [p for p in level if states.get(p, 0) & SHOWING or p == ROOT or p in listed]
             r = self.bus.calls([c for p in level for c in (
@@ -167,7 +171,9 @@ class Browser:
             below = []
             for i, p in enumerate(level):
                 kids, role, label, box = r[4 * i:4 * i + 4]
-                if not (kids and role and label and box): continue
+                if not (kids and role and label and box):
+                    self.partial = True
+                    continue
                 role, box = struct.unpack("<I", role)[0], struct.unpack("<iiii", box)
                 label = " ".join(string(label, 4).split())
                 if role == 95 and not document: title, document = label, p
@@ -177,9 +183,27 @@ class Browser:
                 if role == 33: listed.update(children[p])  # an open menu may be longer than the screen, and macOS lists all of it
             level = below
         elements = self._collect(info, children)
+        self.document = document
+        self.partial |= document is None or not elements
         self._details(elements)
         address = self.bus.calls([(document, "org.a11y.atspi.Document", "GetAttributeValue", "s", marshal("DocURL"))])[0] if document else None
         return title, address and string(address), elements
+
+    def read(self):
+        """A scan that is whole, if that is possible within half a second. A page that is loading fills in bit by bit and
+        does not say so, so a new page counts as whole once two readings agree."""
+        deadline, last = time.time() + 0.5, None
+        while True:
+            seen = self.scan()
+            size = (self.document, len(seen[2]))
+            if not self.partial and (self.document == self.known or size == last):
+                self.known = self.document
+                return seen
+            if time.time() > deadline:
+                self.partial = True
+                return seen
+            last = size
+            time.sleep(0.1)
 
     @staticmethod
     def _collect(info, children):
@@ -374,7 +398,8 @@ class Desktop:
     def observe(self, image=None):
         with self.look:
             t0 = time.time()
-            title, address, elements = self.browser.scan()
+            title, address, elements = self.browser.read()
+            partial = self.browser.partial
             t1 = time.time()
             secure = [e.frame for e in elements if e.secure]
             pixels = self._capture(secure)
@@ -384,7 +409,7 @@ class Desktop:
             mine = self.generation
             self.seen[mine] = (title, elements)
             self.seen.pop(mine - 16, None)
-        out = {"generation": mine, "title": title, "url": address, "size": self.size, "pid": self.process.pid, "elements": [
+        out = {"generation": mine, "title": title, "url": address, "size": self.size, "partial": partial, "pid": self.process.pid, "elements": [
             {"role": e.role, "subrole": e.subrole, "label": e.label, "value": e.value, "frame": e.frame, "parent": e.parent, "hints": e.hints,
              "enabled": bool(e.state & ENABLED), "focused": bool(e.state & FOCUSED), "secure": e.secure,
              "selected": bool(e.state & SELECTED)} for e in elements]}

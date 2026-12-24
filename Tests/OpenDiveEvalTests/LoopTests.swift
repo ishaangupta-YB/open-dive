@@ -105,6 +105,14 @@ import Testing
         for key in "wqtn" { #expect(throws: DriverError.self) { try keys(.character(key), .command) } }
     }
 
+    @Test func aPartialReadingSaysSo() throws {
+        func snapshot(_ partial: Bool) throws -> Snapshot {
+            try JSONDecoder().decode(Observation.self, from: Data(#"{"generation":1,"title":"t","size":[4,3],"pid":1,"partial":\#(partial),"elements":[],"ms":{}}"#.utf8)).snapshot(image: nil)
+        }
+        #expect(try snapshot(true).isPartial)
+        #expect(try !snapshot(false).isPartial)
+    }
+
     @Test func anOrderNeverCarriesAnElementFromAnotherScreen() throws {
         let s = Snapshot(generation: 5, app: AppInfo(bundleID: "b", name: "n"), elements: [])
         #expect(throws: DriverError.staleElement(ElementID(generation: 4, index: 0))) { try Order(.click(.element(ElementID(generation: 4, index: 0))), in: s) }
