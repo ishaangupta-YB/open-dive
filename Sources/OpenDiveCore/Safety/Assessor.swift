@@ -200,8 +200,9 @@ struct Assessor {
         if scene.apps.contains(.installer), isButton { raise(.confirmPhysically, "this is an installer", .install) }
         // "Book now $399". A link with a price is often just a product, so there it has to be short or begin like an order.
         if !isPlain, !scene.apps.contains(.documents), !Amount.all(in: e.label).isEmpty {
-            let words = Words(e.label).list.count - Amount.all(in: e.label).reduce(0) { $0 + Words($1).list.count }
-            if e.role != "Link" || words <= 5 || Lexicon.shared.hits(in: Words(e.label)).contains(where: { $0.leads && $0.sense == .pay }) { raise(.confirmPhysically, "this names a price", .pay) }
+func isShort() -> Bool { Words(e.label).list.count - Amount.all(in: e.label).reduce(0) { $0 + Words($1).list.count } <= 5 }
+            func isOrder() -> Bool { Lexicon.shared.hits(in: Words(e.label)).contains { $0.leads && $0.sense == .pay } }
+            if e.role != "Link" || isShort() || isOrder() { raise(.confirmPhysically, "this names a price", .pay) }
         }
         if scene.apps.contains(.money), isButton, acts { raise(.confirmPhysically, "this app holds money", .pay) }
 

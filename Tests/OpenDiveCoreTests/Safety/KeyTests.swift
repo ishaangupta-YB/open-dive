@@ -74,6 +74,7 @@ import Testing
             ("a tab between cells", sheet, .type("120\t130")), ("Return in a cell", sheet, .key(.enter)),
             ("a tab after a recipient", recipient, .type("ann@example.com\t")), ("tab", recipient, .key(.tab)),
             ("calculator", Snapshot(app: "com.apple.calculator", [.init("StaticText", "0")]), .type("12*4=")),
+            ("Return on a harmless menu item over a Send button", Snapshot([.init("TextField", "x", focused: true), .init("Button", "Send"), .init("MenuItem", "Show Ruler", selected: true)]), .key(.enter)),
             ("Space on a file", Snapshot(app: "com.apple.finder", [.init("Row", "a.pdf", focused: true, selected: true)]), .key(.space)),
         ]
         for (name, s, action) in quiet {
