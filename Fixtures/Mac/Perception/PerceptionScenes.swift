@@ -6,6 +6,7 @@ import AppKit
     "secure": secureScene,
     "hidden": { _ in hiddenScene() },
     "patch": patchScene,
+    "flip": { _ in flipScene() },
 ]
 
 /// Pure magenta appears nowhere else on a Mac, so any magenta pixel in a picture is a leak.
@@ -13,7 +14,8 @@ import AppKit
 
 /// 400 visible controls and labels.
 @MainActor private func gridScene() {
-    let rows = (0..<40).map { row in
+    let content = NSView(frame: NSRect(x: 0, y: 0, width: 960, height: 600))
+    for row in 0..<40 {
         let field = NSTextField(string: "value \(row)")
         field.setAccessibilityLabel("Field \(row)")
         let views: [NSView] = [
@@ -21,13 +23,35 @@ import AppKit
             NSTextField(labelWithString: "a\(row)"), button("Edit \(row)") {}, NSTextField(labelWithString: "b\(row)"), NSSwitch(),
             NSTextField(labelWithString: "c\(row)"), NSSlider(),
         ]
-        for case let control as NSControl in views { control.controlSize = .mini }
-        let stack = NSStackView(views: views)
-        stack.spacing = 4
-        return stack
+        for (column, view) in views.enumerated() {
+            (view as? NSControl)?.controlSize = .mini
+            view.frame = NSRect(x: column * 96, y: 585 - row * 15, width: 92, height: 15)
+            content.addSubview(view)
+        }
     }
-    let made = window("Grid", rows, size: NSSize(width: 900, height: 660))
-    (made.contentView as? NSStackView)?.spacing = 1
+    window("Grid", [], size: content.frame.size).contentView = content
+}
+
+/// Changes its text and its colour together, so a picture can be checked against the text.
+@MainActor private func flipScene() {
+    let label = NSTextField(labelWithString: "dark"), content = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+    label.frame = NSRect(x: 20, y: 150, width: 100, height: 20)
+    content.wantsLayer = true
+    content.layer?.backgroundColor = NSColor.black.cgColor
+    label.textColor = .systemYellow
+    content.addSubview(label)
+    window("Flip", [], size: content.frame.size).contentView = content
+    let timer = Timer(timeInterval: 0.3, repeats: true) { _ in
+        MainActor.assumeIsolated {
+            let isDark = label.stringValue == "dark"
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            label.stringValue = isDark ? "light" : "dark"
+            content.layer?.backgroundColor = (isDark ? NSColor.white : .black).cgColor
+            CATransaction.commit()
+        }
+    }
+    RunLoop.main.add(timer, forMode: .common)
 }
 
 /// `secure <canary> [moving]`: a password field painted in the leak colour.

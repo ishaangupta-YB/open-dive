@@ -1,0 +1,188 @@
+import AppKit
+import OpenDiveCore
+@testable import OpenDiveMac
+import OpenDiveTestKit
+import Testing
+
+extension Live { @Suite struct PerceptionTests {
+    let desktop = MacDesktop(), perception = Perception(excluded: [])
+
+    func scene(_ name: String, _ arguments: [String] = [], _ body: (FixtureApp) async throws -> Void) async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start(name, arguments, in: desktop)
+        try await body(fixture)
+    }
+
+    func labels(_ s: Snapshot) -> Set<String> { Set(s.elements.map(\.label)) }
+
+    // MARK: Speed
+
+    @Test func readingIsFast() async throws {
+        try await scene("grid") { _ in
+            var count = 0
+            for (name, detail, limit) in [("elements", ObservationDetail.elements, 40.0), ("full", .full(), 60)] {
+                var times: [Double] = []
+                for _ in 0..<25 {
+                    let start = ContinuousClock.now
+                    let s = try await perception.observe(detail)
+                    times.append(milliseconds(since: start))
+                    count = s.elements.count
+                    if detail != .elements { #expect(s.screenshot != nil, "\(s.notes)") }
+                }
+                print("METRIC perception_\(name)_ms p50=\(p50(times)) max=\(times.max()!) elements=\(count)")
+                #expect(p50(times) <= limit)
+            }
+            #expect(count >= 400)
+            var times: [Double] = []
+            for _ in 0..<20 {
+                let start = ContinuousClock.now
+                #expect(try await perception.fingerprint() != nil)
+                times.append(milliseconds(since: start))
+            }
+            print("METRIC perception_fingerprint_ms p50=\(p50(times)) max=\(times.max()!)")
+        }
+    }
+
+    @Test func controlsAreDescribedCompletely() async throws {
+        let app = try await MacDesktopTests.openEditor()
+        defer { app.forceTerminate() }
+        let s = try await perception.observe(.elements)
+        #expect(s.app.windowID != 0 && s.app.processID == app.processIdentifier)
+        #expect(s.elements.first?.role == "Window")
+        #expect(labels(s).isSuperset(of: ["File", "Edit", "Help"]), "menu bar\n\(s.outline())")
+        #expect(!labels(s).contains("Quit TextEdit"), "a closed menu was listed")
+        let area = try #require(s.elements.first { $0.role == "TextArea" })
+        #expect(area.isFocused && area.hints.contains("First Text View"))
+        // The live view of the same element says the same.
+        let live = try #require(try await AXTree.live(perception.handle(area.id).ref))
+        #expect(live.role == area.role && live.label == area.label && live.frame == area.frame && live.isFocused && live.processID == app.processIdentifier)
+        let middle = try #require(area.frame).center, front = Perception.front()
+        #expect(AXTree.live(at: middle)?.handle == live.handle)
+        #expect(front?.processID == app.processIdentifier && front?.windowID == s.app.windowID)
+        // An open menu is listed, wherever it hangs.
+        let menu = try await perception.handle(try #require(s.elements.first { $0.label == "Edit" }).id)
+        AXUIElementPerformAction(menu.ref, "AXPress" as CFString)
+        let open = try await eventually("the menu") { let s = try await perception.observe(.elements); return labels(s).contains("Select All") ? s : nil }
+        #expect(open.elements.first { $0.label == "Select All" }?.frame?.size.isEmpty == false)
+        AXUIElementPerformAction(menu.ref, "AXCancel" as CFString)
+        // Save opens a sheet, whose default button is what Return presses.
+        try await desktop.perform(.type("x", into: .element(area.id)), in: s)
+        try await desktop.perform(.key(.character("s"), modifiers: .command), in: s)
+        let sheet = try await eventually("the save sheet") { let s = try await perception.observe(.elements); return s.elements.contains { $0.isDefault } ? s : nil }
+        print("METRIC perception_default_button \(sheet.elements.filter(\.isDefault).map(\.label))")
+        #expect(sheet.elements.filter(\.isDefault).map(\.label) == ["Save"])
+    }
+
+    // MARK: Secrets
+
+    /// Looks repeatedly: neither the text nor the colour of the field may come out.
+    func expectNoLeak(_ where: String, looks: Int, fields: Int) async throws {
+        #expect(try await unprotectedPicture().leak != nil, "\(`where`): the field was never on screen, so this proves nothing")
+        var shots = 0
+        for _ in 0..<looks {
+            let s = try await perception.observe(.full())
+            let found = Pixels(s.screenshot)?.leak
+            #expect(found == nil, "\(`where`): the field shows at \(found!) \(s.notes)")
+            #expect(!"\(s)".contains(canary) && !s.outline().contains(canary), "\(`where`): the password was read")
+            #expect(s.elements.filter(\.isSecure).count == fields, "\(`where`)\n\(s.outline())")
+            if s.screenshot != nil { shots += 1 }
+        }
+        print("METRIC canary_\(`where`) looks=\(looks) screenshots=\(shots)")
+        #expect(shots > 0, "\(`where`): always withheld")
+    }
+
+    @Test func nativePasswordsStayHidden() async throws {
+        try await scene("secure") { _ in
+            typeOnKeyboard(canary)
+            #expect(try await perception.observe(.elements).isSecureInputActive)
+            try await expectNoLeak("native", looks: 5, fields: 1)
+        }
+        try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: 12, fields: 1) }
+        // Behind another window.
+        try await scene("secure", [canary]) { _ in
+            let app = try await MacDesktopTests.openEditor()
+            defer { app.forceTerminate() }
+            try await expectNoLeak("native_behind", looks: 3, fields: 0)
+        }
+    }
+
+    @Test func passwordsInBrowsersStayHidden() async throws {
+        let page = try loginPage()
+        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome)] {
+            let begun = ContinuousClock.now, app = try start(page)
+            defer { app.stop(); if name == "safari" { quit("com.apple.Safari") } }
+            var waited = false
+            let s = try await eventually("the page in \(name)", within: .seconds(40)) {
+                let s = try await perception.observe(.elements)
+                waited = waited || s.notes.contains { $0.contains("not available yet") }
+                return s.elements.contains { $0.isSecure } && s.app.windowTitle.contains("Login page") ? s : nil
+            }
+            print("METRIC web_\(name)_ready_ms=\(milliseconds(since: begun)) elements=\(s.elements.count) noted=\(waited) url=\(s.app.url ?? "-")")
+            #expect(labels(s).isSuperset(of: ["Continue", "Link here", "plain text"]), "\(s.outline())")
+            #expect(labels(s).isDisjoint(with: ["outside text", "gone text", "far below"]), "\(s.outline())")
+            typeOnKeyboard(canary)
+            try await expectNoLeak(name, looks: 5, fields: s.elements.filter(\.isSecure).count)
+            let full = try await perception.observe(.full())
+            #expect(labels(full).isDisjoint(with: ["clear text", "pale text"]), "\(full.outline())")
+            #expect(labels(full).contains("plain text"))
+        }
+    }
+
+    @Test func invisibleTextIsNotListed() async throws {
+        try await scene("hidden") { _ in
+            let s = try await perception.observe(.full())
+            print(s.outline())
+            #expect(labels(s).isSuperset(of: ["plain text", "scrolled in"]))
+            #expect(labels(s).isDisjoint(with: ["clear text", "pale text", "sizeless text", "outside text", "buried text", "covered text", "scrolled out"]), "\(s.outline())")
+            #expect(s.notes.contains { $0.contains("not listed") })
+        }
+    }
+
+    // MARK: Moments
+
+    @Test func theCaptureStopsWhenNobodyLooks() async throws {
+        try await scene("hidden") { _ in
+            _ = try await perception.observe(.full())
+            #expect(await perception.capture.isRunning)
+            print("METRIC capture_indicator_running=\(Self.indicator)")
+            let start = ContinuousClock.now
+            _ = try await eventually("the capture stops by itself") { await perception.capture.isRunning ? nil : true }
+            print("METRIC capture_idle_stop_ms=\(milliseconds(since: start))")
+            #expect(milliseconds(since: start) < 4_500)
+            _ = try await perception.observe(.full())
+            #expect(await perception.capture.isRunning)
+            DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.apple.screenIsLocked"), object: nil, deliverImmediately: true)
+            _ = try await eventually("the capture stops when the screen is locked", within: .seconds(2)) { await perception.capture.isRunning ? nil : true }
+            _ = try await perception.observe(.full())
+            perception.release()
+            _ = try await eventually("the capture stops when released", within: .milliseconds(200)) { await perception.capture.isRunning ? nil : true }
+            // The system's own recording sign is a second witness.
+            _ = try await eventually("the recording sign goes away") { Self.indicator ? nil : true }
+        }
+    }
+
+    static var indicator: Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { $0[kCGWindowName as String] as? String == "StatusIndicator" }
+    }
+
+    @Test func textAndPictureShowTheSameMoment() async throws {
+        try await scene("flip") { _ in
+            var wrong = 0, seen = Set<String>()
+            for _ in 0..<40 {
+                let s = try await perception.observe(.full())
+                guard let label = s.elements.first(where: { ["dark", "light"].contains($0.label) }), let shot = s.screenshot, let image = Pixels(shot), let frame = label.frame else {
+                    Issue.record("nothing to compare\n\(s.outline())")
+                    return
+                }
+                let p = shot.viewport.toImage(Point<ScreenSpace>(x: frame.center.x, y: frame.maxY + 60)), isDark = image.color(Int(p.x), Int(p.y)).r < 128
+                if isDark != (label.label == "dark") { wrong += 1 }
+                seen.insert(label.label)
+                try await Task.sleep(for: .milliseconds(23))
+            }
+            print("METRIC same_moment looks=40 mismatches=\(wrong)")
+            #expect(wrong == 0 && seen.count == 2)
+        }
+    }
+} }

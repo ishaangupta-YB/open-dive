@@ -1,0 +1,146 @@
+import AppKit
+import ApplicationServices
+import OpenDiveCore
+@testable import OpenDiveMac
+import OpenDiveTestKit
+import ScreenCaptureKit
+
+let canary = "canary-7Q2x"
+
+func milliseconds(since start: ContinuousClock.Instant) -> Double { (ContinuousClock.now - start) / .milliseconds(1) }
+
+func p50(_ times: [Double]) -> Double { times.sorted()[times.count / 2] }
+
+/// Waits until `check` returns something. Real apps answer late.
+func eventually<T: Sendable>(_ what: String, within limit: Duration = .seconds(10), _ check: () async throws -> T?) async throws -> T {
+    let deadline = ContinuousClock.now + limit
+    while ContinuousClock.now < deadline {
+        if let found = try await check() { return found }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    throw ConformanceFailure("never happened: \(what)")
+}
+
+/// An image as rows of RGB, for looking for colours.
+struct Pixels {
+    let width: Int, height: Int
+    private let bytes: [UInt8]
+
+    init(_ image: CGImage) {
+        width = image.width
+        height = image.height
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
+        buffer.withUnsafeMutableBytes {
+            let context = CGContext(data: $0.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        bytes = buffer
+    }
+
+    init?(_ shot: Screenshot?) {
+        guard let shot, let image = NSBitmapImageRep(data: shot.data)?.cgImage else { return nil }
+        self.init(image)
+    }
+
+    func color(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+        let i = (min(max(y, 0), height - 1) * width + min(max(x, 0), width - 1)) * 4
+        return (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
+    }
+
+    /// Where the leak colour of the fixtures shows, in pixels.
+    var leak: CGRect? {
+        var box: CGRect?
+        bytes.withUnsafeBufferPointer { b in
+            for y in 0..<height {
+                for x in 0..<width where b[(y * width + x) * 4] > 180 && b[(y * width + x) * 4 + 1] < 90 && b[(y * width + x) * 4 + 2] > 180 {
+                    let dot = CGRect(x: x, y: y, width: 1, height: 1)
+                    box = box?.union(dot) ?? dot
+                }
+            }
+        }
+        return box
+    }
+}
+
+/// The whole main display with nothing hidden: proof that there was something to leak.
+func unprotectedPicture() async throws -> Pixels {
+    let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+    guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else { throw ConformanceFailure("no display") }
+    let config = SCStreamConfiguration()
+    config.width = display.width
+    config.height = display.height
+    config.showsCursor = false
+    return Pixels(try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config))
+}
+
+/// Types like a person would, into whatever has the focus.
+func typeOnKeyboard(_ text: String) {
+    for c in text {
+        let units = Array(String(c).utf16)
+        for isDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: isDown)
+            event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event?.post(tap: .cghidEventTap)
+        }
+        usleep(5_000)
+    }
+}
+
+/// A page with a password field in the leak colour, text nobody can see, and ordinary controls.
+func loginPage() throws -> URL {
+    let file = FileManager.default.temporaryDirectory.appending(path: "opendive-login.html")
+    try """
+    <!doctype html><title>Login page</title><h1>Sign in</h1><p>plain text</p><p style="opacity:0">clear text</p>
+    <p style="position:absolute;left:-9999px">outside text</p><p style="display:none">gone text</p><p style="color:white">pale text</p>
+    <label>User <input value=bob></label>
+    <label>Password <input type=password value="\(canary)" autofocus style="background:#ff00ff;color:#000;border:0;outline:0;width:200px;height:30px"></label>
+    <button>Continue</button> <a href="https://example.com">Link here</a>
+    <div style="position:absolute;left:-500px;top:0;width:10px"><input type=password aria-label="Second" value="\(canary)" style="position:absolute;left:700px;top:300px;background:#ff00ff;border:0"></div>
+    <div style="height:3000px"></div><p>far below</p>
+    """.write(to: file, atomically: true, encoding: .utf8)
+    return file
+}
+
+/// An app started for a test. Launched directly, because LaunchServices can keep a first launch waiting for minutes.
+final class TestApp {
+    private let process = Process()
+    var processID: pid_t { process.processIdentifier }
+
+    init(_ path: String, _ arguments: [String]) throws {
+        process.executableURL = URL(filePath: path)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+    }
+
+    static func chrome(_ page: URL) throws -> TestApp {
+        try TestApp("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
+            "--user-data-dir=\(NSTemporaryDirectory())chrome-\(UUID().uuidString)", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", page.absoluteString,
+        ])
+    }
+
+    static func safari(_ page: URL) throws -> TestApp { try TestApp("/usr/bin/open", ["-a", "Safari", page.path]) }
+
+    func stop() {
+        guard process.isRunning else { return }
+        process.terminate()
+        let limit = Moment.now + 2_000
+        while process.isRunning, Moment.now < limit { usleep(20_000) }
+        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+    }
+}
+
+/// LaunchServices can keep a first launch waiting for minutes, so this gives up.
+func openApp(_ path: String) async throws -> NSRunningApplication {
+    try await bounded(.seconds(10)) {
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        return try await NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: config)
+    }
+}
+
+func quit(_ bundleID: String) {
+    for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) { app.forceTerminate() }
+}

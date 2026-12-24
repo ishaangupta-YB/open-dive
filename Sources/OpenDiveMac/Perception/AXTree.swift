@@ -2,52 +2,177 @@ import ApplicationServices
 import OpenDiveCore
 
 /// AXUIElement is an immutable reference to an object in another process and is safe to share.
-struct AXHandle: @unchecked Sendable { let ref: AXUIElement }
+struct AXHandle: @unchecked Sendable, Hashable {
+    let ref: AXUIElement
+    static func == (a: Self, b: Self) -> Bool { CFEqual(a.ref, b.ref) }
+    func hash(into hasher: inout Hasher) { hasher.combine(CFHash(ref)) }
+}
 
-/// Reads an app's accessibility tree. One round trip per node instead of one per attribute, which
-/// measured three times faster (research/spikes.md).
+/// One element as it is right now, for checking a target just before acting on it.
+struct LiveElement: Sendable {
+    var handle: AXHandle, processID: pid_t
+    /// The same words as in `UIElement`.
+    var role: String, subrole: String, label: String
+    var frame: Rect<ScreenSpace>?
+    var isEnabled: Bool, isFocused: Bool, isSecure: Bool
+}
+
+/// Reads accessibility trees. Every question is a round trip answered by the other app's main thread, so
+/// the number of questions decides the speed.
 enum AXTree {
-    private static let batch = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPosition", "AXSize", "AXEnabled",
-                                "AXFocused", "AXChildren", "AXURL"]
-    private static let valued: Set<String> = ["TextField", "TextArea", "ComboBox", "StaticText", "CheckBox", "RadioButton",
-                                              "PopUpButton", "Slider", "SearchField", "Incrementor"]
-    private static let structural: Set<String> = ["Group", "ScrollArea", "SplitGroup", "Unknown", "LayoutArea", "LayoutItem", "Window",
-                                                  "ScrollBar", "ValueIndicator", "Splitter", "List", "Row", "Cell", "Column", "Table", "Outline", "WebArea"]
+    struct SecureField: Sendable { var handle: AXHandle, frame: Rect<ScreenSpace>? }
 
-    struct Result { var elements: [UIElement]; var handles: [AXHandle]; var url: String? }
+    struct Tree: Sendable {
+        var elements: [UIElement] = []
+        /// By `ElementID.index`.
+        var handles: [AXHandle] = []
+        /// Every password field met, listed or not.
+        var secure: [SecureField] = []
+        var url: String?
+        var hasWebContent = false
+        /// Something exists that is not listed because it cannot be seen.
+        var hasHidden = false
+        /// The whole visible tree was read, so no password field can have been missed.
+        var isComplete = true
+    }
 
-    static func read(_ root: AXUIElement, generation: Int, limit: Int = 1500) throws -> Result {
-        var out = Result(elements: [], handles: [], url: nil)
-        var queue: [(AXUIElement, Int?)] = [(root, nil)], next = 0
-        while next < queue.count, next < limit {
-            if next % 32 == 0 { try Task.checkCancellation() }
-            let (node, parent) = queue[next]
-            next += 1
-            var raw: CFArray?
-            guard AXUIElementCopyMultipleAttributeValues(node, batch as CFArray, [], &raw) == .success, let v = raw as? [AnyObject],
-                  v.count == batch.count else { continue }
-            let role = (v[0] as? String ?? "Unknown").replacingOccurrences(of: "AX", with: "", options: .anchored)
-            let subrole = v[1] as? String ?? ""
-            let isSecure = subrole == "AXSecureTextField"
-            var label = [v[2], v[3]].compactMap { $0 as? String }.first { !$0.isEmpty } ?? ""
-            // The value of a secure field is never even requested.
-            var value = valued.contains(role) && !isSecure ? text(copy(node, "AXValue")) : nil
-            if role == "StaticText", label.isEmpty { label = value ?? ""; value = nil }
-            if label.isEmpty, !structural.contains(role) { label = copy(node, "AXPlaceholderValue") as? String ?? "" }
-            if role == "WebArea", out.url == nil { out.url = (v[9] as? URL)?.absoluteString }
+    /// What to look for. `passwords` only finds secure fields, at a third of the cost.
+    enum Purpose: Sendable { case elements(generation: Int), passwords }
 
-            var me = parent
-            let focused = v[7] as? Bool ?? false
-            if !structural.contains(role) || !label.isEmpty || focused {
-                me = out.elements.count
-                out.elements.append(UIElement(id: ElementID(generation: generation, index: out.elements.count), parent: parent, role: role,
-                                              label: label, value: value, frame: frame(position: v[4], size: v[5]),
-                                              isEnabled: v[6] as? Bool ?? true, isFocused: focused, isSecure: isSecure))
-                out.handles.append(AXHandle(ref: node))
+    private static let valued: Set<String> = ["TextField", "TextArea", "ComboBox", "CheckBox", "RadioButton", "PopUpButton", "Slider", "SearchField", "Incrementor", "Switch"]
+    private static let structural: Set<String> = [
+        "Application", "Group", "ScrollArea", "SplitGroup", "Unknown", "LayoutArea", "LayoutItem", "Window", "ScrollBar", "ValueIndicator", "Splitter", "List", "Row",
+        "Cell", "Column", "Table", "Outline", "WebArea", "Menu", "MenuBar",
+    ]
+    /// Drawn in a window of their own, so the window they belong to does not cut them off.
+    private static let floating: Set<String> = ["Window", "Menu", "Sheet", "Popover", "Drawer"]
+    private static let clipping: Set<String> = ["ScrollArea", "Window"]
+
+    // MARK: Whole trees
+
+    private struct Visit {
+        var handle: AXHandle, parent: Int?
+        var clip: Rect<ScreenSpace>?
+        /// Windows in front of the one this element is drawn in.
+        var covers: [Rect<ScreenSpace>]
+    }
+    private struct Node { var item: Item, handle: AXHandle, children: [Int] = [], isListed: Bool, isDefault = false }
+
+    /// Reads everything visible below `roots`, a level at a time. `windows` is the front to back list.
+    static func read(_ roots: [AXUIElement], focused: AXUIElement? = nil, for purpose: Purpose, windows: [ScreenWindow], displays: [Rect<ScreenSpace>],
+                     limit: Int = 1500, budget: UInt64 = 400) throws -> Tree {
+        var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = []
+        let deadline = Moment.now + budget
+        var pid: pid_t = 0
+        if let root = roots.first { AXUIElementGetPid(root, &pid) }
+        var level = roots.map { Visit(handle: AXHandle(ref: $0), covers: []) }
+        seen.formUnion(level.map(\.handle))
+        while !level.isEmpty {
+            try Task.checkCancellation()
+            if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false }
+            let items = fetch(level.map(\.handle), for: purpose, before: deadline)
+            var next: [Visit] = []
+            for (visit, answer) in zip(level, items) {
+                guard case .item(let item) = answer else {
+                    if case .noAnswer = answer { tree.isComplete = false }
+                    continue
+                }
+                if item.isSecure { tree.secure.append(SecureField(handle: visit.handle, frame: item.frame)) }
+                var clip = visit.clip, covers = visit.covers
+                if floating.contains(item.role) || visit.parent == nil, let frame = item.frame {
+                    // Find the real window, to know what lies in front of it.
+                    clip = nil
+                    covers = windows.firstIndex { $0.processID == pid && $0.frame.isClose(to: frame) }.map { windows[..<$0].filter(\.hidesWhatIsBehind).map(\.frame) } ?? []
+                }
+                let isVisible: Bool
+                if let frame = item.frame, !frame.size.isEmpty {
+                    let parts = displays.compactMap { display in frame.intersection(display).flatMap { p in clip.map { p.intersection($0) } ?? p } }
+                    guard !parts.allSatisfy({ part in covers.contains { $0.contains(part) } }) else { tree.hasHidden = true; continue }
+                    isVisible = true
+                } else {
+                    // A closed menu has no size. Its items would only be noise.
+                    if item.role == "Menu" { continue }
+                    isVisible = item.frame == nil
+                }
+                let me = nodes.count
+                if item.role == "WebArea" {
+                    if tree.url == nil { tree.url = item.url }
+                    if !item.children.isEmpty { tree.hasWebContent = true }
+                    // A page can place a field outside the element that contains it, where the walk would not look.
+                    tree.secure += passwords(inPage: visit.handle.ref)
+                }
+                let isFocused = focused.map { CFEqual($0, visit.handle.ref) } ?? false
+                let isNamed = !item.label.isEmpty || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
+                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused)))
+                nodes[me].item.isFocused = isFocused
+                if let parent = visit.parent { nodes[parent].children.append(me) }
+                if clipping.contains(item.role), let frame = item.frame, !frame.size.isEmpty { clip = clip?.intersection(frame) ?? frame }
+                // Trees can contain themselves. A password field's children may spell out its contents.
+                guard !item.isSecure else { continue }
+                next += item.children.map(AXHandle.init).filter { seen.insert($0).inserted }
+                    .map { Visit(handle: $0, parent: me, clip: clip, covers: covers) }
             }
-            for child in v[8] as? [AXUIElement] ?? [] { queue.append((child, me)) }
+            level = next
         }
-        return out
+        guard case .elements(let generation) = purpose else { return tree }
+        for i in nodes.indices where nodes[i].item.role == "Window" || nodes[i].item.role == "Sheet" {
+            guard let button = element(nodes[i].handle.ref, "AXDefaultButton"), let hit = nodes.firstIndex(where: { CFEqual($0.handle.ref, button) }) else { continue }
+            nodes[hit].isDefault = true
+        }
+        list(nodes, roots: roots.count, generation: generation, into: &tree)
+        return tree
+    }
+
+    /// Asks the browser for its text fields instead of looking for them. Both engines answer this for VoiceOver.
+    private static func passwords(inPage area: AXUIElement) -> [SecureField] {
+        let query: [String: Any] = ["AXSearchKey": "AXTextFieldSearchKey", "AXDirection": "AXDirectionNext", "AXResultsLimit": 200, "AXVisibleOnly": false]
+        var found: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(area, "AXUIElementsForSearchPredicate" as CFString, query as CFDictionary, &found) == .success else { return [] }
+        return fetch((found as? [AXUIElement] ?? []).map(AXHandle.init), for: .passwords, before: Moment.now + 100).enumerated().compactMap { i, answer in
+            guard case .item(let item) = answer, item.isSecure else { return nil }
+            return SecureField(handle: AXHandle(ref: (found as! [AXUIElement])[i]), frame: item.frame)
+        }
+    }
+
+    /// Lists nodes in reading order, although they were read level by level.
+    private static func list(_ nodes: [Node], roots: Int, generation: Int, into tree: inout Tree) {
+        var isChild = Set<Int>()
+        for node in nodes { isChild.formUnion(node.children) }
+        var stack: [(node: Int, parent: Int?)] = nodes.indices.filter { !isChild.contains($0) }.reversed().map { ($0, nil) }
+        while let (i, parent) = stack.popLast() {
+            let node = nodes[i], item = node.item
+            var me = parent
+            if node.isListed {
+                me = tree.elements.count
+                tree.elements.append(UIElement(id: ElementID(generation: generation, index: tree.elements.count), parent: parent, role: item.role, subrole: item.subrole,
+                                               label: item.label, hints: item.hints, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
+                                               isFocused: item.isFocused, isSecure: item.isSecure, isDefault: node.isDefault))
+                tree.handles.append(node.handle)
+            }
+            stack += node.children.reversed().map { ($0, me) }
+        }
+    }
+
+    // MARK: One element
+
+    static func live(_ e: AXUIElement) -> LiveElement? {
+        guard case .item(let item) = fetch(e, for: .elements(generation: 0)) else { return nil }
+        var pid: pid_t = 0
+        AXUIElementGetPid(e, &pid)
+        return LiveElement(handle: AXHandle(ref: e), processID: pid, role: item.role, subrole: item.subrole, label: item.label, frame: item.frame,
+                           isEnabled: item.isEnabled, isFocused: copy(e, "AXFocused") as? Bool ?? false, isSecure: item.isSecure)
+    }
+
+    /// What a click there would reach, in whichever app.
+    static func live(at p: Point<ScreenSpace>) -> LiveElement? {
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &hit) == .success else { return nil }
+        return hit.flatMap(live)
+    }
+
+    static func frame(of e: AXUIElement) -> Rect<ScreenSpace>? {
+        guard let v = attributes(e, ["AXPosition", "AXSize"]) else { return nil }
+        return rect(v[0], v[1])
     }
 
     static func copy(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
@@ -60,18 +185,115 @@ enum AXTree {
         return (v as! AXUIElement)
     }
 
-    private static func text(_ v: CFTypeRef?) -> String? {
+    // MARK: Round trips
+
+    private struct Item {
+        var role: String, subrole = "", label = "", hints: [String] = [], value: String?, url: String?
+        var frame: Rect<ScreenSpace>?
+        var isEnabled = true, isFocused = false, isSecure = false
+        var children: [AXUIElement] = []
+    }
+    /// `gone` answers with an error at once. `noAnswer` means the app is busy, and asking on would only wait.
+    private enum Answer { case item(Item), gone, noAnswer }
+
+    /// The other app answers one question at a time, but having the next one waiting for it saves a third.
+    private static let workers = 3
+
+    private static func fetch(_ handles: [AXHandle], for purpose: Purpose, before deadline: Moment) -> [Answer] {
+        var answers = [Answer](repeating: .noAnswer, count: handles.count)
+        answers.withUnsafeMutableBufferPointer { buffer in
+            nonisolated(unsafe) let slots = buffer // each index is written by one worker
+            DispatchQueue.concurrentPerform(iterations: min(workers, handles.count)) { worker in
+                for i in stride(from: worker, to: handles.count, by: workers) where Moment.now < deadline {
+                    slots[i] = fetch(handles[i].ref, for: purpose)
+                    if case .noAnswer = slots[i] { return }
+                }
+            }
+        }
+        return answers
+    }
+
+    private static func fetch(_ e: AXUIElement, for purpose: Purpose) -> Answer {
+        var error = AXError.success
+        guard let v = attributes(e, ["AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription"].dropLast(purpose.isPasswords ? 2 : 0), &error) else {
+            return error == .cannotComplete ? .noAnswer : .gone
+        }
+        var item = Item(role: (v[0] as? String ?? "Unknown").replacingOccurrences(of: "AX", with: "", options: .anchored))
+        item.subrole = (v[1] as? String ?? "").replacingOccurrences(of: "AX", with: "", options: .anchored)
+        // An app that fails to say whether a field is secure is treated as if it were.
+        item.isSecure = item.subrole == "SecureTextField" || (item.role == "TextField" && isFailure(v[1]))
+        item.frame = rect(v[2]) ?? frame(of: e)
+        item.children = v[3] as? [AXUIElement] ?? []
+        if item.children.count > 50, let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap({ copy(e, $0) as? [AXUIElement] }).first(where: { !$0.isEmpty }) {
+            item.children = rows + (element(e, "AXHeader").map { [$0] } ?? [])
+        }
+        guard !purpose.isPasswords else { return .item(item) }
+
+        item.label = [v[4], v[5]].compactMap { $0 as? String }.first { !$0.isEmpty } ?? ""
+        switch item.role {
+        case "StaticText":
+            let words = text(copy(e, "AXValue"))
+            if item.label.isEmpty { item.label = words ?? "" } else { item.value = words }
+        case "WebArea": item.url = (copy(e, "AXURL") as? URL)?.absoluteString
+        case let role where structural.contains(role): break
+        default:
+            // The value of a secure field is never even requested.
+            let names = ["AXEnabled", "AXHelp", "AXIdentifier"] + (valued.contains(item.role) ? ["AXPlaceholderValue"] + (item.isSecure ? [] : ["AXValue"]) : [])
+            guard let more = attributes(e, names, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
+            item.isEnabled = more[0] as? Bool ?? true
+            item.hints = [v[4], v[5], more[1], more[2]].compactMap { $0 as? String }.filter { !$0.isEmpty && $0 != item.label }
+            if more.count > 4 { item.value = text(more[4]) }
+            if item.label.isEmpty, more.count > 3 {
+                item.label = more[3] as? String ?? ""
+                if item.label.isEmpty, let title = element(e, "AXTitleUIElement") { item.label = text(copy(title, "AXValue")) ?? "" }
+            }
+        }
+        return .item(item)
+    }
+
+    private static func attributes(_ e: AXUIElement, _ names: some Sequence<String>, _ error: inout AXError) -> [AnyObject]? {
+        var raw: CFArray?
+        let names = Array(names)
+        error = AXUIElementCopyMultipleAttributeValues(e, names as CFArray, [], &raw)
+        guard error == .success, let v = raw as? [AnyObject], v.count == names.count else { return nil }
+        return v
+    }
+
+    private static func attributes(_ e: AXUIElement, _ names: [String]) -> [AnyObject]? {
+        var error = AXError.success
+        return attributes(e, names, &error)
+    }
+
+    /// In a batch, a missing attribute arrives as an error wrapped in a value.
+    private static func isFailure(_ v: AnyObject) -> Bool {
+        var error = AXError.success
+        guard CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .axError, &error) else { return false }
+        return error != .noValue && error != .attributeUnsupported
+    }
+
+    private static func text(_ v: AnyObject?) -> String? {
         switch v {
         case let s as String: s
+        case let s as NSAttributedString: s.string
         case let n as NSNumber: n.stringValue
         default: nil
         }
     }
 
-    private static func frame(position: AnyObject, size: AnyObject) -> Rect<ScreenSpace>? {
-        guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
-        var p = CGPoint.zero, s = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &p), AXValueGetValue(size as! AXValue, .cgSize, &s) else { return nil }
-        return Rect(x: p.x, y: p.y, width: s.width, height: s.height)
+    private static func rect(_ v: AnyObject) -> Rect<ScreenSpace>? {
+        var r = CGRect.zero
+        guard CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgRect, &r) else { return nil }
+        return Rect(r)
     }
+
+    private static func rect(_ position: AnyObject, _ size: AnyObject) -> Rect<ScreenSpace>? {
+        var p = CGPoint.zero, s = CGSize.zero
+        guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
+              AXValueGetValue(position as! AXValue, .cgPoint, &p), AXValueGetValue(size as! AXValue, .cgSize, &s) else { return nil }
+        return Rect(CGRect(origin: p, size: s))
+    }
+}
+
+extension AXTree.Purpose {
+    fileprivate var isPasswords: Bool { if case .passwords = self { true } else { false } }
 }
