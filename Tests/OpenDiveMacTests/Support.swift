@@ -57,6 +57,9 @@ final class FixtureApp: Sendable {
             s.running = nil
             return running
         }
-        if let old, old.process.isRunning { old.process.terminate(); old.process.waitUntilExit() }
+        guard let old, old.process.isRunning else { return }
+        // Not waitUntilExit: away from the main run loop it can miss the exit and wait forever.
+        kill(old.process.processIdentifier, SIGKILL)
+        for _ in 0..<200 where old.process.isRunning { usleep(5_000) }
     }
 }
