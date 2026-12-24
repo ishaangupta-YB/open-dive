@@ -78,9 +78,9 @@ actor Perception {
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
         }
         if !unseen.isEmpty {
-            let count = scene.tree.elements.count
-            scene.tree.elements.removeAll { $0.role == "StaticText" && unseen.contains(text($0, in: scene)) }
-            if scene.tree.elements.count < count { scene.tree.hasHidden = true }
+            let visible = scene.tree.elements.filter { $0.role != "StaticText" || !unseen.contains(text($0, in: scene)) }
+            if visible.count < scene.tree.elements.count { scene.tree.hasHidden = true }
+            scene.tree.elements = visible
         }
         last = scene
         handles[scene.generation] = scene.tree.handles
