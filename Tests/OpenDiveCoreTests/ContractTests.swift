@@ -84,6 +84,16 @@ import Testing
         #expect(await Self.runner(desk, Self.click("Next")).run("x") == .failed("the Accessibility permission is missing"))
     }
 
+    @Test func halfAnActionIsNeverReportedAsNotDone() async {
+        for (error, outcome) in [(DriverError.partlyDone("the focus moved"), StepOutcome.interrupted), (.targetChanged("it moved"), .failed("the target changed before the action: it moved"))] {
+            let desk = await Self.desk()
+            await desk.configure { $0.nextError = error }
+            let runner = Self.runner(desk, Self.click("Next"))
+            _ = await runner.run("x")
+            #expect(await runner.transcript.contains { if case .result(_, outcome) = $0 { true } else { false } })
+        }
+    }
+
     // MARK: Effects
 
     @Test func pixelsCountOnlyOutsideTheControlAndNotWhereTheyWereAlreadyMoving() {
