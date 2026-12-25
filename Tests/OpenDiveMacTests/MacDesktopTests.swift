@@ -10,6 +10,7 @@ extension Live { @Suite struct MacDesktopTests {
         try "".write(to: file, atomically: true, encoding: .utf8)
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
+        try await waitUntilGone("TextEdit") // from the test before
         let app = try await NSWorkspace.shared.open([file], withApplicationAt: URL(filePath: "/System/Applications/TextEdit.app"), configuration: config)
         let desktop = MacDesktop()
         for _ in 0..<100 {

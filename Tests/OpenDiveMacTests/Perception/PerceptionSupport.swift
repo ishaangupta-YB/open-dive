@@ -143,7 +143,8 @@ final class TestApp {
 
 /// LaunchServices can keep a first launch waiting for minutes, so this gives up.
 func openApp(_ path: String) async throws -> NSRunningApplication {
-    try await bounded(.seconds(10)) {
+    try await waitUntilGone(URL(filePath: path).deletingPathExtension().lastPathComponent)
+    return try await bounded(.seconds(10)) {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         return try await NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: config)

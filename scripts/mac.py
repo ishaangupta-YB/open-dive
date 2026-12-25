@@ -78,7 +78,7 @@ class Mac:
         source = subprocess.run(["git", "archive", "--format=tar.gz", "HEAD"], cwd=ROOT, capture_output=True, check=True).stdout
         self.put(source, "~/od/source.tgz")
         # Keeps .build, so only what changed is compiled again. mutate.sh applies its patches with git.
-        self.sh("mkdir -p ~/od/new ~/od/open-dive && cd ~/od && tar xzf source.tgz -C new && rsync -rlpc --delete --exclude .build --exclude .git --exclude dist new/ open-dive/"
+        self.sh("rm -rf ~/od/new && mkdir -p ~/od/new ~/od/open-dive && cd ~/od && tar xzf source.tgz -C new && rsync -rlpc --delete --exclude .build --exclude .git --exclude dist new/ open-dive/"
                 " && cd open-dive && ([ -d .git ] || git init -q)")
         log = "~/od/run.log"
         self.as_app(f"cd ~/od/open-dive && rm -f test.log stacks.txt app.png; ./scripts/mac-tests.sh '{filter}' {' '.join(wanted)}; echo mac-tests: exit $?", log)

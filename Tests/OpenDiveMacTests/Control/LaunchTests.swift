@@ -24,30 +24,20 @@ extension Live { @Suite struct LaunchTests {
         _ = stage
     }
 
-    private static func isRunning(_ name: String) throws -> Bool {
-        let p = Process()
-        p.executableURL = URL(filePath: "/usr/bin/pgrep")
-        p.arguments = ["-x", name]
-        p.standardOutput = FileHandle.nullDevice
-        try p.run()
-        while p.isRunning { usleep(1_000) }
-        return p.terminationStatus == 0
-    }
-
     /// Stopped once the app's process exists, when the launch can no longer be recalled.
     @Test func aStoppedLaunchStaysInTheBackground() async throws {
         let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop), s = try await desktop.observe(.elements)
         Self.close("com.apple.TextEdit")
         defer { Self.close("com.apple.TextEdit") }
+        try await waitUntilGone("TextEdit")
         let deadline = ContinuousClock.now + .seconds(5)
-        while try Self.isRunning("TextEdit"), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         let work = Task { try await desktop.perform(.openApp("TextEdit"), in: s) }
-        while try !Self.isRunning("TextEdit"), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        while try !isRunning("TextEdit"), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         #expect(Perception.front()?.processID == stage.app.processID, "stopped too late to prove anything")
         await desktop.releaseAll()
         if case .success = await work.result { Issue.record("the launch went on after the stop") }
         try await Task.sleep(for: .milliseconds(2500))
-        #expect(try Self.isRunning("TextEdit"), "it was never launched")
+        #expect(try isRunning("TextEdit"), "it was never launched")
         #expect(Perception.front()?.processID == stage.app.processID)
     }
 
