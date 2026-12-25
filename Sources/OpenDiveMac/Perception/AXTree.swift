@@ -43,7 +43,11 @@ enum AXTree {
         /// Every password field met, listed or not.
         var secure: [SecureField] = []
         var url: String?
+        /// The address of every page, without the ones that are embedded in another.
+        var pages: [String] = []
         var hasWebContent = false
+        /// Where a list or page goes on beyond what is listed, as in `Snapshot`.
+        var moreAbove: Set<Int> = [], moreBelow: Set<Int> = []
         /// Something exists that is not listed because it cannot be seen.
         var hasHidden = false
         /// The whole visible tree was read, so no password field can have been missed.
@@ -81,8 +85,14 @@ enum AXTree {
         var clip: Rect<ScreenSpace>? = nil
         /// Windows in front of the one this element is drawn in.
         var covers: [Rect<ScreenSpace>]
+        /// The scroll area around it, and whether it is part of a web page.
+        var area: Int? = nil, isInPage = false
     }
-    private struct Node { var item: Item, handle: AXHandle, children: [Int] = [], isListed: Bool, isDefault = false }
+    private struct Node {
+        var item: Item, handle: AXHandle, children: [Int] = [], isListed: Bool, isDefault = false
+        /// For a scroll area: the one around it, and whether something was left out above or below.
+        var area: Int? = nil, isCutAbove = false, isCutBelow = false
+    }
 
     /// Reads everything visible below `roots`, a level at a time. `windows` is the front to back list.
     static func read(_ roots: [AXUIElement], focused: AXUIElement? = nil, for purpose: Purpose, windows: [ScreenWindow], displays: [Rect<ScreenSpace>],
@@ -118,7 +128,11 @@ enum AXTree {
                     // Browsers squeeze what is outside the page's visible part into a sliver at its edge.
                     let least = item.role == "StaticText" ? 4.0 : 2 // no letter is lower than that
                     let isGone = { (part: Rect<ScreenSpace>) in part.size.height < least || part.size.width < 2 || covers.contains { $0.contains(part) } }
-                    guard !parts.allSatisfy(isGone) else { tree.hasHidden = true; continue }
+                    guard !parts.allSatisfy(isGone) else {
+                        tree.hasHidden = true
+                        if let area = visit.area { cut(&nodes, at: area, by: frame) }
+                        continue
+                    }
                     isVisible = true
                 } else {
                     // A closed menu has no size. Its items would only be noise.
@@ -128,6 +142,7 @@ enum AXTree {
                 let me = nodes.count
                 if item.role == "WebArea" {
                     if tree.url == nil { tree.url = item.url }
+                    if let url = item.url, !visit.isInPage { tree.pages.append(url) }
                     if !item.children.isEmpty { tree.hasWebContent = true }
                     // A page can place a field outside the element that contains it, where the walk would not look.
                     let found = passwords(inPage: visit.handle.ref, secrets)
@@ -141,14 +156,19 @@ enum AXTree {
                 // The policy judges a button by the page or the question around it, named or not.
                 let isPlace = item.role == "WebArea" || item.subrole.hasSuffix("Dialog")
                 let isNamed = !item.label.isEmpty || isPlace || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
-                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused)))
+                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area))
                 nodes[me].item.isFocused = isFocused
                 if let parent = visit.parent { nodes[parent].children.append(me) }
                 if clipping.contains(item.role), let frame = item.frame, !frame.size.isEmpty { clip = clip?.intersection(frame) ?? frame }
+                let area = item.role == "ScrollArea" ? me : floating.contains(item.role) ? nil : visit.area
+                if let area {
+                    if item.goesOnAbove { nodes[area].isCutAbove = true }
+                    if item.goesOnBelow { nodes[area].isCutBelow = true }
+                }
                 // Trees can contain themselves. A password field's children may spell out its contents.
                 guard !item.isSecure, !leaves.contains(item.role) else { continue }
                 next += item.children.map(AXHandle.init).filter { seen.insert($0).inserted }
-                    .map { Visit(handle: $0, parent: me, clip: clip, covers: covers) }
+                    .map { Visit(handle: $0, parent: me, clip: clip, covers: covers, area: area, isInPage: visit.isInPage || item.role == "WebArea") }
             }
             level = next
         }
@@ -167,8 +187,26 @@ enum AXTree {
             guard let button = element(nodes[i].handle.ref, "AXDefaultButton"), let hit = nodes.firstIndex(where: { CFEqual($0.handle.ref, button) }) else { continue }
             nodes[hit].isDefault = true
         }
+        for i in nodes.indices where nodes[i].isCutAbove || nodes[i].isCutBelow {
+            // Pages park things outside their edge that nobody can scroll to. The scroll bar knows better.
+            guard let bar = element(nodes[i].handle.ref, "AXVerticalScrollBar"), let place = copy(bar, "AXValue") as? Double else { continue }
+            if place <= 0.001 { nodes[i].isCutAbove = false }
+            if place >= 0.999 { nodes[i].isCutBelow = false }
+        }
         list(nodes, roots: roots.count, generation: generation, into: &tree)
         return tree
+    }
+
+    /// Notes on which side of the scroll area something was left out. Browsers squeeze what is outside into a sliver at the edge.
+    private static func cut(_ nodes: inout [Node], at area: Int, by frame: Rect<ScreenSpace>) {
+        var next: Int? = area
+        while let i = next {
+            if let view = nodes[i].item.frame, !view.size.isEmpty {
+                if frame.maxY <= view.minY + 3 { nodes[i].isCutAbove = true; return }
+                if frame.minY >= view.maxY - 3 { nodes[i].isCutBelow = true; return }
+            }
+            next = nodes[i].area
+        }
     }
 
     /// Asks the browser for its text fields instead of looking for them. Both engines answer this for VoiceOver.
@@ -193,18 +231,30 @@ enum AXTree {
     private static func list(_ nodes: [Node], roots: Int, generation: Int, into tree: inout Tree) {
         var isChild = Set<Int>()
         for node in nodes { isChild.formUnion(node.children) }
+        /// By node, for those that are listed.
+        var numbers = [Int?](repeating: nil, count: nodes.count)
         var stack: [(node: Int, parent: Int?)] = nodes.indices.filter { !isChild.contains($0) }.reversed().map { ($0, nil) }
         while let (i, parent) = stack.popLast() {
             let node = nodes[i], item = node.item
             var me = parent
             if node.isListed {
                 me = tree.elements.count
+                numbers[i] = me
                 tree.elements.append(UIElement(id: ElementID(generation: generation, index: tree.elements.count), parent: parent, role: item.role, subrole: item.subrole,
                                                label: item.label, hints: item.hints.filter { !$0.isEmpty && $0 != item.label }, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
                                                isFocused: item.isFocused, isSecure: item.isSecure, isDefault: node.isDefault, isSelected: item.isSelected))
                 tree.handles.append(node.handle)
             }
             stack += node.children.reversed().map { ($0, me) }
+        }
+        for i in nodes.indices where nodes[i].isCutAbove || nodes[i].isCutBelow {
+            var inside: [Int] = [], open = nodes[i].children
+            while let child = open.popLast() {
+                if let number = numbers[child] { inside.append(number) }
+                open += nodes[child].children
+            }
+            if nodes[i].isCutAbove, let first = inside.min() { tree.moreAbove.insert(first) }
+            if nodes[i].isCutBelow, let last = inside.max() { tree.moreBelow.insert(last) }
         }
     }
 
@@ -251,6 +301,8 @@ enum AXTree {
         var isDescribed = false
         var name = ""
         var children: [AXUIElement] = []
+        /// A long table that only gave its visible rows.
+        var goesOnAbove = false, goesOnBelow = false
     }
     /// `gone` answers with an error at once. `noAnswer` means the app is busy, and asking on would only wait.
     private enum Answer { case item(Item), gone, noAnswer }
@@ -313,19 +365,25 @@ enum AXTree {
         item.children = v[3] as? [AXUIElement] ?? []
         if item.children.count > 50, choosing.contains(item.role),
            let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap({ copy(e, $0) as? [AXUIElement] }).first(where: { !$0.isEmpty }) {
+            // Rows come first among the children, then columns. How many there are is one question for the whole table.
+            var count: CFIndex = 0
+            if AXUIElementGetAttributeValueCount(e, "AXRows" as CFString, &count) == .success, count > 0, count <= item.children.count {
+                item.goesOnAbove = !CFEqual(rows[0], item.children[0])
+                item.goesOnBelow = !CFEqual(rows[rows.count - 1], item.children[count - 1])
+            }
             item.children = rows + (element(e, "AXHeader").map { [$0] } ?? [])
         }
         let title = v[4] as? String ?? "", description = v[5] as? String ?? ""
         item.name = title.isEmpty ? description : title
         item.label = item.name
         if fields.contains(item.role), secrets.contains(AXHandle(ref: e), at: item.frame, named: item.name) { item.isSecure = true }
+        if item.role == "WebArea" { item.url = (copy(e, "AXURL") as? URL)?.absoluteString }
         guard !purpose.isPasswords else { return .item(item) }
 
         switch item.role {
         case "StaticText":
             let words = text(copy(e, "AXValue"))
             if item.label.isEmpty { item.label = words ?? "" } else { item.value = words }
-        case "WebArea": item.url = (copy(e, "AXURL") as? URL)?.absoluteString
         case let role where structural.contains(role): break
         default:
             let isField = fields.contains(item.role), isChoice = choices.contains(item.role)
