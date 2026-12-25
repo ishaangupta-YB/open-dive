@@ -155,7 +155,8 @@ final class OtherApp {
         for _ in 0..<200 {
             if focus().app == processID, let window = copy(app, "AXFocusedWindow") {
                 if fullScreen {
-                    AXUIElementSetAttributeValue(window as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean)
+                    let error = AXUIElementSetAttributeValue(window as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean)
+                    print("FULLSCREEN \(error.rawValue) \(copy(window as! AXUIElement, "AXSubrole") as? String ?? "")")
                     try await Task.sleep(for: .seconds(2))
                 }
                 return

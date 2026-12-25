@@ -116,8 +116,9 @@ final class BarPart: AppPart {
     /// must not even look at what is there.
     @objc private func tellDriver() {
         if model.hasKeyboard != bar.isKeyWindow { model.hasKeyboard = bar.isKeyWindow }
-        let ours = NSApp.windows.filter { $0.isVisible && !$0.ignoresMouseEvents && $0.windowNumber > 0 }
-        OwnWindows.shared.set(Set(ours.map { UInt32($0.windowNumber) }), haveKeyboard: bar.isKeyWindow || question.isKeyWindow)
+        // The icon in the menu bar has a window too, with a number that means nothing to the window server.
+        let ours = NSApp.windows.filter { $0.isVisible && !$0.ignoresMouseEvents }.compactMap { UInt32(exactly: $0.windowNumber) }
+        OwnWindows.shared.set(Set(ours), haveKeyboard: bar.isKeyWindow || question.isKeyWindow)
     }
 
     private var position: BarPosition? { (bar.isVisible ? bar.screen : NSScreen.main).map(BarPosition.init) }
