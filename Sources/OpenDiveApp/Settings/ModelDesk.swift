@@ -1,0 +1,136 @@
+import Foundation
+import Observation
+import OpenDiveCore
+import OpenDiveModels
+
+/// The person's choice of provider, key and model, their consent to it, and whether it was seen to work. Setup and settings
+/// show the same one. Nothing here can send anything before `agree`.
+@MainActor @Observable final class ModelDesk {
+    typealias Maker = @Sendable (_ spec: String, _ keys: KeyStore) throws -> any ModelClient
+
+    /// What a person may believe about a provider, from the best news to the worst.
+    enum Standing: Hashable {
+        case checking
+        /// Their own test passed with this very model.
+        case works(KeyCheck)
+        /// It passed with another model of the same provider.
+        case keyWorks(KeyCheck)
+        case failed(String)
+        /// We use this route ourselves, and they have not tested their key.
+        case untested
+        /// Nobody has tried it (board #29).
+        case unverified
+    }
+
+    @ObservationIgnored let preferences: PreferenceStore
+    @ObservationIgnored let keys: KeyStore
+    @ObservationIgnored private let make: Maker
+    /// Kept by provider, without any key.
+    private var checks: [String: KeyCheck] { didSet { save() } }
+    private(set) var origin: KeyStore.Origin?
+    private(set) var isChecking = false
+    /// What went wrong with the Keychain, for the person.
+    private(set) var problem: String?
+    @ObservationIgnored private var running: Task<Void, Never>?
+    private static let store = "keyChecks"
+
+    init(preferences: PreferenceStore, keys: KeyStore, make: @escaping Maker = { try ModelFactory.client($0, keys: $1) }) {
+        self.preferences = preferences
+        self.keys = keys
+        self.make = make
+        checks = preferences.defaults.data(forKey: Self.store).flatMap { try? JSONDecoder().decode([String: KeyCheck].self, from: $0) } ?? [:]
+        findKey()
+    }
+
+    var spec: ModelSpec { ModelSpec(preferences.value.model) }
+    var provider: Provider { Provider.named(spec.provider) ?? Provider.all[0] }
+    var hasConsent: Bool { preferences.value.allows(provider: provider.id) }
+    /// Local servers need none.
+    var hasKey: Bool { provider.isLocal || origin != nil }
+    var model: ModelChoice { ModelChoice(id: spec.model) }
+    var isOnThisMac: Bool { provider.isOnThisMac(model: spec.model) }
+    var warning: String? { provider.warning(model: spec.model) }
+
+    var standing: Standing {
+        if isChecking { return .checking }
+        guard let check = checks[provider.id], hasKey else { return provider.isVerifiedByUs ? .untested : .unverified }
+        if let problem = check.problem { return check.spec == "\(spec)" ? .failed(problem) : provider.isVerifiedByUs ? .untested : .unverified }
+        return check.spec == "\(spec)" ? .works(check) : .keyWorks(check)
+    }
+    var isReady: Bool { switch standing { case .works, .keyWorks: hasKey; default: false } }
+
+    /// Another provider needs a new yes, because the old one named somebody else.
+    func choose(provider id: String) {
+        guard id != provider.id, let new = Provider.named(id) else { return }
+        stop()
+        preferences.value.model = "\(ModelSpec(provider: id, model: new.choices.first?.id ?? ""))"
+        preferences.value.strongerModel = new.strongestChoice.map { "\(ModelSpec(provider: id, model: $0.id))" }
+        findKey()
+    }
+
+    func choose(model: String) {
+        let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard model != spec.model else { return }
+        stop()
+        preferences.value.model = "\(ModelSpec(provider: provider.id, model: model))"
+    }
+
+    /// Of the same provider only, because consent names one. Nil for never.
+    func choose(stronger model: String?) { preferences.value.strongerModel = model.map { "\(ModelSpec(provider: provider.id, model: $0))" } }
+
+    func agree() { preferences.value.consent = .init(provider: provider.id) }
+    func withdraw() {
+        stop()
+        preferences.value.consent = nil
+    }
+
+    /// A key that is there already saves the person the first question.
+    func startWhereAKeyIs() {
+        guard preferences.value == Preferences(), origin == nil, let found = Provider.all.first(where: { $0.isVerifiedByUs && ((try? keys.origin(for: $0)) ?? nil) != nil }) else { return }
+        choose(provider: found.id)
+    }
+
+    /// Keeps the key in the Keychain. It is never shown again.
+    func save(key: String) {
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        stop()
+        attempt { try keys.save(key, for: provider) }
+        checks[provider.id] = nil
+    }
+
+    func deleteKey() {
+        stop()
+        attempt { try keys.delete(for: provider) }
+        checks[provider.id] = nil
+    }
+
+    /// One small request with nothing from the screen in it. Does nothing without consent.
+    func test() {
+        guard hasConsent, hasKey, !isChecking, !spec.model.isEmpty else { return }
+        let spec = "\(spec)", provider = provider.id
+        isChecking = true
+        running = Task { [make, keys] in
+            let result = try? await KeyCheck.run(spec) { try make(spec, keys) }
+            guard !Task.isCancelled else { return }
+            isChecking = false
+            if let result { checks[provider] = result }
+        }
+    }
+
+    func stop() {
+        running?.cancel()
+        running = nil
+        isChecking = false
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do { try work(); problem = nil } catch { problem = "\(error)" }
+        findKey()
+    }
+
+    private func findKey() {
+        do { origin = try keys.origin(for: provider) } catch { (origin, problem) = (nil, "\(error)") }
+    }
+
+    private func save() { if let data = try? JSONEncoder().encode(checks) { preferences.defaults.set(data, forKey: Self.store) } }
+}
