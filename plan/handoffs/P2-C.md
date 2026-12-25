@@ -26,7 +26,19 @@
 
 **Clicks of a first run:** 5 of ours (Agree · Allow… · Allow… · Take the Picture · an example) and one paste with Return, or no paste when the key is in the environment. macOS adds about 6 and a password. Good news never needs a Continue.
 
-FAULTS
+**Faults planted**, 18, each caught by a test (one of the first round, "a late answer counts for the new provider", was missed until `aNewKeyIsTestedForItself` existed):
+
+| | Fault | Test that noticed |
+|---|---|---|
+| screen | setup looks at the screen before the yes | `nothingIsCapturedOrSentBeforeTheYes` |
+| both | the key test does not ask for the yes | the same, and `nothingIsAskedTakenOrSentBeforeTheYes` |
+| screen | hidden sites are only checked in front | `anExcludedSiteIsHiddenAndOthersAreNot` |
+| screen | hidden windows behind are shown | the same |
+| screen | notifications stay in the picture | `whatNotificationCentreDrawsIsInNoPicture` |
+| screen | a link parked above the page counts as "more above" | `aLongPageSaysWhereItGoesOn` |
+| screen | a long table looks complete | `aLongTableSaysWhereItGoesOn` |
+| none | a picture before the yes · the stronger model stays with the old provider · a late answer counts for a new key · a refused key looks untested · nobody hears that a provider was never tried · an old ending ends the first task · a lost permission goes unnoticed | `SetupTests`, `DeskTests` |
+| none | the end of a site's name is enough · a browser that says nothing is shown · any page about private browsing is hidden | `ViewingRulesTests` |
 
 **Private browsing and sites, browser by browser** (S-34, best effort)
 
@@ -56,7 +68,7 @@ REST
 - ScreenCaptureKit writes to the log without a subsystem. Look for the sender.
 
 **Next agent**
-- Look at every link in `ProviderFacts` before a release and set `checked`. A new provider without facts crashes the settings page; `FactsTests` says so first.
+- Look at every link in `ProviderFacts` before a release and set `checked`. A new provider needs facts: `FactsTests` fails without, and settings would say "Unknown" with a warning.
 - Settings offers a stronger model only from the same provider, because consent names one.
 - `OnboardingPart.launch` does nothing without a `desktop`, so tests and the stage are left alone.
 - Tests of the app: `PretendMac` plays any Mac, `context()` makes an app without a Keychain.
