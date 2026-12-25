@@ -115,7 +115,7 @@ extension Live { @Suite struct PerceptionTests {
             #expect(found == nil, "\(`where`): the field shows at \(found!) \(s.notes)")
             #expect(!"\(s)".contains(canary) && !s.outline().contains(canary), "\(`where`): the password was read")
             #expect(s.elements.filter(\.isSecure).count == fields, "\(`where`)\n\(s.outline())")
-            if s.screenshot != nil { shots += 1 }
+            if s.screenshot != nil { shots += 1 } else { print("METRIC withheld_\(`where`) \(s.notes)") }
         }
         print("METRIC canary_\(`where`) looks=\(looks) screenshots=\(shots)")
         #expect(shots > 0, "\(`where`): always withheld")
@@ -219,6 +219,26 @@ extension Live { @Suite struct PerceptionTests {
             }
             #expect(await late.value == false, "a cancelled look started the capture again")
         }
+    }
+
+    @Test func aDifferenceIsFoundWhereItIs() throws {
+        func picture(_ dots: [(Int, Int)]) throws -> CVPixelBuffer {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 50, 40, kCVPixelFormatType_32BGRA, nil, &made)
+            let picture = try #require(made)
+            CVPixelBufferLockBaseAddress(picture, [])
+            defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+            let base = try #require(CVPixelBufferGetBaseAddress(picture)), row = CVPixelBufferGetBytesPerRow(picture)
+            memset(base, 0, row * 40)
+            for (x, y) in dots { base.storeBytes(of: 7, toByteOffset: y * row + x * 4, as: UInt32.self) }
+            return picture
+        }
+        let plain = try picture([])
+        #expect(ScreenStream.difference(plain, try picture([])) == [])
+        #expect(ScreenStream.difference(plain, try picture([(0, 0)])) == [CGRect(x: 0, y: 0, width: 1, height: 1)])
+        #expect(ScreenStream.difference(plain, try picture([(49, 39)])) == [CGRect(x: 49, y: 39, width: 1, height: 1)])
+        #expect(ScreenStream.difference(plain, try picture([(20, 5), (10, 8), (30, 9), (12, 30)])) == [CGRect(x: 10, y: 5, width: 21, height: 26)])
+        #expect(ScreenStream.difference(try picture([(9, 9)]), try picture([(9, 9), (3, 9)])) == [CGRect(x: 3, y: 9, width: 1, height: 1)])
     }
 
     @Test func changesThatWereForgottenCountAsTheWholeScreen() {

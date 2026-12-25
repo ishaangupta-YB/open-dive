@@ -90,7 +90,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     }
 
     /// A single picture through another route, for when the stream is silent, as on a virtual Mac whenever nothing
-    /// moves. If it is the same to the last byte as what was there before, nothing has changed. Else that is unknown.
+    /// moves. What differs from the picture before is what has changed.
     func snapshot() async throws -> Frame {
         guard let filter else { throw CaptureError.noFrame }
         let before = Moment.now
@@ -100,19 +100,35 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         guard let pixels = sample.imageBuffer, Rect<ScreenSpace>(CGDisplayBounds(setup.display)) == setup.area,
               let viewport = viewport(of: Self.info(sample)) ?? Viewport(screen: setup.area, image: image) else { throw CaptureError.noFrame }
         let now = Moment.now, last = state.withLock { ($0.frame, $0.single) }
-        let same = [last.0, last.1].compactMap { $0 }.first { $0.viewport == viewport && Self.isSame($0.pixels, pixels) }
-        let frame = Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: same?.changes ?? [(now, viewport.screen)])
+        var changes = [(at: now, area: viewport.screen)]
+        // The later of the two is `single`: it is forgotten when the stream has something new.
+        if let old = last.1 ?? last.0, old.viewport == viewport, let areas = Self.difference(old.pixels, pixels) {
+            changes = Frame.log(old.changes, adding: areas.map { (now, viewport.toScreen($0)) }, on: viewport.screen)
+        }
+        let frame = Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: changes)
         state.withLock { if !$0.isStopped, $0.frame?.pixels === last.0?.pixels { $0.single = frame } }
         return frame
     }
 
-    private static func isSame(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> Bool {
+    /// Where two pictures differ, as one box or none. Nil when they cannot be compared.
+    static func difference(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> [CGRect]? {
         CVPixelBufferLockBaseAddress(a, .readOnly)
         CVPixelBufferLockBaseAddress(b, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(a, .readOnly); CVPixelBufferUnlockBaseAddress(b, .readOnly) }
-        let width = CVPixelBufferGetWidth(a) * 4, height = CVPixelBufferGetHeight(a)
-        guard width == CVPixelBufferGetWidth(b) * 4, height == CVPixelBufferGetHeight(b), let p = CVPixelBufferGetBaseAddress(a), let q = CVPixelBufferGetBaseAddress(b) else { return false }
-        return (0..<height).allSatisfy { memcmp(p + $0 * CVPixelBufferGetBytesPerRow(a), q + $0 * CVPixelBufferGetBytesPerRow(b), width) == 0 }
+        let width = CVPixelBufferGetWidth(a), height = CVPixelBufferGetHeight(a)
+        guard width == CVPixelBufferGetWidth(b), height == CVPixelBufferGetHeight(b), let p = CVPixelBufferGetBaseAddress(a), let q = CVPixelBufferGetBaseAddress(b) else { return nil }
+        var left = width, right = 0, top = height, bottom = 0
+        for y in 0..<height {
+            let r = p + y * CVPixelBufferGetBytesPerRow(a), s = q + y * CVPixelBufferGetBytesPerRow(b)
+            guard memcmp(r, s, width * 4) != 0 else { continue }
+            let one = r.assumingMemoryBound(to: UInt32.self), two = s.assumingMemoryBound(to: UInt32.self)
+            // Only what would make the box wider needs a look, so this stays quick when everything changed.
+            if let x = (0..<left).first(where: { one[$0] != two[$0] }) { left = x }
+            if let x = (right..<width).last(where: { one[$0] != two[$0] }) { right = x + 1 }
+            top = min(top, y)
+            bottom = y + 1
+        }
+        return bottom == 0 ? [] : [CGRect(x: left, y: top, width: max(right - left, 1), height: bottom - top)]
     }
 
     private static func info(_ sample: CMSampleBuffer) -> [SCStreamFrameInfo: Any] {
