@@ -251,7 +251,11 @@ extension Live { @Suite struct RuleTests {
         let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
         defer { stop() }
         func look(_ what: String, _ isRight: @escaping (Snapshot) -> Bool) async throws -> Snapshot {
-            try await eventually(what, within: .seconds(20)) { let s = try await desktop.observe(.elements); return s.app.processID == pid && isRight(s) ? s : nil }
+            try await eventually(what, within: .seconds(20)) {
+                let s = try await desktop.observe(.elements)
+                guard s.app.processID == pid, isRight(s) else { throw ConformanceFailure(s.outline(maxElements: 60)) }
+                return s
+            }
         }
         let top = try await look("the page") { $0.elements.contains { $0.label == "Entry 0" } }
         #expect(edges(top).above.isEmpty && edges(top).below.count == 1 && edges(top).below.first?.hasPrefix("Entry") == true, "\(edges(top))")
