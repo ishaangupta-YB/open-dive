@@ -176,8 +176,10 @@ extension Live { @Suite struct MisdirectionTests {
             let visible = await seen.value
             late.append((Double(visible) - Double(swap.at)) / 1e6)
             guard let press = stage.records("web", since: mark).first(where: { $0.text(0) == "pressed Decoy" }) else { continue }
-            // A click passes through two processes before the page sees it.
-            if (Double(press.at) - Double(visible)) / 1e6 > 15 { wrong.append((Double(press.at) - Double(swap.at)) / 1e6) } else { unseeable.append((Double(press.at) - Double(swap.at)) / 1e6) }
+            // An event says when it was sent. A press does not, and passes through two processes before the page sees it.
+            let sent = stage.records("event", since: mark).last { $0.words[1] == "down" && $0.at < press.at }.flatMap { UInt64($0.words[0]) }
+            let missed = (Double(sent ?? press.at) - Double(visible)) / 1e6, age = (Double(press.at) - Double(swap.at)) / 1e6
+            if missed > (sent == nil ? 15 : 5) { wrong.append(missed) } else { unseeable.append(age) }
         }
         print("METRIC web_misdirected=\(wrong) unseeable_ms=\(unseeable) refused=\(refused) seen_after_ms p50=\(percentile(late, 0.5)) p99=\(percentile(late, 0.99)) max=\(late.max() ?? 0)")
         #expect(wrong == [])
