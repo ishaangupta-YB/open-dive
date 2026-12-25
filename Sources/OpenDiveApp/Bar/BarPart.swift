@@ -67,8 +67,9 @@ final class BarPart: AppPart {
     }
 
     private func notice(about shortcut: Preferences.Shortcut, _ problem: ShortcutCheck.Problem) -> BarModel.Notice {
-        .init(text: "\(ShortcutCheck.text(shortcut)) opens this bar, but there is a problem. \(problem.text)",
-              button: ShortcutCheck.suggestion.map { other in ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.shortcut = other }) })
+        var notice = BarModel.Notice(text: "\(ShortcutCheck.text(shortcut)) opens this bar, but there is a problem. \(problem.text)")
+        if let other = ShortcutCheck.suggestion { notice.button = ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.shortcut = other }) }
+        return notice
     }
 
     // MARK: State
