@@ -261,4 +261,5 @@ for task in tasks + [spreadsheet] where arguments[0].split(separator: ",").conta
     if passed < runs { failed = 1 }
 }
 server.terminate()
+try shell("/usr/bin/pkill", "-f", office.path) // nothing of ours stays open for whoever is next
 exit(Int32(failed))
