@@ -153,8 +153,8 @@ extension Live { @Suite struct PerceptionTests {
             #expect(try await perception.observe(.elements).isSecureInputActive)
             try await expectNoLeak("native", looks: 5, fields: 1)
         }
-        // It swings back and forth. A sliver showed in 1 look of 15 when both readings found it at the same place.
-        try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: runs(40, full: 150), fields: 1) }
+        // It swings back and forth. A sliver showed now and then when both readings found it at the same place.
+        try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: runs(12, full: 150), fields: 1) }
         // A few points between two looks must not pass for a blinking cursor.
         try await scene("secure", [canary, "moving", "0.3"]) { _ in try await expectNoLeak("native_creeping", looks: 10, fields: 1) }
         try await scene("secure", [canary, "reveal"]) { _ in try await expectHiddenWhenRevealed("native") }
@@ -186,6 +186,7 @@ extension Live { @Suite struct PerceptionTests {
             _ = try await eventually("a picture of \(name)", within: .seconds(30)) { try await perception.observe(.full()).screenshot }
             try await expectNoLeak(name, looks: 5, fields: s.elements.filter(\.isSecure).count)
             let full = try await perception.pictured()
+            #expect(full.screenshot != nil, "without a picture nobody can tell what is invisible: \(full.notes)")
             #expect(labels(full).isDisjoint(with: ["clear text", "pale text"]), "\(full.outline())")
             #expect(labels(full).contains("plain text"))
             try await expectHiddenWhenRevealed(name)
@@ -240,6 +241,17 @@ extension Live { @Suite struct PerceptionTests {
             }
             #expect(await late.value == false, "a cancelled look started the capture again")
         }
+    }
+
+    /// Live, this shows in one look of thirty or so, which is too rare to rely on.
+    @Test func aFieldThatSwungOutAndBackIsCovered() {
+        func r(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Rect<ScreenSpace> { Rect(x: x, y: y, width: w, height: h) }
+        let field = r(100, 50, 200, 30), swung = r(100, 50, 211, 30), far = r(600, 400, 50, 50)
+        func isCovered(_ area: Rect<ScreenSpace>, _ covers: [Rect<ScreenSpace>]) -> Bool { covers.contains { $0.contains(area) } }
+        #expect(isCovered(r(300, 50, 11, 30), Perception.cover([field], redrawn: [far, swung])), "at the same place in both readings, and beside it in between")
+        #expect(!isCovered(far, Perception.cover([field], redrawn: [far, swung])), "what is not near stays visible")
+        #expect(Perception.cover([field], redrawn: [far]) == [field])
+        #expect(Perception.cover([], redrawn: [swung]).isEmpty)
     }
 
     /// While macOS asks whether the screen may be seen, starting does not return. Every new start added a box.
