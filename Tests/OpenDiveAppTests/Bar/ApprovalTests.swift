@@ -11,7 +11,6 @@ extension Live {
     @Suite struct ApprovalTests {
         @Test func noProgramCanAnswer() async throws {
             let keyboard = await Keyboard(), stage = try await StageApp("review"), other = try await OtherApp()
-            defer { Task { await keyboard.restore() } }
             defer { stage.stop(); other.stop() }
             let keys: [(Int, CGEventFlags)] = [(kVK_Return, []), (kVK_Return, .maskCommand), (kVK_Escape, []), (kVK_Space, [])]
             for example in ["review", "review, a payment"] {
@@ -39,6 +38,7 @@ extension Live {
                 try await Task.sleep(for: .milliseconds(100))
                 #expect(keyboardOwner() == other.processID)
             }
+            try await keyboard.restore()
         }
 
         /// The way for VoiceOver: a press asks for Touch ID or the password, and only that answers.
