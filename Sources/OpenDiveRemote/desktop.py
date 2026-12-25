@@ -125,7 +125,7 @@ CHECKED, ENABLED, FOCUSED, MULTILINE, SELECTED, SHOWING = 1 << 4, 1 << 8, 1 << 1
 
 
 class Element:
-    __slots__ = ("path", "role", "subrole", "label", "value", "frame", "state", "parent", "hints")
+    __slots__ = ("path", "role", "subrole", "label", "value", "frame", "state", "parent", "hints", "more")
 
     @property
     def secure(self): return self.subrole == "SecureTextField"
@@ -156,13 +156,15 @@ class Browser:
     def scan(self):
         """Everything showing, in document order: (title, address, elements)."""
         name = pad(marshal(ACCESSIBLE), 4) + marshal("Name")
-        info, children, level, title, document, listed = {}, {}, [ROOT], "", None, set()
+        info, children, level, title, document, listed, cut = {}, {}, [ROOT], "", None, set(), []
         self.partial = False
         while level:
             states = self.bus.calls([(p, ACCESSIBLE, "GetState") for p in level])
             self.partial |= None in states
             states = {p: struct.unpack_from("<I", s, 4)[0] for p, s in zip(level, states) if s}
-            level = [p for p in level if states.get(p, 0) & SHOWING or p == ROOT or p in listed]
+            shown = [p for p in level if states.get(p, 0) & SHOWING or p == ROOT or p in listed]
+            cut += self._cut(children, info, set(level), set(shown))
+            level = shown
             r = self.bus.calls([c for p in level for c in (
                 (p, ACCESSIBLE, "GetChildren"), (p, ACCESSIBLE, "GetRole"), (p, PROPERTIES, "Get", "ss", name),
                 (p, COMPONENT, "GetExtents", "u", b"\0\0\0\0"))])
@@ -181,12 +183,42 @@ class Browser:
                 if role == 33: listed.update(children[p])  # an open menu may be longer than the screen, and macOS lists all of it
             level = below
         elements = self._collect(info, children)
+        self._mark(cut, children, elements)
         self.document = document
         self._details(elements)
         address = self.bus.calls([(document, "org.a11y.atspi.Document", "GetAttributeValue", "s", marshal("URI"))])[0] if document else None
         address = address and string(address)
         self.partial |= not elements or not address  # a page has no address until it has loaded
         return title, address, elements
+
+    def _cut(self, children, info, level, shown):
+        """(parent, more above, more below) for boxes of which only some children can be seen, because of scrolling."""
+        found, asked = [], []
+        for parent, kids in children.items():
+            if not kids or kids[0] not in level or info[parent][0] in (33, 11): continue
+            seen = [i for i, k in enumerate(kids) if k in shown]
+            if not seen or len(seen) == len(kids): continue
+            for edge, i in (("above", seen[0] - 1), ("below", seen[-1] + 1)):
+                if 0 <= i < len(kids): found.append((parent, edge)); asked += [kids[i], kids[seen[0] if edge == "above" else seen[-1]]]
+        boxes = self.bus.calls([(p, COMPONENT, "GetExtents", "u", b"\0\0\0\0") for p in asked])
+        for (parent, edge), hidden, near in zip(found, boxes[::2], boxes[1::2]):
+            if not hidden or not near: continue
+            (_, y, w, h), (_, top, wide, tall) = struct.unpack("<iiii", hidden), struct.unpack("<iiii", near)
+            # Something without a size, or beside its neighbour, is hidden for another reason.
+            if min(w, h, wide, tall) > 0 and (y + h <= top + 1 if edge == "above" else y >= top + tall - 1): yield parent, edge
+
+    @staticmethod
+    def _mark(cut, children, elements):
+        number = {e.path: i for i, e in enumerate(elements)}
+        for e in elements: e.more = set()
+        for parent, edge in cut:
+            inside, stack = [], [parent]
+            while stack:
+                p = stack.pop()
+                if p in number: inside.append(number[p])
+                stack += children.get(p, [])
+            inside = [i for i in inside if elements[i].path != parent] or inside
+            if inside: elements[min(inside) if edge == "above" else max(inside)].more.add(edge)
 
     def read(self):
         """A scan that is whole, if that is possible within half a second. A page that is loading fills in bit by bit and
@@ -411,7 +443,7 @@ class Desktop:
         out = {"generation": mine, "title": title, "url": address, "size": self.size, "partial": partial, "pid": self.process.pid, "elements": [
             {"role": e.role, "subrole": e.subrole, "label": e.label, "value": e.value, "frame": e.frame, "parent": e.parent, "hints": e.hints,
              "enabled": bool(e.state & ENABLED), "focused": bool(e.state & FOCUSED), "secure": e.secure,
-             "selected": bool(e.state & SELECTED)} for e in elements]}
+             "selected": bool(e.state & SELECTED), "more": sorted(e.more)} for e in elements]}
         if pixels:
             out["fingerprint"] = self._fingerprint(pixels, elements)
             if image:
@@ -594,7 +626,28 @@ class Desktop:
             self._press(round, "a", ["control"])
             if text: self._enter(round, e, text)
             else: self._press(round, "delete", [])
-        else: raise Refused("unsupported", "only text fields and sliders can be set; click this and choose")
+        elif e.role == "PopUpButton": self._choose(round, e, text)
+        else: raise Refused("unsupported", "only text fields, popups and sliders can be set; click this and choose")
+
+    def _choose(self, round, e, text):
+        """Picks an entry by its exact name, as a person does: open the list, press the entry."""
+        bus = self.browser.bus
+        name = pad(marshal(ACCESSIBLE), 4) + marshal("Name")
+        menu = references(bus.calls([(e.path, ACCESSIBLE, "GetChildren")])[0] or bytes(8))
+        entries = references(bus.calls([(menu[0], ACCESSIBLE, "GetChildren")])[0] or bytes(8)) if menu else []
+        names = [" ".join(string(n, 4).split()) if n else "" for n in bus.calls([(p, PROPERTIES, "Get", "ss", name) for p in entries])] if entries else []
+        if not names: raise Refused("unsupported", "its entries are not known yet; click it and choose")
+        if names.count(text) != 1: raise Refused("unsupported", f"it has no single entry with that exact name, but these: {', '.join(names[:30])}")
+        entry = entries[names.index(text)]
+        def press(path): self.input.post(round, lambda: self.browser.effects.send(path, "org.a11y.atspi.Action", "DoAction", "i", struct.pack("<i", 0)))
+        press(e.path)
+        deadline = time.time() + 1
+        while True:
+            state = bus.calls([(entry, ACCESSIBLE, "GetState")])[0]
+            if state and struct.unpack_from("<I", state, 4)[0] & SHOWING: break
+            if time.time() > deadline: raise Refused("unsupported", "its list did not open")
+            time.sleep(0.02)
+        press(entry)
 
     def _key(self, round, now, e, p, q, key, modifiers):
         e = focused(now)

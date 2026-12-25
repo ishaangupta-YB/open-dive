@@ -37,6 +37,7 @@ func place(_ name: String) -> AppPlace? {
     private func obey(_ line: String) {
         if line.hasPrefix("place "), let place = place(String(line.dropFirst(6))) { app?.show(place) }
         else if let example = SessionState.examples.first(where: { $0.name == line }) { engine.show(example.state) }
+        else if obeyOverlay(line, engine) {}
         else { say("unknown: \(line)") }
     }
 }

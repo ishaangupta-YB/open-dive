@@ -6,6 +6,8 @@ struct Observation: Decodable, Sendable {
     struct Element: Decodable, Sendable {
         var role: String, subrole: String, label: String, value: String?, frame: [Double]?, parent: Int?, hints: [String]
         var enabled: Bool, focused: Bool, secure: Bool, selected: Bool
+        /// "above", "below": a list or page goes on there.
+        var more: [String]
     }
     var generation: Int, title: String, url: String?, size: [Double], pid: Int32, partial: Bool
     var elements: [Element]
@@ -23,6 +25,8 @@ struct Observation: Decodable, Sendable {
                       value: e.value, frame: e.frame.map { Rect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) },
                       isEnabled: e.enabled, isFocused: e.focused, isSecure: e.secure, isSelected: e.selected)
         }, isSecureInputActive: elements.contains { $0.secure && $0.focused }, isPartial: partial)
+        s.moreAbove = Set(elements.indices.filter { elements[$0].more.contains("above") })
+        s.moreBelow = Set(elements.indices.filter { elements[$0].more.contains("below") })
         guard let wanted else { return s }
         if let data = image.flatMap({ Data(base64Encoded: $0) }), let viewport = Viewport(screen: area, image: wanted) {
             s.screenshot = Screenshot(data: data, mimeType: "image/jpeg", viewport: viewport)
