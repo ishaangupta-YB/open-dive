@@ -119,7 +119,7 @@ extension Live {
         @Test func nothingIsLeftWhenThereIsNothingToShow() async throws {
             let overlay = Overlay { _ in }
             overlay.show(Self.content())
-            #expect(overlay.panels.values.allSatisfy(\.isVisible))
+            #expect(overlay.panels.values.allSatisfy { $0.isVisible })
             overlay.show(OverlayContent())
             try await eventually("no window") { overlay.panels.values.allSatisfy { !$0.isVisible } ? true : nil }
         }
