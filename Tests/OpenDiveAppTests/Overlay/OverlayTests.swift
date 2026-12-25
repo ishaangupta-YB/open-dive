@@ -122,6 +122,10 @@ extension Live {
                 let shot = try await picture(of: second.id) // one pixel for a point
                 return shot.isRed(119, 200) && shot.isRed(270, 305) && !shot.isRed(119, 320) && !shot.isRed(270, 200) ? true : nil
             }
+            // Two pixels for a point there, so words have to be drawn at that size.
+            overlay.show(Self.content([Mark(id: 3, shape: .badge, text: "Sharp", frame: Rect(x: -900, y: -100, width: 300, height: 200))]))
+            func sizes(_ l: CALayer) -> [Double] { (l is CATextLayer ? [Double(l.contentsScale)] : []) + (l.sublayers ?? []).flatMap(sizes) }
+            #expect(sizes(try #require(overlay.panels[second.id]).scene.root) == [2])
             // macOS keeps it until this process ends, so nobody here sees it go. Never mirror or remove displays by
             // other means: that restarted the window server, and with it the whole session.
         }
@@ -322,16 +326,16 @@ extension Live {
             for (name, lines) in [("nothing", []), ("marks", Mark.Shape.allCases.filter { $0 != .line }.enumerated().map { "mark \($1.rawValue) blue \(100 + $0 * 130) 300 80 24 Words here" } + ["reply Here is what I found on this page"]), ("cursor", ["cursor 600 500 type"])] {
                 for line in lines { stage.tell(line) }
                 try await Task.sleep(for: .seconds(2.5))
-                let before = cpu(of: stage.processID), start = ContinuousClock.now
+                let before = Self.cpu(of: stage.processID), start = ContinuousClock.now
                 try await Task.sleep(for: .seconds(seconds))
-                let share = (cpu(of: stage.processID) - before) / seconds * 100
+                let share = (Self.cpu(of: stage.processID) - before) / seconds * 100
                 print("METRIC idle_cpu \(name)=\(share)% over \(ContinuousClock.now - start)")
                 #expect(share < 1, "\(name)")
             }
         }
 
         /// Seconds of processor time so far.
-        private func cpu(of pid: pid_t) -> Double {
+        static func cpu(of pid: pid_t) -> Double {
             var info = rusage_info_v4()
             let error = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } }
             var base = mach_timebase_info()

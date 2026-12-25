@@ -1,5 +1,6 @@
 import AppKit
 import OpenDiveCore
+import OpenDiveMac
 
 /// One panel for each display, all showing the same picture, each its own part of it. Nothing runs while nothing
 /// changes: movement is left to Core Animation, and the pointer is only watched while there is something to clear.
@@ -8,15 +9,20 @@ import OpenDiveCore
     private(set) var layout = OverlayLayout()
     private var screens: ScreenLayout?, content = OverlayContent()
     private let sharing: NSWindow.SharingType, reducesMotion: @MainActor () -> Bool
+    /// While macOS asks something nothing is drawn: a bubble beside a permission box could say "click Allow", with our name on it.
+    private let isMacAsking: @MainActor () -> Bool
+    private(set) var isSilent = false
+    private var ear: Task<Void, Never>?
     let onClear: @MainActor (Mark.ID) -> Void
     private let clearing: Clearing
     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
 
     /// `sharing` is only different in tests that take pictures of the overlay.
     init(sharing: NSWindow.SharingType = .none, reducesMotion: @escaping @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
-         onClear: @escaping @MainActor (Mark.ID) -> Void) {
+         isMacAsking: @escaping @MainActor () -> Bool = { SystemQuestion.isShown }, onClear: @escaping @MainActor (Mark.ID) -> Void) {
         self.sharing = sharing
         self.reducesMotion = reducesMotion
+        self.isMacAsking = isMacAsking
         self.onClear = onClear
         clearing = Clearing(sharing: sharing, onClear: onClear)
         observer = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -29,8 +35,27 @@ import OpenDiveCore
 
     func show(_ new: OverlayContent) {
         guard new != content else { return }
+        // The agent goes on, and its next click may be meant for what is under the X.
+        if !new.isWaiting, content.isWaiting || new.cursor != content.cursor { clearing.hide() }
         content = new
+        listen()
         draw()
+    }
+
+    /// Only while there is something a model wrote or drew.
+    private func listen() {
+        let hasWords = !content.marks.isEmpty || content.reply != nil
+        isSilent = hasWords && isMacAsking()
+        guard hasWords else { (ear, _) = (nil, ear?.cancel()); return }
+        guard ear == nil else { return }
+        ear = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, !Task.isCancelled else { return }
+                let now = isMacAsking()
+                if now != isSilent { isSilent = now; draw() }
+            }
+        }
     }
 
     private func displaysChanged() {
@@ -48,6 +73,8 @@ import OpenDiveCore
 
     private func draw() {
         guard let screens else { return }
+        var content = content
+        if isSilent { (content.marks, content.reply) = ([], nil) }
         let ours = NSApp?.windows.filter { $0.isVisible && !($0 is OverlayPanel) && !($0 is ClearPanel) }.map { screens.screen(Rect(window: $0.frame)) } ?? []
         layout = OverlayLayout(marks: content.marks, reply: content.reply, cursor: content.cursor?.at, on: screens, keepClear: ours, after: layout, measure: Words.size)
         let isStill = reducesMotion()
@@ -56,7 +83,7 @@ import OpenDiveCore
             // Once everything has faded.
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(300))
-                guard let self, content.isEmpty else { return }
+                guard let self, self.content.isEmpty || isSilent else { return }
                 for panel in panels.values { panel.orderOut(nil) }
             }
         } else {
@@ -139,7 +166,10 @@ extension NSPanel {
 
     func update(_ new: OverlayLayout, _ screens: ScreenLayout) {
         self.screens = screens
-        if let shown, new.items.first(where: { $0.id == shown })?.box != layout.items.first(where: { $0.id == shown })?.box || !new.items.contains(where: { $0.id == shown }) { hide() }
+        if let shown {
+            let old = layout.items.first { $0.id == shown }, now = new.items.first { $0.id == shown }
+            if now == nil || now?.box != old?.box || now?.outline != old?.outline { hide() }
+        }
         layout = new
         if layout.items.isEmpty { stop() } else if monitors.isEmpty { start() }
     }
@@ -185,7 +215,7 @@ extension NSPanel {
         }
     }
 
-    private func hide() {
+    func hide() {
         waiting?.cancel()
         shown = nil
         panel.ignoresMouseEvents = true
@@ -203,6 +233,10 @@ final class ClearPanel: NSPanel {
         acceptsMouseMovedEvents = true
         contentView = Cross { [weak self] in self?.onPress() }
     }
+
+    /// Posted when the X begins or ends to take clicks, which AppKit tells nobody.
+    static let didChange = Notification.Name("ClearPanel.didChange")
+    override var ignoresMouseEvents: Bool { didSet { if ignoresMouseEvents != oldValue { NotificationCenter.default.post(name: Self.didChange, object: self) } } }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
