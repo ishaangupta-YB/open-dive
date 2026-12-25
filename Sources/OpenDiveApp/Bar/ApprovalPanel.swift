@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import LocalAuthentication
+@preconcurrency import LocalAuthentication
 import OpenDiveCore
 import OpenDiveMac
 

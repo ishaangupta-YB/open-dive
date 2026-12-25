@@ -39,7 +39,7 @@ private let desktop = MacDesktop()
     case "look":
         Task {
             let s = try await desktop.observe(.full())
-            if let png = s.screenshot?.png { try png.write(to: URL(filePath: rest)) }
+            if let png = s.screenshot?.data { try png.write(to: URL(filePath: rest)) }
             say("looked \(s.app.processID) \(s.screenshot == nil ? "no picture" : "picture") ours \(s.app.processID == getpid())")
         }
     case "try":
