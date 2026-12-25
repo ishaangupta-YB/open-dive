@@ -55,34 +55,10 @@ jobs:
       - name: Test on a live desktop
         env:
           FILTER: ${{ needs.plan.outputs.filter }}
-          OPENDIVE_LIVE_DESKTOP: 1
-          STOP_RUNS: 1000
-          # "[full]" in the message asks for the acceptance run counts, which take minutes instead of seconds.
-          CONTROL_FULL: ${{ contains(github.event.head_commit.message, '[full]') && '1' || '' }}
-          HANG_AFTER: ${{ contains(github.event.head_commit.message, '[full]') && '840' || contains(github.event.head_commit.message, '[mutate]') && '420' || '240' }}
-        # `script` keeps the output flowing line by line. Past the limit something hangs: say where, and give up.
-        run: |
-          swift build --build-tests
-          (sleep "$HANG_AFTER"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
-          guard=$!
-          script -q test.log swift test --skip-build --filter "$FILTER" || true # the log decides, below
-          pkill -P "$guard" || true
-          kill "$guard" 2>/dev/null || true
-          ./scripts/check-test-log.sh test.log
-      - name: Break the driver on purpose
-        # Also after a failed test: the two answer different questions, and a second run costs money.
-        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[mutate]') }}
-        env:
-          OPENDIVE_LIVE_DESKTOP: 1
-        run: ./scripts/mutate.sh Tests/OpenDiveMacTests/Mutations
-      - name: Package and launch
-        if: ${{ needs.plan.outputs.filter == '.' || contains(github.event.head_commit.message, '[package]') }}
-        run: |
-          ./scripts/make-app.sh
-          open "dist/Open Dive.app"
-          sleep 4
-          pgrep -x OpenDive
-          screencapture -x app.png
+          MESSAGE: ${{ github.event.head_commit.message }}
+          HANG_AFTER: 840
+        # "[full]", "[mutate]" and "[package]" in the commit message ask for the parts described in the script.
+        run: ./scripts/mac-tests.sh "$FILTER" $(grep -oE '\[(full|mutate|package)\]' <<<"$MESSAGE" | sort -u | tr -d '[]')
       - uses: actions/upload-artifact@v4
         if: always()
         with:
