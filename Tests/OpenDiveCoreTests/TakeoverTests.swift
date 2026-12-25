@@ -58,6 +58,37 @@ import Testing
         #expect(d.handle(.escape, at: .seconds(9), isOwn: false) == .pause)
     }
 
+    @Test func lettingGoOfAModifierIsNoNewInput() {
+        var d = TakeoverDetector()
+        #expect(d.handle(.modifiers(9), at: .seconds(1), isOwn: false) == .pause)
+        #expect(d.handle(.modifiers(8), at: .seconds(2), isOwn: false) == nil)
+        #expect(d.handle(.modifiers(0), at: .seconds(3), isOwn: false) == nil)
+        #expect(d.handle(.modifiers(8), at: .seconds(4), isOwn: false) == .pause)
+        #expect(d.handle(.modifiers(1), at: .seconds(5), isOwn: false) == .pause, "one up, another down")
+    }
+
+    @Test func pressingOurOwnButtonsIsNotTakingOver() {
+        var d = TakeoverDetector()
+        for input in [TakeoverDetector.Input.button, .scroll, .key] { #expect(d.handle(input, at: .seconds(1), isOwn: false, isForUs: true) == nil) }
+        #expect(d.handle(.pointerMoved(dx: 200, dy: 0), at: .milliseconds(1900), isOwn: false) == nil, "the hand leaves the button")
+        #expect(d.handle(.pointerMoved(dx: 200, dy: 0), at: .milliseconds(2100), isOwn: false) == .pause, "and then it works")
+        #expect(!d.mayResume(at: .milliseconds(3000), after: .run, sameApp: true))
+    }
+
+    @Test func aPressOnOursForgivesNothingButMovement() {
+        for input in [TakeoverDetector.Input.button, .scroll, .key, .modifiers(1), .escape] {
+            var d = TakeoverDetector()
+            _ = d.handle(.button, at: .seconds(1), isOwn: false, isForUs: true)
+            #expect(d.handle(input, at: .milliseconds(1100), isOwn: false) == .pause, "\(input)")
+        }
+    }
+
+    @Test func escapeStopsFromOurWindowsToo() {
+        var d = TakeoverDetector()
+        #expect(d.handle(.escape, at: .seconds(1), isOwn: false, isForUs: true) == .pause)
+        #expect(d.handle(.escape, at: .milliseconds(1500), isOwn: false, isForUs: true) == .stop)
+    }
+
     @Test func resumesByItselfOnlyWhenThatIsHarmless() {
         var d = TakeoverDetector()
         #expect(!d.mayResume(at: .seconds(9), after: .run, sameApp: true), "nobody paused it")

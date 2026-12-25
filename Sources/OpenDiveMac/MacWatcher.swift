@@ -1,3 +1,4 @@
+import CoreGraphics
 import OpenDiveCore
 import Synchronization
 
@@ -19,4 +20,33 @@ public final class MacWatcher: PersonWatcher {
     public func begin() { monitor.withLock { $0?.begin() } }
     public func mayResume(after tier: RiskTier, sameApp: Bool) -> Bool { monitor.withLock { $0?.mayResume(after: tier, sameApp: sameApp) ?? false } }
     public var isWatching: Bool { monitor.withLock { $0?.isWatching ?? false } }
+}
+
+/// Those of our windows that steer the agent: the bar and the question before a risky step. The app says which they
+/// are; the monitor asks on its own thread. The overlay is not among them, because clicks go through it.
+public final class OwnWindows: Sendable {
+    public static let shared = OwnWindows()
+    private let state = Mutex((windows: Set<UInt32>(), keyboard: false))
+    public init() {}
+
+    public func set(_ windows: Set<UInt32>, haveKeyboard: Bool) { state.withLock { $0 = (windows, haveKeyboard) } }
+    var haveKeyboard: Bool { state.withLock { $0.keyboard } }
+
+    /// Whether a click there reaches one of them, and not something above it.
+    func contain(_ p: CGPoint) -> Bool {
+        let ours = state.withLock { $0.windows }, p = Point<ScreenSpace>(x: p.x, y: p.y)
+        guard !ours.isEmpty else { return false }
+        return WindowServer.windows().first { $0.frame.contains(p) && ($0.processID != getpid() || ours.contains($0.id)) }.map { ours.contains($0.id) } ?? false
+    }
+}
+
+public enum PersonInput {
+    /// Whether an event came from a real mouse, trackpad or keyboard. The window server writes the sending process into
+    /// every event a program posts, whatever the program claimed, and leaves it empty for hardware. So this also
+    /// refuses other programs, screen sharing and remote desktops, not only our own events.
+    public static func isHardware(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUnixProcessID) == 0
+            && event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)
+            && event.getIntegerValueField(.eventSourceUserData) != InputPoster.tag
+    }
 }

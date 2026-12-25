@@ -1,7 +1,7 @@
 /// Tells a person's input from the agent's own and turns it into pause and stop signals.
 /// Pure logic; the macOS event tap feeds it.
 public struct TakeoverDetector: Sendable {
-    public enum Input: Sendable {
+    public enum Input: Sendable, Equatable {
         case pointerMoved(dx: Double, dy: Double), button, scroll, key, escape
         /// The complete modifier state after the change.
         case modifiers(UInt64)
@@ -17,6 +17,8 @@ public struct TakeoverDetector: Sendable {
     /// A slow, steady hand covers this much within a second. A drifting pointer does not.
     public var slowThreshold = 30.0
     public var doubleEscape: Duration = .seconds(1)
+    /// After a press on one of our own buttons the hand leaves it again. That movement is no reason to pause.
+    public var leaving: Duration = .seconds(1)
     /// How long the person must have been idle before the agent may go on by itself.
     public var quiet: Duration = .seconds(2)
 
@@ -24,19 +26,28 @@ public struct TakeoverDetector: Sendable {
     private var modifiers: UInt64 = 0
     private var lastEscape: Duration?
     private var lastInput: Duration?
+    private var lastPressOnOurs: Duration?
     /// Set by a deliberate stop signal: only the person can end this pause.
     private var needsPerson = false
 
     public init() {}
 
-    /// `time` is monotonic. `isOwn` marks events the agent posted itself.
-    public mutating func handle(_ input: Input, at time: Duration, isOwn: Bool) -> Signal? {
+    /// `time` is monotonic. `isOwn` marks events the agent posted itself. `isForUs` marks a click or scroll on a window
+    /// of ours, or the Return that sends a text from it: the person steers the agent then instead of taking over.
+    /// Whatever else they type there still pauses, because their keys and the agent's must not mix.
+    public mutating func handle(_ input: Input, at time: Duration, isOwn: Bool, isForUs: Bool = false) -> Signal? {
         if case .modifiers(let now) = input {
-            // Key remappers repeat an unchanged state, sometimes after one of our own events.
+            // Key remappers repeat an unchanged state, sometimes after one of our own events. Letting go ends what the
+            // press began: the ⌘ of a ⌘Return comes up after the text was sent, and must not pause what it started.
             defer { modifiers = now }
-            if now == modifiers { return nil }
+            if now & ~modifiers == 0 { return nil }
         }
         guard !isOwn else { return nil }
+        if isForUs, input != .escape {
+            (lastInput, lastPressOnOurs) = (time, time)
+            motion = []
+            return nil
+        }
         switch input {
         case .escape:
             defer { lastEscape = time }
@@ -45,6 +56,7 @@ public struct TakeoverDetector: Sendable {
             if let last = lastEscape, time - last <= doubleEscape { return .stop }
             return .pause
         case .pointerMoved(let dx, let dy):
+            if let press = lastPressOnOurs, time - press <= leaving { return nil }
             let distance = (dx * dx + dy * dy).squareRoot()
             motion.removeAll { time - $0.at > .seconds(1) }
             motion.append((time, distance))

@@ -1,0 +1,112 @@
+import AppKit
+import OpenDiveCore
+import OpenDiveMac
+
+/// What the bar itself knows: its form, the text being written and what it has to say about itself. Everything about
+/// the task comes from the session.
+@MainActor @Observable final class BarModel {
+    enum Form { case hidden, small, full }
+    struct Notice {
+        var text: String
+        var button: (title: String, act: @MainActor () -> Void)?
+    }
+
+    let app: AppContext
+    var form = Form.hidden
+    var text = ""
+    /// While a task runs the field shows only when the person wants to say something.
+    var isWriting = false
+    var notice: Notice?
+    /// Typing was given up for voice.
+    private(set) var wantsVoice = false
+
+    @ObservationIgnored weak var field: NSTextField?
+    @ObservationIgnored weak var panel: FloatingPanel?
+    /// The bar has a new size, or was let go somewhere.
+    @ObservationIgnored var moved: () -> Void = {}
+    /// When the agent last paused because of the person, and when the bar last took the keyboard.
+    @ObservationIgnored private var pausedAt = -1.0, keyboardAt = -1.0
+
+    init(_ app: AppContext) { self.app = app }
+
+    var state: SessionState { app.session.state }
+    var showsField: Bool { !state.hasTask || isWriting }
+
+    // MARK: The window
+
+    /// Opens the bar for typing.
+    func write() {
+        (form, isWriting) = (.full, true)
+        guard let panel else { return }
+        // Draws the field now, so that the first key already finds it.
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.orderFrontRegardless()
+        keyboardAt = Self.now
+        panel.makeKey()
+        if let field { panel.makeFirstResponder(field) }
+    }
+
+    func putAway() {
+        isWriting = false
+        panel?.giveKeyboardBack()
+        form = state.hasTask ? .small : .hidden
+    }
+
+    /// Escape: back to what the person was doing. With a task running the agent has paused, as after every Escape.
+    func escape() {
+        guard !state.hasTask else { isWriting = false; panel?.giveKeyboardBack(); return }
+        dismiss()
+        putAway()
+    }
+
+    func dismiss() {
+        if state.ending != nil || Face(state).outline == .triangle { app.session.send(.dismiss) }
+    }
+
+    func resized(_ size: CGSize) {
+        panel?.setSize(size)
+        moved()
+    }
+
+    /// The place nearest to where the bar was let go. When that is the place it had, nothing else would bring it back.
+    func dropped() -> Preferences.BarPlace {
+        guard let panel, let screen = panel.screen else { return app.preferences.value.barPlace }
+        let place = BarPosition(screen).nearest(to: panel.frame.midX, size: panel.frame.size)
+        moved()
+        return place
+    }
+
+    /// What went wrong is mostly a missing step of the first run, or a key.
+    func fix() {
+        let isReady = app.preferences.value.consent != nil && Permissions.accessibility != .none && Permissions.screenRecording
+        app.show(isReady ? .settings(.model) : .setup)
+    }
+
+    // MARK: Asking
+
+    /// Return starts a task or corrects the one that runs. ⌘Return waits for its turn.
+    func send(afterThis: Bool = false) {
+        let said = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !said.isEmpty else { return }
+        let waits = afterThis && state.hasTask
+        app.session.send(waits ? .enqueue(said) : .submit(said))
+        // Opening the bar and typing paused the agent. Somebody who only adds to the queue did not want to hold it up.
+        if waits, state.phase == .paused(.takeover), pausedAt > keyboardAt - 1 { app.session.send(.resume) }
+        (text, isWriting, notice) = ("", false, nil)
+        panel?.giveKeyboardBack()
+    }
+
+    func switchInput() {
+        wantsVoice.toggle()
+        app.session.send(.use(wantsVoice ? .voice : .typing))
+        notice = wantsVoice ? Notice(text: "Voice is not here yet. It comes with a later version, and nothing is listening now.") : nil
+        if !wantsVoice { write() }
+    }
+
+    func note(_ new: SessionState) {
+        if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
+        if new.phase == .listening { (wantsVoice, notice) = (true, nil) }
+    }
+
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+}
