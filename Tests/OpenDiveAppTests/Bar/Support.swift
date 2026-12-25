@@ -113,6 +113,7 @@ func owner(at p: CGPoint) -> pid_t {
 
 /// Posts events as any program can.
 enum Program {
+    static func press(_ p: CGPoint, _ type: CGEventType) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
     static func click(_ p: CGPoint, tag: Int64 = 0) {
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
             let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
@@ -146,28 +147,18 @@ final class OtherApp {
     private let pipe = Pipe()
     var processID: pid_t { process.processIdentifier }
 
-    init(fullScreen: Bool = false) async throws {
+    init() async throws {
         process.executableURL = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../.build/debug/OpenDiveFixture").standardizedFileURL
         process.arguments = ["fields", "/dev/null"]
         process.standardOutput = pipe
         try process.run()
-        let app = AXUIElementCreateApplication(processID)
         for _ in 0..<200 {
-            if focus().app == processID, let window = copy(app, "AXFocusedWindow") {
-                if fullScreen {
-                    let error = AXUIElementSetAttributeValue(window as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean)
-                    print("FULLSCREEN \(error.rawValue) \(copy(window as! AXUIElement, "AXSubrole") as? String ?? "")")
-                    try await Task.sleep(for: .seconds(2))
-                }
-                return
-            }
+            if focus().app == processID, copy(AXUIElementCreateApplication(processID), "AXFocusedWindow") != nil { return }
             NSRunningApplication(processIdentifier: processID)?.activate()
             try await Task.sleep(for: .milliseconds(25))
         }
         throw StageFailure(description: "the other app never came to the front")
     }
-
-    var isFullScreen: Bool { copy(AXUIElementCreateApplication(processID), "AXFocusedWindow").flatMap { copy($0 as! AXUIElement, "AXFullScreen") as? Bool } ?? false }
 
     func stop() {
         kill(processID, SIGKILL)

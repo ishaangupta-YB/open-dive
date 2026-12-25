@@ -11,6 +11,7 @@ private let desktop = MacDesktop()
 ///   write, minimise           what the shortcut does; text <words> fills the field
 ///   cursor <x> <y>            the agent acts there
 ///   dark, light, right        appearance, and the bar's place
+///   cover                     this app comes to the front and fills the screen, menu bar and all, like a game or a film
 ///   photo                     lets other programs take pictures of the question, for docs/screens
 ///   proof yes|no              answers instead of Touch ID
 ///   hardware click <button>   an event with the fields of real hardware, which no program can send from outside
@@ -34,6 +35,7 @@ private let desktop = MacDesktop()
     case "voice": part.model.switchInput()
     case "cursor": stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) }
     case "dark", "light": NSApp.appearance = NSAppearance(named: line == "dark" ? .darkAqua : .aqua)
+    case "cover": cover()
     case "photo": part.question.sharingType = .readOnly
     case "right": app.preferences.value.barPlace = .right
     case "proof": part.approval.prove = { reason in say("asked for proof: \(reason)"); return line == "proof yes" }
@@ -60,6 +62,22 @@ private let desktop = MacDesktop()
     default: return false
     }
     return true
+}
+
+/// Not the full screen of the green button: the test Macs refuse that ("failed to enter full screen").
+@MainActor private func cover() {
+    final class Window: NSWindow { override var canBecomeKey: Bool { true } }
+    NSApp.setActivationPolicy(.regular)
+    NSApp.presentationOptions = [.hideMenuBar, .hideDock]
+    let window = Window(contentRect: NSScreen.screens[0].frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.backgroundColor = .black
+    let field = NSTextField(string: "")
+    window.contentView?.addSubview(field)
+    field.frame = NSRect(x: 100, y: 100, width: 200, height: 24)
+    window.makeKeyAndOrderFront(nil)
+    window.makeFirstResponder(field)
+    NSApp.activate(ignoringOtherApps: true)
 }
 
 @MainActor private func press(_ kind: String, _ what: String, in window: NSWindow) -> Bool {

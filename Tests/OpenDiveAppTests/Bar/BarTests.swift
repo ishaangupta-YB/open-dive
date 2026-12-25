@@ -9,12 +9,16 @@ import Testing
 
 extension Live {
     @Suite struct BarTests {
-        /// From the key to the window on the screen, as the window server sees it. ⌃Space, over an ordinary and over a full screen app.
-        @Test(arguments: [false, true]) func opensAtOnceAndLeavesTheAppInFront(fullScreen: Bool) async throws {
-            let keyboard = await Keyboard(), stage = try await StageApp("idle"), other = try await OtherApp(fullScreen: fullScreen)
+        /// From the key to the window on the screen, as the window server sees it. ⌃Space, over an ordinary app and over one that fills the screen.
+        @Test(arguments: [false, true]) func opensAtOnceAndLeavesTheAppInFront(filled: Bool) async throws {
+            let keyboard = await Keyboard(), stage = try await StageApp("idle")
+            let other = filled ? nil : try await OtherApp(), film = filled ? try await StageApp("idle") : nil, front = other?.processID ?? film!.processID
             defer { Task { await keyboard.restore() } }
-            defer { stage.stop(); other.stop() }
-            #expect(other.isFullScreen == fullScreen)
+            defer { stage.stop(); other?.stop(); film?.stop() }
+            if let film {
+                film.tell("cover")
+                for _ in 0..<100 where focus().app != front || focus().element == nil { try await Task.sleep(for: .milliseconds(20)) }
+            }
             let before = focus(), number = kCGWindowOwnerPID as String
             func isShown() -> Bool {
                 (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).contains { $0[number] as? pid_t == stage.processID && $0[kCGWindowLayer as String] as? Int == NSWindow.Level.statusBar.rawValue }
@@ -27,15 +31,15 @@ extension Live {
                 while !isShown(), ContinuousClock.now - start < .seconds(2) { usleep(500) }
                 times.append(milliseconds(ContinuousClock.now - start))
                 try await Task.sleep(for: .milliseconds(60))
-                #expect(focus().app == other.processID && keyboardOwner() == stage.processID)
+                #expect(focus().app == front && keyboardOwner() == stage.processID)
                 Program.key(kVK_Space, .maskControl)
                 for _ in 0..<200 where isShown() { try await Task.sleep(for: .milliseconds(5)) }
                 try await Task.sleep(for: .milliseconds(60))
-                #expect(keyboardOwner() == other.processID)
+                #expect(keyboardOwner() == front)
             }
-            print("METRIC bar_open_ms fullscreen=\(fullScreen) first=\(times[0]) p50=\(percentile(times, 0.5)) p95=\(percentile(times, 0.95)) max=\(times.max() ?? 0) n=\(times.count)")
+            print("METRIC bar_open_ms filled=\(filled) first=\(times[0]) p50=\(percentile(times, 0.5)) p95=\(percentile(times, 0.95)) max=\(times.max() ?? 0) n=\(times.count)")
             #expect(times.max() ?? 999 <= 100)
-            #expect(before.app == other.processID && focus().element == before.element, "the focus is where it was")
+            #expect(before.app == front && before.element != nil && focus().element == before.element, "the focus is where it was")
         }
 
         @Test func theKeyboardComesAndGoesAndNothingElseMoves() async throws {
@@ -74,6 +78,25 @@ extension Live {
             try await Task.sleep(for: .milliseconds(150))
             untouched("after Escape", keyboard: other.processID)
             #expect(try await !stage.windows().bar.isShown)
+        }
+
+        /// Also the first one, and very short ones.
+        @Test func everyPressCounts() async throws {
+            let stage = try await StageApp("working"), other = try await OtherApp()
+            defer { stage.stop(); other.stop() }
+            try await stage.show("working")
+            let p = try stage.center("Pause")
+            for held in [0, 40] {
+                let before = stage.commands.count
+                for _ in 0..<20 {
+                    Program.press(p, .leftMouseDown)
+                    if held > 0 { try await Task.sleep(for: .milliseconds(held)) }
+                    Program.press(p, .leftMouseUp)
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                print("METRIC presses held=\(held) counted=\(stage.commands.count - before) of 20")
+                #expect(stage.commands.count - before == 20, "held for \(held) ms")
+            }
         }
 
         @Test func returnCorrectsAndCommandReturnQueues() async throws {
