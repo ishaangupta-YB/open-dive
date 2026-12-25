@@ -94,12 +94,13 @@ extension Live { @Suite struct WatchTests {
         Hardware.key(kVK_Return)
         #expect(try await signals.next() == [])
         Hardware.key(kVK_ANSI_A)
+        // The first of perhaps two: with several keyboards macOS passes a key on through its keyboard menu.
         #expect(try await signals.next().first == .pause, "typing in the bar")
         click(Point(x: panel.frame.maxX + 5, y: panel.frame.maxY + 5))
         #expect(try await signals.next() == [.pause])
         ours.set([panel.id], haveKeyboard: false)
         Hardware.key(kVK_Return)
-        #expect(try await signals.next() == [.pause], "this Return was for the app")
+        #expect(try await signals.next().first == .pause, "this Return was for the app")
     }
 
     /// Without a tap. The key is asked for, which a hosted machine can show for ordinary access only.
