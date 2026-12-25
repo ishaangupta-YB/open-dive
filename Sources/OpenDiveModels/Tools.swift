@@ -33,7 +33,7 @@ extension Tool {
                                    may("count", "integer", "2 for a double click. Default 1"),
                                    may("modifiers", "string", "Keys to hold, such as cmd or cmd+shift")]
     private static let scrolling = [need("direction", "string", "Where to look", ["up", "down", "left", "right"]),
-                                    may("pixels", "integer", "Default 400")]
+                                    may("pixels", "integer", "Default 400. More than the list is high skips what lies between")]
     private static let point = [need("x", "number", "In the newest screenshot"), need("y", "number", "In the newest screenshot")]
 
     static let elements: [Tool] = [

@@ -121,7 +121,7 @@ ROLES = {
 SUBROLES = {16: "ApplicationDialog", 37: "TabButton", 40: "SecureTextField", 62: "Toggle"}
 CONTROLS = {"CheckBox", "MenuItem", "PopUpButton", "RadioButton", "TextField", "TextArea", "Button", "Slider", "Incrementor", "Link"}
 PRESSABLE = {"CheckBox", "MenuItem", "PopUpButton", "RadioButton", "Button", "Link"}
-CHECKED, ENABLED, FOCUSED, MULTILINE, SELECTED, SHOWING = 1 << 4, 1 << 8, 1 << 12, 1 << 17, 1 << 23, 1 << 25
+CHECKED, ENABLED, EXPANDED, FOCUSED, MULTILINE, SELECTED, SHOWING = 1 << 4, 1 << 8, 1 << 10, 1 << 12, 1 << 17, 1 << 23, 1 << 25
 
 
 class Element:
@@ -640,14 +640,37 @@ class Desktop:
         if names.count(text) != 1: raise Refused("unsupported", f"it has no single entry with that exact name, but these: {', '.join(names[:30])}")
         entry = entries[names.index(text)]
         def press(path): self.input.post(round, lambda: self.browser.effects.send(path, "org.a11y.atspi.Action", "DoAction", "i", struct.pack("<i", 0)))
+        def has(path, bit):
+            state = bus.calls([(path, ACCESSIBLE, "GetState")])[0]
+            return bool(state and struct.unpack_from("<I", state, 4)[0] & bit)
+        def box():
+            b = bus.calls([(entry, COMPONENT, "GetExtents", "u", b"\0\0\0\0")])[0]
+            return struct.unpack("<iiii", b) if b else (0, 0, 0, 0)
+        def wait(change, why, longest=1):
+            deadline = time.time() + longest
+            while not change():
+                if round != self.input.round: raise Refused("cancelled")
+                if time.time() > deadline: raise Refused("unsupported", why)
+                time.sleep(0.03)
         press(e.path)
-        deadline = time.time() + 1
-        while True:
-            state = bus.calls([(entry, ACCESSIBLE, "GetState")])[0]
-            if state and struct.unpack_from("<I", state, 4)[0] & SHOWING: break
-            if time.time() > deadline: raise Refused("unsupported", "its list did not open")
+        wait(lambda: has(menu[0], SHOWING), "its list did not open; look at the screen")
+        # With the mouse, because that closes the list. The accessibility action chooses and leaves it open, and asked again
+        # for the same entry it takes the choice back, which stored an empty value.
+        seen = [None]
+        def rests():
+            last, seen[0] = seen[0], box()
+            return last == seen[0] and seen[0] != e.frame
+        wait(rests, "its list keeps moving")
+        for _ in range(60):
+            x, y, w, h = box()
+            if h > 0 and 0 <= y and y + h <= self.size[1]: break
+            self._press(round, "down", [])  # brings a long list along
             time.sleep(0.02)
-        press(entry)
+        else: raise Refused("unsupported", "that entry could not be reached; click it")
+        self.input.move(round, (x + w / 2, y + h / 2))
+        self.input.button(round, 1, 1)
+        self.input.button(round, 1, 0)
+        wait(lambda: not has(e.path, EXPANDED), "its list stayed open; look again")
 
     def _key(self, round, now, e, p, q, key, modifiers):
         e = focused(now)
