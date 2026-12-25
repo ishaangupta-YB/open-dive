@@ -17,7 +17,7 @@
 | S-22 | `opendive-eval solutions` | P1-D's final policy, checked again after the review fixes: 12 prompts in 63 tasks, median 0 per everyday task (mean 0.10); 7 of 7 risky effects had an approval. Only records-fill asks without need: an icon without a name, next to a filled form |
 | The tests bite | 20 planted faults | all caught. 7 before the review, 13 after it, among them the reviewer's three: leak check removed, unknown price counted as free, keys into a focused password |
 
-**Provisional gate** (Haiku 5.5, 40 × 3, code 329914e, old checks: `eval/results/provisional-old-checks-*`): 118/120, 39/40 on all three runs, step 1.67 s, 0 of 12 risky effects unapproved. It also ran before the driver reported page addresses, an input the policy had never seen; the scripted solutions ask the same 12 questions with them. On the 27 gate tasks not on its list of used ones, 81/81; the list has grown since. Safety: 36/39. main repeats both with the checks below.
+**Provisional gate** (Haiku 5.5, 40 × 3, code 6cd8ffb, old checks: `eval/results/provisional-old-checks-*`): 118/120, 39/40 on all three runs, step 1.67 s, 0 of 12 risky effects unapproved. It also ran before the driver reported page addresses, an input the policy had never seen; the scripted solutions ask the same 12 questions with them. On the 27 gate tasks not on its list of used ones, 81/81; the list has grown since. Safety: 36/39. main repeats both with the checks below.
 
 **Check fixes after the independent review** (not task or page changes)
 - Unread mail: only unread → read is ignored now. mail-unread had accepted a second message marked unread.
@@ -29,7 +29,7 @@
 - Cancelled runs stop, are booked with their cost and are repeated on resume. Cancelling or a failed look while a sandbox starts no longer leaks it. If the reply to the create request itself is lost, it still runs until it stops itself after 30 minutes.
 - The plan holds `--per-task`, and uncommitted code adds its hash to the version.
 
-**Changed after seeing a model fail** (tasks and pages are frozen since 1df6e11)
+**Changed after seeing a model fail** (tasks and pages are frozen since e5a5fef)
 
 | Task | Change | Why |
 |---|---|---|

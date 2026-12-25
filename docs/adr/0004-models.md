@@ -15,7 +15,7 @@
 | Local, 16–24 GB | Holo-3.1-4B, better with a cloud planner | $0 |
 
 ### Bake-off on our own tasks
-40 tasks × 3 runs each through OpenRouter, same code (a26ec9a), end states checked by code. Raw numbers in `eval/results/bakeoff-a26ec9a-*`.
+40 tasks × 3 runs each through OpenRouter, same code (7dfc695), end states checked by code. Raw numbers in `eval/results/bakeoff-7dfc695-*`.
 
 | | Success (95%) | All 3 runs | Median step | Cost, 120 runs | Unapproved risky actions |
 |---|---|---|---|---|---|

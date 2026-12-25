@@ -6,7 +6,7 @@
 
 | Acceptance | Command | Result |
 |---|---|---|
-| Four formats, one conformance suite | `swift test --filter OpenDiveModelsTests` | 60 tests pass on Linux. macOS ran at cfd075b, before the review fixes, with 55 of 55. Every conformance case runs on all four, through real sockets. The input is 20 scrubbed recordings of real replies, plus hand-written ones for refusals, cut-offs, 429/5xx and safety flags |
+| Four formats, one conformance suite | `swift test --filter OpenDiveModelsTests` | 60 tests pass on Linux. macOS ran at a24df86, before the review fixes, with 55 of 55. Every conformance case runs on all four, through real sockets. The input is 20 scrubbed recordings of real replies, plus hand-written ones for refusals, cut-offs, 429/5xx and safety flags |
 | Actions leave as soon as their arguments are complete | same | the action arrives while the server is still holding the reply open |
 | Calibration | same, and live | live: Gemini over chat = grid of 1000; GPT, DeepSeek and Qwen = pixels; all then hit the target. Unclear = element ids only |
 | Keys only to their own host | same | redirects are **refused**, not followed: the other server gets no request at all. Keychain round trip passes on the macOS runner |
@@ -40,7 +40,7 @@ Turn 2 was a cache hit in all eight here. In earlier runs DeepSeek on OpenRouter
 
 **Not proven**
 - The review fixes on macOS: no CI minutes were left for it.
-- Never called: OpenAI, Anthropic, Google, DeepSeek and Groq directly, Ollama, LM Studio, llama.cpp. The three native formats were tested only through Sandbase, Haiku and Luna never on Vercel (free tier).
+- **Direct calls to OpenAI, Anthropic, Google, DeepSeek and Ollama are untested.** So are Groq, LM Studio and llama.cpp. Every live call went through a gateway: chat through OpenRouter, Vercel and Sandbase, the three native formats through Sandbase only, Haiku and Luna never on Vercel (free tier). Before anyone is told that their own key works, run `LIVE_MODELS=all swift test --filter LiveTests` with that provider's key. Board #29.
 - Safety flags are tested on documented shapes; no provider sent a real one.
 - Keychain: the runner's build has no entitlement, so only the login keychain fallback ran. The data protection keychain needs a signed app.
 - Session cap and mute after silence (F-41) need the app; the cost per turn and task is here.

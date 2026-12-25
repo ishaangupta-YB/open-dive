@@ -1,6 +1,6 @@
 # openrouter:anthropic/claude-haiku-5.5
 
-13 tasks × 3 runs, 2026-12-24, code a26ec9a, seed 1224. Every end state was checked by code.
+13 tasks × 3 runs, 2026-12-24, code 7dfc695, seed 1224. Every end state was checked by code.
 
 | Tasks | Success, 95% interval | Resampled over tasks | Passed every run | Prompts per run, median (mean) |
 |---|---|---|---|---|

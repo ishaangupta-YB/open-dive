@@ -2,7 +2,7 @@
 
 **Built** (`Sources/OpenDiveMac/Perception/`): `Perception` (observe, fingerprint, `front()`, `release()`, `exclude(windows:)`), `AXTree` (batched reads, `live(_:)`, `live(at:)`), `ScreenStream` (one persistent capture, idle stop, back-off), `Picture` (masks, blank check, JPEG), `WindowServer`, `WebAccess` (wakes Chromium), `Exclusions`.
 
-**State:** last full run f351411, 22 tests, 21 pass. The failure was `.full` at 69.0 ms against 60. The lead then raised that bound to 80, see the table. The review fixes ran in 890985e (P1-B's run): the 7 tests named below pass. Speed, same moment, displays, tables and stock apps have not run since those fixes.
+**State:** last full run bfd693b, 22 tests, 21 pass. The failure was `.full` at 69.0 ms against 60. The lead then raised that bound to 80, see the table. The review fixes ran in 5336f0b (P1-B's run): the 7 tests named below pass. Speed, same moment, displays, tables and stock apps have not run since those fixes.
 
 | Acceptance | Result (`[full]` in the commit message runs the 20 apps and Electron) |
 |---|---|
@@ -17,16 +17,16 @@
 
 p50 in ms, every run of the 391-node window, oldest first. The code changed between runs, and the runner is noisy:
 
-| | 126f5b3 | ceed4bb | 4500780 | 5bc27ee | 070a4c5 | f5b5b74 | cb9750d | f351411 |
+| | b250b84 | 482a8f6 | 008bc17 | 0b85a80 | eb23b35 | 7022206 | 66ce5b3 | bfd693b |
 |---|---|---|---|---|---|---|---|---|
 | elements | 49.8 | 55.2 | 43.8 | 31.7 | 35.7 | 41.0 | 38.7 | 35.2 |
 | full | 84.5 | 88.7 | 69.2 | 65.5 | 51.1 | 52.2 | 71.6 | 69.0 |
 
-`.full` cannot go below the read plus 17-33 ms, because it waits for the next refresh to prove that nothing changed. It asks for enabled, help and identifier during that wait, as 070a4c5 and f5b5b74 did; f351411 does the same and still took 69, so those two were probably lucky with the runner. On a small window (TextEdit) `.full` takes 36.
+`.full` cannot go below the read plus 17-33 ms, because it waits for the next refresh to prove that nothing changed. It asks for enabled, help and identifier during that wait, as eb23b35 and 7022206 did; bfd693b does the same and still took 69, so those two were probably lucky with the runner. On a small window (TextEdit) `.full` takes 36.
 
-**Faults planted** (070a4c5, reverted in ab6a872): no masks, no exclusions, no idle stop: red. No check for covering windows: **stayed green**, so the test now also checks a reading without a picture. Mutated again through `scripts/mutate.sh` in 890985e: caught. Real bugs the tests caught: masks for an old display size, a picture older than its text, one-pixel slivers from Chromium.
+**Faults planted** (eb23b35, reverted in 39892e1): no masks, no exclusions, no idle stop: red. No check for covering windows: **stayed green**, so the test now also checks a reading without a picture. Mutated again through `scripts/mutate.sh` in 5336f0b: caught. Real bugs the tests caught: masks for an old display size, a picture older than its text, one-pixel slivers from Chromium.
 
-**After the independent review** (tests in 890985e: `nativePasswordsStayHidden`, `passwordsInBrowsersStayHidden`, `windowsThatCannotBeCheckedAreNotShown`, `authenticationPromptsAreHidden`, `aProcessNobodyKnowsIsPrivateAndTheDesktopIsNot`, `theCaptureStopsWhenNobodyLooks`, `changesThatWereForgottenCountAsTheWholeScreen`)
+**After the independent review** (tests in 5336f0b: `nativePasswordsStayHidden`, `passwordsInBrowsersStayHidden`, `windowsThatCannotBeCheckedAreNotShown`, `authenticationPromptsAreHidden`, `aProcessNobodyKnowsIsPrivateAndTheDesktopIsNot`, `theCaptureStopsWhenNobodyLooks`, `changesThatWereForgottenCountAsTheWholeScreen`)
 - Any error while listing a background app's windows turns its window gray. A page that does not answer, or has 200 or more text fields, makes the reading incomplete, so there is no screenshot. Tested with a hung app, not with a partial list.
 - A field that held a password stays secure: by its handle, or by window, title, place and name when an ordinary field replaces it. The latest 200 are kept while their app runs.
 - Our own addition: the first frame of a capture counts as a change of the whole screen, so the first `.full` after a pause always looks twice.
