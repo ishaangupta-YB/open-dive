@@ -1,9 +1,165 @@
 import AppKit
+import Carbon.HIToolbox
 import OpenDiveCore
+import OpenDiveMac
+import SwiftUI
 
+/// The command bar and the question before a risky step: two windows of one kind, steered by one state.
 final class BarPart: AppPart {
+    let model: BarModel, approval: ApprovalModel
+    let bar = BarPanel("\(Brand.name) command bar"), question: ApprovalPanel
     private let app: AppContext
-    init(_ app: AppContext) { self.app = app }
-    func launch() {}
-    func show(_ place: AppPlace) -> Bool { false }
+    private lazy var shortcut = GlobalShortcut { [weak self] in self?.pressed() }
+    /// Where the bar is now. It leaves the place the person chose while the agent works beneath it.
+    private var place = Preferences.BarPlace.center
+    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, asked: SessionState.Question.ID?
+
+    init(_ app: AppContext) {
+        self.app = app
+        model = BarModel(app)
+        approval = ApprovalModel { [session = app.session] in session.send(.answer($0, $1)) }
+        question = ApprovalPanel(approval)
+    }
+
+    func launch() {
+        MainMenu.install()
+        (model.panel, bar.model) = (bar, model)
+        model.moved = { [weak self] in self?.settle() }
+        bar.contentView = FirstClickView(rootView: BarView(model: model))
+        approval.resized = { [weak self] in self?.question.setSize($0); self?.placeQuestion() }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            for window in [bar, question] { NotificationCenter.default.addObserver(self, selector: #selector(tellWatcher), name: name, object: window) }
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(settle), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // Everything is laid out before the first time it is needed, so opening is only showing.
+        bar.contentView?.layoutSubtreeIfNeeded()
+        follow { [weak self] in if let self { obey(app.preferences.value) } }
+        follow { [weak self] in if let self { react(to: app.session.state) } }
+        follow { [weak self] in if let self { arrange(model.form, asking: approval.question != nil) } }
+    }
+
+    func show(_ place: AppPlace) -> Bool {
+        guard place == .bar else { return false }
+        model.write()
+        return true
+    }
+
+    // MARK: Shortcut
+
+    /// Opens the bar for typing, and puts it away when it already has the keyboard. While a question waits, the
+    /// keyboard goes there: that is how it can be answered without a mouse.
+    private func pressed() {
+        if question.isVisible {
+            if question.isKeyWindow { question.giveKeyboardBack() } else { question.makeKeyAndOrderFront(nil) }
+        } else if bar.isVisible, bar.isKeyWindow { model.putAway() } else { model.write() }
+    }
+
+    private func obey(_ preferences: Preferences) {
+        if preferences.shortcut != lastShortcut {
+            lastShortcut = preferences.shortcut
+            let works = shortcut.set(preferences.shortcut), problem = ShortcutCheck.problem(with: preferences.shortcut, current: preferences.shortcut)
+            model.notice = works && problem == nil ? nil : notice(about: preferences.shortcut, problem ?? .taken)
+        }
+        if place != preferences.barPlace {
+            place = preferences.barPlace
+            settle()
+        }
+    }
+
+    private func notice(about shortcut: Preferences.Shortcut, _ problem: ShortcutCheck.Problem) -> BarModel.Notice {
+        .init(text: "\(ShortcutCheck.text(shortcut)) opens this bar, but there is a problem. \(problem.text)",
+              button: ShortcutCheck.suggestion.map { other in ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.shortcut = other }) })
+    }
+
+    // MARK: State
+
+    private func react(to state: SessionState) {
+        let old = last
+        last = state
+        model.note(state)
+        // What begins or ends while the bar is away has to be seen.
+        if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .full }
+        if model.form == .small, !state.hasTask { model.form = .full }
+        if asked != state.question?.id {
+            asked = state.question?.id
+            approval.ask(state.question)
+        }
+        avoid(state.phase == .working ? state.cursor?.at : nil)
+        if Face(old).name != Face(state).name || state.ending != nil && old.ending != state.ending { announce(state) }
+    }
+
+    /// VoiceOver says it when the state changes, wherever the person is.
+    private func announce(_ state: SessionState) {
+        let text = if let question = state.question { QuestionText(question.request).spoken + " Press \(ShortcutCheck.text(app.preferences.value.shortcut)) to go there." }
+            else if state.phase == .idle, let ending = state.ending { Face(ending).spoken } else { Face(state).spoken }
+        NSAccessibility.post(element: bar, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    // MARK: Windows
+
+    private func arrange(_ form: BarModel.Form, asking: Bool) {
+        if form == .hidden { bar.orderOut(nil) } else if !bar.isVisible {
+            settle()
+            bar.orderFrontRegardless()
+        }
+        if !asking { question.orderOut(nil) } else if approval.readyAt == nil {
+            question.contentView?.layoutSubtreeIfNeeded()
+            placeQuestion()
+            question.orderFrontRegardless()
+            approval.appeared()
+        }
+        tellWatcher()
+    }
+
+    @objc private func tellWatcher() {
+        let ours = [bar, question].filter(\.isVisible)
+        OwnWindows.shared.set(Set(ours.map { UInt32($0.windowNumber) }), haveKeyboard: ours.contains(where: \.isKeyWindow))
+    }
+
+    private var position: BarPosition? { (bar.isVisible ? bar.screen : NSScreen.main).map(BarPosition.init) }
+
+    @objc private func settle() {
+        guard let position else { return }
+        bar.setFrame(position.frame(place, size: bar.frame.size), display: true)
+        placeQuestion()
+    }
+
+    /// The driver refuses to act on what lies under one of our windows, and the person wants to see it. So the bar
+    /// steps aside, at once and only as often as it must, and goes home when nothing is being done.
+    private func avoid(_ cursor: Point<ScreenSpace>?) {
+        let home = app.preferences.value.barPlace
+        var new = home
+        if let cursor, let position, let top = NSScreen.screens.first?.frame.maxY {
+            new = position.clear(of: NSPoint(x: cursor.x, y: top - cursor.y), now: place, wanted: home, size: bar.frame.size)
+        }
+        guard new != place else { return }
+        place = new
+        settle()
+    }
+
+    /// Under the bar, or where the bar would be.
+    private func placeQuestion() {
+        guard let position else { return }
+        let under = position.frame(place, size: question.frame.size), area = position.area
+        let y = bar.isVisible ? bar.frame.minY - 8 - under.height : under.minY
+        question.setFrameOrigin(NSPoint(x: under.minX, y: max(area.minY + 8, y)))
+    }
+}
+
+/// Runs `work` now and whenever something it read has changed.
+@MainActor func follow(_ work: @escaping @MainActor () -> Void) {
+    withObservationTracking(work) { Task { @MainActor in follow(work) } }
+}
+
+/// Knows the keys that belong to the bar, wherever the caret is.
+final class BarPanel: FloatingPanel {
+    weak var model: BarModel?
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard let model, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command else { return super.performKeyEquivalent(with: event) }
+        if [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)) { model.send(afterThis: true) }
+        else if event.charactersIgnoringModifiers == "d" { model.switchInput() }
+        else { return super.performKeyEquivalent(with: event) }
+        return true
+    }
+    override func cancelOperation(_ sender: Any?) { model?.escape() }
 }
