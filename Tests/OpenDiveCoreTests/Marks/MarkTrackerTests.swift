@@ -53,10 +53,11 @@ import Testing
         #expect(t.marks.map(\.frame) == [Rect(x: 100, y: 30, width: 40, height: 20)], "scrolled back")
     }
 
-    @Test(arguments: [screen(1, hasSave: false), screen(1, app: "b"), screen(1, title: "Other page"), screen(1, window: 8)])
-    func aMarkIsHiddenAtOnceAndForgottenLater(gone: Snapshot) {
+    static let gone = ["scrolled away": screen(1, hasSave: false), "another app": screen(1, app: "b"), "another page": screen(1, title: "Other page"), "another window": screen(1, window: 8)]
+    @Test(arguments: gone.keys.sorted())
+    func aMarkIsHiddenAtOnceAndForgottenLater(because why: String) {
         var t = Self.circled("Save")
-        t.look(gone, at: Self.at(1))
+        t.look(Self.gone[why]!, at: Self.at(1))
         #expect(t.marks == [] && t.needsLooks)
         #expect(t.nextExpiry == Self.at(31))
         var back = t
@@ -189,5 +190,24 @@ import Testing
         #expect(t.marks[0].text.hasPrefix("one twox") && t.marks[0].text.count == 401)
         for x in 0..<100 { t.draw(.line([Point(x: Double(x), y: 0), Point(x: 0, y: 9)]), on: s, at: Self.at(0)) }
         #expect(t.marks.count == MarkTracker.most)
+    }
+
+    /// Four times a second, beside everything else: a long list of buttons that all look alike.
+    @Test func lookingIsCheap() {
+        let rows = (0..<150).map { "Person \($0)" }, first = Self.screen(0, rows: rows)
+        var t = MarkTracker()
+        for i in 0..<12 { t.draw(.mark(.circle, at: Self.target("Edit", i * 12, in: first), text: ""), on: first, at: Self.at(0)) }
+        func time(_ screen: Snapshot, _ at: Double) -> Duration {
+            let start = ContinuousClock.now
+            t.look(screen, at: Self.at(at))
+            return ContinuousClock.now - start
+        }
+        let unchanged = time(Self.screen(1, rows: rows), 1), moved = time(Self.screen(2, rows: rows, y: -300), 2)
+        print("METRIC look_12_marks_300_elements unchanged=\(unchanged) moved=\(moved)")
+        #expect(t.marks.count == 12 && t.marks[1].frame?.minY == 60)
+        #expect(unchanged < .milliseconds(20))
+        t.look(Self.screen(3, rows: ["Ann"] + rows, y: -300), at: Self.at(3))
+        let tops: [Double?] = t.marks.map { $0.frame?.minY }, expected: [Double?] = (0..<12).map { (i: Int) -> Double? in Double(i * 360 - 270) }
+        #expect(tops == expected, "the short way must not lose the row")
     }
 }

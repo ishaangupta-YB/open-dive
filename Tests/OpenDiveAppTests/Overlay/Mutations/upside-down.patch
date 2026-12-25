@@ -1,0 +1,14 @@
+# tests: aSecondDisplayGetsAPanelOfItsOwn
+diff --git a/Sources/OpenDiveApp/Overlay/Overlay.swift b/Sources/OpenDiveApp/Overlay/Overlay.swift
+index ba2354a..5ec39d7 100644
+--- a/Sources/OpenDiveApp/Overlay/Overlay.swift
++++ b/Sources/OpenDiveApp/Overlay/Overlay.swift
+@@ -93,7 +93,7 @@ final class OverlayPanel: NSPanel {
+     override var canBecomeKey: Bool { false }
+     override var canBecomeMain: Bool { false }
+     /// AppKit turns the layer's y axis the way the view's goes, whatever the layer says itself.
+-    private final class Flipped: NSView { override var isFlipped: Bool { true } }
++    private final class Flipped: NSView { override var isFlipped: Bool { false } }
+     /// AppKit would keep it below the menu bar.
+     override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
+ }
