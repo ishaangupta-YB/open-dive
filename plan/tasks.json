@@ -280,7 +280,7 @@
    ],
    "owns": [
     "Sources/OpenDiveCore/TaskRunner.swift",
-    "Sources/OpenDiveCore/Rebinding.swift",
+    "Sources/OpenDiveCore/Proof.swift",
     "Sources/OpenDiveSession/",
     "Tests/OpenDiveSessionTests/"
    ],

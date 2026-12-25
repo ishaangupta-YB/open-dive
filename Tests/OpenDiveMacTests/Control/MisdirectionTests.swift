@@ -49,14 +49,18 @@ extension Live { @Suite struct MisdirectionTests {
             try await stage.settle(in: desktop)
             let s = try await desktop.observe(.elements), here = stage.mark, there = other.mark
             let p = try s.center("Target"), delay = Double.random(in: 0.1...trial.window)
-            switch trial.change {
-            case "cover": other.send("cover \(p.x - 70) \(p.y - 15) 140 30", after: delay)
-            case "front": other.send("front", after: delay)
-            default: stage.send(trial.change, after: delay)
+            let (changes, change) = switch trial.change {
+            case "cover": (other, "cover \(p.x - 70) \(p.y - 15) 140 30")
+            case "front": (other, "front")
+            default: (stage, trial.change)
             }
+            let before = changes.mark
+            changes.send(change, after: delay)
             if trial.start > 0 { try await Task.sleep(for: .milliseconds(trial.start)) }
             var error: DriverError?
             do { try await desktop.perform(trial.action(s), in: s) } catch let e as DriverError { error = e }
+            // The action may be over first, and a late change would spoil the next trial.
+            try await changes.wait(for: change, since: before) { $0.kind == "did" }
             try await Task.sleep(for: .milliseconds(40))
             // Nothing arrived, or part of it did: the model must be told which.
             let acted = (stage.records("event", since: here) + other.records("event", since: there)).contains { ["down", "keyDown"].contains($0.words[1]) }
@@ -71,10 +75,10 @@ extension Live { @Suite struct MisdirectionTests {
                 + other.records("event", since: there).filter { ["down", "keyDown", "scroll"].contains($0.words[1]) }
             guard let miss = misses.first else { continue }
             // How long the change had been there when the action was sent.
-            let change = (stage.records("did", since: here) + other.records("did", since: there)).first?.at ?? 0
+            let changed = (stage.records("did", since: here) + other.records("did", since: there)).first?.at ?? 0
             let clicks = stage.records("event", since: here).filter { $0.words[1] == "down" }.compactMap { UInt64($0.words[0]) }
             let sent = miss.kind == "event" ? UInt64(miss.words[0])! : clicks.last { $0 < miss.at } ?? miss.at
-            let age = (Double(sent) - Double(change)) / 1e6
+            let age = (Double(sent) - Double(changed)) / 1e6
             let what = "\(trial.name): \(miss.words), sent \(age) ms after the change"
             if age > 5 { wrong.append(what) } else { unseeable.append(what) }
         }
@@ -145,27 +149,37 @@ extension Live { @Suite struct MisdirectionTests {
         #expect(stage.records("event").filter { $0.words[1] == "down" }.count == 1)
     }
 
+    /// WebKit tells accessibility about a change some milliseconds after the page has made it. Until then nobody
+    /// outside the page can know, so what counts is when the change could first be seen. How long that takes, and
+    /// so how old a change can be that the driver misses, is printed.
     @Test func aSwappedPageElementIsNotPressed() async throws {
         let desktop = MacDesktop()
-        var wrong: [Double] = [], unseeable: [Double] = [], refused = 0, page: Stage?
-        for i in 0..<runs(10, full: 40) {
+        var wrong: [Double] = [], unseeable: [Double] = [], late: [Double] = [], refused = 0, page: Stage?
+        for i in 0..<runs(20, full: 100) {
             if i % 10 == 0 {
                 page = try await Stage("web", in: desktop)
                 try await page?.wait(for: "ready") { $0.kind == "web" }
             }
             guard let stage = page else { break }
             try await stage.run("reset")
-            let s = try await desktop.sees("Target"), mark = stage.mark
+            let s = try await desktop.sees("Target"), mark = stage.mark, center = try s.center("Target")
+            let button = try #require(AXTree.live(at: center)).handle
+            let seen = Task.detached { () -> UInt64 in
+                while !Task.isCancelled, let now = AXTree.live(button.ref), now.label == "Target" { usleep(500) }
+                return uptime()
+            }
             stage.send("swap", after: .random(in: 0.1...(i % 2 == 0 ? 10 : 80)))
-            do { try await desktop.perform(i % 2 == 0 ? Self.press(s) : .click(.point(s.center("Target"))), in: s) } catch is DriverError { refused += 1 }
+            do { try await desktop.perform(i % 2 == 0 ? Self.press(s) : .click(.point(center)), in: s) } catch is DriverError { refused += 1 }
+            let swap = try await stage.wait(for: "the swap", since: mark) { $0.kind == "web" && $0.text(0) == "swapped" }
             try await Task.sleep(for: .milliseconds(60))
-            let said = stage.records("web", since: mark)
-            guard let press = said.first(where: { $0.text(0) == "pressed Decoy" }), let swap = said.first(where: { $0.text(0) == "swapped" }) else { continue }
+            seen.cancel()
+            let visible = await seen.value
+            late.append((Double(visible) - Double(swap.at)) / 1e6)
+            guard let press = stage.records("web", since: mark).first(where: { $0.text(0) == "pressed Decoy" }) else { continue }
             // A click passes through two processes before the page sees it.
-            let age = (Double(press.at) - Double(swap.at)) / 1e6
-            if age > 15 { wrong.append(age) } else { unseeable.append(age) }
+            if (Double(press.at) - Double(visible)) / 1e6 > 15 { wrong.append((Double(press.at) - Double(swap.at)) / 1e6) } else { unseeable.append((Double(press.at) - Double(swap.at)) / 1e6) }
         }
-        print("METRIC web_misdirected=\(wrong) unseeable_ms=\(unseeable) refused=\(refused)")
+        print("METRIC web_misdirected=\(wrong) unseeable_ms=\(unseeable) refused=\(refused) seen_after_ms p50=\(percentile(late, 0.5)) p99=\(percentile(late, 0.99)) max=\(late.max() ?? 0)")
         #expect(wrong == [])
         #expect(refused > 0)
     }

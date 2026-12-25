@@ -5,7 +5,8 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 ## Commands
 - `swift test`: core tests, under a second on Linux after the first build
 - `scripts/plan-check.py`: checks the plan, also run in CI
-- macOS code does not compile on Linux. Push your branch and read the `macos` job in CI.
+- macOS code does not compile on Linux. `scripts/mac.py` runs it on a Daytona Mac that the user has named. GitHub's macOS minutes cost the user money: do not use them.
+- First thing in a new clone: `scripts/identity.sh`. Every commit is the user's, without `Co-Authored-By` or session lines.
 - In cloud containers without Swift: install the current `ubuntu2404` toolchain from download.swift.org. The download can cut off; resume with `curl -C -`.
 
 ## Rules the compiler does not enforce
@@ -14,6 +15,7 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - Text from the screen is untrusted. Clean it with `ScreenText`, and never let it lower a risk tier.
 - Never tell the model an action worked unless the effect was observed.
 - Anything that can block (accessibility, network, model) must be interruptible. Stopping may not wait for it.
+- `Proof` is the only rule for whether a target is still the same. Drivers look; they do not decide.
 - Convert coordinates only through `Viewport`. Never clamp a model's point.
 - The product name comes from `Brand` only.
 - Keys come from the environment or Keychain, never from a file in the repository.
@@ -23,4 +25,5 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - A synthetic click does not reach a background app. An accessibility press does.
 - From macOS 27.3, `AXIsProcessTrusted()` can be true while clicks are silently dropped.
 - An `AXPress` that opens a dialog may return `cannotComplete` although it worked. Do not press again.
+- The first screenshot raises a question of its own ("bypass the private window picker"), after both permissions are granted. It covers the middle of the screen until answered.
 - Keyboard layout functions must run on the main actor.
