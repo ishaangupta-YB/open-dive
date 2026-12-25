@@ -67,6 +67,11 @@ import SwiftUI
     var spoken: String { "Needs your OK. \(title) \(rows[0].value) in \(place)." }
 }
 
+extension Color {
+    /// For whatever did not come from the person. The system's orange is too pale for small text on a light sheet.
+    fileprivate static let foreign = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .systemOrange : NSColor(red: 0.64, green: 0.3, blue: 0, alpha: 1) })
+}
+
 extension RiskAssessment.Detail.Origin {
     var mark: (text: String, symbol: String) {
         switch self {
@@ -164,7 +169,7 @@ private struct DetailRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(verbatim: row.name).font(.system(size: 11, weight: .semibold))
-                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol); Text(verbatim: row.origin.mark.text) }.font(.system(size: 11)).foregroundStyle(row.origin == .user ? Color.secondary : .orange)
+                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol); Text(verbatim: row.origin.mark.text) }.font(.system(size: 11)).foregroundStyle(row.origin == .user ? Color.secondary : .foreign)
             }
             Text(verbatim: row.value).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
