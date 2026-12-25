@@ -80,21 +80,33 @@ extension Live {
             #expect(others < 0.001, "another program's picture shows it")
         }
 
+        /// With a space of its own, which only a real app gets.
         @Test func itIsAboveAFullScreenApp() async throws {
-            let app = try await ControlsApp(), overlay = Overlay(sharing: .readOnly) { _ in }
-            defer { app.stop(); overlay.close() }
-            var window: CFTypeRef?
-            AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processID), "AXFocusedWindow" as CFString, &window)
-            let changed = AXUIElementSetAttributeValue(try #require(window) as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean)
-            #expect(changed == .success)
-            let screen = CGDisplayBounds(CGMainDisplayID())
-            defer { print("METRIC full_screen windows=\(windowsOnScreen().filter { $0.processID == app.processID }) target=\(app.frame(of: "Target") as Any)") }
-            try await eventually("a full screen") { app.frame(of: "Target").flatMap { _ in windowsOnScreen().contains { $0.processID == app.processID && $0.frame.width == screen.width && $0.frame.height > screen.height - 60 } ? true : nil } }
+            let file = FileManager.default.temporaryDirectory.appending(path: "opendive-full.txt"), overlay = Overlay(sharing: .readOnly) { _ in }, editor = Process()
+            try "A page of text".write(to: file, atomically: true, encoding: .utf8)
+            editor.executableURL = URL(filePath: "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit")
+            editor.arguments = [file.path]
+            try editor.run()
+            defer { overlay.close(); kill(editor.processIdentifier, SIGKILL) }
+            let window = try await eventually("a window") { () -> Window? in
+                NSRunningApplication(processIdentifier: editor.processIdentifier)?.activate()
+                var v: CFTypeRef?
+                return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(editor.processIdentifier), "AXFocusedWindow" as CFString, &v) == .success ? v.map { Window(ref: $0 as! AXUIElement) } : nil
+            }
             overlay.show(Self.content())
             overlay.paintMagenta()
+            try await Task.sleep(for: .milliseconds(500))
+            let changed = AXUIElementSetAttributeValue(window.ref, "AXFullScreen" as CFString, true as CFBoolean), screen = CGDisplayBounds(CGMainDisplayID())
+            #expect(changed == .success)
+            let list = try await eventually("a full screen") {
+                let all = windowsOnScreen()
+                return all.contains { $0.processID == editor.processIdentifier && $0.frame.width == screen.width && $0.frame.height > screen.height - 60 } ? all : nil
+            }
+            try await Task.sleep(for: .seconds(1.5)) // the spaces slide
             let share = try await eventually("the overlay above it") { let m = try await picture().magenta; return m > 0.9 ? m : nil }
-            print("METRIC overlay_full_screen share=\(share)")
+            print("METRIC overlay_full_screen share=\(share) windows=\(list.count)")
         }
+        private struct Window: @unchecked Sendable { let ref: AXUIElement } // an immutable reference
 
         @Test func displaysComeAndGo() async throws {
             let overlay = Overlay(sharing: .readOnly) { _ in }
@@ -102,6 +114,7 @@ extension Live {
             overlay.show(Self.content())
             #expect(overlay.panels.count == 1)
             try await onASecondDisplay(overlay)
+            defer { var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n); print("METRIC displays online=\(n) appkit=\(NSScreen.screens.count) panels=\(overlay.panels.count)") }
             try await eventually("the panel gone") { overlay.panels.count == 1 ? true : nil }
         }
 
@@ -176,12 +189,12 @@ extension Live {
         @Test func aMarkFollowsAWindow() async throws {
             let app = try await ControlsApp(), overlay = Overlay { _ in }, desktop = MacDesktop()
             defer { app.stop(); overlay.close() }
-            var tracker = MarkTracker(), delays: [Double] = []
+            var tracker = MarkTracker(), delays: [Double] = [], slowest = Duration.zero, lost = 0
             let first = try await desktop.observe(.elements), target = try #require(first.elements.first { $0.label == "Target" })
             tracker.draw(.mark(.circle, at: .element(target.id), text: "Here"), on: first)
             overlay.show(Self.content(tracker.marks))
             let scene = try #require(overlay.panels[CGMainDisplayID()]).scene, clock = ContinuousClock()
-            for i in 0..<20 {
+            for i in 0..<60 {
                 try await Task.sleep(for: .milliseconds(Int.random(in: 250...500)))
                 let goal = CGPoint(x: target.frame!.minX + Double(i % 5) * 40 + 7, y: target.frame!.minY + Double(i % 3) * 30 + 5), start = clock.now
                 app.send("move \(Double(i % 5) * 40 + 7) \(-Double(i % 3) * 30 - 5)")
@@ -189,7 +202,10 @@ extension Live {
                 while clock.now < start + .seconds(3) {
                     if clock.now >= nextLook {
                         nextLook = clock.now + .milliseconds(250)
+                        let asked = clock.now
                         tracker.look(try await desktop.observe(.elements))
+                        slowest = max(slowest, clock.now - asked)
+                        if tracker.marks.isEmpty { lost += 1 }
                         overlay.show(Self.content(tracker.marks))
                     }
                     if let at = scene.layer(of: 1)?.presentation()?.position, hypot(at.x - goal.x, at.y - goal.y) < 2 { break }
@@ -198,8 +214,8 @@ extension Live {
                 delays.append(Double((clock.now - start).components.attoseconds) / 1e15 + Double((clock.now - start).components.seconds) * 1_000)
             }
             let sorted = delays.sorted()
-            print("METRIC follow_ms median=\(Int(sorted[10])) worst=\(Int(sorted[19])) all=\(delays.map { Int($0) }) looks_every=250 glide=\(OverlayScene.glide)")
-            #expect(sorted[19] < 700)
+            print("METRIC follow_ms median=\(Int(sorted[30])) p95=\(Int(sorted[57])) worst=\(Int(sorted[59])) all=\(delays.map { Int($0) }) slowest_look=\(slowest) lost=\(lost) looks_every=250 glide=\(OverlayScene.glide)")
+            #expect(sorted[59] < 700)
             app.send("swap")
             try await eventually("the mark to go with its button") {
                 tracker.look(try await desktop.observe(.elements))
