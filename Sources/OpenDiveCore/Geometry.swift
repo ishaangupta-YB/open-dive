@@ -37,6 +37,11 @@ public struct Rect<Space: CoordinateSpace>: Hashable, Sendable, Codable {
         p.x >= minX && p.x < maxX && p.y >= minY && p.y < maxY
     }
 
+    /// The same place, apart from rounding.
+    public func isClose(to other: Rect) -> Bool {
+        abs(minX - other.minX) <= 2 && abs(minY - other.minY) <= 2 && abs(maxX - other.maxX) <= 2 && abs(maxY - other.maxY) <= 2
+    }
+
     public func intersection(_ other: Rect) -> Rect? {
         let x0 = max(minX, other.minX), y0 = max(minY, other.minY)
         let x1 = min(maxX, other.maxX), y1 = min(maxY, other.maxY)
