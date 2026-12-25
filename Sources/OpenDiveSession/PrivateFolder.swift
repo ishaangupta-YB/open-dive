@@ -56,8 +56,8 @@ final class SessionLock: Sendable {
         do { try folder.make() } catch { throw PrivateFolder.Failure(description: "\(folder.url.path) cannot be used: \(error.localizedDescription)") }
         file = open(folder.path("session.lock"), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard file >= 0 else { throw PrivateFolder.Failure(description: "\(folder.url.path) cannot be written to") }
+        // `deinit` runs after this throw too, and closes the file.
         guard flock(file, LOCK_EX | LOCK_NB) == 0 else {
-            close(file)
             throw PrivateFolder.Failure(description: "\(Brand.name) is already running on this Mac. Only one can control it at a time, so quit the other one first")
         }
     }

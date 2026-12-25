@@ -1,0 +1,33 @@
+import Foundation
+import OpenDiveCore
+import OpenDiveModels
+import OpenDiveTestKit
+import Synchronization
+import Testing
+@testable import OpenDiveSession
+
+/// Found by the review of P2-D.
+@Suite(.timeLimit(.minutes(1))) struct ReviewTests {
+    static let page = LiveSessionTests.page
+    static let still = SteeringTests.still, send = SteeringTests.send
+
+    /// It closed the lock file twice, and by the second time the number could belong to somebody's connection.
+    @Test func aRefusedSecondSessionClosesNothingOfOthers() throws {
+        let folder = PrivateFolder(url: MemoryTests.folder())
+        let first = try SessionLock(in: folder)
+        let isOver = Mutex(false), lost = Mutex(0), done = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            while !isOver.withLock({ $0 }) {
+                let file = open("/dev/null", O_RDONLY | O_CLOEXEC)
+                for _ in 0..<20 { sched_yield() }
+                if close(file) != 0 { lost.withLock { $0 += 1 } }
+            }
+            done.signal()
+        }
+        for _ in 0..<20_000 { #expect(throws: PrivateFolder.Failure.self) { try SessionLock(in: folder) } }
+        isOver.withLock { $0 = true }
+        done.wait()
+        #expect(lost.withLock { $0 } == 0)
+        withExtendedLifetime(first) {}
+    }
+}
