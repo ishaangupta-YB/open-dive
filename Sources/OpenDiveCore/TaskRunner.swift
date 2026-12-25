@@ -51,8 +51,9 @@ public actor TaskRunner {
 
     private let driver: any DesktopDriver
     private let model: any ModelClient
-    private let gate: Gate
     private let work = Work()
+    private let witness: Witness
+    private let gate: Gate
     private let limits: RunLimits
     private let emit: @Sendable (RunnerEvent) -> Void
 
@@ -77,7 +78,8 @@ public actor TaskRunner {
                 judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }) {
         self.driver = driver
         self.model = model
-        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work)
+        witness = Witness(driver: driver, work: work, limits: limits)
+        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness)
         self.limits = limits
         emit = onEvent
     }
@@ -172,14 +174,14 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
-        if lastTurnActed { try await waitUntilStill() }
+        if lastTurnActed { try await witness.waitUntilStill() }
         lastTurnActed = false
         let detail = ObservationDetail.full(model.profile.imageLimits)
         let planned = try await work.run { [driver] in try await driver.observe(detail) }
         history += inbox
         inbox = []
         history.append(.observation(planned))
-        var plan = Plan(screen: planned, pixels: await fingerprint())
+        var plan = Plan(screen: planned, pixels: await witness.pixels())
         revisits = seen.insert(planned.looks(with: plan.pixels)).inserted ? 0 : revisits + 1
         if revisits >= limits.maxRevisits { return .done(.stalled("going in circles: the screen has been the same \(revisits) times")) }
 
@@ -281,72 +283,14 @@ public actor TaskRunner {
             if case .partlyDone = error { return .interrupted }
             return .failed("\(error)")
         }
-        let baseline = VisualBaseline(earlier: ready.earlier, now: ready.latest, target: ready.target?.frame)
-        let (outcome, after) = try await verify(ready.action, before: ready.screen, baseline: baseline)
+        let (outcome, after) = try await witness.confirm(ready)
         isPosting = false
         plan.ownChanges.append((ready.screen, after))
         return outcome
     }
-
-    /// Lists scroll with momentum and pages slide in. A picture taken halfway shows things where they no longer are.
-    private func waitUntilStill() async throws {
-        let deadline = ContinuousClock.now + limits.rest
-        var last = try await work.run { [driver] in try await driver.observe(.elements) }
-        while ContinuousClock.now < deadline {
-            try await Task.sleep(for: limits.settlePoll)
-            let next = try await work.run { [driver] in try await driver.observe(.elements) }
-            if next.looksSame(as: last) { return }
-            last = next
-        }
-    }
-
-    /// Only ever a hint, so a failed capture must not fail the step.
-    private func fingerprint() async -> Fingerprint? {
-        (try? await work.run { [driver] in try await driver.fingerprint() }) ?? nil
-    }
-
-    private func verify(_ action: Action, before: Snapshot, baseline: VisualBaseline?) async throws -> (StepOutcome, Snapshot) {
-        if action.isIdle { return (.verified, before) } // done once performed; a hover often shows nothing
-        let deadline = ContinuousClock.now + limits.settle
-        while true {
-            let after = try await work.run { [driver] in try await driver.observe(.elements) }
-            if Self.hasEffect(action, before: before, after: after) { return (.verified, after) }
-            if let baseline, baseline.shows(changeIn: await fingerprint()) { return (.verified, after) }
-            guard ContinuousClock.now < deadline else { return (.unverified, after) }
-            try await Task.sleep(for: limits.settlePoll)
-        }
-    }
-
-    static func hasEffect(_ action: Action, before: Snapshot, after: Snapshot) -> Bool {
-        switch action {
-        case .type(let text, let target):
-            guard let field = target.flatMap({ before.element(for: $0) }) ?? before.elements.first(where: \.isFocused) else {
-                return !after.looksSame(as: before)
-            }
-            let old = field.value ?? ""
-            return after.elements.contains {
-                $0.role == field.role && $0.label == field.label && $0.value != old && ($0.value ?? "").contains(text)
-            }
-        case .setValue(let id, let text):
-            guard let field = before.element(id) else { return false }
-            return after.elements.contains { $0.role == field.role && $0.label == field.label && $0.value == text }
-        case .openApp(let name):
-            return after.app.name.caseInsensitiveCompare(name) == .orderedSame || after.app.bundleID == name
-        default:
-            return !after.looksSame(as: before)
-        }
-    }
 }
 
 extension Action {
-    /// Harmless and always "works", so it proves no progress.
-    fileprivate var isIdle: Bool {
-        switch self {
-        case .wait, .hover: true
-        default: false
-        }
-    }
-
     /// A bare coordinate, as an empty rectangle.
     fileprivate var place: Rect<ScreenSpace>? {
         if case .point(let p)? = target { Rect(x: p.x, y: p.y, width: 0, height: 0) } else { nil }

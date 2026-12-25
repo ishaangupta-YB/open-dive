@@ -18,6 +18,7 @@ struct Gate: Sendable {
     let approver: any Approver
     let judge: (any ActionJudge)?
     let work: Work
+    let witness: Witness
 
     /// An action that may be performed on `screen`, now.
     struct Cleared: Sendable {
@@ -33,7 +34,7 @@ struct Gate: Sendable {
 
     func clear(_ action: Action, warning: String?, plan: Plan, for task: TaskContext) async throws -> Ruling {
         let planned = plan.screen, watchesPixels = action.mayActWithoutTrace
-        async let early = watchesPixels ? pixels() : nil
+        async let early = watchesPixels ? witness.pixels() : nil
         var checked = try await recheck(action, planned: planned)
         let earlier = await early
         guard var (ready, now) = checked else { return .stopped(.failed("the target changed or disappeared; look again")) }
@@ -84,7 +85,7 @@ struct Gate: Sendable {
 
         try Task.checkCancellation()
         let target = ready.target.flatMap { now.element(for: $0) }
-        let latest = watchesPixels ? await pixels() : nil
+        let latest = watchesPixels ? await witness.pixels() : nil
         // On a canvas there is no element to compare, so the picture at that spot has to do.
         if target == nil, case .point(let p)? = ready.target, let latest, latest.hasNewContent(at: p, since: plan.pixels, restlessSince: earlier) {
             return .stopped(.failed("the picture changed at that spot; look again"))
@@ -111,11 +112,6 @@ struct Gate: Sendable {
         let now = try await work.run { [driver] in try await driver.observe(.elements) }
         return now.rebind(action, from: planned).map { ($0, now) }
     }
-
-    /// Only ever a hint, so a failed capture must not fail the step.
-    private func pixels() async -> Fingerprint? {
-        (try? await work.run { [driver] in try await driver.fingerprint() }) ?? nil
-    }
 }
 
 extension Action {
@@ -123,14 +119,6 @@ extension Action {
         switch self {
         case .click, .type, .setValue: true
         default: false
-        }
-    }
-
-    /// Pointer and key actions can change a canvas that accessibility knows nothing about.
-    fileprivate var mayActWithoutTrace: Bool {
-        switch self {
-        case .click, .drag, .scroll, .key: true
-        case .hover, .type, .setValue, .openApp, .openURL, .wait: false
         }
     }
 }
