@@ -28,7 +28,7 @@
 | The same within 0.6 s of appearing, or made before | nothing | nothing | nothing |
 | Hardware ⌘↩ / ↩ / Esc | yes, but not for payments and the like / nothing / no | | |
 
-**Planted faults** (`Tests/OpenDiveAppTests/Bar/Mutations`, run with `scripts/mutate.sh`): MUTATIONS
+**Planted faults** (`Tests/OpenDiveAppTests/Bar/Mutations`, run with `scripts/mutate.sh`): 11 of 11 noticed. Ten at first; the eleventh showed that a test took any refusal for the right one, and it is stricter now.
 
 **What the monitor sends**
 
