@@ -96,7 +96,7 @@ extension Live { @Suite struct RuleTests {
             return (process.processID, { process.stop() })
         }
         try await waitUntilGone("Safari")
-        let open = try TestApp("/usr/bin/open", ["-a", "Safari"] + (isPrivate ? [] : [address]))
+        let open = try TestApp("/usr/bin/open", ["-F", "-a", "Safari"] + (isPrivate ? [] : [address]))
         let pid = try await eventually("Safari", within: .seconds(20)) { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first { $0.isFinishedLaunching }?.processIdentifier }
         // Ended too early, it takes the page along.
         _ = try await eventually("a window of Safari", within: .seconds(20)) { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 && $0.frame.size.height > 200 } ? true : nil }
