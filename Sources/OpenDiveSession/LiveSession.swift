@@ -294,10 +294,17 @@ public actor LiveSession: SessionEngine, ActionHistory {
         }
     }
 
+    private func mayLook(for job: Job) async -> Bool {
+        let preferences = await parts.preferences()
+        guard let provider = try? Self.provider(of: job.preferences.model), preferences.allows(provider: provider.id) else { return false }
+        await apply(preferences)
+        return true
+    }
+
     private func isStillTakenOver(_ id: UUID) async -> Bool {
         guard let job = current(id) else { return false }
-        // Looks only once the hand is gone, because it is their screen now.
-        if job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
+        // Looks only once the hand is gone, because it is their screen now, and only while they still allow it.
+        if job.hold == .takeover, await mayLook(for: job), job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
            current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await letGo(job, byPerson: false) }
         guard current(id) != nil, job.hold == .takeover else { job.waitsForQuiet = false; return false }
         return true

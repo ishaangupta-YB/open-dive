@@ -125,4 +125,20 @@ import Testing
         }
         #expect(lost == 0)
     }
+
+    /// Taken back during a pause: then nobody looks whether it could go on.
+    @Test func withoutConsentNobodyLooksWhetherToGoOn() async {
+        let bench = Bench([Self.still]) { $0.resume = .automatic }
+        await bench.session.send(.submit("x"))
+        await bench.until { $0.sendingTo != nil }
+        bench.watcher.signal(.pause)
+        await bench.until { $0.phase == .paused(.takeover) }
+        let looks = await bench.desk.observations
+        bench.shelf.choices.withLock { $0.consent = nil }
+        bench.watcher.state.withLock { $0.mayResume = true }
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(await bench.desk.observations == looks)
+        #expect(bench.last.phase == .paused(.takeover))
+        await bench.session.send(.stop)
+    }
 }
