@@ -141,12 +141,13 @@ public actor MacDesktop: DesktopDriver {
     /// What has the keyboard focus, which must be what had it in the snapshot.
     private func focused(in snapshot: Snapshot, _ access: ControlAccess) async throws -> TargetCheck {
         var expected: AXUIElement?
-        if let e = snapshot.elements.first(where: \.isFocused) { expected = try await perception.handle(e.id).ref }
+        if let e = snapshot.elements.first(where: \.isFocused) { expected = try await perception.handle(e.id).ref } else { expected = await perception.focus(of: snapshot.generation)?.ref }
         let now = TargetCheck.focused(in: snapshot.app, mustBeInFront: access == .full)
         // The very same element: another field may have the same name. And none is not the same as a new one.
         guard expected.map({ e in now.element.map { TargetCheck.isSame($0, e) } ?? false }) ?? (now.element == nil) else {
             throw DriverError.targetChanged("the focus moved to \(now.role.isEmpty ? "nothing" : "a \(now.role)")")
         }
+        guard now.proof?.target.look.isSecure != true else { throw DriverError.secureInputActive }
         return now
     }
 
