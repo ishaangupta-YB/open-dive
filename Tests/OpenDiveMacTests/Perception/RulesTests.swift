@@ -192,15 +192,18 @@ extension Live { @Suite struct RuleTests {
         #expect(await MainActor.run { Screens.displays }.count >= 1 && DisplayNames.shared[CGMainDisplayID()] != nil)
         // AppKit only tells an app that runs about a new display, and a test does not.
         let name = "Second display"
-        DisplayNames.shared.add(id, name)
         let perception = Perception(excluded: []), fixture = FixtureApp()
         defer { fixture.stop() }
         try await fixture.start("patch", ["100", "120", "200", "100"], in: MacDesktop())
         var preferences = Preferences()
         preferences.display = name
         perception.apply(preferences)
-        let there = try await perception.pictured()
-        #expect(there.screenshot?.viewport.screen == Rect(CGDisplayBounds(id)) && there.notes.contains { $0.contains("another display") }, "\(there.notes)")
+        let there = try await eventually("a picture of the chosen display") { () async throws -> Snapshot? in
+            DisplayNames.shared.add(id, name)
+            let s = try await perception.pictured()
+            return s.screenshot?.viewport.screen == Rect(CGDisplayBounds(id)) ? s : nil
+        }
+        #expect(there.notes.contains { $0.contains("another display") }, "\(there.notes)")
         preferences.display = "A display that is not connected"
         perception.apply(preferences)
         let here = try await perception.pictured()

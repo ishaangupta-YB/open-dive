@@ -56,6 +56,7 @@ extension Live { @Suite struct ExclusionTests {
         try await fixture.start("hidden", in: MacDesktop())
         #expect(try await leakIsOnScreen(), "our window was never on screen")
         let s = try await perception.pictured()
+        try s.screenshot?.data.write(to: URL(filePath: "leak.jpg"))
         #expect(try #require(Pixels(s.screenshot)).leak() == nil)
 
         // The same for one window of an ordinary app, also one that opens while the capture runs.
