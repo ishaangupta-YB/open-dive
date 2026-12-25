@@ -19,7 +19,9 @@ swift build --build-tests || exit 1
 limit="${HANG_AFTER:-$(wants full && echo 1500 || echo 420)}"
 (sleep "$limit"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
 guard=$!
-script -q test.log swift test --skip-build --filter "$filter" # line by line; the log decides, below
+# The app's tests after the others: both use the one mouse, and each target only takes turns with itself.
+script -q test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests # line by line; the log decides, below
+script -aq test.log swift test --skip-build --filter "OpenDiveAppTests.*($filter)"
 pkill -P "$guard"; kill "$guard" 2>/dev/null
 ./scripts/check-test-log.sh test.log || failed=1
 
