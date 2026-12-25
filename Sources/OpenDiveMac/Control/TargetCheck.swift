@@ -146,11 +146,19 @@ struct TargetCheck {
         try patiently {
             try inFront()
             guard let element else { return }
-            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), CFEqual(focused, element) else {
+            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), Self.isSame(focused, element) else {
                 throw DriverError.targetChanged("the focus moved")
             }
             try unchanged()
         }
+    }
+
+    /// Some apps, LibreOffice for one, make a new object for the same control at every question. Then it has to be the same
+    /// kind with the same name in exactly the same place. A password field is never taken for another one.
+    static func isSame(_ a: AXUIElement, _ b: AXUIElement) -> Bool {
+        if CFEqual(a, b) { return true }
+        guard let x = AXTree.live(a), let y = AXTree.live(b), let place = x.frame, !place.size.isEmpty else { return false }
+        return x.role == y.role && x.subrole == y.subrole && x.label == y.label && place == y.frame && !x.isSecure && !y.isSecure
     }
 
     /// In scoped mode every question to an app that was not chosen fails the same way.
