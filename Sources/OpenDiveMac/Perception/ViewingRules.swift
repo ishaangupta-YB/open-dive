@@ -18,11 +18,12 @@ struct ViewingRules: Sendable, Hashable {
     /// Keeps the single windows, which are no preference: they have no name that lasts.
     mutating func take(_ preferences: Preferences) {
         apps = preferences.excludedApps
-        sites = Set(preferences.excludedSites.compactMap(Self.host))
+        sites = Set(preferences.excludedSites.compactMap(HiddenSites.host))
         hidesPrivateBrowsing = preferences.hidesPrivateBrowsing
         display = preferences.display
     }
 
+<<<<<<< HEAD
     /// The host in what a person typed: "https://www.bank.example/x", "Bank.example", "*.bank.example".
     static func host(_ text: String) -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "*.", with: "")
@@ -37,6 +38,9 @@ struct ViewingRules: Sendable, Hashable {
         guard !sites.isEmpty, let start = address.range(of: "https?://", options: [.regularExpression, .caseInsensitive])?.lowerBound, let host = Self.host(String(address[start...])) else { return false }
         return sites.contains { host == $0 || host.hasSuffix("." + $0) }
     }
+=======
+    func hides(page address: String) -> Bool { HiddenSites.contain(address, sites) }
+>>>>>>> claude/great-shannon-op3dlq
 
     /// Why this window must stay hidden, in words for the model, or nil. Asked before a window is read, and with `tree`
     /// again afterwards, because Safari only names a page inside it.

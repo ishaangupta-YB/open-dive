@@ -104,6 +104,10 @@ extension Live { @Suite struct WindowPictures {
         for (name, model) in try await setup() {
             for isDark in [false, true] { try await photograph(SetupView(model: model) {}, size: SetupView.size, title: "Set Up \(Brand.name)", isDark: isDark, to: name) }
         }
+        // Taller than the screen, to see what lies below the edge.
+        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model"].contains(name) {
+            try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 1240), title: "\(Brand.name) Settings", isDark: false, to: name + "-whole")
+        }
         for (name, model) in try await settings() {
             for isDark in [false, true] { try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 560), title: "\(Brand.name) Settings", isDark: isDark, to: name) }
         }

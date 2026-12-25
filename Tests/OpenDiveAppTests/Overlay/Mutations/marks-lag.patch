@@ -1,0 +1,14 @@
+# tests: aMarkFollowsAWindow
+diff --git a/Sources/OpenDiveApp/Overlay/OverlayScene.swift b/Sources/OpenDiveApp/Overlay/OverlayScene.swift
+index dc46722..9c5e67e 100644
+--- a/Sources/OpenDiveApp/Overlay/OverlayScene.swift
++++ b/Sources/OpenDiveApp/Overlay/OverlayScene.swift
+@@ -13,7 +13,7 @@ import OpenDiveCore
+     private struct Drawn { var layer: CALayer, item: OverlayLayout.Item, origin: CGPoint }
+ 
+     /// How long a mark takes to where its target has gone. Shorter than the time between two looks.
+-    static let glide = 0.2
++    static let glide = 1.0
+ 
+     init() {
+         world.anchorPoint = .zero

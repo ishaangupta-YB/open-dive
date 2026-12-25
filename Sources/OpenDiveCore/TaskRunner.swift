@@ -92,6 +92,8 @@ public actor TaskRunner {
     /// What the person said or did since the last turn began. Kept apart so it cannot land in the
     /// middle of a turn that is still winding down.
     private var inbox: [HistoryItem] = []
+    /// The last screen a model saw, and the next number that no element has had yet.
+    private var lastShown: Snapshot?, nextNumber = 0
     private var resumeSignal: CheckedContinuation<Void, Never>?
     private var fruitless = 0, failedChecks = 0, turns = 0, actions = 0
     private var ledger = Ledger()
@@ -110,7 +112,7 @@ public actor TaskRunner {
         self.driver = driver
         self.model = model
         witness = Witness(driver: driver, work: work, limits: limits)
-        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness, deadline: deadline)
+        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness, deadline: deadline, patience: limits.rest)
         self.limits = limits
         self.firstLook = firstLook
         self.relief = relief
@@ -197,7 +199,8 @@ public actor TaskRunner {
         defer { alarm.cancel() }
         for _ in 0..<limits.maxTurns {
             if isStopped { return .stopped }
-            if isPaused {
+            // Again after waking: the hand may be back before this has had its turn.
+            while isPaused, !isStopped {
                 deadline.hold()
                 await withCheckedContinuation { resumeSignal = $0 }
                 deadline.goOn()
@@ -237,7 +240,9 @@ public actor TaskRunner {
         if lastTurnActed { try await witness.waitUntilStill() }
         lastTurnActed = false
         let detail = (turns == 0 ? firstLook : nil) ?? .full(model.profile.imageLimits)
-        let planned = try await work.run { [driver] in try await driver.observe(detail) }
+        var planned = try await work.run { [driver] in try await driver.observe(detail) }
+        planned.takeNumbers(from: lastShown, next: &nextNumber)
+        lastShown = planned
         turns += 1
         history += inbox
         inbox = []

@@ -20,6 +20,7 @@ struct Gate: Sendable {
     let work: Work
     let witness: Witness
     let deadline: Deadline
+    let patience: Duration
 
     /// An action that may be performed on `screen`, now.
     struct Cleared: Sendable {
@@ -118,7 +119,18 @@ struct Gate: Sendable {
         return !Volatile.isSame(details(), live, after: seen - screen.takenAt)
     }
 
+    /// Lists settle a moment after something was dropped, and a control can be missing from one reading. So a look that does
+    /// not find the target is followed by a few more before anybody is told that it is gone. Each asks everything anew.
     private func recheck(_ action: Action, _ plan: Plan) async throws -> (Action, Snapshot)? {
+        let end = ContinuousClock.now + patience
+        while true {
+            if let found = try await look(for: action, plan) { return found }
+            guard ContinuousClock.now < end else { return nil }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+    }
+
+    private func look(for action: Action, _ plan: Plan) async throws -> (Action, Snapshot)? {
         let now = try await work.run { [driver] in try await driver.observe(.elements) }
         var last = plan.screen
         // Keys go to the focus. Our own steps may have moved it, and nobody else may, in any gap between them.

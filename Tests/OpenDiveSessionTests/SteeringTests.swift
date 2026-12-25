@@ -395,6 +395,27 @@ import Testing
         #expect(await bench.desk.observations == looks)
     }
 
+    @Test func theModelHearsWhenNothingCouldBeDrawn() async {
+        let bench = Bench(items: Self.page)
+        let model = bench.model([{ _ in [.show(.mark(.bubble, at: nil, text: ""))] }, { _ in try await Task.sleep(for: .milliseconds(20)); return [.look] }, finish("ok")])
+        _ = await bench.run("show me")
+        #expect(model.calls.contains { $0.contains { if case .note(let s) = $0 { s.contains("not shown") } else { false } } })
+    }
+
+    /// What they hide while a task runs is in the history already, and every request carries all of that.
+    @Test func whatIsHiddenDuringATaskIsNotSentAgain() async {
+        let bench = Bench(items: Self.page)
+        let model = bench.model([{ [shelf = bench.shelf] h in
+            let app = h.lastSnapshot.app.bundleID
+            shelf.choices.withLock { $0.excludedApps = [app] }
+            return [.look]
+        }, finish("ok")])
+        _ = await bench.run("look")
+        #expect(model.calls.count == 2)
+        #expect("\(model.calls[0])".contains("Body"))
+        for case .observation(let screen) in model.calls[1] { #expect(screen.screenshot == nil && screen.elements.allSatisfy { $0.label.isEmpty && $0.value == nil } && !screen.elements.isEmpty) }
+    }
+
     @Test func consentTakenBackEndsTheTask() async {
         let bench = Bench(items: Self.page)
         let model = bench.model([{ [shelf = bench.shelf] h in shelf.choices.withLock { $0.consent = nil }; return [.action(.type("a", into: h.find("Body")))] }, finish("no")])
@@ -404,7 +425,7 @@ import Testing
 }
 
 /// Needs 30 ms to let go, and says when it has.
-private actor SluggishDesk: DesktopDriver {
+actor SluggishDesk: DesktopDriver {
     let timeline: Timeline
     var isLettingGo = false, generation = 0
     init(_ timeline: Timeline) { self.timeline = timeline }
