@@ -46,9 +46,9 @@ struct Face: Equatable {
         switch ending {
         case .completed(let what): self.init(symbol: "checkmark", outline: .circle, tint: .green, name: "Done", title: Self.lines(what))
         case .stopped: self.init(symbol: "stop.fill", outline: .circle, tint: .secondary, name: "Stopped", title: "Nothing more was done")
-        case .stalled(let why): self.init(symbol: "questionmark", outline: .circle, tint: .orange, name: "Could not go on", title: Self.lines(why), hint: "Say it differently, or do the next step yourself and try again")
-        case .limitReached(let which): self.init(symbol: "gauge.with.needle", outline: .none, tint: .orange, name: "Stopped at a limit", title: Self.lines(which), hint: "You can change the limits in Settings")
-        case .failed(let why): self.init(symbol: "exclamationmark", outline: .triangle, tint: .red, name: "It failed", title: Self.lines(why))
+        case .stalled(let why): self.init(symbol: "questionmark", outline: .circle, tint: .orange, name: "Could not go on", title: Self.sentence(why), hint: "Say it differently, or do the next step yourself and try again")
+        case .limitReached(let which): self.init(symbol: "gauge.with.needle", outline: .none, tint: .orange, name: "Stopped at a limit", title: Self.sentence(which), hint: "You can change the limits in Settings")
+        case .failed(let why): self.init(symbol: "exclamationmark", outline: .triangle, tint: .red, name: "It failed", title: Self.sentence(why))
         }
     }
 
@@ -59,7 +59,9 @@ struct Face: Equatable {
         s.split(whereSeparator: \.isNewline).map { ScreenText.clean(String($0)) }.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
-    /// Who gets the screen, and what it has cost so far.
+    /// Reasons are written to go on a sentence: "spending limit".
+    private static func sentence(_ s: String) -> String { let s = lines(s); return s.prefix(1).uppercased() + s.dropFirst() }
+
     static func money(_ dollars: Double?) -> String {
         guard let dollars else { return "cost unknown" }
         return String(format: dollars > 0 && dollars < 0.01 ? "$%.4f" : "$%.2f", dollars)
@@ -69,7 +71,6 @@ struct Face: Equatable {
 struct Badge: View {
     let face: Face
     var size = 32.0
-    @State private var turn = 0.0
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
@@ -95,9 +96,47 @@ struct Badge: View {
         case .triangle: Image(systemName: "triangle.fill").resizable().scaledToFit().foregroundStyle(fill)
         case .ring:
             Circle().stroke(fill, lineWidth: 3).padding(1.5)
-            Circle().trim(from: 0, to: 0.3).stroke(face.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round)).padding(1.5)
-                .rotationEffect(.degrees(turn))
-                .onAppear { if !isStill { withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { turn = 360 } } }
+            Arc(isStill: isStill)
+        }
+    }
+}
+
+/// The turning part of the ring. A layer, so that the window server turns it: SwiftUI would draw every step of it here,
+/// for as long as a task runs.
+private struct Arc: NSViewRepresentable {
+    let isStill: Bool
+    func makeNSView(context: Context) -> Turning { Turning() }
+    func updateNSView(_ view: Turning, context: Context) { view.isStill = isStill }
+
+    final class Turning: NSView {
+        var isStill = false { didSet { if isStill != oldValue { turn() } } }
+        private let arc = CAShapeLayer()
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            (arc.fillColor, arc.lineWidth, arc.lineCap) = (nil, 3, .round)
+            layer?.addSublayer(arc)
+        }
+        required init?(coder: NSCoder) { nil }
+
+        override func layout() {
+            super.layout()
+            arc.frame = bounds
+            arc.path = CGPath(ellipseIn: bounds.insetBy(dx: 1.5, dy: 1.5), transform: nil)
+            arc.strokeEnd = 0.3
+            viewDidChangeEffectiveAppearance()
+        }
+        override func viewDidChangeEffectiveAppearance() { effectiveAppearance.performAsCurrentDrawingAppearance { arc.strokeColor = NSColor.controlAccentColor.cgColor } }
+        // Animations are lost when a view leaves its window.
+        override func viewDidMoveToWindow() { turn() }
+
+        private func turn() {
+            arc.removeAllAnimations()
+            guard !isStill, window != nil else { return }
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            (turn.fromValue, turn.toValue, turn.duration, turn.repeatCount, turn.isRemovedOnCompletion) = (0, -2 * Double.pi, 1.1, .infinity, false)
+            arc.add(turn, forKey: "turn")
         }
     }
 }

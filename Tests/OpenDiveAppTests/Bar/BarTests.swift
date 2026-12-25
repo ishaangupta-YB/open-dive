@@ -13,7 +13,6 @@ extension Live {
         @Test(arguments: [false, true]) func opensAtOnceAndLeavesTheAppInFront(filled: Bool) async throws {
             let keyboard = await Keyboard(), stage = try await StageApp("idle")
             let other = filled ? nil : try await OtherApp(), film = filled ? try await StageApp("idle") : nil, front = other?.processID ?? film!.processID
-            defer { Task { await keyboard.restore() } }
             defer { stage.stop(); other?.stop(); film?.stop() }
             if let film {
                 film.tell("cover")
@@ -40,10 +39,11 @@ extension Live {
             print("METRIC bar_open_ms filled=\(filled) first=\(times[0]) p50=\(percentile(times, 0.5)) p95=\(percentile(times, 0.95)) max=\(times.max() ?? 0) n=\(times.count)")
             #expect(times.max() ?? 999 <= 100)
             #expect(before.app == front && before.element != nil && focus().element == before.element, "the focus is where it was")
+            try await keyboard.restore()
         }
 
         @Test func theKeyboardComesAndGoesAndNothingElseMoves() async throws {
-            let stage = try await StageApp("working"), other = try await OtherApp()
+            let keyboard = await Keyboard(), stage = try await StageApp("working"), other = try await OtherApp()
             defer { stage.stop(); other.stop() }
             let before = focus()
             #expect(before.element != nil)
@@ -78,6 +78,7 @@ extension Live {
             try await Task.sleep(for: .milliseconds(150))
             untouched("after Escape", keyboard: other.processID)
             #expect(try await !stage.windows().bar.isShown)
+            try await keyboard.restore()
         }
 
         /// Also the first one, and very short ones.
@@ -160,22 +161,29 @@ extension Live {
             }
         }
 
-        /// The driver will not act on what one of our windows covers. So the bar has to be gone before the driver gives up, after 35 ms.
+        /// The driver will not act on what one of our windows covers, so it waits a moment for the bar, and the bar has to go.
         @Test func theBarLeavesTheTarget() async throws {
-            let stage = try await StageApp("working")
-            defer { stage.stop() }
+            let other = try await OtherApp(), stage = try await StageApp("working")
+            defer { stage.stop(); other.stop() }
+            let window = copy(AXUIElementCreateApplication(other.processID), "AXFocusedWindow") as! AXUIElement
+            var corner = CGPoint(x: 0, y: 30), size = CGSize(width: 1280, height: 600)
+            AXUIElementSetAttributeValue(window, "AXPosition" as CFString, AXValueCreate(.cgPoint, &corner)!)
+            AXUIElementSetAttributeValue(window, "AXSize" as CFString, AXValueCreate(.cgSize, &size)!)
             let home = try await stage.show("working").bar.frame
-            var times: [Double] = []
-            for _ in 0..<20 {
+            var times: [Double] = [], answers: [String] = []
+            for i in 0..<20 {
                 let now = try await stage.windows().bar.frame, p = CGPoint(x: now.midX, y: now.midY)
                 #expect(owner(at: p) == stage.processID)
-                let start = ContinuousClock.now
-                stage.tell("cursor \(p.x) \(p.y)")
-                while owner(at: p) == stage.processID, ContinuousClock.now - start < .seconds(1) { usleep(300) }
-                times.append(milliseconds(ContinuousClock.now - start))
+                if i < 10 {
+                    let start = ContinuousClock.now
+                    stage.tell("cursor \(p.x) \(p.y)")
+                    while owner(at: p) == stage.processID, ContinuousClock.now - start < .seconds(1) { usleep(300) }
+                    times.append(milliseconds(ContinuousClock.now - start))
+                } else { answers.append(try await stage.ask("act \(p.x) \(p.y)", "tried")) }
             }
-            print("METRIC bar_steps_aside_ms p50=\(percentile(times, 0.5)) max=\(times.max() ?? 0) n=\(times.count)")
-            #expect(percentile(times, 0.95) < 35)
+            print("METRIC bar_steps_aside_ms p50=\(percentile(times, 0.5)) max=\(times.max() ?? 0) n=\(times.count) clicks=\(answers.filter { $0 == "tried: done" }.count) of \(answers.count)")
+            #expect(times.max() ?? 999 < 200)
+            #expect(answers.allSatisfy { $0 == "tried: done" }, "\(answers)")
             #expect(try await stage.show("done", "working").bar.frame.origin == home.origin, "and it comes home")
         }
 

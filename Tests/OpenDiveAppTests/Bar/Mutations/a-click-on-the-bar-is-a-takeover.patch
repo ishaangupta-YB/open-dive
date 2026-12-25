@@ -1,0 +1,14 @@
+# tests: clicksOnOurOwnWindowsAreNotATakeover
+diff --git a/Sources/OpenDiveMac/TakeoverMonitor.swift b/Sources/OpenDiveMac/TakeoverMonitor.swift
+index 5e37636..5a7d10d 100644
+--- a/Sources/OpenDiveMac/TakeoverMonitor.swift
++++ b/Sources/OpenDiveMac/TakeoverMonitor.swift
+@@ -124,7 +124,7 @@ public final class TakeoverMonitor: Sendable {
+         }
+         let isOwn = event.getIntegerValueField(.eventSourceUserData) == InputPoster.tag
+         let isForUs = switch input {
+-        case .button, .scroll: !isOwn && ours.contain(event.location)
++        case .button, .scroll: false
+         case .key: !isOwn && ours.haveKeyboard && [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.getIntegerValueField(.keyboardEventKeycode)))
+         default: false
+         }

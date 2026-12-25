@@ -79,6 +79,8 @@ extension Live { @Suite struct WatchTests {
         defer { monitor.stop() }
         let stage = try await Stage("other", in: MacDesktop())
         try await stage.run("bar")
+        // A window reaches the screen a little later than its app asks for it.
+        _ = try await signals.next(after: 300)
         let panel = try #require(WindowServer.windows().first { $0.processID == stage.app.processID && $0.frame.size.width == 300 })
         func click(_ p: Point<ScreenSpace>) {
             for type in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: p.x, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap) }
@@ -92,12 +94,13 @@ extension Live { @Suite struct WatchTests {
         Hardware.key(kVK_Return)
         #expect(try await signals.next() == [])
         Hardware.key(kVK_ANSI_A)
+        // The first of perhaps two: with several keyboards macOS passes a key on through its keyboard menu.
         #expect(try await signals.next().first == .pause, "typing in the bar")
         click(Point(x: panel.frame.maxX + 5, y: panel.frame.maxY + 5))
         #expect(try await signals.next() == [.pause])
         ours.set([panel.id], haveKeyboard: false)
         Hardware.key(kVK_Return)
-        #expect(try await signals.next() == [.pause], "this Return was for the app")
+        #expect(try await signals.next().first == .pause, "this Return was for the app")
     }
 
     /// Without a tap. The key is asked for, which a hosted machine can show for ordinary access only.
