@@ -17,6 +17,7 @@ import OpenDiveMac
     /// While a task runs the field shows only when the person wants to say something.
     var isWriting = false
     var notice: Notice?
+    var hasKeyboard = false
     /// Typing was given up for voice.
     private(set) var wantsVoice = false
 

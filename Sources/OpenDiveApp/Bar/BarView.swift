@@ -10,6 +10,8 @@ struct BarView: View {
         Group { if model.form == .small { small } else { full } }
             .background { DragArea { model.app.preferences.value.barPlace = model.dropped() } }
             .onSheet()
+            // macOS puts the ring on some button of a window that nobody is typing in.
+            .focusEffectDisabled(!model.hasKeyboard)
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
     }
@@ -27,7 +29,7 @@ struct BarView: View {
             }
             .padding(14)
             if state.phase != .idle, model.showsField { field }
-            if let notice = model.notice { NoticeRow(notice: notice) { model.notice = nil } }
+            if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
             if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending) { model.dismiss() } }
             if !state.queue.isEmpty { QueueRows(queue: state.queue) { model.app.session.send(.dequeue($0)) } }
             if state.hasTask || state.isRecording { Footer(state: state) }

@@ -114,6 +114,7 @@ final class BarPart: AppPart {
 
     @objc private func tellWatcher() {
         let ours = [bar, question].filter(\.isVisible)
+        model.hasKeyboard = bar.isKeyWindow
         OwnWindows.shared.set(Set(ours.map { UInt32($0.windowNumber) }), haveKeyboard: ours.contains(where: \.isKeyWindow))
     }
 

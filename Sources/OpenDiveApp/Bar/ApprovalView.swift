@@ -86,6 +86,7 @@ struct ApprovalView: View {
     var body: some View {
         Group { if let question = model.question { content(question, QuestionText(question.request)) } }
             .onSheet()
+            .focusEffectDisabled()
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
     }

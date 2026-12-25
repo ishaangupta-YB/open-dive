@@ -57,7 +57,9 @@ struct Sheet: NSViewRepresentable {
 
 extension View {
     func onSheet() -> some View {
-        background { Sheet() }
+        // The blur alone lets a white page shine through until light text is hard to read.
+        background { Color(nsColor: .windowBackgroundColor).opacity(0.72).clipShape(.rect(cornerRadius: Sheet.corner)) }
+            .background { Sheet() }
             .overlay { RoundedRectangle(cornerRadius: Sheet.corner, style: .circular).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false) }
     }
 }
