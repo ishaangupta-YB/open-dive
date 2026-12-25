@@ -566,6 +566,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func handle(_ event: RunnerEvent, _ job: Job) async {
         switch event {
         case .observing:
+            (job.step, job.asked) = (nil, nil) // what a correction cut off has no outcome
             // The watcher says so itself, and four times a second. This is for one that could not.
             if job.hold == nil, job.question == nil, !parts.watcher.isWatching { return await hold(.interrupted) }
             change {
