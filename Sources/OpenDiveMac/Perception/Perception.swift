@@ -266,7 +266,7 @@ actor Perception {
             // Something private may have come up after the capture began.
             func covers(_ windows: [ScreenWindow]) -> Bool { privateProcesses(in: windows).isSubset(of: current.hidden) }
             if changes.isEmpty, covers(now) {
-                return changed.isEmpty ? photograph : try develop(scene, paint(shown, masks: wider, unread: behind.unread, windows: now, hidden: scene.hidden))
+                return changed.isEmpty ? photograph : try develop(scene, paint(shown, masks: masks, unread: behind.unread, windows: now, hidden: scene.hidden), thenCover: wider)
             }
 
             var next = try await lookPatiently(forPicture: true)
@@ -274,17 +274,20 @@ actor Perception {
             let isLate = Moment.now > first.start + (hasSecrets ? 600 : 300)
             if covers(next.windows), next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {
                 if !isSame { next.notes.append("The window keeps changing. Its elements and the screenshot may not show the same moment.") }
-                let areas = Self.cover(try masks + Self.sweep(scene.tree.secure, next.tree.secure), redrawn: changed)
+                let fields = try masks + Self.sweep(scene.tree.secure, next.tree.secure)
                 // Only `later` lies between the two readings.
-                return try develop(next, paint(later, masks: areas, unread: behind.unread, windows: next.windows, hidden: scene.hidden))
+                return try develop(next, paint(later, masks: fields, unread: behind.unread, windows: next.windows, hidden: scene.hidden), thenCover: Self.cover(fields, redrawn: changed))
             }
             scene = next
         }
         throw Withheld(reason: "the screen keeps changing")
     }
 
-    private func develop(_ scene: Scene, _ picture: Picture) -> Photograph {
+    /// `thenCover` goes on last: the edge of a cover makes empty places around it look like something, and hidden text
+    /// there would be listed.
+    private func develop(_ scene: Scene, _ picture: Picture, thenCover: [Rect<ScreenSpace>] = []) -> Photograph {
         let blank = scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(picture.isFlat) ?? false }
+        for area in thenCover { picture.cover(area) }
         return Photograph(scene: scene, screenshot: picture.screenshot(), invisible: Set(blank.map { text($0, in: scene) }))
     }
 
