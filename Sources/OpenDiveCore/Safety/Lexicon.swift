@@ -121,7 +121,11 @@ struct Lexicon: Sendable {
 
     /// The same few hundred labels come back several times per action. Kept by hash, so no text stays behind.
     static func senses(in text: String, isIdentifier: Bool = false) -> Senses {
-        let key = text.hashValue ^ (isIdentifier ? 1 : 0)
+        // Bytes, because hashing a string normalises every accent first.
+        var hasher = Hasher(), bytes = text
+        bytes.withUTF8 { hasher.combine(bytes: UnsafeRawBufferPointer($0)) }
+        hasher.combine(isIdentifier)
+        let key = hasher.finalize()
         if let known = seen.withLock({ $0[key] }) { return known }
         let senses = shared.senses(in: isIdentifier ? Scene.splitIdentifier(text) : text)
         seen.withLock { seen in

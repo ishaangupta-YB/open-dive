@@ -78,11 +78,17 @@ import Testing
     }
 
     @Test func everyDetailIsCleaned() {
-        for (raw, clean) in [("a \"b\"", "a 'b'"), ("a  b", "a b"), (" ab ", "ab"), ("a\nb", "a b"), ("a\u{202E}b", "ab"), ("é  b", "é b")] {
+        for (raw, clean) in [("a \"b\"", "a 'b'"), ("a  b", "a b"), (" ab ", "ab"), ("a\nb", "a b"), ("a\u{202E}b", "ab"), ("é  b", "é b"), ("日\u{3000}\"本\"\u{200B}", "日\u{3000}'本'"), ("да \"нет\"", "да 'нет'")] {
             let s = Snapshot(app: "com.apple.Safari", url: "https://post.example/review", [.init("Sheet", raw), .init("StaticText", raw, in: 0), .init("TextField", "x", value: raw, in: 0), .init("Button", "Send", in: 0)])
             let details = Policy.assess({ $0.click(3) }, s).details
             #expect(details.count >= 4 && details.dropFirst().allSatisfy { $0.value.contains(clean) && !$0.value.contains(raw) }, "\(details)")
         }
+    }
+
+    /// The short cut for plain texts must never say anything else than cleaning does.
+    @Test func everyCharacterIsTreatedAsIfCleaned() {
+        let kinds = (0x20...0xD7FF).compactMap(Unicode.Scalar.init).map { "a\($0)b" }
+        #expect(kinds.allSatisfy { ApprovalDetails.tidy($0) == ScreenText.clean($0) })
     }
 
     // MARK: When an approval still holds

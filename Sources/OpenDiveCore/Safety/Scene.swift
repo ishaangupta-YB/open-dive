@@ -139,8 +139,8 @@ final class Scene {
     /// What can be read in a field: what it holds, and texts inside it.
     func captions(of field: UIElement) -> [String] { [field.value ?? ""] + parts(of: field).map(\.label) }
 
-    var isMoneyPlace: Bool { !pages.isDisjoint(with: [.checkout, .bank]) || hasCardFields || apps.contains(.money) }
-    private var isAboutMoney: Bool { isMoneyPlace || !totals.isEmpty }
+    private(set) lazy var isMoneyPlace = !pages.isDisjoint(with: [.checkout, .bank]) || hasCardFields || apps.contains(.money)
+    private lazy var isAboutMoney = isMoneyPlace || !totals.isEmpty
 
     /// Whether a text pays, sends or deletes something, as "Pay total $499" does. "Pay to" as a whole is a field.
     static func isCommand(_ text: String, _ verbs: Senses = strong, anywhere: Bool) -> Bool {
@@ -190,16 +190,12 @@ final class Scene {
     }
 
     /// Part of the page rather than of the browser around it. When the tree does not say, it counts as the page.
-    func isInPage(_ e: UIElement) -> Bool {
-        guard isBrowser else { return false }
-        guard hasWebArea, e.role != "WebArea" else { return true }
-        return isInsideWebArea(e)
-    }
+    func isInPage(_ e: UIElement) -> Bool { isBrowser && (!hasWebArea || isInsideWebArea(e)) }
     /// The same in apps that are made of pages.
     func isInWebArea(_ e: UIElement) -> Bool { isInPage(e) || isInsideWebArea(e) }
     private func isInsideWebArea(_ e: UIElement) -> Bool { pageParts.indices.contains(e.id.index) && pageParts[e.id.index] }
 
-    /// For every element whether a page is around it. Each is looked at once, however deep the tree is.
+    /// For every element whether it is a page or a part of one. Each is looked at once, however deep the tree is.
     private lazy var pageParts: [Bool] = {
         let elements = snapshot.elements
         var known = [Bool?](repeating: nil, count: elements.count)
