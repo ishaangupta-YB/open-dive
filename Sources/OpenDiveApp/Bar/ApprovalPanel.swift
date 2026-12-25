@@ -101,6 +101,7 @@ final class ApprovalPanel: FloatingPanel {
         switch Int(event.keyCode) {
         case kVK_Escape: model.answer(.denied)
         case kVK_Return where isCommand && model.allowsKeyboard: model.answer(.approved(.keyboard))
+        case _ where isCommand: break
         default: super.sendEvent(event)
         }
     }
