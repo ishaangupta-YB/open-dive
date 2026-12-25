@@ -22,7 +22,11 @@ struct Assessor {
         case .type(let text, let target): return typing(text, into: target)
         case .setValue(let id, let text):
             guard let field = snapshot.element(id) else { return .init(.confirm, "the field could not be identified", kind: .unknown) }
-            return Scene.isInput(field) ? typing(text, into: .element(id)) : .stricter(.init(.runUndoable, "changing a setting", kind: .edit), activating([field]))
+            if Scene.isInput(field) { return typing(text, into: .element(id)) }
+            // Choosing an entry of a pop-up is pressing it, and its name says what it does.
+            var entry = field
+            (entry.role, entry.label, entry.hints) = ("MenuItem", text, [])
+            return .stricter(.init(.runUndoable, "changing a setting", kind: .edit), activating(field.role == "PopUpButton" ? [field, entry] : [field]))
         case .key(let key, let modifiers): return pressing(key, modifiers)
         default: return .init(.run, "looking around")
         }

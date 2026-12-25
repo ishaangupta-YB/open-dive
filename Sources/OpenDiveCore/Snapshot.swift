@@ -89,6 +89,9 @@ public struct Snapshot: Sendable, Hashable {
     public var isPartial: Bool
     /// What the driver wants the model to know, such as a withheld screenshot. Written by us, never by the screen.
     public var notes: [String]
+    /// Where a list or page goes on beyond what is listed: the index of its first listed element when there is more
+    /// above, and of its last when there is more below. Without this a model takes what it sees for all there is.
+    public var moreAbove: Set<Int> = [], moreBelow: Set<Int> = []
     /// When it was read. Tells how far a clock on the screen may have moved since.
     public var takenAt: ContinuousClock.Instant
 
@@ -128,6 +131,7 @@ public struct Snapshot: Sendable, Hashable {
         lines += notes.map { "note: \($0)" }
         if let url = app.url { lines.append("url: \(ScreenText.clean(url, limit: 300))") }
         for e in elements.prefix(maxElements) {
+            if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
             var line = "\(e.id) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
             if e.isSecure { line += " (hidden value)" }
             else if let v = e.value, !v.isEmpty { line += " = \"\(ScreenText.clean(v, limit: maxTextLength))\"" }
@@ -135,6 +139,7 @@ public struct Snapshot: Sendable, Hashable {
             if e.isSelected { line += " selected" }
             if !e.isEnabled { line += " disabled" }
             lines.append(line)
+            if moreBelow.contains(e.id.index) { lines.append("(more below here: scroll down to see it)") }
         }
         if elements.count > maxElements { lines.append("(\(elements.count - maxElements) more elements not listed)") }
         return lines.joined(separator: "\n")

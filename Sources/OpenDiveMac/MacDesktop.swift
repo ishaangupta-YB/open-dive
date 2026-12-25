@@ -38,6 +38,9 @@ public actor MacDesktop: DesktopDriver {
 
     public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await perception.observe(detail) }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
+    /// What must stay hidden, and the display, are for `Perception`.
+    public nonisolated func apply(_ preferences: Preferences) async { input.pace.withLock { $0 = preferences.pace } }
+
     /// Single windows the person does not want seen, by window number.
     public nonisolated func exclude(windows: Set<UInt32>) async { await perception.exclude(windows: windows) }
 
@@ -231,7 +234,7 @@ public actor MacDesktop: DesktopDriver {
                 entered = ""
             }
             // What has been posted cannot be taken back, so never get far ahead of the app.
-            try await Task.sleep(for: .milliseconds(8))
+            try await Task.sleep(for: input.pace.withLock { $0 }.typing)
         }
         if case .value(let before, let after) = entry { try await keepQuotes(before + entered + after, check) }
         if case .keys = entry { try await Task.sleep(for: Self.keysAreRead) }
@@ -342,12 +345,39 @@ public actor MacDesktop: DesktopDriver {
             guard !text.isEmpty else { return try await press(.delete, [], check: field, access) }
             return try await type(text, into: .element(id), in: snapshot, access)
         }
+        if check.role == "PopUpButton" { return try await choose(text, from: check) }
         let value: CFTypeRef = if AXTree.copy(element, "AXValue") is NSNumber, let n = Double(text) { n as CFNumber } else { text as CFString }
         try check.readyToPress()
         let error = try input.effect { AXUIElementSetAttributeValue(element, "AXValue" as CFString, value) }
         guard error != .success, error != .cannotComplete else { return }
         try TargetCheck.refuse(error, check.app)
         throw DriverError.unsupported("this field cannot be set directly")
+    }
+
+    /// Opens a pop-up and presses the entry with exactly this name, as a person would. Anything else closes it again.
+    private func choose(_ name: String, from check: TargetCheck) async throws {
+        guard let button = check.element else { throw DriverError.noSuchTarget }
+        guard AXTree.copy(button, "AXValue") as? String != name else { return }
+        /// The menu hangs below the button in AppKit. Browsers show one that belongs to the app.
+        func entries() -> [AXUIElement]? {
+            func items(_ e: AXUIElement) -> [AXUIElement]? {
+                guard let menu = (AXTree.copy(e, "AXChildren") as? [AXUIElement])?.first(where: { AXTree.copy($0, "AXRole") as? String == "AXMenu" }) else { return nil }
+                let all = AXTree.copy(menu, "AXChildren") as? [AXUIElement] ?? []
+                return all.isEmpty ? nil : all
+            }
+            return items(button) ?? items(AXUIElementCreateApplication(check.app.processID))
+        }
+        guard try press(check, .left) else { throw DriverError.unsupported("this pop-up does not open; click it") }
+        guard let menu = try await wait(entries) else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
+        let names = menu.map { AXTree.copy($0, "AXTitle") as? String ?? "" }, hits = names.indices.filter { names[$0] == name }
+        guard hits.count == 1, AXTree.copy(menu[hits[0]], "AXEnabled") as? Bool != false else {
+            _ = try input.effect(isPreparation: true) { menu.first.flatMap { AXTree.element($0, "AXParent") }.map { AXUIElementPerformAction($0, "AXCancel" as CFString) } }
+            let known = names.filter { !$0.isEmpty }.prefix(30).joined(separator: ", ")
+            throw DriverError.unsupported("nothing was chosen: the pop-up has no single entry with that exact name, but these: \(known)")
+        }
+        // The list is open and read, and the button must still be what it was.
+        try check.unchanged()
+        try TargetCheck.refuse(input.effect { AXUIElementPerformAction(menu[hits[0]], "AXPress" as CFString) }, check.app)
     }
 
     /// ⌘A goes from the app to its page and back before it selects anything, and a key sent meanwhile overtakes
