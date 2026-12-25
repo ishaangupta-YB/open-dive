@@ -27,11 +27,7 @@ extension Live { @Suite struct FinderTests {
         for _ in 0..<100 where try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         try await Task.sleep(for: .milliseconds(600))
         let s = try await desktop.observe(.elements)
-        print("METRIC finder listed_focus=\(s.elements.filter(\.isFocused).map { "\($0.role) \($0.label) \($0.value ?? "nil")" })")
-        for _ in 0..<3 {
-            let app = AXUIElementCreateApplication(s.app.processID), e = AXTree.element(app, "AXFocusedUIElement")
-            print("METRIC finder live_focus=\(e.map { "\(CFHash($0)) \(AXTree.copy($0, "AXRole") as? String ?? "?") value=\(AXTree.copy($0, "AXValue") as? String ?? "?") parent=\(AXTree.element($0, "AXParent").flatMap { AXTree.copy($0, "AXRole") as? String } ?? "?") frame=\(String(describing: AXTree.frame(of: $0)))" } ?? "none")")
-        }
+        #expect(s.elements.contains { $0.isFocused && $0.role == "TextField" }, "the name being edited is not listed")
         #expect(try await desktop.attempt { _ in .type("Images") } == nil)
         #expect(try await desktop.attempt { _ in .key(.enter) } == nil)
         var names: [String] = []

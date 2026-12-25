@@ -168,9 +168,15 @@ actor Perception {
             return scene
         }
         if let window { scene.app.windowTitle = AXTree.copy(window, "AXTitle") as? String ?? "" }
+        // While a file is renamed, Finder hangs the field on the app itself, outside every window.
+        let focused = AXTree.element(app, "AXFocusedUIElement")
+        let loose = focused.flatMap { e in
+            guard let window, !CFEqual(e, window), let parent = AXTree.element(e, "AXParent"), CFEqual(parent, app) else { return nil }
+            return e
+        } as AXUIElement?
         // Without a window, whatever the app has: the desktop, for one.
-        let roots = [window ?? app, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
-        scene.tree = try AXTree.read(roots, focused: AXTree.element(app, "AXFocusedUIElement"), for: .elements(generation: generation, forPicture: forPicture),
+        let roots = [window ?? app, loose, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
+        scene.tree = try AXTree.read(roots, focused: focused, for: .elements(generation: generation, forPicture: forPicture),
                                      windows: scene.windows, displays: WindowServer.displays().map(\.frame),
                                      secrets: knownSecrets(in: scene.app.windowID, titled: scene.app.windowTitle))
         remember(scene.tree.secure, in: scene.app.windowID, titled: scene.app.windowTitle)
