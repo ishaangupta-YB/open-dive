@@ -1,6 +1,6 @@
 #!/bin/bash
 # test.sh [filter]: builds, then runs the Linux tests, the independent suites side by side.
-# The tests that measure how fast a stop is go first and alone: beside the attack tests, which keep every core busy
+# The tests that measure how fast a stop is, or give a task 300 ms, go first and alone: beside the attack tests, which keep every core busy
 # for ten seconds, they fail for no reason. The lock keeps
 # agents that work at the same time from disturbing each other's measurements.
 # The runners are started directly, because `swift test` lets only one run at a time.
@@ -15,8 +15,8 @@ run() { # as on macOS threads, which have 512 KB of stack
 filter="$1"
 exec 9> /tmp/open-dive-tests.lock; flock 9
 if [ -z "$filter" ]; then
-  filter=TaskRunnerTests run OpenDiveCoreTests
-  run OpenDiveCoreTests --skip TaskRunnerTests
+  filter='TaskRunnerTests|LimitTests' run OpenDiveCoreTests
+  run OpenDiveCoreTests --skip 'TaskRunnerTests|LimitTests'
 else run OpenDiveCoreTests; fi
 others=()
 for r in "$bin"/*-test-runner; do n="$(basename "$r" -test-runner)"; [ "$n" = OpenDiveCoreTests ] || { others+=("$n"); run "$n" & }; done
