@@ -404,7 +404,7 @@ import Testing
 }
 
 /// Needs 30 ms to let go, and says when it has.
-private actor SluggishDesk: DesktopDriver {
+actor SluggishDesk: DesktopDriver {
     let timeline: Timeline
     var isLettingGo = false, generation = 0
     init(_ timeline: Timeline) { self.timeline = timeline }
