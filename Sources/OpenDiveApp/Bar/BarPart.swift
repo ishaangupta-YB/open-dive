@@ -89,6 +89,7 @@ final class BarPart: AppPart {
         let old = last
         last = state
         model.note(state)
+        if state.hasTask, !old.hasTask, !bar.isKeyWindow { model.isWriting = false }
         // What begins or ends while the bar is away has to be seen.
         if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .full }
         if model.form == .small, !state.hasTask { model.form = .full }

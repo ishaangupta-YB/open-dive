@@ -1,9 +1,9 @@
 # tests: noProgramCanAnswer|onlyHardwareAndOnlyAfterAMoment
 diff --git a/Sources/OpenDiveMac/MacWatcher.swift b/Sources/OpenDiveMac/MacWatcher.swift
-index 5687fc7..b0ddecd 100644
+index 7eb2ffe..943cb5d 100644
 --- a/Sources/OpenDiveMac/MacWatcher.swift
 +++ b/Sources/OpenDiveMac/MacWatcher.swift
-@@ -48,8 +48,8 @@ public enum PersonInput {
+@@ -49,8 +49,8 @@ public enum PersonInput {
      /// every event a program posts, whatever the program claimed, and leaves it empty for hardware. So this also
      /// refuses other programs, screen sharing and remote desktops, not only our own events.
      public static func isHardware(_ event: CGEvent) -> Bool {
