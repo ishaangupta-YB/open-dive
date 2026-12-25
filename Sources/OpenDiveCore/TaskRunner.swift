@@ -173,9 +173,6 @@ public actor TaskRunner {
         return true
     }
 
-    /// Something the model should know from the next turn on.
-    public func tell(_ note: String) { inbox.append(.note(note)) }
-
     private func cancelTurn() {
         turn?.cancel()
         work.cancelAll()
@@ -273,7 +270,10 @@ public actor TaskRunner {
             case .look: looked = true
             case .show(let drawing):
                 hasShown = true
-                emit(.show(drawing, on: planned))
+                var trial = MarkTracker()
+                if trial.draw(drawing, on: planned) { emit(.show(drawing, on: planned)) } else {
+                    history.append(.note("Your drawing is not shown, because there is nothing at that place."))
+                }
             case .rejected(let why):
                 acted = true
                 allVerified = false

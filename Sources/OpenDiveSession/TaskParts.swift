@@ -19,6 +19,7 @@ final class SessionPolicy: ActionPolicy {
         return base.assess(action, in: snapshot, for: task)
     }
 
+    static let doNote = "Now the user wants it done, and no longer only shown."
     static let showNote = "The user wants to be shown, not to have it done. Change nothing: no clicks, no typing, no scrolling, no opening. Point things out with the draw tool on what is on the screen now, explain in a few words, and finish."
 }
 
@@ -70,7 +71,7 @@ final class Job {
 
     /// Why it should be paused, and whether it is. The runner needs a moment to follow, and may be told something else meanwhile.
     var hold: SessionState.Pause?
-    var isHeld = false, isAligning = false
+    var isHeld = false, isAligning = false, waitsForQuiet = false
     var question: (id: UUID, answer: CheckedContinuation<ApprovalAnswer, Never>)?
 
     /// The step between its beginning and its outcome, and what was asked about it.

@@ -161,11 +161,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func correct(_ job: Job, _ text: String, showsOnly: Bool) async {
         job.said.append(text)
         change { $0.instruction = text }
-        leaveHandAlone()
-        parts.watcher.begin()
         // Whatever was decided under the old rule is gone before the new one counts, if that allows more.
-        if showsOnly { job.policy.showsOnly.withLock { $0 = true } }
-        let notes = showsOnly ? [SessionPolicy.showNote] : []
+        let onlyShowed = job.policy.showsOnly.withLock { rule in defer { if showsOnly { rule = true } }; return rule }
+        let notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
         if let runner = job.runner {
             await job.approver?.personSpoke()
             if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
@@ -173,8 +171,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard self.job === job else { return }
         if !showsOnly { job.policy.showsOnly.withLock { $0 = false } }
         withdraw(job)
-        job.hold = nil
-        await align(job)
+        await letGo(job)
     }
 
     private func stop() async {
@@ -238,6 +235,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func resume() async {
         guard let job else { return nextInQueue() }
         guard job.hold != nil else { return }
+        await letGo(job)
+    }
+
+    /// Ends a pause, but never into a task that nobody could stop.
+    private func letGo(_ job: Job) async {
         if job.runner != nil, !parts.watcher.isWatching, !watch(job) {
             job.hold = .interrupted
             return await align(job)
@@ -280,22 +282,19 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// F-11: goes on by itself when the person has let go, is still in the same app, and the last step was harmless.
     private func goOnWhenQuiet(_ job: Job) {
-        Task { [weak self, id = job.id, pause = timing.quietCheck, tier = job.lastTier] in
-            while true {
-                try? await Task.sleep(for: pause)
-                guard let self, await self.isTakenOver(id) else { return }
-                guard parts.watcher.mayResume(after: tier, sameApp: true) else { continue }
-                guard let app = try? await parts.driver.observe(.elements).app.bundleID else { continue }
-                if await self.goOn(id, after: tier, in: app) { return }
-            }
+        guard !job.waitsForQuiet else { return }
+        job.waitsForQuiet = true
+        Task { [weak self, id = job.id, pause = timing.quietCheck] in
+            repeat { try? await Task.sleep(for: pause) } while await self?.isStillTakenOver(id) ?? false
         }
     }
 
-    private func isTakenOver(_ id: UUID) -> Bool { current(id)?.hold == .takeover }
-
-    private func goOn(_ id: UUID, after tier: RiskTier, in app: String) async -> Bool {
-        guard let job = current(id), job.hold == .takeover, parts.watcher.mayResume(after: tier, sameApp: job.appID == nil || job.appID == app) else { return false }
-        await resume()
+    private func isStillTakenOver(_ id: UUID) async -> Bool {
+        guard let job = current(id) else { return false }
+        // Looks only once the hand is gone, because it is their screen now.
+        if job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
+           current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await resume() }
+        guard current(id) != nil, job.hold == .takeover else { job.waitsForQuiet = false; return false }
         return true
     }
 
@@ -579,7 +578,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
                               instruction: job.said.joined(separator: " / ")), for: job)
             (job.step, job.asked) = (nil, nil)
         case .show(let drawing, let screen):
-            if !tracker.draw(drawing, on: screen) { await job.runner?.tell("Your drawing is not shown, because there is nothing at that place any more. Use the newest screen.") }
+            tracker.draw(drawing, on: screen)
             showMarks()
         case .usage(let usage): count(usage, of: job)
         case .rejected, .paused, .resumed, .ended: break
@@ -635,7 +634,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if job.preferences.logDays > 0 { try? log.add(record) }
     }
 
-    public func records() -> [ActionRecord] { log.records() }
+    public func records() async -> [ActionRecord] {
+        // An app that is open for weeks without a task gets here too.
+        try? log.deleteOld(keeping: await parts.preferences().logDays)
+        return log.records()
+    }
     public func clear() throws { try log.clear() }
     public func grants() async -> [Grant] { await grantStore.grants }
     public func revoke(_ id: Grant.ID) async { await grantStore.revoke(id) }
