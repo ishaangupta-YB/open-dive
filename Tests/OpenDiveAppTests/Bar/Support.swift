@@ -66,6 +66,15 @@ extension StageApp {
         return (copy(AXUIElementCreateApplication(processID), "AXWindows") as? [AXUIElement] ?? []).flatMap(below)
     }
 
+    /// The middle of a button.
+    func center(_ button: String) throws -> CGPoint {
+        guard let e = elements.first(where: { $0.role == "AXButton" && $0.label == button }) else { throw StageFailure(description: "no button \(button) in \(elements.map(\.label))") }
+        var p = CGPoint.zero, size = CGSize.zero
+        AXValueGetValue(copy(e.ref, "AXPosition") as! AXValue, .cgPoint, &p)
+        AXValueGetValue(copy(e.ref, "AXSize") as! AXValue, .cgSize, &size)
+        return CGPoint(x: p.x + size.width / 2, y: p.y + size.height / 2)
+    }
+
     func press(_ label: String) throws -> AXError {
         guard let e = elements.first(where: { $0.role == "AXButton" && $0.label == label }) else { throw StageFailure(description: "no button \(label) in \(elements.map(\.label))") }
         return AXUIElementPerformAction(e.ref, "AXPress" as CFString)
@@ -75,6 +84,12 @@ extension StageApp {
 func copy(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
     var value: CFTypeRef?
     return AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success ? value : nil
+}
+
+/// ⌃Space also goes to the next keyboard on a Mac that has several. Tests that press it put the old one back.
+@MainActor final class Keyboard {
+    private let old = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
+    func restore() { TISSelectInputSource(old) }
 }
 
 /// The app in front and what has the focus in it.
