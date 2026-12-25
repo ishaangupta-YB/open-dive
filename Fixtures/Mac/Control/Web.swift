@@ -17,7 +17,8 @@ final class WebLog: NSObject, WKScriptMessageHandler {
     web.heightAnchor.constraint(equalToConstant: 300).isActive = true
     window("Web", [web]).makeFirstResponder(web)
     web.loadHTMLString("""
-        <body style="font: 16px system-ui"><div id="slot"></div><p><input id="i" aria-label="Web field" style="width: 300px"></p><script>
+        <body style="font: 16px system-ui"><div id="slot"></div><p><input id="i" aria-label="Web field" style="width: 300px"></p>
+        <p><select id="s" aria-label="Size"><option>Small</option><option>Medium</option><option>Large</option></select></p><script>
         const slot = document.getElementById('slot'), field = document.getElementById('i')
         const say = m => webkit.messageHandlers.log.postMessage(m)
         function put(name) {
@@ -29,6 +30,7 @@ final class WebLog: NSObject, WKScriptMessageHandler {
             for (const end = performance.now() + 10; performance.now() < end;) {}
             state = field.value
         })
+        document.getElementById('s').onchange = e => say('picked ' + e.target.value)
         put('Target'); say('ready')
         </script></body>
         """, baseURL: nil)
