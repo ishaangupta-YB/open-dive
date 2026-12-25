@@ -49,7 +49,7 @@ extension Live {
             NSApp.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
             let screen = NSScreen.screens[0].frame, window = NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.level = .floating
+            window.level = .popUpMenu // above notifications
             window.contentView = Busy(screen, isDark: isDark)
             window.orderFrontRegardless()
             let overlay = Overlay(sharing: .readOnly) { _ in }
@@ -62,16 +62,18 @@ extension Live {
             try await Task.sleep(for: .milliseconds(900))
             try save(try await picture().image, "overlay-\(isDark ? "dark" : "light").png")
 
-            // Every gesture in the middle of its movement.
+            // Every gesture in the middle of its movement, slowed down, because a picture can be half a second old.
+            let hand = try #require(overlay.panels[CGMainDisplayID()]).scene.cursor.layer
+            hand.speed = 0.1
             var strip: [CGImage] = []
             for (i, gesture) in [SessionState.Cursor.Gesture.move, .press, .type, .scroll, .drag].enumerated() {
                 content = OverlayContent()
                 content.cursor = .init(at: Point(x: 640, y: 400), gesture: gesture, step: i + 2)
                 overlay.show(content)
-                try await Task.sleep(for: .milliseconds(180))
+                try await Task.sleep(for: .milliseconds(gesture == .press ? 1_300 : 2_600))
                 strip.append(try #require(try await picture().image.cropping(to: CGRect(x: 560, y: 340, width: 160, height: 120))))
-                try await Task.sleep(for: .milliseconds(1_300))
             }
+            hand.speed = 1
             content.isWaiting = true
             overlay.show(content)
             try await Task.sleep(for: .milliseconds(400))
