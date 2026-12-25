@@ -26,4 +26,25 @@ import Testing
         t.look(later, at: T.at(1))
         #expect(t.marks.count == 1)
     }
+
+    /// Rows that stand close: the X of the lower one must not take the click meant for the upper one.
+    @Test func theXIsNotOverTheTargetOfAnotherMark() {
+        let rows = (0..<4).map { R(x: 300, y: 200 + Double($0) * 28, width: 200, height: 22) }
+        let l = OverlayLayoutTests.layout(rows.enumerated().map { Mark(id: $0 + 1, shape: .box, frame: $1) })
+        for item in l.items {
+            let c = item.outline!, p = Point<ScreenSpace>(x: c.maxX + 2, y: c.minY - 2)
+            guard l.item(at: p)?.id == item.id, let x = l.button(for: item, pointer: p, on: OverlayLayoutTests.one) else { continue }
+            for (i, r) in rows.enumerated() { #expect(x.intersection(r) == nil, "the X of \(item.id) is over \(i + 1)") }
+        }
+    }
+
+    @Test func theXStaysOnTheScreen() throws {
+        let whole = OverlayLayoutTests.one.displays[0].frame
+        // The second is a menu: above it there is nothing.
+        for corner in [R(x: 1_240, y: 100, width: 40, height: 20), R(x: 100, y: 0, width: 60, height: 24), R(x: 1_240, y: 780, width: 40, height: 20)] {
+            let l = OverlayLayoutTests.layout([Mark(id: 1, shape: .box, frame: corner)]), outline = try #require(l.items[0].outline)
+            let x = try #require(l.button(for: l.items[0], pointer: Point(x: outline.maxX - 1, y: outline.minY + 1), on: OverlayLayoutTests.one))
+            #expect(whole.contains(x), "\(x)")
+        }
+    }
 }
