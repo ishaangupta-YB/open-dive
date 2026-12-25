@@ -52,4 +52,14 @@ import Testing
         try folder.remove(Memory.file)
         #expect(folder.names(in: "").isEmpty)
     }
+
+    /// Somebody who dictates a lot, and corrects it twice, says more than the note is long.
+    @Test func theNewestTaskIsRememberedHoweverLong() throws {
+        var memory = Memory()
+        let long = String(repeating: "word ", count: 100)
+        memory.keep(.init(id: UUID(), date: Date(), said: ["the first"], ending: "Done"))
+        memory.keep(.init(id: UUID(), date: Date(), said: Array(repeating: "the second " + long, count: 6), did: Array(repeating: long, count: 12), ending: long))
+        let note = try #require(memory.note)
+        #expect(note.contains("the second") && note.count < 5000)
+    }
 }
