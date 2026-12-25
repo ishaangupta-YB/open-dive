@@ -74,10 +74,6 @@ extension Rect where Space == ScreenSpace {
 
     func contains(_ other: Rect) -> Bool { other.minX >= minX && other.minY >= minY && other.maxX <= maxX && other.maxY <= maxY }
 
-    func isClose(to other: Rect) -> Bool {
-        abs(minX - other.minX) <= 2 && abs(minY - other.minY) <= 2 && abs(maxX - other.maxX) <= 2 && abs(maxY - other.maxY) <= 2
-    }
-
     /// The smallest rectangle around both, grown by `margin` on every side.
     func union(_ other: Rect, margin: Double = 0) -> Rect {
         let x = min(minX, other.minX) - margin, y = min(minY, other.minY) - margin

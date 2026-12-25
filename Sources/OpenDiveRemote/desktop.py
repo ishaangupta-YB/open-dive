@@ -129,8 +129,6 @@ class Element:
 
     @property
     def secure(self): return self.subrole == "SecureTextField"
-    @property
-    def key(self): return (self.role, self.label, self.secure)
 
 
 class Browser:
@@ -445,7 +443,7 @@ class Desktop:
 
     # MARK: Acting
 
-    def perform(self, round, generation, action, target=None, to=None, **a):
+    def perform(self, round, generation, action, target=None, to=None, focus=None, **a):
         if generation not in self.seen: raise Refused("stale")
         if round > self.input.round: self.input.release(round)  # that release never arrived
         self.input.mine.acted = False
@@ -454,21 +452,29 @@ class Desktop:
         with self.look: now_title, _, now = self.browser.scan()
         if title != now_title: raise Refused("changed", "another page is in front")
 
-        def find(t):
-            """The element and the point for a target, only if it is what the snapshot showed."""
-            if t is None: return None, None
-            if "element" in t:
-                was = before[t["element"]] if 0 <= t["element"] < len(before) else None
-                if was is None: raise Refused("stale")
-                e = next((e for e in now if e.path == was.path), None)
-                if e is None or e.key != was.key: raise Refused("changed", f"{was.role} \"{was.label}\" is gone")
-                if not e.state & ENABLED: raise Refused("unsupported", "that control is disabled")
-                return e, self._middle(e)
-            p = t["point"]
-            was, e = at(before, p), at(now, p)
-            if (was and was.key) != (e and e.key): raise Refused("changed", "something else is at that point")
-            return e, p
+        here = {e.path: e for e in now}
+        def later(i):
+            """The element with this number in the snapshot, as it is now."""
+            if not 0 <= i < len(before): raise Refused("stale")
+            return here.get(before[i].path)
 
+        def find(t):
+            """The element and the point for a target, only if everything the core knew about it is still true. What
+            counts is decided in Proof.swift. Here are only the comparison and the words for it."""
+            if t is None: return None, None
+            for i, f in enumerate(t["facts"]):
+                e = later(f["element"])
+                if e is None or any(getattr(e, k) != f[k] for k in ("role", "label", "secure") if k in f):
+                    raise Refused("changed", "the same control now belongs to something else" if i else f"it is now another {e.role}" if e else "it is gone")
+                if "frame" in f and (e.frame is None or any(abs(a - b) > 2 for a, b in zip(e.frame, f["frame"]))): raise Refused("changed", "it moved")
+                if "enabled" in f and not e.state & ENABLED: raise Refused("changed", "it is disabled")
+            e, p = later(t["element"]) if "element" in t else None, t.get("point")
+            if p is None: return e, self._middle(e)
+            there = at(now, p)
+            if "anything" not in t and there is not e: raise Refused("changed", f"it is covered by another {there.role}" if there else "it moved")
+            return there, p
+
+        if focus is not None and focused(now) is not (None if focus < 0 else later(focus)): raise Refused("changed", "the focus moved")
         e, p = find(target)
         _, q = find(to)
         try: getattr(self, "_" + action)(round, now, e, p, q, **a)

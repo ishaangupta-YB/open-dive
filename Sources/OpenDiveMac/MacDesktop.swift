@@ -99,16 +99,14 @@ public actor MacDesktop: DesktopDriver {
 
     private func check(_ target: Target, in snapshot: Snapshot, _ access: ControlAccess) async throws -> TargetCheck {
         var check = TargetCheck(app: snapshot.app, mustBeInFront: access == .full)
-        let element: UIElement?
+        let element: UIElement?, isPoint: Bool
         switch target {
         case .element(let id):
-            check.element = try await perception.handle(id).ref
             guard let e = snapshot.element(id) else { throw DriverError.staleElement(id) }
-            element = e
+            (element, isPoint) = (e, false)
             check.point = e.frame.flatMap { $0.size.isEmpty ? nil : $0.center }
         case .point(let p):
-            element = snapshot.element(at: p)
-            if let element { check.element = try await perception.handle(element.id).ref }
+            (element, isPoint) = (snapshot.element(at: p), true)
             check.point = p
             // Something the snapshot did not list may have appeared there, and then nobody has judged it.
             if access == .full, let there = AXTree.live(at: p), there.isSecure || Self.controlRoles.contains(there.role),
@@ -116,13 +114,11 @@ public actor MacDesktop: DesktopDriver {
                 throw DriverError.targetChanged("a new \(there.role) is there")
             }
         }
-        if let element { (check.role, check.label, check.frame) = (element.role, element.label, element.frame) }
-        guard element?.isSecure != true else { throw DriverError.secureInputActive }
-        if let element, snapshot.elements.count(where: { $0.role == element.role && $0.label == element.label }) > 1 {
-            for other in snapshot.neighbours(of: element).prefix(8) {
-                check.beside.append(.init(element: try await perception.handle(other.id).ref, role: other.role, label: other.label))
-            }
-        }
+        guard let element else { return check }
+        guard !element.isSecure else { throw DriverError.secureInputActive }
+        let proof = snapshot.proof(of: element, byPoint: isPoint).brief
+        for fact in proof.facts { check.handles[fact.id] = try await perception.handle(fact.id).ref }
+        check.proof = proof
         return check
     }
 

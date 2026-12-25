@@ -107,7 +107,10 @@ extension Live { @Suite struct MisdirectionTests {
             do {
                 try await desktop.perform(.click(.element(id), count: count), in: s)
                 Issue.record("clicked \(count) times although: \(change)")
-            } catch DriverError.targetChanged {}
+            } catch DriverError.targetChanged(let why) {
+                // Once 143 refusals in a row said only that "something" was in the way, and nobody could tell what.
+                if change == "cover" { #expect(why.contains("OpenDiveFixture, window at \(Int(p.x - 70)),\(Int(p.y - 15)) 140x30"), "\(why)") }
+            }
             try await Task.sleep(for: .milliseconds(50))
             #expect(stage.records("pressed", since: mark).isEmpty && stage.records("event", since: mark).filter { $0.words[1] == "down" }.isEmpty)
             #expect(other.records("event").filter { $0.words[1] == "down" }.isEmpty)

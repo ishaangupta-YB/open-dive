@@ -1,27 +1,30 @@
+import AppKit
 import ApplicationServices
 import OpenDiveCore
 
-/// The proof that a target is still the one the decision was about. Renewed right before every event and
-/// every accessibility action, because the screen can change in between.
+/// Looks at the live screen right before every event and every accessibility action, because it can change in
+/// between. Whether what it finds is still the same control is for `Proof` to say.
 struct TargetCheck {
     let app: AppInfo
     /// False in scoped mode, where the person may be using another app meanwhile. Nothing is sent to the
     /// session there, so nothing can land in that other app.
     let mustBeInFront: Bool
     /// Nil on a canvas, where only the app and the window can be checked.
-    var element: AXUIElement?
-    var role = "", label = "", frame: Rect<ScreenSpace>?
+    var proof: Proof?
+    /// Where to look for each fact of the proof.
+    var handles: [ElementID: AXUIElement] = [:]
     var point: Point<ScreenSpace>?
-    /// What stands next to one of several look-alikes. Lists reuse the same button for another row, and then
-    /// only its neighbours tell the difference.
-    struct Neighbour { var element: AXUIElement, role: String, label: String }
-    var beside: [Neighbour] = []
+
+    var element: AXUIElement? { proof.flatMap { handles[$0.target.id] } }
+    var role: String { proof?.target.look.role ?? "" }
+    var frame: Rect<ScreenSpace>? { proof?.target.look.frame }
 
     /// Whatever has the keyboard focus in the app now. No element when the app does not say, as on a canvas.
     static func focused(in app: AppInfo, mustBeInFront: Bool) -> TargetCheck {
         var check = TargetCheck(app: app, mustBeInFront: mustBeInFront)
         if let now = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement").flatMap(AXTree.live) {
-            (check.element, check.role, check.label, check.frame) = (now.handle.ref, now.role, now.label, now.frame)
+            let proof = Proof(of: Look(now))
+            (check.proof, check.handles) = (proof, [proof.target.id: now.handle.ref])
         }
         return check
     }
@@ -29,33 +32,25 @@ struct TargetCheck {
     /// The app and the window are still in front.
     func inFront() throws {
         guard mustBeInFront else { return }
-        guard let front = Perception.front(), front.processID == app.processID else { throw DriverError.targetChanged("\(app.name) is no longer in front") }
+        let front = Perception.front()
+        guard let front, front.processID == app.processID else {
+            throw DriverError.targetChanged("\(front.map { Self.name(of: $0.processID) } ?? "nothing") is in front instead of \(app.name)")
+        }
         guard front.windowID == app.windowID || front.windowID == 0 || app.windowID == 0 else { throw DriverError.targetChanged("another window is in front") }
     }
 
     /// The element still exists and says it is the same thing. `inPlace` also wants it where it was, which
     /// matters when a coordinate is about to be used.
     func unchanged(inPlace: Bool = false) throws {
-        guard let element else { return }
-        guard let now = AXTree.live(element) else {
+        guard let proof, let failure = proof.failure(inPlace: inPlace, looking: { handles[$0].flatMap(AXTree.live).map(Look.init) }) else { return }
+        switch failure {
+        case .gone:
             try Self.refuseUnlessAllowed(app)
             throw DriverError.targetChanged("it is gone, or \(app.name) is not answering")
-        }
         // The person's own business, whatever the policy said.
-        guard !now.isSecure else { throw DriverError.secureInputActive }
-        guard now.role == role, now.label == label else { throw DriverError.targetChanged("it is now another \(now.role)") }
-        guard now.isEnabled else { throw DriverError.targetChanged("it is disabled") }
-        guard !inPlace || isStill(now.frame) else { throw DriverError.targetChanged("it moved") }
-        for other in beside {
-            guard let there = AXTree.live(other.element), there.role == other.role, there.label == other.label else {
-                throw DriverError.targetChanged("the same control now belongs to something else")
-            }
+        case .secure: throw DriverError.secureInputActive
+        default: throw DriverError.targetChanged("\(failure)")
         }
-    }
-
-    private func isStill(_ now: Rect<ScreenSpace>?) -> Bool {
-        guard let now, let frame else { return false }
-        return now.isClose(to: frame)
     }
 
     /// A click at `point` would reach the element, not something on top of it.
@@ -63,11 +58,41 @@ struct TargetCheck {
     func uncovered(sameWindow: Bool = false) throws {
         guard mustBeInFront, let point else { return }
         var hit: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success, let hit,
-              hit.processID == app.processID else { throw DriverError.targetChanged("something else covers it") }
+        let error = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
+        guard error == .success, let hit else {
+            // Not the same as being covered: the app there may just not have answered.
+            throw DriverError.targetChanged("macOS did not say what is at \(Int(point.x)),\(Int(point.y)) (error \(error.rawValue)); the window on top there is \(Self.topWindow(at: point))")
+        }
+        guard hit.processID == app.processID else { throw DriverError.targetChanged("it is covered by \(Self.window(of: hit.processID, at: point))") }
         guard let element, !CFEqual(hit, element), !hit.isInside(element), !element.isInside(hit) else { return }
         if sameWindow, let a = AXTree.element(hit, "AXWindow"), let b = AXTree.element(element, "AXWindow"), CFEqual(a, b) { return }
-        throw DriverError.targetChanged("something else covers it")
+        let other = AXTree.live(hit)
+        throw DriverError.targetChanged("it is covered by another \(other?.role ?? "element") of \(app.name)\(other?.frame.map { " at \(Self.text($0))" } ?? "")")
+    }
+
+    // MARK: Saying what is in the way
+
+    private static func window(of pid: pid_t, at point: Point<ScreenSpace>) -> String {
+        describe(WindowServer.windows().first { $0.processID == pid && $0.frame.contains(point) }, of: pid)
+    }
+
+    private static func topWindow(at point: Point<ScreenSpace>) -> String {
+        guard let top = WindowServer.windows().first(where: { $0.frame.contains(point) }) else { return "unknown" }
+        return describe(top, of: top.processID)
+    }
+
+    private static func describe(_ window: ScreenWindow?, of pid: pid_t) -> String {
+        let name = name(of: pid)
+        return window.map { "\(name), window at \(text($0.frame))\($0.layer == 0 ? "" : ", layer \($0.layer)")" } ?? name
+    }
+
+    private static func text(_ r: Rect<ScreenSpace>) -> String { "\(Int(r.minX)),\(Int(r.minY)) \(Int(r.size.width))x\(Int(r.size.height))" }
+
+    /// This reaches the model, so apps that hold secrets stay unnamed, and a name is cleaned like any text from outside.
+    private static func name(of pid: pid_t) -> String {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return "process \(pid)" }
+        guard !(app.bundleIdentifier.map(Exclusions.contains) ?? false) else { return "a private app" }
+        return ScreenText.clean(app.localizedName ?? app.bundleIdentifier ?? "process \(pid)", limit: 60)
     }
 
     func readyToClick() throws {
@@ -115,6 +140,10 @@ struct TargetCheck {
         default: break
         }
     }
+}
+
+extension Look {
+    init(_ e: LiveElement) { self.init(role: e.role, label: e.label, frame: e.frame, isEnabled: e.isEnabled, isSecure: e.isSecure) }
 }
 
 extension AXUIElement {

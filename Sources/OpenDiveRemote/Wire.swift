@@ -35,25 +35,55 @@ struct Observation: Decodable, Sendable {
 
 /// What `/perform` takes. Nil when there is nothing to send.
 struct Order: Encodable, Sendable {
-    struct Spot: Encodable, Sendable { var element: Int?, point: [Double]? }
+    /// A target and what must still be true of it. `Proof` decides which facts matter; the helper only checks them.
+    struct Spot: Encodable, Sendable {
+        struct Fact: Encodable, Sendable {
+            var element: Int, role: String, label: String
+            /// Left out where they do not matter: what stands beside the target may be disabled or have moved a little.
+            var secure: Bool?, enabled: Bool?, frame: [Double]?
+        }
+        var point: [Double]?
+        /// What the target is, or what was at the point. Nil for an empty spot, which has to be empty still.
+        var element: Int?
+        var facts: [Fact] = []
+        /// Scrolling moves what is under the pointer, so there it may be anything.
+        var anything: Bool?
+
+        init(_ target: Target, in snapshot: Snapshot, anything: Bool = false) throws {
+            let e: UIElement?
+            switch target {
+            case .point(let p):
+                point = [p.x, p.y]
+                if anything { self.anything = true; return }
+                e = snapshot.element(at: p)
+            case .element(let id):
+                guard let known = snapshot.element(id) else { throw DriverError.staleElement(id) }
+                e = known
+            }
+            guard let e else { return }
+            element = e.id.index
+            let reusesPlace = point != nil
+            facts = snapshot.proof(of: e, byPoint: reusesPlace).brief.facts.enumerated().map { n, fact in
+                let look = fact.look, isTarget = n == 0
+                return Fact(element: fact.id.index, role: look.role, label: look.label, secure: isTarget ? look.isSecure : nil, enabled: isTarget ? true : nil,
+                            frame: isTarget && reusesPlace ? look.frame.map { [$0.minX, $0.minY, $0.size.width, $0.size.height] } : nil)
+            }
+        }
+    }
 
     var round = 0, generation = 0
     var action: String
     var target: Spot?, to: Spot?
+    /// Which element had the keyboard focus, for actions that go wherever it is. -1 for none.
+    var focus: Int?
     var button: Int?, count: Int?, press: Bool?
     var modifiers: [String]?
     var dx: Double?, dy: Double?
     var text: String?, key: String?
 
     init?(_ action: Action, in snapshot: Snapshot) throws {
-        func spot(_ t: Target) throws -> Spot {
-            switch t {
-            case .point(let p): return Spot(point: [p.x, p.y])
-            case .element(let id):
-                guard id.generation == snapshot.generation else { throw DriverError.staleElement(id) }
-                return Spot(element: id.index)
-            }
-        }
+        func spot(_ t: Target, anything: Bool = false) throws -> Spot { try Spot(t, in: snapshot, anything: anything) }
+        let focused = snapshot.elements.first(where: \.isFocused)?.id.index ?? -1
         switch action {
         case .click(let t, let button, let count, let modifiers):
             self.action = "click"
@@ -64,11 +94,14 @@ struct Order: Encodable, Sendable {
             press = t.element != nil && button == .left && count == 1 && modifiers.isEmpty
         case .hover(let t): (self.action, target) = ("hover", try spot(t))
         case .drag(let a, let b): (self.action, target, to) = ("drag", try spot(a), try spot(b))
-        case .scroll(let t, let dx, let dy): (self.action, target, self.dx, self.dy) = ("scroll", try spot(t), dx, dy)
-        case .type(let text, let t): (self.action, self.text, target) = ("type", text, try t.map(spot))
+        case .scroll(let t, let dx, let dy): (self.action, target, self.dx, self.dy) = ("scroll", try spot(t, anything: true), dx, dy)
+        case .type(let text, let t):
+            (self.action, self.text, target) = ("type", text, try t.map { try spot($0) })
+            if t == nil { focus = focused }
         case .setValue(let id, let text): (self.action, self.text, target) = ("setvalue", text, try spot(.element(id)))
         case .key(let key, let modifiers):
             self.action = "key"
+            focus = focused
             (self.key, self.modifiers) = try LinuxKeys.translate(key, modifiers)
         case .openApp(let name):
             guard ["chromium", "browser"].contains(name.lowercased()) else { throw DriverError.appNotFound(name) }

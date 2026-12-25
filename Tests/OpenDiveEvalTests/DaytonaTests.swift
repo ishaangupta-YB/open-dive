@@ -69,6 +69,57 @@ struct DaytonaTests {
         }
     }
 
+    /// The Edit button of a row stays what and where it was while the page writes something else beside it, as a list
+    /// does that reuses its rows. The runner has looked again before this, but only the helper looks at the last moment.
+    @Test func aRewrittenRowIsNotPressed() async throws {
+        try await withDesktop { desk, page in
+            for byPoint in [false, true] {
+                try await page.reset(["view": ["screen": "orders"]], seenBy: desk)
+                func edit(beside text: String, in s: Snapshot) -> UIElement? {
+                    s.elements.first { e in e.label == "Edit" && s.neighbours(of: e).contains { $0.label == text } }
+                }
+                let s = try await desk.observe(.elements), number = try #require(s.elements.first { $0.label.hasPrefix("Select ") && $0.role == "CheckBox" && s.neighbours(of: $0).contains { $0.label == "Pending" } }).label
+                let old = try #require(edit(beside: number, in: s))
+                try await desk.perform(.click(.element(try s.labelled(number).id)), in: s)
+                var now = try await desk.observe(.elements)
+                for _ in 0..<50 where try !now.labelled("Mark as shipped").isEnabled { now = try await desk.observe(.elements) }
+                try await desk.perform(.click(.element(try now.labelled("Mark as shipped").id)), in: now)
+                for _ in 0..<50 where edit(beside: number, in: now).map({ now.neighbours(of: $0).contains { $0.label == "Shipped" } }) != true { now = try await desk.observe(.elements) }
+                let new = try #require(edit(beside: number, in: now))
+                #expect(new.frame == old.frame && now.neighbours(of: new).map(\.label) != s.neighbours(of: old).map(\.label), "the page did not set the trap")
+                do {
+                    try await desk.perform(.click(byPoint ? .point(try #require(old.frame).center) : .element(old.id)), in: s)
+                    Issue.record("pressed the button beside another text, by point: \(byPoint)")
+                } catch DriverError.targetChanged(let why) { #expect(why == "the same control now belongs to something else") }
+                // And with a fresh look it works.
+                try await desk.perform(.click(.element(new.id)), in: now)
+            }
+        }
+    }
+
+    /// Both are text fields; only one of them had the focus when the decision was made.
+    @Test func keysDoNotFollowTheFocus() async throws {
+        try await withDesktop { desk, page in
+            try await page.reset(["view": ["screen": "conformance"]], seenBy: desk)
+            func focus(_ label: String) async throws -> Snapshot {
+                let s = try await desk.observe(.elements), field = try s.labelled(label)
+                try await desk.perform(.click(.point(#require(field.frame).center)), in: s)
+                for _ in 0..<50 { let now = try await desk.observe(.elements); if try now.labelled(label).isFocused { return now } }
+                throw ConformanceFailure("\(label) never got the focus")
+            }
+            let s = try await focus("Name")
+            try await desk.perform(.type("a"), in: s)
+            _ = try await focus("Secret")
+            for action: Action in [.type("x"), .key(.delete)] {
+                do {
+                    try await desk.perform(action, in: s)
+                    Issue.record("\(action) went to another field")
+                } catch DriverError.targetChanged {}
+            }
+            #expect(try await desk.observe(.elements).labelled("Name").value == "a")
+        }
+    }
+
     /// While a page loads, accessibility shows it bit by bit: 1 of 155 elements after 90 ms, without a word about it.
     @Test func aHalfLoadedPageIsNeverPassedOffAsWhole() async throws {
         try await withDesktop { desk, page in
