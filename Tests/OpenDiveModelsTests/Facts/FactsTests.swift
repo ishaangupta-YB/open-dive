@@ -106,6 +106,16 @@ import Testing
         #expect(!silent.passed)
     }
 
+    /// A real key and the same key broken, with real servers. About a tenth of a cent.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_MODELS"] != nil), arguments: ["openrouter:anthropic/claude-haiku-5.5", "vercel:deepseek/deepseek-v4.1-flash-1214", "sandbase-openai:openai/gpt-6-luna"])
+    func aRealKeyWorksAndABrokenOneDoesNot(_ spec: String) async throws {
+        let environment = ProcessInfo.processInfo.environment, good = try await KeyCheck.run(spec) { try ModelFactory.client(spec, environment: environment) }
+        let broken = environment.mapValues { String($0.dropLast(4)) + "0000" }, bad = try await KeyCheck.run(spec) { try ModelFactory.client(spec, environment: broken) }
+        print("METRIC keycheck \(spec) \(good.seconds ?? -1) s, broken: \(bad.problem ?? "none")")
+        #expect(good.passed, "\(good)")
+        #expect(!bad.passed)
+    }
+
     private struct Silent: ModelClient {
         let profile = ModelProfile(id: "x", trust: .strict)
         func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> { AsyncThrowingStream { $0.finish() } }
