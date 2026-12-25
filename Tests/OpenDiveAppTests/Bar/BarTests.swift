@@ -13,7 +13,6 @@ extension Live {
         @Test(arguments: [false, true]) func opensAtOnceAndLeavesTheAppInFront(filled: Bool) async throws {
             let keyboard = await Keyboard(), stage = try await StageApp("idle")
             let other = filled ? nil : try await OtherApp(), film = filled ? try await StageApp("idle") : nil, front = other?.processID ?? film!.processID
-            defer { Task { await keyboard.restore() } }
             defer { stage.stop(); other?.stop(); film?.stop() }
             if let film {
                 film.tell("cover")
@@ -40,10 +39,11 @@ extension Live {
             print("METRIC bar_open_ms filled=\(filled) first=\(times[0]) p50=\(percentile(times, 0.5)) p95=\(percentile(times, 0.95)) max=\(times.max() ?? 0) n=\(times.count)")
             #expect(times.max() ?? 999 <= 100)
             #expect(before.app == front && before.element != nil && focus().element == before.element, "the focus is where it was")
+            try await keyboard.restore()
         }
 
         @Test func theKeyboardComesAndGoesAndNothingElseMoves() async throws {
-            let stage = try await StageApp("working"), other = try await OtherApp()
+            let keyboard = await Keyboard(), stage = try await StageApp("working"), other = try await OtherApp()
             defer { stage.stop(); other.stop() }
             let before = focus()
             #expect(before.element != nil)
@@ -78,6 +78,7 @@ extension Live {
             try await Task.sleep(for: .milliseconds(150))
             untouched("after Escape", keyboard: other.processID)
             #expect(try await !stage.windows().bar.isShown)
+            try await keyboard.restore()
         }
 
         /// Also the first one, and very short ones.

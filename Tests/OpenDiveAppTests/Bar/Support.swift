@@ -89,7 +89,11 @@ func copy(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
 /// ⌃Space also goes to the next keyboard on a Mac that has several. Tests that press it put the old one back.
 @MainActor final class Keyboard {
     private let old = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
-    func restore() { TISSelectInputSource(old) }
+    /// Also waits until the list of keyboards that macOS shows meanwhile is gone. It swallows the next click.
+    func restore() async throws {
+        TISSelectInputSource(old)
+        try await Task.sleep(for: .milliseconds(1500))
+    }
 }
 
 /// The app in front and what has the focus in it.
