@@ -291,3 +291,24 @@ import Testing
         #expect(LinkTests.open("https://invoice.net/", said: "open invoice", trust: .strict).tier == .run)
     }
 }
+
+/// Choosing in a pop-up without opening it must be judged like pressing the entry.
+@Suite struct PopUpTests {
+    @Test func choosingAnEntryIsPressingIt() {
+        func set(_ text: String, _ things: [Thing] = [], url: String? = nil) -> RiskTier {
+            Policy.assess({ .setValue($0.elements[0].id, text) }, .init(url: url, [Thing("PopUpButton", "Action", value: "None")] + things)).tier
+        }
+        #expect(set("Large") == .runUndoable)
+        #expect(set("Delete all") >= .confirm)
+        #expect(set("Send now") >= .confirm)
+        #expect(set("Pay now") == .confirmPhysically)
+    }
+
+    @Test func theOutlineSaysThatAListGoesOn() {
+        var s = Snapshot([Thing("StaticText", "Row 1"), Thing("StaticText", "Row 2"), Thing("Button", "Next")])
+        #expect(!s.outline().contains("more "))
+        s.moreBelow = [1]
+        s.moreAbove = [0]
+        #expect(s.outline().split(separator: "\n").dropFirst().map { String($0.prefix(12)) } == ["(more above ", "e0 StaticTex", "e1 StaticTex", "(more below ", "e2 Button \"N"])
+    }
+}

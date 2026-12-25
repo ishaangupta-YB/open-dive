@@ -69,6 +69,8 @@ public struct SessionState: Sendable, Hashable {
     public var question: Question?
     public var cursor: Cursor?
     public var marks: [Mark] = []
+    /// What the person asked bubbles and marks to be drawn in.
+    public var color = Mark.Color.blue
     public var queue: [Queued] = []
     /// Steps and cost of this task, and the cost of the session. A price of nil is unknown, not zero.
     public var steps = 0

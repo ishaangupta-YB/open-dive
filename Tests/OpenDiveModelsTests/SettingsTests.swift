@@ -144,6 +144,8 @@ import Testing
         try KeyStore(vault: drawer).save(" saved\n", for: vercel)
         #expect(try store.key(for: vercel) == "from-env")
         #expect(try KeyStore(environment: ["VERCEL_API_KEY": ""], vault: drawer).key(for: vercel) == "saved")
+        #expect(try store.origin(for: vercel) == .environment("VERCEL_API_KEY"))
+        #expect(try KeyStore(environment: ["VERCEL_API_KEY": " "], vault: drawer).origin(for: vercel) == .vault)
         try store.delete(for: vercel)
         #expect(try KeyStore(vault: drawer).key(for: vercel) == nil)
     }

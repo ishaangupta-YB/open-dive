@@ -23,8 +23,21 @@ public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
     }
 
     public func key(for provider: Provider) throws -> String? {
-        for name in provider.keys { if let value = environment[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty { return value } }
+        if let name = variable(for: provider) { return value(of: name) }
         return try provider.keys.first.flatMap { try vault?.read($0) }
+    }
+
+    /// Where a key comes from. One from the environment, named here, cannot be deleted by us.
+    public enum Origin: Sendable, Hashable { case environment(String), vault }
+
+    public func origin(for provider: Provider) throws -> Origin? {
+        if let name = variable(for: provider) { return .environment(name) }
+        return try provider.keys.first.flatMap { try vault?.read($0) } == nil ? nil : .vault
+    }
+
+    private func variable(for provider: Provider) -> String? { provider.keys.first { value(of: $0) != nil } }
+    private func value(of name: String) -> String? {
+        environment[name].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Pasted keys often bring a space or a line break along.
