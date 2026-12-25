@@ -133,7 +133,8 @@ extension Live { @Suite struct RuleTests {
         perception.apply(preferences)
         let open = try await eventually("the page", within: .seconds(30)) { () async throws -> Snapshot? in
             let s = try await perception.observe(.full())
-            return s.app.processID == pid && s.elements.contains { $0.label == "Pay now" } && s.screenshot != nil ? s : nil
+            guard s.app.processID == pid, s.elements.contains(where: { $0.label == "Pay now" }), s.screenshot != nil else { throw ConformanceFailure(s.outline()) }
+            return s
         }
         #expect(open.app.url?.contains("localhost") == true && Pixels(open.screenshot)?.leak() != nil && !perception.isOffLimits(open.app))
         // From here on it is on the list, while everything keeps running.
@@ -170,6 +171,7 @@ extension Live { @Suite struct RuleTests {
                 shades.insert((b.r + b.g + b.b) / 24)
             }
         }
+        try s.screenshot!.data.write(to: URL(filePath: "notifications.jpg"))
         print("METRIC notification_layer different=\(different)/841 shades_in_ours=\(shades.count) windows=\(drawn.count)")
         #expect(different > 200, "it still shows, or there was nothing to see")
         #expect(shades.count < 12, "something is left of it")
@@ -180,8 +182,10 @@ extension Live { @Suite struct RuleTests {
         let id = try #require(other?.id)
         other?.move(x: 1280, y: 0)
         try await Task.sleep(for: .milliseconds(700))
-        let names = await MainActor.run { Screens.displays }, name = try #require(DisplayNames.shared[id])
-        #expect(names.count == 2 && Set(names).count == 2, "\(names)")
+        // Without an app that runs, AppKit hears of a new display when the main thread next has time.
+        let names = try await eventually("two displays") { let all = await MainActor.run { Screens.displays }; return all.count == 2 ? all : nil }
+        let name = try #require(DisplayNames.shared[id], "\(names)")
+        #expect(Set(names).count == 2, "\(names)")
         let perception = Perception(excluded: []), fixture = FixtureApp()
         defer { fixture.stop() }
         try await fixture.start("patch", ["100", "120", "200", "100"], in: MacDesktop())
