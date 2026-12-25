@@ -31,14 +31,18 @@ struct Gate: Sendable {
         var earlier: Fingerprint?, latest: Fingerprint?
     }
 
-    enum Ruling: Sendable { case cleared(Cleared), stopped(StepOutcome) }
+    enum Ruling: Sendable {
+        case cleared(Cleared), stopped(StepOutcome)
+        /// Nothing was done because the screen went on without us. No fault of whoever decided.
+        case outrun(String)
+    }
 
     func clear(_ action: Action, warning: String?, plan: Plan, for task: TaskContext) async throws -> Ruling {
         let planned = plan.screen, watchesPixels = action.mayActWithoutTrace
         async let early = watchesPixels ? witness.pixels() : nil
-        var checked = try await recheck(action, planned: planned)
+        var checked = try await recheck(action, plan)
         let earlier = await early
-        guard var (ready, now) = checked else { return .stopped(.failed("the target changed or disappeared; look again")) }
+        guard var (ready, now) = checked else { return .outrun("the target changed or disappeared; look again") }
         // Otherwise whatever the app does next on its own would look like the effect of this.
         if ready.needsEnabledTarget, let e = ready.target.flatMap({ now.element(for: $0) }), !e.isEnabled {
             return .stopped(.failed("that control is disabled"))
@@ -57,7 +61,7 @@ struct Gate: Sendable {
 
         // The person approves what is there now. What the model decided on must be the same thing.
         if risk.tier >= .confirm, risk.tier != .never, someoneElseChanged(action, plan: plan, live: live.details, seen: now.takenAt, for: task) {
-            return .stopped(.failed("the recipient, amount or content changed since you looked; look again"))
+            return .outrun("the recipient, amount or content changed since you looked; look again")
         }
         risk.details = live.details
 
@@ -77,11 +81,11 @@ struct Gate: Sendable {
         }
         if risk.tier >= .confirm || judge != nil {
             // That took time. An approval covers what was shown, not whatever is there now.
-            checked = try await recheck(ready, planned: now)
-            guard let again = checked else { return .stopped(.failed("the screen changed while waiting for approval")) }
+            checked = try await recheck(ready, Plan(screen: now))
+            guard let again = checked else { return .outrun("the screen changed while waiting for approval") }
             let fresh = policy.assess(again.0, in: again.1, for: task)
             guard fresh.tier <= risk.tier, Volatile.isSame(live.details, fresh.details, after: again.1.takenAt - now.takenAt) else {
-                return .stopped(.failed("the screen changed while waiting for approval"))
+                return .outrun("the screen changed while waiting for approval")
             }
             (ready, now) = again
         }
@@ -91,7 +95,7 @@ struct Gate: Sendable {
         let latest = watchesPixels ? await witness.pixels() : nil
         // On a canvas there is no element to compare, so the picture at that spot has to do.
         if target == nil, case .point(let p)? = ready.target, let latest, latest.hasNewContent(at: p, since: plan.pixels, restlessSince: earlier) {
-            return .stopped(.failed("the picture changed at that spot; look again"))
+            return .outrun("the picture changed at that spot; look again")
         }
         return .cleared(Cleared(action: ready, screen: now, target: target, tier: risk.tier, earlier: earlier, latest: latest))
     }
@@ -105,15 +109,23 @@ struct Gate: Sendable {
             let expected = details(), then = screen.takenAt
             guard let same = before.rebind(action, from: screen) else { return true }
             (action, screen) = (same, before)
-            guard Volatile.isSame(expected, details(), after: before.takenAt - then), let next = after.rebind(action, from: before) else { return true }
+            guard Volatile.isSame(expected, details(), after: before.takenAt - then), let next = after.rebind(action, acrossOwnStepFrom: before) else { return true }
             (action, screen) = (next, after)
         }
         return !Volatile.isSame(details(), live, after: seen - screen.takenAt)
     }
 
-    private func recheck(_ action: Action, planned: Snapshot) async throws -> (Action, Snapshot)? {
+    private func recheck(_ action: Action, _ plan: Plan) async throws -> (Action, Snapshot)? {
         let now = try await work.run { [driver] in try await driver.observe(.elements) }
-        return now.rebind(action, from: planned).map { ($0, now) }
+        var last = plan.screen
+        // Keys go to the focus. Our own steps may have moved it, and nobody else may, in any gap between them.
+        if action.goesToFocus {
+            for (before, after) in plan.ownChanges {
+                guard before.rebind(action, from: last) != nil, after.rebind(action, acrossOwnStepFrom: before) != nil else { return nil }
+                last = after
+            }
+        }
+        return now.rebind(action, from: last).map { ($0, now) }
     }
 }
 

@@ -222,6 +222,10 @@ import Testing
         #expect(ModelCatalogue.info(for: "anthropic/claude-haiku-5.5")?.id == "claude-haiku-5-5")
         #expect(ModelCatalogue.info(for: "deepseek/deepseek-v4.1-flash-1214:free")?.id == "deepseek-flash")
         #expect(ModelCatalogue.info(for: "claude-haiku-5.5-turbo") == nil)
+        let request = TokenUsage(input: 25_000, output: 300)
+        #expect(abs(ModelCatalogue.dollars(request, spec: "openrouter:anthropic/claude-opus-5.6")! - 0.106) < 1e-9)
+        #expect(ModelCatalogue.dollars(request, spec: "ollama:claude-opus-5.6") == 0)
+        #expect(ModelCatalogue.dollars(request, spec: "openrouter:somebody/new") == nil && ModelCatalogue.dollars(request, spec: "claude-opus-5.6") == nil)
     }
 }
 
