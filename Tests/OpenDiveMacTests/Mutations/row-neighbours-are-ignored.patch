@@ -1,0 +1,14 @@
+# tests: aChangeSinceTheLookIsRefused
+diff --git a/Sources/OpenDiveCore/Proof.swift b/Sources/OpenDiveCore/Proof.swift
+index cfc66ac..87af968 100644
+--- a/Sources/OpenDiveCore/Proof.swift
++++ b/Sources/OpenDiveCore/Proof.swift
+@@ -70,7 +70,7 @@ public struct Proof: Sendable, Hashable {
+         if inPlace {
+             guard let a = seen.frame, let b = was.frame, a.isClose(to: b) else { return .moved }
+         }
+-        for fact in facts.dropFirst() {
++        for fact in facts.dropFirst(99) {
+             guard let there = look(fact.id), there.role == fact.look.role else { return .otherRow }
+             // "3 minutes ago" may have become "4 minutes ago" beside it, and nothing else.
+             for (a, b) in [(fact.look.label, there.label), (fact.look.value ?? "", there.value ?? fact.look.value ?? "")] where !Volatile.isSame(a, b, after: now - takenAt) {
