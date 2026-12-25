@@ -4,12 +4,12 @@ import Foundation
 import OpenDiveCore
 
 /// A physical key and what has to be held with it.
-struct KeyStroke: Sendable { var code: CGKeyCode, flags: CGEventFlags }
+public struct KeyStroke: Sendable { public var code: CGKeyCode, flags: CGEventFlags }
 
 /// Finds the key that produces a character on the current layout, so ⌘A is right on AZERTY too.
 /// Main actor because macOS ends the process when these functions run anywhere else.
-@MainActor enum KeyboardLayout {
-    static func stroke(for key: Key, modifiers: Modifiers) -> KeyStroke? {
+@MainActor public enum KeyboardLayout {
+    public static func stroke(for key: Key, modifiers: Modifiers) -> KeyStroke? {
         let flags = CGEventFlags(modifiers)
         if case .character(let c) = key { return stroke(producing: String(c).lowercased(), holding: flags) }
         return code(for: key).map { KeyStroke(code: $0, flags: flags) }
@@ -73,7 +73,7 @@ struct KeyStroke: Sendable { var code: CGKeyCode, flags: CGEventFlags }
     }
 
     /// Shortcuts the system handles itself, such as Spotlight's. Only these need the session.
-    static func isSystemShortcut(_ stroke: KeyStroke) -> Bool {
+    public static func isSystemShortcut(_ stroke: KeyStroke) -> Bool {
         let held = stroke.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
         var raw: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&raw) == noErr, let list = raw?.takeRetainedValue() as? [[String: Any]] else { return false }
