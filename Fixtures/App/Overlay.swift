@@ -9,6 +9,7 @@ import OpenDiveTestKit
 //   mark <shape> <color> <x> <y> <width> <height> <words>
 //   draw <drawing as JSON>              on what is in front now, and from then on it is followed
 //   nothing                             an empty session again
+// While following it says "at <x> <y>" whenever a mark is somewhere else.
 
 @MainActor private var tracker = MarkTracker()
 @MainActor private var following: Task<Void, Never>?
@@ -43,7 +44,10 @@ import OpenDiveTestKit
     following = Task {
         do {
             say("drawn \(tracker.draw(drawing, on: try await desktop.observe(.elements)))")
+            var last: [Mark] = []
             while !Task.isCancelled {
+                if tracker.marks != last, let frame = tracker.marks.first?.frame { say("at \(Int(frame.minX)) \(Int(frame.minY))") }
+                last = tracker.marks
                 engine.change { [marks = tracker.marks] in if $0.marks != marks { $0.marks = marks } }
                 guard tracker.needsLooks else { return }
                 try await Task.sleep(for: .milliseconds(250))

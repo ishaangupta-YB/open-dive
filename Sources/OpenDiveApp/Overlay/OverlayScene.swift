@@ -1,7 +1,7 @@
 import AppKit
 import OpenDiveCore
 
-/// The overlay's picture on one display, as layers in screen coordinates. Whatever moves is handed to Core Animation
+/// The overlay's picture on one display, as layers in screen coordinates, where y goes down. Whatever moves is handed to Core Animation
 /// once and then moves without us.
 @MainActor final class OverlayScene {
     let root = CALayer()
@@ -16,7 +16,6 @@ import OpenDiveCore
     static let glide = 0.2
 
     init() {
-        root.isGeometryFlipped = true // y goes down, as in screen coordinates
         world.anchorPoint = .zero
         root.addSublayer(world)
         world.addSublayer(cursor.layer)

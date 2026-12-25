@@ -77,7 +77,7 @@ final class OverlayPanel: NSPanel {
         ignoresMouseEvents = true
         setAccessibilityElement(false)
         setAccessibilityHidden(true)
-        let view = NSView()
+        let view = Flipped()
         view.layer = scene.root // before wantsLayer, so that the layers are ours
         view.wantsLayer = true
         contentView = view
@@ -90,6 +90,8 @@ final class OverlayPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    /// AppKit turns the layer's y axis the way the view's goes, whatever the layer says itself.
+    private final class Flipped: NSView { override var isFlipped: Bool { true } }
     /// AppKit would keep it below the menu bar.
     override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
 }
