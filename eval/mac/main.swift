@@ -147,7 +147,7 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
 
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
-    for _ in 0..<4 { closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
+    for _ in 0..<4 { await closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
     try task.prepare(root)
     try await Task.sleep(for: .seconds(2))
     let provider = Provider.named(String(spec.split(separator: ":")[0]))!
