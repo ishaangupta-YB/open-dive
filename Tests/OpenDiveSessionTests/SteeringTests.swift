@@ -72,7 +72,7 @@ import Testing
     }
 
     @Test func showingCanBecomeDoingAndBack() async {
-        let bench = Bench([Self.still, { h in [.action(.type("a", into: h.find("Body")))] }, Self.still, { h in [.action(.type("b", into: h.find("Body")))] }, finish("It was not written.")], items: Self.page)
+        let bench = Bench(items: Self.page), model = bench.model([Self.still, { h in [.action(.type("a", into: h.find("Body")))] }, Self.still, { h in [.action(.type("b", into: h.find("Body")))] }, finish("It was not written.")])
         await bench.session.send(.showMe("how do I write?"))
         await bench.until { $0.sendingTo != nil }
         await bench.session.send(.submit("just do it"))
@@ -80,6 +80,31 @@ import Testing
         await bench.session.send(.showMe("wait, show me"))
         await bench.until { !$0.hasTask }
         #expect(await bench.desk.items[0].value == "a")
+        #expect(model.calls.last?.notes.suffix(3) == [SessionPolicy.showNote, SessionPolicy.doNote, SessionPolicy.showNote])
+    }
+
+    @Test func aCorrectionDoesNotEndAPauseNobodyCouldWatch() async {
+        let bench = Bench([Self.still, finish("ok")])
+        await bench.session.send(.submit("x"))
+        await bench.until { $0.sendingTo != nil }
+        bench.watcher.state.withLock { ($0.works, $0.sees) = (false, false) }
+        bench.watcher.signal(.pause)
+        await bench.until { $0.phase == .paused(.interrupted) }
+        await bench.session.send(.submit("y"))
+        #expect(bench.last.phase == .paused(.interrupted))
+        bench.watcher.state.withLock { ($0.works, $0.sees) = (true, true) }
+        await bench.session.send(.resume)
+        #expect(await bench.until { !$0.hasTask }.ending == .completed("ok"))
+    }
+
+    /// The model has to hear that nobody saw its drawing.
+    @Test func aDrawingWithNothingToPointAtIsReported() async {
+        let bench = Bench(items: [.init("Button", "Nowhere")]) // has no place
+        let model = bench.model([{ h in [.show(.mark(.arrow, at: h.find("Nowhere"), text: "here"))] }, finish("ok"), finish("ok")])
+        await bench.session.send(.showMe("where?"))
+        await bench.until { !$0.hasTask }
+        #expect(bench.last.marks.isEmpty)
+        #expect(model.calls.last?.notes.contains { $0.hasPrefix("Your drawing is not shown") } == true)
     }
 
     // MARK: Stop (F-12)
