@@ -1,0 +1,14 @@
+# tests: noPictureContainsIt
+diff --git a/Sources/OpenDiveApp/Overlay/Overlay.swift b/Sources/OpenDiveApp/Overlay/Overlay.swift
+index ba2354a..eff3d70 100644
+--- a/Sources/OpenDiveApp/Overlay/Overlay.swift
++++ b/Sources/OpenDiveApp/Overlay/Overlay.swift
+@@ -13,7 +13,7 @@ import OpenDiveCore
+     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+ 
+     /// `sharing` is only different in tests that take pictures of the overlay.
+-    init(sharing: NSWindow.SharingType = .none, reducesMotion: @escaping @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
++    init(sharing: NSWindow.SharingType = .readOnly, reducesMotion: @escaping @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
+          onClear: @escaping @MainActor (Mark.ID) -> Void) {
+         self.sharing = sharing
+         self.reducesMotion = reducesMotion

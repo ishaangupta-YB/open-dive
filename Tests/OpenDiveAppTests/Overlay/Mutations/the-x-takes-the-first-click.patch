@@ -1,0 +1,14 @@
+# tests: theXAppears
+diff --git a/Sources/OpenDiveApp/Overlay/Overlay.swift b/Sources/OpenDiveApp/Overlay/Overlay.swift
+index ba2354a..3980cd4 100644
+--- a/Sources/OpenDiveApp/Overlay/Overlay.swift
++++ b/Sources/OpenDiveApp/Overlay/Overlay.swift
+@@ -176,7 +176,7 @@ extension NSPanel {
+     private func offer(_ id: Mark.ID) {
+         guard let screens, let item = layout.items.first(where: { $0.id == id }), layout.item(at: at)?.id == id, let place = layout.button(for: item, pointer: at, on: screens) else { return }
+         shown = id
+-        panel.ignoresMouseEvents = true
++        panel.ignoresMouseEvents = false
+         panel.setFrame(NSRect(screens.window(place)), display: true)
+         panel.orderFrontRegardless()
+         waiting = Task { [weak self] in

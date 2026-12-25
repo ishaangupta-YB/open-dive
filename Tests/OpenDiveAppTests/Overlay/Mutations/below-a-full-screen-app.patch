@@ -1,0 +1,14 @@
+# tests: itIsAboveAFullScreenApp
+diff --git a/Sources/OpenDiveApp/Overlay/Overlay.swift b/Sources/OpenDiveApp/Overlay/Overlay.swift
+index ba2354a..d9ef6a7 100644
+--- a/Sources/OpenDiveApp/Overlay/Overlay.swift
++++ b/Sources/OpenDiveApp/Overlay/Overlay.swift
+@@ -102,7 +102,7 @@ extension NSPanel {
+     /// What every window of the overlay has in common.
+     fileprivate func setUp(_ sharing: NSWindow.SharingType) {
+         level = OverlayPanel.aboveMenus
+-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
++        collectionBehavior = [.stationary, .ignoresCycle]
+         sharingType = sharing
+         isOpaque = false
+         backgroundColor = .clear
