@@ -111,7 +111,8 @@ extension Live { @Suite struct RuleTests {
     private func expectHidden(_ perception: Perception, _ pid: pid_t, isOnScreen: Bool = true) async throws {
         let front = try await eventually("the page in front", within: .seconds(20)) { () async throws -> Snapshot? in
             let s = try await perception.observe(.full())
-            return s.app.processID == pid && s.notes.contains { $0.contains("cannot be read, shown or used") } ? s : nil
+            guard s.app.processID == pid, s.notes.contains(where: { $0.contains("cannot be read, shown or used") }) else { throw ConformanceFailure("in front is " + s.outline(maxElements: 3)) }
+            return s
         }
         #expect(front.elements.isEmpty && front.screenshot == nil && front.app.windowTitle.isEmpty && front.app.url == nil, "\(front.outline())")
         #expect(perception.isOffLimits(front.app))
