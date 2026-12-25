@@ -35,7 +35,9 @@ private let desktop = MacDesktop()
     case "voice": part.model.switchInput()
     case "cursor": stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) }
     case "dark", "light": NSApp.appearance = NSAppearance(named: line == "dark" ? .darkAqua : .aqua)
-    case "cover": cover()
+    case "cover":
+        app.preferences.value.shortcut = .init(key: .function(19), modifiers: .control) // the usual one is for the bar under test
+        cover()
     case "photo": part.question.sharingType = .readOnly
     case "right": app.preferences.value.barPlace = .right
     case "proof": part.approval.prove = { reason in say("asked for proof: \(reason)"); return line == "proof yes" }
