@@ -1,0 +1,13 @@
+# tests: theKeyboardComesAndGoesAndNothingElseMoves|opensAtOnceAndLeavesTheAppInFront
+diff --git a/Sources/OpenDiveApp/Bar/BarModel.swift b/Sources/OpenDiveApp/Bar/BarModel.swift
+index 1dbe9db..a668f07 100644
+--- a/Sources/OpenDiveApp/Bar/BarModel.swift
++++ b/Sources/OpenDiveApp/Bar/BarModel.swift
+@@ -46,6 +46,7 @@ import OpenDiveMac
+         panel.orderFrontRegardless()
+         keyboardAt = Self.now
+         panel.makeKey()
++        NSApp.activate(ignoringOtherApps: true)
+         if let field { panel.makeFirstResponder(field) }
+     }
+ 

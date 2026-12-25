@@ -39,7 +39,8 @@ public final class OwnWindows: Sendable {
     public func contain(_ p: CGPoint) -> Bool {
         let ours = state.withLock { $0.windows }, p = Point<ScreenSpace>(x: p.x, y: p.y)
         guard !ours.isEmpty else { return false }
-        return WindowServer.windows().first { $0.frame.contains(p) && ($0.processID != getpid() || ours.contains($0.id)) }.map { ours.contains($0.id) } ?? false
+        // Above everything there are see-through sheets as large as the screen: the pointer, the Dock, other overlays.
+        return WindowServer.windows().first { $0.frame.contains(p) && (ours.contains($0.id) || $0.hidesWhatIsBehind) }.map { ours.contains($0.id) } ?? false
     }
 }
 

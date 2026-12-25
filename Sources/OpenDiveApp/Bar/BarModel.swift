@@ -28,6 +28,7 @@ import OpenDiveMac
     /// When the agent last paused because of the person, and when the bar last took the keyboard.
     @ObservationIgnored private var pausedAt = -1.0
     @ObservationIgnored private var keyboardAt = -1.0
+    @ObservationIgnored private var input = SessionState.Input.typing
 
     init(_ app: AppContext) { self.app = app }
 
@@ -105,7 +106,8 @@ import OpenDiveMac
 
     func note(_ new: SessionState) {
         if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
-        if new.phase == .listening { (wantsVoice, notice) = (true, nil) }
+        if new.input != input { (input, wantsVoice) = (new.input, new.input == .voice) }
+        if new.phase == .listening { notice = nil }
     }
 
     private static var now: Double { ProcessInfo.processInfo.systemUptime }

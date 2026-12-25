@@ -6,7 +6,7 @@ import OpenDiveSession
 
 /// Puts the app together: one driver, one watcher and one session for the life of the process.
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let engine: any SessionEngine
+    private let engine: LiveSession
     private let desktop = MacDesktop()
     private let app: AppContext
     private var menuBar: MenuBar?
@@ -17,7 +17,7 @@ import OpenDiveSession
         let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder))
-        app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop)
+        app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop, history: engine)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
