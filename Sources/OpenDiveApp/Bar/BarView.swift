@@ -258,7 +258,7 @@ private struct QueueRows: View {
 /// Who receives the screen now (S-29), what the task has cost, and whether it is being recorded (S-31).
 private struct Footer: View {
     let state: SessionState
-    static func sending(_ to: String) -> String { "Your screen is being sent to \(ScreenText.clean(to, limit: 40))" }
+    static func sending(_ to: String) -> String { "Your screen goes to \(ScreenText.clean(to, limit: 40))" }
 
     var body: some View {
         Part {

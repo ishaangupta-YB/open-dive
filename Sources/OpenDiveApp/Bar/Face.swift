@@ -46,9 +46,9 @@ struct Face: Equatable {
         switch ending {
         case .completed(let what): self.init(symbol: "checkmark", outline: .circle, tint: .green, name: "Done", title: Self.lines(what))
         case .stopped: self.init(symbol: "stop.fill", outline: .circle, tint: .secondary, name: "Stopped", title: "Nothing more was done")
-        case .stalled(let why): self.init(symbol: "questionmark", outline: .circle, tint: .orange, name: "Could not go on", title: Self.lines(why), hint: "Say it differently, or do the next step yourself and try again")
-        case .limitReached(let which): self.init(symbol: "gauge.with.needle", outline: .none, tint: .orange, name: "Stopped at a limit", title: Self.lines(which), hint: "You can change the limits in Settings")
-        case .failed(let why): self.init(symbol: "exclamationmark", outline: .triangle, tint: .red, name: "It failed", title: Self.lines(why))
+        case .stalled(let why): self.init(symbol: "questionmark", outline: .circle, tint: .orange, name: "Could not go on", title: Self.sentence(why), hint: "Say it differently, or do the next step yourself and try again")
+        case .limitReached(let which): self.init(symbol: "gauge.with.needle", outline: .none, tint: .orange, name: "Stopped at a limit", title: Self.sentence(which), hint: "You can change the limits in Settings")
+        case .failed(let why): self.init(symbol: "exclamationmark", outline: .triangle, tint: .red, name: "It failed", title: Self.sentence(why))
         }
     }
 
@@ -59,7 +59,9 @@ struct Face: Equatable {
         s.split(whereSeparator: \.isNewline).map { ScreenText.clean(String($0)) }.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
-    /// Who gets the screen, and what it has cost so far.
+    /// Reasons are written to go on a sentence: "spending limit".
+    private static func sentence(_ s: String) -> String { let s = lines(s); return s.prefix(1).uppercased() + s.dropFirst() }
+
     static func money(_ dollars: Double?) -> String {
         guard let dollars else { return "cost unknown" }
         return String(format: dollars > 0 && dollars < 0.01 ? "$%.4f" : "$%.2f", dollars)
