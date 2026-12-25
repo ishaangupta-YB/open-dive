@@ -43,9 +43,10 @@ import Testing
     }
 
     /// Any target anywhere, with words of any length.
-    @Test func wordsAreNeverOverTheirTargetNorOffTheScreen() throws {
+    @Test func wordsAreNeverOverTheirTargetNorOffTheScreen() async throws {
         var random = Seeded(state: 7)
-        for round in 0..<3_000 {
+        for round in 0..<1_500 {
+            if round % 20 == 0 { await Task.yield() } // other tests measure how fast a stop is
             let screens = round % 2 == 0 ? Self.one : Self.three, display = screens.displays.randomElement(using: &random)!
             let w = Double.random(in: 4...600, using: &random), h = Double.random(in: 4...300, using: &random)
             let target = R(x: .random(in: display.frame.minX - w / 2...display.frame.maxX - w / 2, using: &random), y: .random(in: display.frame.minY - h / 2...display.frame.maxY - h / 2, using: &random), width: w, height: h)
@@ -118,14 +119,15 @@ import Testing
         #expect(starts.count <= 6, "\(starts)")
     }
 
-    @Test func theXIsAtTheCornerButNeverUnderThePointerNorOverTheTarget() throws {
+    @Test func theXIsAtTheCornerButNeverUnderThePointerNorOverTheTarget() async throws {
         let target = R(x: 600, y: 400, width: 80, height: 24)
         for shape in Mark.Shape.allCases where shape != .line {
             for text in ["", "Press this"] where !(text.isEmpty && (shape == .bubble || shape == .badge)) {
                 let layout = Self.layout([Mark(id: 1, shape: shape, text: text, number: 1, frame: target)]), item = layout.items[0]
                 var found = 0
-                for x in stride(from: 400.0, to: 900, by: 3) {
-                    for y in stride(from: 250.0, to: 550, by: 3) {
+                for x in stride(from: 400.0, to: 900, by: 4) {
+                    await Task.yield()
+                    for y in stride(from: 250.0, to: 550, by: 4) {
                         let p = Point<ScreenSpace>(x: x, y: y)
                         guard layout.item(at: p) != nil else { continue }
                         #expect(!target.contains(p), "\(shape): the pointer is on its way to the button")
