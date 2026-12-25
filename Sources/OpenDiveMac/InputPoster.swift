@@ -21,7 +21,9 @@ final class InputPoster: Sendable {
     /// Runs right before an event goes out, and throws when the target is no longer the one that was meant.
     typealias Check = () throws -> Void
 
-    private struct Drag { var at: CGPoint, home: CGPoint, onControl: Bool, isCarrying = false }
+    /// `pasteboard` is how often the drag pasteboard had changed before, which tells whether something is being
+    /// carried. Nil once the load is over its goal and only has to be let go.
+    private struct Drag { var at: CGPoint, home: CGPoint, onControl: Bool, pasteboard: Int? }
     /// `round` goes up on every release. Posting and releasing share this lock, so once `releaseAll` has
     /// raised it, nothing from an earlier round can still get out.
     private struct State { var drag: Drag?; var holdsModifiers = false; var round = 0; var effects = 0 }
@@ -120,24 +122,23 @@ final class InputPoster: Sendable {
     /// calls off a drag that carries something, in AppKit and on web pages, and then the button is released where
     /// the drag began. If that is something to click, such as a link, it is released where the pointer is, since
     /// some browsers still see a click after Escape. Escape is only sent when something is being carried: in a
-    /// dialog it would close the dialog. Beginning to carry is what writes to the drag pasteboard, a little late:
-    /// a stop in between has no Escape, and going home is what keeps such a load from landing on the way.
+    /// dialog it would close the dialog. Beginning to carry is what writes to the drag pasteboard, a little late, so
+    /// a stop goes home first, gives the app a moment to notice both, and asks again before it lets go.
     func drag(from a: CGPoint, to b: CGPoint, onControl: Bool, isolation: isolated (any Actor)? = #isolation, lift: Check, along: Check, drop: Check) async throws {
         try await move(to: a, check: lift)
         let before = NSPasteboard(name: .drag).changeCount
-        try post([Self.mouse(.leftMouseDown, a, clicks: 1)], to: .session, note: { $0.drag = Drag(at: a, home: a, onControl: onControl) }, check: lift)
+        try post([Self.mouse(.leftMouseDown, a, clicks: 1)], to: .session, note: { $0.drag = Drag(at: a, home: a, onControl: onControl, pasteboard: before) }, check: lift)
         defer { state.withLock { Self.letGo(&$0) } }
         try await Task.sleep(for: .milliseconds(50))
         let steps = Int(min(60, max(12, hypot(b.x - a.x, b.y - a.y) / 12)))
         for i in 1...steps {
             let t = Double(i) / Double(steps), p = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
-            let isCarrying = NSPasteboard(name: .drag).changeCount != before
-            try post([Self.mouse(.leftMouseDragged, p, clicks: 1)], to: .session, note: { $0.drag?.at = p; $0.drag?.isCarrying = isCarrying }, check: along)
+            try post([Self.mouse(.leftMouseDragged, p, clicks: 1)], to: .session, note: { $0.drag?.at = p }, check: along)
             try await Task.sleep(for: .milliseconds(8))
         }
         // Drop targets need a moment to notice what is above them.
         try await Task.sleep(for: .milliseconds(100))
-        try post([Self.mouse(.leftMouseDragged, b, clicks: 1)], to: .session, note: { $0.drag = Drag(at: b, home: b, onControl: onControl) }, check: drop)
+        try post([Self.mouse(.leftMouseDragged, b, clicks: 1)], to: .session, note: { $0.drag = Drag(at: b, home: b, onControl: onControl, pasteboard: nil) }, check: drop)
     }
 
     /// Positive `dy` shows what is further down, whatever the person's scroll direction is set to.
@@ -196,15 +197,23 @@ final class InputPoster: Sendable {
         s.holdsModifiers = false
         guard let drag = s.drag else { return }
         s.drag = nil
-        if drag.isCarrying {
+        /// Escape, if something is being carried by now.
+        func callOff() -> Bool {
+            guard let before = drag.pasteboard, NSPasteboard(name: .drag).changeCount != before else { return false }
             for down in [true, false] {
                 let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Escape), keyDown: down)
                 e?.flags = []
                 send(e, to: .session)
             }
+            return true
         }
-        let end = drag.onControl ? drag.at : drag.home
+        let isOver = callOff(), end = drag.onControl ? drag.at : drag.home
         if drag.at != end { send(mouse(.leftMouseDragged, end, clicks: 1), to: .session) }
+        if !isOver, drag.pasteboard != nil {
+            // The lock is held meanwhile, so nothing else gets out, and a second stop waits for this one.
+            usleep(16_000)
+            _ = callOff()
+        }
         send(mouse(.leftMouseUp, end, clicks: 1), to: .session)
     }
 

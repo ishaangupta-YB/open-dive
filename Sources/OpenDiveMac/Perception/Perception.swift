@@ -98,7 +98,7 @@ actor Perception {
     func fingerprint() async throws -> Fingerprint? {
         guard let front = Self.front() else { return nil }
         let isKnown = last.map { ($0.app.processID, $0.app.windowID) == front && $0.end + 1_000 > .now } ?? false
-        guard let scene = isKnown ? last : try look(), !scene.isPrivate, scene.tree.isComplete, let area = scene.window,
+        guard let scene = isKnown ? last : try look(at: Self.frontApp()), !scene.isPrivate, scene.tree.isComplete, let area = scene.window,
               let display = WindowServer.display(showing: area) else { return nil }
         do {
             let input = try secureInput(in: scene)
@@ -135,15 +135,19 @@ actor Perception {
     /// Between two apps nothing is in front for a moment, which is no reason to end a task.
     private func lookPatiently(forPicture: Bool) async throws -> Scene {
         for _ in 0..<50 {
-            if let pid = Self.frontProcess(), NSRunningApplication(processIdentifier: pid) != nil { break }
+            // One answer for both the question and the look, because the next one can differ.
+            if let app = Self.frontApp() { return try look(at: app, forPicture: forPicture) }
             try await Task.sleep(for: .milliseconds(20))
         }
-        return try look(forPicture: forPicture)
+        return try look(at: Self.frontApp(), forPicture: forPicture)
     }
 
-    private func look(forPicture: Bool = false) throws -> Scene {
+    private nonisolated static func frontApp() -> NSRunningApplication? { frontProcess().flatMap { NSRunningApplication(processIdentifier: $0) } }
+
+    private func look(at app: NSRunningApplication?, forPicture: Bool = false) throws -> Scene {
         try checkAccess()
-        guard let pid = Self.frontProcess(), let running = NSRunningApplication(processIdentifier: pid) else { throw DriverError.unsupported("no app in front") }
+        guard let running = app else { throw DriverError.unsupported("no app in front") }
+        let pid = running.processIdentifier
         generation += 1
         let bundleID = running.bundleIdentifier ?? "pid.\(pid)"
         var scene = Scene(generation: generation, app: AppInfo(bundleID: bundleID, name: running.localizedName ?? bundleID, processID: pid))
