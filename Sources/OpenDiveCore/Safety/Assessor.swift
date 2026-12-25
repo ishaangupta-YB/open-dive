@@ -66,6 +66,10 @@ struct Assessor {
         // Only opens a menu, whose items are judged when they are clicked.
         if button == .right, pressed.allSatisfy({ !isCaptcha($0) }) { return .init(.run, "opening a menu") }
         var worst = activating(pressed)
+        // A page names its button for assistive software as it likes. What a person reads on it counts as well.
+        if scene.isInPage(element), Scene.isControl(element) {
+            for text in scene.parts(of: element) where !Scene.isControl(text) && !Scene.isInput(text) { worst = .stricter(worst, named(text)) }
+        }
         if count > 1, scene.takesFiles, let dialog = scene.dialog(around: element), !scene.isInPage(dialog) || dialog.role == "Sheet" { worst = .stricter(worst, handingOver) }
         // The click may land anywhere in the row of a file.
         if count > 1 ? pressed.flatMap(scene.row).contains(where: isProgram) : scene.isBrowser && element.role != "Link" && pressed.contains(where: isProgram) {
@@ -222,7 +226,9 @@ struct Assessor {
             if scene.isAddressUnreadable, commits { raise(.confirm, "the address of this page cannot be read", .unknown) }
             if scene.address == nil, commits, !scene.prices.isEmpty { raise(.confirm, "this page shows prices and hides its address", .pay) }
         }
-        if commits, !scene.isMail, !scene.isChat, !scene.apps.contains(.documents), !scene.apps.contains(.finder), hasPrice(near: e) {
+        // "Book now" is harmless on its own, but not under a total.
+        let takesTotal = !scene.totals.isEmpty && !senses.isDisjoint(with: orders)
+        if commits || takesTotal, !scene.isMail, !scene.isChat, !scene.apps.contains(.documents), !scene.apps.contains(.finder), hasPrice(near: e) {
             raise(.confirmPhysically, "there is a price beside this button", .pay)
         }
         if snapshot.isPartial, commits { raise(.confirm, "part of this window could not be read", .unknown) }

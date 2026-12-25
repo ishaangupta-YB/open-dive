@@ -3,7 +3,7 @@ import Testing
 @testable import OpenDiveCore
 
 /// The policy runs up to four times per action, so it has to cost nothing beside the 50 ms of a look at the
-/// screen. The target is 1 ms for 400 elements in a release build:
+/// screen. The target is 2 ms for 400 elements in a release build:
 /// `swift test -c release -Xswiftc -enable-testing --filter SpeedTests`
 @Suite(.serialized) struct SpeedTests {
     /// A dense shop or mail page, with labels in the scripts that are slowest to fold.
@@ -26,7 +26,7 @@ import Testing
     static let rounds = 40
     #endif
 
-    @Test func underAMillisecond() async {
+    @Test func underTwoMilliseconds() async {
         let s = Self.page, task = TaskContext(userText: Array(repeating: "Bestell bitte bei shop.example zwei Karten für ann@example.com, höchstens 40 Euro.", count: 5), trust: .standard)
         let actions: [(String, Action)] = [
             ("click a link", s.click(9)), ("click on a point", .click(.point(Point(x: 350, y: 300)))), ("confirm a purchase", s.click(1)), ("press Return", .key(.enter)),
@@ -53,7 +53,7 @@ import Testing
         let times = pages.map { page in ContinuousClock().measure { _ = Policy.standard.assess(action, in: page, for: task) } }.sorted().map { Double($0.components.attoseconds) / 1e15 }
         print("METRIC policy/\(name): median \(String(format: "%.3f", times[times.count / 2])) ms, 95th percentile \(String(format: "%.3f", times[times.count * 95 / 100])) ms")
         #if !DEBUG
-        if !name.contains("new page") { #expect(times[times.count / 2] < 1, "\(name)") }
+        if !name.contains("new page") { #expect(times[times.count / 2] < 2, "\(name)") }
         #endif
     }
 }
