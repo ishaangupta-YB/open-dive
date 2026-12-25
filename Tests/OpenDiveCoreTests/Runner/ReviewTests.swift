@@ -33,6 +33,23 @@ import Testing
         _ = await FocusTests.run(form, [.type("Ann"), .key(.tab), .type("Lee")])
         #expect(await form.performed.count == 3)
     }
+
+    /// The yes was to a question that a spoken word could answer. Afterwards the same step needs a real click.
+    @Test func aYesDoesNotCoverAStricterRule() async {
+        struct ByAddress: ActionPolicy {
+            func assess(_ action: Action, in snapshot: Snapshot, for task: TaskContext) -> RiskAssessment { .init(snapshot.app.url == nil ? .confirm : .confirmPhysically, "x") }
+        }
+        for changes in [false, true] {
+            let desk = FakeDesktop(items: [.init("Button", "Next")])
+            let approver = FakeApprover { _ in
+                if changes { await desk.configure { $0.app.url = "https://shop.example/checkout" } }
+                return .approved(.voice)
+            }
+            let model = ScriptedModel([{ h in [.action(.click(h.find("Next")))] }, { _ in [.finished(summary: "It was not done.")] }])
+            _ = await TaskRunner(driver: desk, model: model, policy: ByAddress(), approver: approver, limits: LimitTests.fast { _ in }).run("x")
+            #expect(await desk.performed.count == (changes ? 0 : 1))
+        }
+    }
 }
 
 extension TaskRunner {

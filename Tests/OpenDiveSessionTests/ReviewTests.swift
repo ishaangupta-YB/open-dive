@@ -161,4 +161,53 @@ import Testing
             #expect(ContinuousClock.now - start < .milliseconds(300), "\(text.prefix(5))")
         }
     }
+
+    // MARK: Faults planted by the review that no test noticed
+
+    /// "Always allow" was given to a model that is harder to fool than the one that takes over.
+    @Test func aWeakerModelThatTakesOverHasToAskAgain() async throws {
+        let other = "openrouter:anthropic/claude-opus-5.6"
+        let bench = Bench(items: [.init("TextField", "To", value: "ann@example.com"), .init("Button", "Send")]) { $0.strongerModel = other }
+        await bench.desk.configure { $0.app = AppInfo(bundleID: "com.apple.mail", name: "Mail", windowTitle: "New Message") }
+        await bench.desk.when(click: "Send") { $0.items[0].label = $0.items[0].label == "To" ? "To:" : "To" }
+        _ = bench.model([Self.send, finish("Sent."), SessionLimitTests.stuck, SessionLimitTests.stuck])
+        bench.shelf.models.withLock { $0[other] = ScriptedModel([Self.send, finish("Sent.")], profile: ModelProfile(id: "weak", trust: .strict)) }
+        await bench.session.send(.submit("mail ann@example.com"))
+        let question = try #require(await bench.until { $0.phase == .review }.question)
+        await bench.session.send(.answer(question.id, .approved(.click, remember: true)))
+        await bench.until { !$0.hasTask }
+        await bench.session.send(.submit("mail ann@example.com again"))
+        #expect(await bench.until { $0.phase == .review || !$0.hasTask }.question?.mayRemember == false)
+        #expect(await bench.desk.performed.count { if case .click = $0 { true } else { false } } == 1)
+        await bench.session.send(.stop)
+    }
+
+    @Test func aLimitSetAfterAnUnknownPriceIsNotGuessedAt() async {
+        let bench = Bench([{ _ in [.usage(TokenUsage(dollars: nil)), .finished(summary: "ok")] }, finish("no")]) { $0.maxTaskDollars = nil; $0.maxSessionDollars = nil }
+        #expect(await bench.run("x").ending == .completed("ok"))
+        bench.shelf.choices.withLock { $0.maxSessionDollars = 5 }
+        guard case .failed(let why) = await bench.run("y").phase else { Issue.record("it ran"); return }
+        #expect(why.contains("price of an earlier task is unknown"))
+    }
+
+    @Test func whatWasOpenToOthersIsClosedAndNoLinkIsFollowed() throws {
+        let folder = PrivateFolder(url: MemoryTests.folder()), files = FileManager.default
+        try files.createDirectory(at: folder.url.appending(path: "log"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        #expect(files.createFile(atPath: folder.path("log/a"), contents: Data("old".utf8), attributes: [.posixPermissions: 0o644]))
+        try folder.make()
+        try folder.make("log")
+        try folder.append(Data("new".utf8), to: "log/a")
+        #expect(MemoryTests.permissions(folder.url.path) == 0o700 && MemoryTests.permissions(folder.path("log")) == 0o700 && MemoryTests.permissions(folder.path("log/a")) == 0o600)
+        try files.createSymbolicLink(atPath: folder.path("log/b"), withDestinationPath: folder.path("log/a"))
+        #expect(throws: PrivateFolder.Failure.self) { try folder.append(Data("x".utf8), to: "log/b") }
+        #expect(folder.read("log/a") == Data("oldnew".utf8))
+        try folder.remove("")
+    }
+
+    @Test func anInstantStepWithoutEffectIsForTheModel() async {
+        let bench = Bench([finish("asked")], items: [.init("ScrollArea", "", frame: Rect(x: 0, y: 0, width: 800, height: 500))])
+        await bench.desk.configure { $0.ignoresInput = true }
+        _ = await bench.run("scroll to the bottom")
+        #expect(bench.last.ending == .completed("asked"))
+    }
 }
