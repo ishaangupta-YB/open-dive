@@ -16,7 +16,7 @@
 - Clearing a web field could remove one character instead of all: Delete overtook ⌘A.
 - Curled quotes went unnoticed after one odd answer from the page.
 - About one stopped drag in 250 dropped its load on the way: the app had picked it up after our last look, so it got no Escape. Now a stop goes home, waits 16 ms and looks again. Escape was sent in 30 of 30, before that in about half.
-- **The 143 typing refusals of the last GitHub run:** something covered one fixed area. Refusals now name it. Here it was a box of macOS saying "TextEdit is not open anymore", because tests reopened an app that was still quitting. Most likely the same there; that run cannot be asked any more.
+- **The 143 typing refusals of the last GitHub run:** something covered one fixed area. Refusals now name it. It is a box of macOS (`CoreServicesUIAgent`) that the suite with the 20 stock apps leaves behind, "The file can't be found", just where that run went wrong. A second one, "TextEdit is not open anymore", came from reopening an app that was still quitting. The tests clean up now, and stop with that reason if a box is up.
 - Three tests blamed the driver for changes that nobody could have seen yet: a window reaches the screen up to 22 ms after its app asks for it.
 
 Also shown: quit or killed target gets no keys into the next app; press, clicks 1-3 with three buttons, hover, drag and drop, slider; scrolling exact for both natural-scroll settings; menus and dialogs opened once; Escape twice from a panel that is not the front app. Typing: about 1,500 characters/s native, 420 in a page that is busy 10 ms per change.
