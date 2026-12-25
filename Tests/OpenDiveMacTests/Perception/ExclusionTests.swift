@@ -34,7 +34,7 @@ extension Live { @Suite struct ExclusionTests {
         // Now behind a small window of another app, beside which it still shows.
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
         try await Task.sleep(for: .milliseconds(300))
-        let s = try await perception.observe(.full())
+        let s = try await perception.pictured()
         let shot = try #require(s.screenshot, "\(s.notes)")
         let c = try #require(Pixels(shot)), at = shot.viewport.toImage(secret.frame.center)
         // Some windows are still growing when they first show.
@@ -55,7 +55,7 @@ extension Live { @Suite struct ExclusionTests {
         defer { fixture.stop(); Task { @MainActor in panel.orderOut(nil) } }
         try await fixture.start("hidden", in: MacDesktop())
         #expect(try await leakIsOnScreen(), "our window was never on screen")
-        let s = try await perception.observe(.full())
+        let s = try await perception.pictured()
         #expect(try #require(Pixels(s.screenshot)).leak() == nil)
 
         // The same for one window of an ordinary app, also one that opens while the capture runs.
@@ -78,7 +78,7 @@ extension Live { @Suite struct ExclusionTests {
         defer { prompt.stop(); quit("com.apple.SecurityAgent") }
         let agent = try await eventually("a prompt") { Self.owner(named: "SecurityAgent") }
         let s = try await eventually("the prompt in front") { () async throws -> Snapshot? in
-            let s = try await perception.observe(.full())
+            let s = try await perception.pictured()
             return s.app.processID == agent ? s : nil
         }
         #expect(s.elements.isEmpty && s.screenshot == nil && s.app.windowTitle.isEmpty, "\(s.outline())")
@@ -130,7 +130,7 @@ extension Live { @Suite struct ExclusionTests {
         try await front.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
         isStopped = kill(hung.processID, SIGSTOP) == 0
         #expect(try await leakIsOnScreen(), "the window was never on screen")
-        let s = try await perception.observe(.full()), shot = try #require(s.screenshot, "\(s.notes)")
+        let s = try await perception.pictured(), shot = try #require(s.screenshot, "\(s.notes)")
         #expect(try #require(Pixels(shot)).leak() == nil)
         #expect(try isBlotted(secret, in: shot))
         #expect(!AXTree.passwords(inPage: AXUIElementCreateApplication(hung.processID)).isComplete)

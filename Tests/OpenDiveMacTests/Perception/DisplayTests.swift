@@ -27,7 +27,7 @@ extension Live { @Suite struct DisplayTests {
             let wanted = Rect<ScreenSpace>(x: area.minX + dx, y: area.minY + dy, width: 200, height: 100)
             try await fixture.start("patch", [wanted.minX, wanted.minY, 200, 100].map { "\($0)" }, in: MacDesktop())
             for limits in [ImageLimits(maxLongEdge: 10_000, maxPixels: 1e9), .standard] {
-                let s = try await perception.observe(.full(limits)), shot = try #require(s.screenshot, "\(s.notes)")
+                let s = try await perception.pictured(limits), shot = try #require(s.screenshot, "\(s.notes)")
                 #expect(shot.viewport.screen == area)
                 #expect(s.elements.first?.frame == wanted, "accessibility says \(String(describing: s.elements.first?.frame))")
                 let box = try #require(Pixels(shot)?.leak(aboveDock: false)), seen = shot.viewport.toScreen(box)

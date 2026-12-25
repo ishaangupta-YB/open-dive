@@ -72,6 +72,19 @@ func unprotectedPicture() async throws -> Pixels {
     return Pixels(try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config))
 }
 
+extension Perception {
+    /// A full look, repeated while macOS is still starting the capture, which can take nine seconds on a virtual Mac.
+    /// A picture that is missing for any other reason is returned as it is.
+    nonisolated func pictured(_ limits: ImageLimits = .standard) async throws -> Snapshot {
+        let limit = ContinuousClock.now + .seconds(20)
+        while true {
+            let s = try await observe(.full(limits))
+            if s.screenshot != nil || ContinuousClock.now > limit || !s.notes.contains(where: { $0.contains("no screenshot yet") }) { return s }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+}
+
 /// Whether the leak colour is on the screen at all. A single picture can be half a second old.
 func leakIsOnScreen() async throws -> Bool {
     for _ in 0..<20 {

@@ -1,6 +1,6 @@
 import AppKit
 import OpenDiveCore
-import OpenDiveMac
+@testable import OpenDiveMac
 import OpenDiveTestKit
 import Testing
 
@@ -60,7 +60,7 @@ extension Live { @Suite struct MacDesktopTests {
     @Test func screenshotMatchesTheElementCoordinates() async throws {
         let app = try await Self.openEditor()
         defer { app.forceTerminate() }
-        let snapshot = try await MacDesktop().observe(.full())
+        let snapshot = try await Perception(excluded: []).pictured()
         let shot = try #require(snapshot.screenshot)
         let area = try #require(snapshot.elements.first { $0.role == "TextArea" }?.frame)
         let image = try #require(NSBitmapImageRep(data: shot.data))
