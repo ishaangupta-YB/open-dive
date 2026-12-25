@@ -90,6 +90,7 @@ struct OneWordModel: ModelClient {
     NSApp.activate(ignoringOtherApps: true)
     window.orderFrontRegardless()
     window.makeKey()
+    window.makeFirstResponder(nil)
     defer { window.orderOut(nil) }
     try await Task.sleep(for: wait)
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)

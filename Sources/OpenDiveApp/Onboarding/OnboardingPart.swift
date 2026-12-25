@@ -52,12 +52,14 @@ final class OnboardingPart: AppPart {
     }
 
     private func present() {
-        let window = window ?? make()
+        let isNew = window == nil, window = window ?? make()
         self.window = window
         // An app without a Dock icon has no menu of its own, and without one ⌘V does nothing.
         if NSApp.mainMenu == nil { NSApp.mainMenu = Self.editMenu() }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // Otherwise the first step wears the focus ring, as if it had been chosen.
+        if isNew { window.makeFirstResponder(nil) }
     }
 
     private func make() -> NSWindow {
