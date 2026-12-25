@@ -168,8 +168,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let onlyShowed = job.policy.showsOnly.withLock { rule in defer { if showsOnly { rule = true } }; return rule }
         let notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
         if let runner = job.runner {
+            job.hearing += 1
             await job.approver?.personSpoke()
             if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
+            job.hearing -= 1
         } else { job.corrections.append((text, notes)) }
         guard self.job === job else { return }
         if !showsOnly { job.policy.showsOnly.withLock { $0 = false } }
@@ -406,6 +408,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             }
             for await event in begun.events { if let job = current(id) { await handle(event, job) } }
             let result = await work.value, failure = await begun.runner.failure
+            // Somebody may be saying something to it at this moment, and hears only now that it is over.
+            while current(id)?.isHearing ?? false { try? await Task.sleep(for: .milliseconds(1)) }
             guard let job = current(id) else { return }
             self.job = nil
             parts.watcher.stop()

@@ -107,4 +107,22 @@ import Testing
         #expect(bench.last.phase == .paused(.takeover))
         await bench.session.send(.stop)
     }
+
+    /// Whatever is said just as a task ends is heard, by it or as the next one.
+    @Test func nothingSaidAtTheEndIsLost() async {
+        var lost = 0
+        for i in 0..<1000 {
+            let bench = Bench(driver: SlowDesk(Timeline(), seed: UInt64(i))) { $0.logDays = 0 }
+            let model = bench.model([finish("1"), finish("2"), finish("3"), finish("4")])
+            await bench.session.send(.submit("one"))
+            while model.calls.isEmpty { await Task.yield() }
+            for _ in 0..<(i % 60) { await Task.yield() }
+            await bench.session.send(.submit("two"))
+            await bench.until { !$0.hasTask }
+            try? await Task.sleep(for: .microseconds(300))
+            await bench.until { !$0.hasTask }
+            if !model.calls.contains(where: { $0.userWords.contains("two") }) { lost += 1 }
+        }
+        #expect(lost == 0)
+    }
 }
