@@ -16,6 +16,23 @@ import Testing
         await runner.resume()
         #expect(await run.value == .completed("ok"))
     }
+
+    /// Sheets seldom have a name. Return in the first brings a second one, which nobody has looked at.
+    @Test func anotherDialogWithoutANameIsNewToo() async {
+        @Sendable func text(_ s: String) -> UIElement { UIElement(id: .init(generation: 0, index: 0), role: "StaticText", label: s) }
+        let sheet = UIElement(id: .init(generation: 0, index: 0), role: "Sheet")
+        for next in [[sheet, text("Rename"), sheet, text("The name is taken")], [sheet, text("The name is taken")]] {
+            let form = FocusTests.Form()
+            await form.set { $0.extra = [sheet, text("Rename")]; $0.onReturn = { $0.extra = next } }
+            _ = await FocusTests.run(form, [.type("Ann"), .key(.enter), .key(.enter)])
+            #expect(await form.performed == [.type("Ann"), .key(.enter)], "\(next.count)")
+        }
+        // The same sheet is no obstacle.
+        let form = FocusTests.Form()
+        await form.set { $0.extra = [sheet, text("Rename")] }
+        _ = await FocusTests.run(form, [.type("Ann"), .key(.tab), .type("Lee")])
+        #expect(await form.performed.count == 3)
+    }
 }
 
 extension TaskRunner {
