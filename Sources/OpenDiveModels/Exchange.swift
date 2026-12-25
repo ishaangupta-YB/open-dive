@@ -174,6 +174,7 @@ extension Snapshot {
     /// Rough on purpose: only for limits and for a first guess at the cost.
     var estimatedTokens: Int {
         let image = screenshot.map { Int($0.viewport.image.width * $0.viewport.image.height / 800) } ?? 0
-        return outline().utf8.count / 3 + image
+        // Tables full of numbers have half as many letters to a token as prose.
+        return outline().utf8.count * 2 / 5 + image
     }
 }

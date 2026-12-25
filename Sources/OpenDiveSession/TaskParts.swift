@@ -27,14 +27,15 @@ final class SessionPolicy: ActionPolicy {
 struct WatchedModel: ModelClient {
     let model: any ModelClient
     /// Nil when nothing may be sent any more.
-    let opens: @Sendable ([HistoryItem]) async -> Int?
+    /// Otherwise the request's number, and the history without what they have hidden since.
+    let opens: @Sendable ([HistoryItem]) async -> (request: Int, history: [HistoryItem])?
     let closes: @Sendable (Int) async -> Void
     var profile: ModelProfile { model.profile }
 
     func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> {
         AsyncThrowingStream { out in
             let task = Task {
-                guard let request = await opens(history) else { return out.finish(throwing: CancellationError()) }
+                guard let (request, history) = await opens(history) else { return out.finish(throwing: CancellationError()) }
                 var failure: (any Error)?
                 do {
                     try Task.checkCancellation()
@@ -87,7 +88,12 @@ final class Job {
     var requests: Set<Int> = [], hasAsked = false, turn = 0
     /// Said when the task had just ended: the next one.
     var followUp: (text: String, showsOnly: Bool)?
-    var isForgotten = false
+    var forgets = 0
+    /// Began because the person did something just now, so that their hand is still moving. Not from the queue.
+    var isByPerson = true
+    /// Corrections on their way to the runner.
+    var hearing = 0
+    var isHearing: Bool { hearing > 0 }
 
     init(_ text: String, showsOnly: Bool, ownBundleID: String) {
         said = [text]
