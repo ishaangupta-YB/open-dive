@@ -161,8 +161,7 @@ struct ToolDecoder {
     /// Only an element of this very screen. Ids of older screens mean something else by now.
     func element(_ args: JSON, _ name: String = "id") throws -> Target {
         let raw = args[name]?.string ?? args[name]?.int.map(String.init) ?? ""
-        guard let screen, let index = Int(raw.hasPrefix("e") ? String(raw.dropFirst()) : raw),
-              let e = screen.element(ElementID(generation: screen.generation, index: index)) else {
+        guard let screen, let number = Int(raw.hasPrefix("e") ? String(raw.dropFirst()) : raw), let e = screen.element(numbered: number) else {
             throw Problem("there is no element \"\(ScreenText.clean(raw, limit: 20))\" on the newest screen")
         }
         return .element(e.id)
