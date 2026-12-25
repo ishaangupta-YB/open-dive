@@ -77,6 +77,9 @@ import Testing
             #expect(await bench.run("close the window").ending == .completed(asks ? "It asks whether to save." : "Closed the window."))
             #expect(await desk.performed == [.key(.character("w"), modifiers: .command)])
         }
+        // Something changed, but the window is still there.
+        let stays = Bench([finish("It is still open.")], driver: MovingDesk(items: [.init("TextArea", "Body", value: "")]))
+        #expect(await stays.run("close the window").ending == .completed("It is still open."))
         // In a browser that would close one tab of many.
         let browser = MovingDesk(items: [.init("WebArea", "Page")])
         await browser.set { $0.app.url = "https://example.com" }

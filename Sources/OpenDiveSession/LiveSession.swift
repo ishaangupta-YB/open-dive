@@ -453,7 +453,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         var limits = RunLimits()
         (limits.settle, limits.settlePoll, limits.rest) = (timing.settle, timing.settlePoll, timing.rest)
         (limits.maxTurns, limits.maxActions) = (max(1, preferences.maxSteps), max(1, preferences.maxSteps))
-        limits.maxDuration = .seconds(60 * max(1, preferences.maxMinutes))
+        limits.maxDuration = timing.minute * max(1, preferences.maxMinutes)
         limits.maxDollars = [preferences.maxTaskDollars, preferences.maxSessionDollars.map { $0 - (settled ?? 0) }].compactMap(\.self).min()
 
         job.cap = limits.maxDollars

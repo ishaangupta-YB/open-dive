@@ -144,6 +144,27 @@ import Testing
         #expect(bench.last.ending == .stopped)
     }
 
+    /// Letting go of the mouse can take a moment. Until then nobody is told that it is paused or over, and nothing new begins.
+    @Test func pausedAndStoppedAreSaidWhenTheyAreTrue() async throws {
+        let timeline = Timeline(), desk = SluggishDesk(timeline)
+        let bench = Bench([Self.still, Self.still, finish("ok")], driver: desk, onChange: { timeline.add(.state($0)) })
+        await bench.session.send(.submit("x"))
+        await bench.until { $0.sendingTo != nil }
+        await bench.session.send(.pause)
+        await bench.session.send(.resume)
+        await bench.until { $0.sendingTo != nil }
+        async let stopped: Void = bench.session.send(.stop)
+        await bench.until { $0.label == "Stopping" }
+        await bench.session.send(.submit("y"))
+        await stopped
+        await bench.until { !$0.hasTask }
+        let order = timeline.moments.withLock { $0 }.compactMap { moment -> String? in
+            if case .state(let s) = moment, case .paused = s.phase { "paused" } else if case .note(let text) = moment { text } else { nil }
+        }
+        // The last one is the end of the second task.
+        #expect(order == ["looks", "let go", "paused", "looks", "let go", "looks", "let go"], "\(order)")
+    }
+
     // MARK: Questions
 
     @Test func onlyTheOpenQuestionCanBeAnswered() async throws {
@@ -379,5 +400,24 @@ import Testing
         let model = bench.model([{ [shelf = bench.shelf] h in shelf.choices.withLock { $0.consent = nil }; return [.action(.type("a", into: h.find("Body")))] }, finish("no")])
         let end = await bench.run("write")
         #expect(end.ending == .failed("you no longer allow OpenRouter to see your screen") && model.calls.count == 1)
+    }
+}
+
+/// Needs 30 ms to let go, and says when it has.
+private actor SluggishDesk: DesktopDriver {
+    let timeline: Timeline
+    var isLettingGo = false, generation = 0
+    init(_ timeline: Timeline) { self.timeline = timeline }
+    func observe(_ detail: ObservationDetail) -> Snapshot {
+        timeline.add(.note(isLettingGo ? "looks too early" : "looks"))
+        generation += 1
+        return Snapshot(generation: generation, app: AppInfo(bundleID: "a", name: "A"), elements: [])
+    }
+    func perform(_ action: Action, in snapshot: Snapshot) {}
+    func releaseAll() async {
+        isLettingGo = true
+        try? await Task.sleep(for: .milliseconds(30))
+        isLettingGo = false
+        timeline.add(.note("let go"))
     }
 }

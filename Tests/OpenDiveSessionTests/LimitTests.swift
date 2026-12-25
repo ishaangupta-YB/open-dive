@@ -20,6 +20,13 @@ import Testing
         #expect(why.contains("price is unknown"))
     }
 
+    @Test func minutesEndATaskThatHangs() async {
+        var timing = Bench.quick
+        timing.minute = .milliseconds(50)
+        let bench = Bench([{ _ in try await hang() }], timing: timing) { $0.maxMinutes = 2 }
+        #expect(await bench.run("x").ending == .limitReached("time limit"))
+    }
+
     @Test func theSessionHasALimitOfItsOwn() async {
         let bench = Bench(Array(repeating: Self.typing, count: 99), items: LiveSessionTests.page) { $0.maxTaskDollars = 0.25; $0.maxSessionDollars = 0.45 }
         _ = await bench.run("x")
@@ -36,6 +43,8 @@ import Testing
         await bench.until { $0.steps == 1 && $0.sendingTo != nil }
         await bench.session.send(.stop)
         #expect(bench.last.sessionDollars == 0.1 && bench.last.spent.dollars == 0.1)
+        _ = bench.model([{ _ in [.usage(TokenUsage(dollars: 0.2)), .finished(summary: "ok")] }])
+        #expect(abs(await bench.run("y").sessionDollars! - 0.3) < 0.0001)
     }
 
     // MARK: One session on a Mac
