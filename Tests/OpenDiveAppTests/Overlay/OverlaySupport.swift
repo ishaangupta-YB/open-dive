@@ -95,6 +95,8 @@ struct Pixels {
         bytes = buffer
     }
 
+    func isRed(_ x: Int, _ y: Int) -> Bool { let i = (y * width + x) * 4; return bytes[i] > 150 && bytes[i + 1] < 90 && bytes[i + 2] < 90 }
+
     /// The share of the picture that is magenta, which nothing on a Mac is.
     var magenta: Double {
         let hits = stride(from: 0, to: bytes.count, by: 4).count { bytes[$0] > 180 && bytes[$0 + 1] < 90 && bytes[$0 + 2] > 180 }

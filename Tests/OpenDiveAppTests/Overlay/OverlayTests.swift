@@ -118,10 +118,10 @@ extension Live {
             #expect(CGDisplayBounds(second.id).origin == CGPoint(x: -1024, y: -200) && panel > 0)
             // A mark at a negative place is drawn there, and only there.
             overlay.show(Self.content([Mark(id: 2, shape: .box, frame: Rect(x: -900, y: -100, width: 300, height: 200), color: .red)]))
-            overlay.paintMagenta()
-            let layer = try #require(overlay.panels[second.id]?.scene.layer(of: 2)), place = layer.convert(CGPoint.zero, to: overlay.panels[second.id]!.scene.root)
-            #expect(place == CGPoint(x: 124, y: 100))
-            try await eventually("the picture of the second display") { try await picture(of: second.id).magenta > 0.9 ? true : nil }
+            try await eventually("its left and lower edges on the second display") {
+                let shot = try await picture(of: second.id) // one pixel for a point
+                return shot.isRed(119, 200) && shot.isRed(270, 305) && !shot.isRed(119, 320) && !shot.isRed(270, 200) ? true : nil
+            }
             // macOS keeps it until this process ends, so nobody here sees it go. Never mirror or remove displays by
             // other means: that restarted the window server, and with it the whole session.
         }
