@@ -19,14 +19,14 @@ enum Redaction {
     }
 
     /// For the log: also who and what it was about, as far as a shape gives it away.
-    static func log(_ text: String) -> String {
+    /// `isOurs` when the words are ours, and quotes stand around the name of a control.
+    static func log(_ text: String, isOurs: Bool = false) -> String {
         replace(in: secrets(text), [
-            (#"[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[A-Za-z0-9-]+"#, "[address]"),
             (#"(?i)\b(https?://)(?:[^\s/@]*@)?([^\s/?#]+)[^\s]*"#, "$1$2"),
-            // What somebody puts in quotes is usually what is to be written.
-            (#""[^"\n]*"|“[^”\n]*”|„[^“”\n]*[“”]|«[^»\n]*»"#, "[text]"),
+            (#"[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[A-Za-z0-9-]+"#, "[address]"),
             (#"\+?\d(?:[ ().-]{0,2}\d){3,}"#, "[number]"),
-        ])
+            // What somebody puts in quotes is usually what is to be written.
+        ] + (isOurs ? [] : [(#""[^"\n]*"|“[^”\n]*”|„[^“”\n]*[“”]|«[^»\n]*»"#, "[text]")]))
     }
 
     private static func replace(in text: String, _ rules: [(String, String)]) -> String {

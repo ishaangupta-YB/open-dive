@@ -1,0 +1,220 @@
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+import OpenDiveCore
+import OpenDiveTestKit
+import Synchronization
+import Testing
+@testable import OpenDiveApp
+
+extension Live {
+    @Suite struct BarTests {
+        /// From the key to the window on the screen, as the window server sees it. ⌃Space, over an ordinary app and over one that fills the screen.
+        @Test(arguments: [false, true]) func opensAtOnceAndLeavesTheAppInFront(filled: Bool) async throws {
+            let keyboard = await Keyboard(), stage = try await StageApp("idle")
+            let other = filled ? nil : try await OtherApp(), film = filled ? try await StageApp("idle") : nil, front = other?.processID ?? film!.processID
+            defer { Task { await keyboard.restore() } }
+            defer { stage.stop(); other?.stop(); film?.stop() }
+            if let film {
+                film.tell("cover")
+                for _ in 0..<100 where focus().app != front || focus().element == nil { try await Task.sleep(for: .milliseconds(20)) }
+            }
+            let before = focus(), number = kCGWindowOwnerPID as String
+            func isShown() -> Bool {
+                (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).contains { $0[number] as? pid_t == stage.processID && $0[kCGWindowLayer as String] as? Int == FloatingPanel.level.rawValue }
+            }
+            var times: [Double] = []
+            for _ in 0..<30 {
+                #expect(!isShown())
+                let start = ContinuousClock.now
+                Program.key(kVK_Space, .maskControl)
+                while !isShown(), ContinuousClock.now - start < .seconds(2) { usleep(500) }
+                times.append(milliseconds(ContinuousClock.now - start))
+                try await Task.sleep(for: .milliseconds(60))
+                #expect(focus().app == front && keyboardOwner() == stage.processID)
+                Program.key(kVK_Space, .maskControl)
+                for _ in 0..<200 where isShown() { try await Task.sleep(for: .milliseconds(5)) }
+                try await Task.sleep(for: .milliseconds(60))
+                #expect(keyboardOwner() == front)
+            }
+            print("METRIC bar_open_ms filled=\(filled) first=\(times[0]) p50=\(percentile(times, 0.5)) p95=\(percentile(times, 0.95)) max=\(times.max() ?? 0) n=\(times.count)")
+            #expect(times.max() ?? 999 <= 100)
+            #expect(before.app == front && before.element != nil && focus().element == before.element, "the focus is where it was")
+        }
+
+        @Test func theKeyboardComesAndGoesAndNothingElseMoves() async throws {
+            let stage = try await StageApp("working"), other = try await OtherApp()
+            defer { stage.stop(); other.stop() }
+            let before = focus()
+            #expect(before.element != nil)
+            func untouched(_ what: Comment, keyboard: pid_t) { let now = focus(); #expect(now.app == before.app && now.element == before.element && keyboardOwner() == keyboard, what) }
+
+            // Seen, but not listening.
+            var bar = try await stage.show("working").bar
+            #expect(bar.isShown && !bar.hasKeyboard)
+            untouched("it appeared by itself", keyboard: other.processID)
+            // A press on a button leaves the keyboard alone. The first press counts.
+            Program.click(try stage.center("Pause"))
+            try await stage.waitForCommand("pause")
+            untouched("after a click on Pause", keyboard: other.processID)
+            Program.click(try stage.center("Stop"))
+            try await stage.waitForCommand("stop")
+            untouched("after a click on Stop", keyboard: other.processID)
+            // Opened by a click: it takes the keyboard, and only that.
+            bar = try await stage.show("idle").bar
+            Program.click(CGPoint(x: bar.frame.minX + 200, y: bar.frame.minY + 30))
+            try await Task.sleep(for: .milliseconds(150))
+            untouched("after a click into the field", keyboard: stage.processID)
+            Program.type("Sort my files")
+            Program.key(kVK_Return)
+            try await stage.waitForCommand("submit(\"Sort my files\")")
+            try await Task.sleep(for: .milliseconds(100))
+            untouched("after sending", keyboard: other.processID)
+            // Escape.
+            Program.key(kVK_Space, .maskControl)
+            try await Task.sleep(for: .milliseconds(150))
+            untouched("after the shortcut", keyboard: stage.processID)
+            Program.key(kVK_Escape)
+            try await Task.sleep(for: .milliseconds(150))
+            untouched("after Escape", keyboard: other.processID)
+            #expect(try await !stage.windows().bar.isShown)
+        }
+
+        /// Also the first one, and very short ones.
+        @Test func everyPressCounts() async throws {
+            let stage = try await StageApp("working"), other = try await OtherApp()
+            defer { stage.stop(); other.stop() }
+            try await stage.show("working")
+            let p = try stage.center("Pause")
+            for held in [0, 40] {
+                let before = stage.commands.count
+                for _ in 0..<20 {
+                    Program.press(p, .leftMouseDown)
+                    if held > 0 { try await Task.sleep(for: .milliseconds(held)) }
+                    Program.press(p, .leftMouseUp)
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                print("METRIC presses held=\(held) counted=\(stage.commands.count - before) of 20")
+                #expect(stage.commands.count - before == 20, "held for \(held) ms")
+            }
+        }
+
+        @Test func returnCorrectsAndCommandReturnQueues() async throws {
+            let stage = try await StageApp("working"), other = try await OtherApp()
+            defer { stage.stop(); other.stop() }
+            try await stage.show("working", "write")
+            Program.type("Make it shorter")
+            Program.key(kVK_Return)
+            try await stage.waitForCommand("submit(\"Make it shorter\")")
+            try await stage.show("write")
+            Program.type("Then print it")
+            Program.key(kVK_Return, .maskCommand)
+            try await stage.waitForCommand("enqueue(\"Then print it\")")
+            #expect(!stage.commands.contains("resume"), "nothing had been paused")
+            // The pause that opening the bar causes ends with what the person wanted to add.
+            try await stage.show("write", "paused by the person")
+            Program.type("And file it")
+            Program.key(kVK_Return, .maskCommand)
+            try await stage.waitForCommand("resume")
+            // A longer one is the person's own.
+            try await stage.show("paused by the person")
+            try await Task.sleep(for: .milliseconds(1200))
+            let count = stage.commands.count
+            try await stage.show("write")
+            Program.type("Later")
+            Program.key(kVK_Return, .maskCommand)
+            try await stage.waitForCommand("enqueue(\"Later\")", after: count)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(!stage.commands.dropFirst(count).contains("resume"))
+        }
+
+        @Test func commandDSaysThatVoiceIsNotThere() async throws {
+            let stage = try await StageApp("idle", "bar")
+            defer { stage.stop() }
+            try await stage.show("write")
+            Program.key(kVK_ANSI_D, .maskCommand)
+            try await stage.waitForCommand("use(OpenDiveCore.SessionState.Input.voice)")
+            try await stage.show("where")
+            #expect(stage.elements.contains { $0.value.contains("Voice is not here yet") })
+            Program.key(kVK_ANSI_D, .maskCommand)
+            try await stage.waitForCommand("use(OpenDiveCore.SessionState.Input.typing)")
+            try await stage.show("where")
+            #expect(!stage.elements.contains { $0.value.contains("Voice is not here yet") })
+            #expect(!stage.elements.contains { $0.label.contains("Listening") }, "it never claims to listen")
+        }
+
+        /// F-04 for VoiceOver: what an accessibility client hears for every state, and that a change is announced.
+        @Test func voiceOverHearsEveryState() async throws {
+            let stage = try await StageApp("idle", "bar")
+            defer { stage.stop() }
+            let heard = Announcements(of: stage.processID)
+            try #require(heard.start())
+            defer { heard.stop() }
+            for (example, word) in [("listening", "Listening"), ("working", "Working"), ("paused on request", "Paused"), ("review", "Needs your OK"), ("error", "Something is wrong"), ("idle", "Ready"),
+                                    ("done", "Done"), ("stalled", "Could not go on"), ("limit reached", "Stopped at a limit"), ("stopped", "Stopped")] {
+                try await stage.show(example)
+                #expect(stage.elements.contains { $0.label.hasPrefix(word) || $0.value.hasPrefix(word) }, "\(example): \(stage.elements.map { $0.label + "|" + $0.value })")
+                #expect(heard.all.last?.hasPrefix(word) ?? false, "\(example) was announced as \(heard.all.last ?? "nothing")")
+                let nameless = stage.elements.filter { ["AXButton", "AXMenuButton", "AXPopUpButton"].contains($0.role) && $0.label.isEmpty }
+                #expect(nameless.isEmpty, "\(example): a button without a name")
+            }
+        }
+
+        /// The driver will not act on what one of our windows covers. So the bar has to be gone before the driver gives up, after 35 ms.
+        @Test func theBarLeavesTheTarget() async throws {
+            let stage = try await StageApp("working")
+            defer { stage.stop() }
+            let home = try await stage.show("working").bar.frame
+            var times: [Double] = []
+            for _ in 0..<20 {
+                let now = try await stage.windows().bar.frame, p = CGPoint(x: now.midX, y: now.midY)
+                #expect(owner(at: p) == stage.processID)
+                let start = ContinuousClock.now
+                stage.tell("cursor \(p.x) \(p.y)")
+                while owner(at: p) == stage.processID, ContinuousClock.now - start < .seconds(1) { usleep(300) }
+                times.append(milliseconds(ContinuousClock.now - start))
+            }
+            print("METRIC bar_steps_aside_ms p50=\(percentile(times, 0.5)) max=\(times.max() ?? 0) n=\(times.count)")
+            #expect(percentile(times, 0.95) < 35)
+            #expect(try await stage.show("done", "working").bar.frame.origin == home.origin, "and it comes home")
+        }
+
+        @Test func theAppQuitsAlthoughNobodyAsked() async throws {
+            let process = Process()
+            process.executableURL = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../.build/debug/OpenDiveLauncher").standardizedFileURL
+            try process.run()
+            defer { if process.isRunning { kill(process.processIdentifier, SIGKILL) } }
+            try await Task.sleep(for: .seconds(2))
+            let start = ContinuousClock.now
+            #expect(NSRunningApplication(processIdentifier: process.processIdentifier)?.terminate() ?? false)
+            while process.isRunning, ContinuousClock.now - start < .seconds(6) { try await Task.sleep(for: .milliseconds(10)) }
+            print("METRIC quit_ms \(milliseconds(ContinuousClock.now - start))")
+            #expect(!process.isRunning && process.terminationStatus == 0)
+        }
+    }
+}
+
+/// What VoiceOver would be told to say.
+final class Announcements: Sendable {
+    private struct State: @unchecked Sendable { var said: [String] = [], loop: CFRunLoop?, observer: AXObserver? }
+    private let state = Mutex(State()), pid: pid_t
+    init(of pid: pid_t) { self.pid = pid }
+    var all: [String] { state.withLock { $0.said } }
+
+    func start() -> Bool {
+        var made: AXObserver?
+        AXObserverCreateWithInfoCallback(pid, { _, _, _, info, me in
+            guard let text = (info as NSDictionary)["AXAnnouncementKey"] as? String else { return }
+            Unmanaged<Announcements>.fromOpaque(me!).takeUnretainedValue().state.withLock { $0.said.append(text) }
+        }, &made)
+        guard let made, AXObserverAddNotification(made, AXUIElementCreateApplication(pid), "AXAnnouncementRequested" as CFString, Unmanaged.passUnretained(self).toOpaque()) == .success else { return false }
+        state.withLock { $0.observer = made }
+        Thread { [self] in
+            let source = state.withLock { s in s.loop = CFRunLoopGetCurrent(); return s.observer.map(AXObserverGetRunLoopSource) }
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .defaultMode)
+            CFRunLoopRun()
+        }.start()
+        return true
+    }
+    func stop() { state.withLock { $0.loop.map { CFRunLoopStop($0) } } }
+}

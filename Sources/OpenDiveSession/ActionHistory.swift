@@ -43,7 +43,7 @@ struct ActionLog: Sendable {
     func add(_ record: ActionRecord) throws {
         var record = record
         record.app = ScreenText.clean(record.app, limit: 60)
-        (record.step, record.outcome, record.instruction) = (Self.line(record.step), Self.line(record.outcome), Self.line(record.instruction))
+        (record.step, record.outcome, record.instruction) = (Self.line(record.step, isOurs: true), Self.line(record.outcome), Self.line(record.instruction))
         try folder.make(Self.days)
         try folder.append(Self.encoder.encode(record) + Data("\n".utf8), to: "\(Self.days)/\(Self.day(record.date)).jsonl")
     }
@@ -90,7 +90,7 @@ struct ActionLog: Sendable {
         }
     }
 
-    private static func line(_ text: String) -> String { ScreenText.clean(Redaction.log(text), limit: 300) }
+    private static func line(_ text: String, isOurs: Bool = false) -> String { ScreenText.clean(Redaction.log(text, isOurs: isOurs), limit: 300) }
 
     private static func day(_ date: Date) -> String { date.formatted(Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()) }
 

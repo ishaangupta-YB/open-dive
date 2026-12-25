@@ -94,6 +94,18 @@ import Testing
         #expect(await asked.count == 0)
     }
 
+    /// Nothing was done because the screen moved on. That happens to a strong model too.
+    @Test func aRestlessScreenIsNoReasonEither() async {
+        let desk = FakeDesktop(items: [.init("Link", "Next")]), asked = Counter()
+        for n in 2...30 { await desk.before(observation: n) { $0.items[0].label = "Next \(n)" } }
+        let model = ScriptedModel(Array(repeating: { h in [.action(.click(.element(h.lastSnapshot.elements[0].id)))] }, count: 9))
+        let runner = TaskRunner(driver: desk, model: model, policy: StandardPolicy(ownBundleID: "dev.own"), approver: FakeApprover { _ in false },
+                                limits: Self.fast { $0.rest = .zero; $0.maxFruitlessSteps = 3 }, relief: { await asked.add(); return nil })
+        #expect(await runner.run("go on") == .stalled("no progress after 3 attempts"))
+        #expect(await desk.performed.isEmpty)
+        #expect(await asked.count == 0)
+    }
+
     @Test func thePriceOfTheStrongerModelCountsAgainstTheCap() async {
         let strong = ScriptedModel(Array(repeating: { h in [.usage(TokenUsage(dollars: nil)), .action(.click(h.find("Next")))] }, count: 9))
         let desk = FakeDesktop(items: [.init("Link", "Next")])

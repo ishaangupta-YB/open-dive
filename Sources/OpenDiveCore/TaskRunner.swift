@@ -13,7 +13,8 @@ public struct RunLimits: Sendable {
     public var maxDollars: Double?
     /// Consecutive steps without a visible effect before asking the person for help.
     public var maxFruitlessSteps = 4
-    /// Checks that failed in a row before a stronger model is asked for: steps that did not work, or an end that was not accepted.
+    /// Checks that failed in a row before a stronger model is asked for: steps that did not work, impossible requests, or
+    /// an end that was not accepted. Not a no from the person or the rules, and not a screen that changed too soon.
     public var checksBeforeRelief = 2
     /// Consecutive turns that begin on a screen already seen in this task. Catches going in circles and
     /// waiting forever, where every single step looks fine.
@@ -129,7 +130,8 @@ public actor TaskRunner {
         history += notes.map { .note($0) }
         history.append(.user(request))
         let result = await loop()
-        await driver.releaseAll()
+        // `stop` does it itself. A second time could come late, and take the mouse from the task after this one.
+        if !isStopped { await driver.releaseAll() }
         isRunning = false
         emit(.ended(result))
         return result
@@ -172,9 +174,6 @@ public actor TaskRunner {
         cancelTurn()
         return true
     }
-
-    /// Something the model should know from the next turn on.
-    public func tell(_ note: String) { inbox.append(.note(note)) }
 
     private func cancelTurn() {
         turn?.cancel()
@@ -273,7 +272,10 @@ public actor TaskRunner {
             case .look: looked = true
             case .show(let drawing):
                 hasShown = true
-                emit(.show(drawing, on: planned))
+                var trial = MarkTracker()
+                if trial.draw(drawing, on: planned) { emit(.show(drawing, on: planned)) } else {
+                    history.append(.note("Your drawing is not shown, because there is nothing at that place."))
+                }
             case .rejected(let why):
                 acted = true
                 allVerified = false
@@ -286,8 +288,8 @@ public actor TaskRunner {
                 actions += 1
                 acted = true
                 lastTurnActed = true
-                let outcome: StepOutcome
-                do { outcome = try await step(action, warning: warning, plan: &plan) } catch {
+                let outcome: StepOutcome, isFault: Bool
+                do { (outcome, isFault) = try await step(action, warning: warning, plan: &plan) } catch {
                     if isPosting { history.append(.result(action, .interrupted)) }
                     isPosting = false
                     throw error
@@ -300,8 +302,7 @@ public actor TaskRunner {
                 } else {
                     // The rest of the batch assumed this worked.
                     allVerified = false
-                    // A no from the person or the rules says nothing about the model.
-                    if case .refused = outcome {} else { failedChecks += 1 }
+                    if isFault { failedChecks += 1 }
                     if let end = stalled() { return end }
                     break events
                 }
@@ -338,10 +339,12 @@ public actor TaskRunner {
         TaskContext(userText: history.compactMap { if case .user(let s) = $0 { s } else { nil } }, trust: model.profile.trust)
     }
 
-    private func step(_ action: Action, warning: String?, plan: inout Plan) async throws -> StepOutcome {
+    /// `isFault` when a failure says something about the model, and not about the person, the rules or a restless screen.
+    private func step(_ action: Action, warning: String?, plan: inout Plan) async throws -> (StepOutcome, isFault: Bool) {
         let ready: Gate.Cleared
         switch try await gate.clear(action, warning: warning, plan: plan, for: context) {
-        case .stopped(let outcome): return outcome
+        case .stopped(let outcome): if case .refused = outcome { return (outcome, false) } else { return (outcome, true) }
+        case .outrun(let why): return (.failed(why), false)
         case .cleared(let cleared): ready = cleared
         }
         plan.pixels = nil
@@ -352,14 +355,17 @@ public actor TaskRunner {
             try await work.run { [driver] in try await driver.perform(ready.action, in: ready.screen) }
         } catch let error as DriverError {
             isPosting = false
-            if case .permissionLost = error { throw error }
-            if case .partlyDone = error { return .interrupted }
-            return .failed("\(error)")
+            switch error {
+            case .permissionLost: throw error
+            case .partlyDone: return (.interrupted, false)
+            case .targetChanged, .staleElement: return (.failed("\(error)"), false)
+            default: return (.failed("\(error)"), true)
+            }
         }
         let (outcome, after) = try await witness.confirm(ready)
         isPosting = false
         plan.ownChanges.append((ready.screen, after))
-        return outcome
+        return (outcome, true)
     }
 }
 

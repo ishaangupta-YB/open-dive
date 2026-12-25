@@ -159,13 +159,36 @@ extension Snapshot {
             if case .element(let new)? = rebind(.element(id), from: old) { .setValue(new, s) } else { nil }
         case .type(_, nil), .key:
             // Goes to the focused element, so the focus itself must not have moved.
-            app.isSameWindow(as: old.app) && hasSameFocus(as: old) ? action : nil
+            app.isSameWindow(as: old.app) && hasSameFocus(as: old) && !hasNewDialog(since: old) ? action : nil
         case .openApp, .openURL, .wait: action
         }
+    }
+
+    /// The same across a step of our own, from the screen just before it to the one just after. Return and Tab move the
+    /// focus, and whoever planned "type, tab, type" meant exactly that. But not into a dialog, window or page that came
+    /// with it: nobody has looked at that yet.
+    func rebind(_ action: Action, acrossOwnStepFrom old: Snapshot) -> Action? {
+        guard action.goesToFocus else { return rebind(action, from: old) }
+        return app.isSameWindow(as: old.app) && app.url == old.app.url && !hasNewDialog(since: old) ? action : nil
+    }
+
+    private func hasNewDialog(since old: Snapshot) -> Bool {
+        let known = old.elements.filter(Scene.isDialog).map(Look.init)
+        return elements.contains { e in Scene.isDialog(e) && !known.contains { $0.isLike(Look(e)) } }
     }
 
     /// The very same element, not one that looks alike: forms are full of fields without a label.
     private func hasSameFocus(as old: Snapshot) -> Bool {
         old.elements.filter(\.isFocused).map { match($0, from: old)?.id } == elements.filter(\.isFocused).map { Optional($0.id) }
+    }
+}
+
+extension Action {
+    /// Has no target of its own: it reaches whatever has the focus.
+    var goesToFocus: Bool {
+        switch self {
+        case .key, .type(_, nil): true
+        default: false
+        }
     }
 }
