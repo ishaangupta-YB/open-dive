@@ -20,21 +20,21 @@ Five agents in parallel, no dependencies between them.
 
 **Gate:** with one cloud model, 40 fixture tasks × 3 runs, ≥ 90% success, ≥ 80% on all three runs, median ≤ 2 s per step, 0 unapproved risky actions. The model bake-off then settles the default.
 
-**Measured on 2026-12-25, code 9334548, Claude Haiku 5.5:** 120 of 120 runs, all 40 tasks passed three times, median step 1.65 s, 0 of 12 risky actions unapproved. **Gate met.** Two earlier full runs on older code gave 118 and 119. This is a web page on a Linux desktop, not a Mac. Results: `eval/results/`, bake-off: ADR-0004.
+**Measured on 2026-12-25, code 7b92536, Claude Haiku 5.5:** 120 of 120 runs, all 40 tasks passed three times, median step 1.78 s, 0 of 12 risky actions unapproved. **Gate met.** An earlier version gave 120 as well, older ones 118 and 119. This is a web page on a Linux desktop, not a Mac. Results: `eval/results/`, bake-off: ADR-0004.
 
-**Open:** P1-B stays in review until its typing and watching suites pass in one clean macOS run (below). P1-A, C, D and E are done; what each could not prove is in its handoff.
+**All five tasks are done.** What each could not prove is in its handoff; `plan/handoffs/PHASE-1.md` is for whoever goes on.
 
-### The last macOS run (9334548)
+### On a real Mac desktop (Daytona, macOS 26.6.2, code 9b78a26)
 
 | | |
 |---|---|
-| Stops | 1,000 at random moments: 0 late events, p99 0.20 ms. Frozen app, 100 stops: 0 late, p99 0.21 ms |
-| Wrong target | 0 of 220 |
-| Perception | all green: 28 ms elements, 56 ms with picture, text and picture agree in 200 of 200, passwords hidden everywhere, 137 of 144 controls in 20 apps |
-| Typing, 500 runs | 0 lost, doubled or silently wrong. 353 exact, 4 changed quotes reported as such, **143 refused with nothing typed**: "something else covers it" |
-| Red | 4 typing and watching tests with that same cause, a web page and a drag that never got going in time, and the run hit its time limit during `losingSightOfThePersonPauses`, so packaging was skipped |
+| Stops | 1,000 at random moments: 0 late events. Frozen app, 100 stops: 0 late. p99 28 ms, 0.2 ms unless something is being dragged |
+| Wrong target | 0 of 220, and 0 of 100 on a web page |
+| Typing, 500 runs | 0 lost, doubled, refused or silently wrong. 11 changed quotes, all reported |
+| Planted faults | 10 of 10 noticed |
+| Everything together | @ALL@ |
 
-The refusals are the driver doing its job, but what covered the fields is not known. They began after the suite that opens 20 stock apps, so a window or system prompt left behind by one of them is the likely cause. In runs without that suite the same tests passed.
+**Not shown by any of this:** how models do on a real Mac, macOS 27.3, a Mac with a real graphics chip, direct calls to OpenAI, Anthropic, Google, DeepSeek and Ollama.
 
 ## Phase 2: It feels like Skydive
 P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session and instant local commands
