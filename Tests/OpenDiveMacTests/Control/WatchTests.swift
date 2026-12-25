@@ -79,7 +79,7 @@ extension Live { @Suite struct WatchTests {
         defer { monitor.stop() }
         let stage = try await Stage("other", in: MacDesktop())
         try await stage.run("bar")
-        let panel = try #require(WindowServer.windows().first { $0.processID == stage.app.processID && $0.layer > 0 })
+        let panel = try #require(WindowServer.windows().first { $0.processID == stage.app.processID && $0.frame.size.width == 300 })
         func click(_ p: Point<ScreenSpace>) {
             for type in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: p.x, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap) }
         }
