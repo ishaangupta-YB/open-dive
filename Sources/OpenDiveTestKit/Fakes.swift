@@ -25,6 +25,8 @@ public actor FakeDesktop: DesktopDriver {
     private var round = 0
     private var generation = 0
     private var onClick: [String: @Sendable (isolated FakeDesktop) -> Void] = [:]
+    private var onScroll: (@Sendable (isolated FakeDesktop) -> Void)?
+    public var moreAbove: Set<Int> = [], moreBelow: Set<Int> = []
     private var onObserve: [Int: @Sendable (isolated FakeDesktop) -> Void] = [:]
     /// Actions are accepted but nothing happens, like a click an app silently ignores.
     public var ignoresInput = false
@@ -45,6 +47,7 @@ public actor FakeDesktop: DesktopDriver {
 
     public func configure(_ change: @Sendable (isolated FakeDesktop) -> Void) { change(self) }
     public func when(click label: String, do change: @escaping @Sendable (isolated FakeDesktop) -> Void) { onClick[label] = change }
+    public func when(scroll change: @escaping @Sendable (isolated FakeDesktop) -> Void) { onScroll = change }
     /// Runs `change` just before the n-th observation (1-based).
     public func before(observation n: Int, do change: @escaping @Sendable (isolated FakeDesktop) -> Void) { onObserve[n] = change }
 
@@ -57,6 +60,7 @@ public actor FakeDesktop: DesktopDriver {
                       hints: item.hints, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
                       isFocused: item.isFocused, isSecure: item.isSecure, isSelected: item.isSelected)
         })
+        (snapshot.moreAbove, snapshot.moreBelow) = (moreAbove, moreBelow)
         if case .full = detail { snapshot.screenshot = screenshot }
         return snapshot
     }
@@ -95,6 +99,7 @@ public actor FakeDesktop: DesktopDriver {
             guard selectedAll, let i = items.firstIndex(where: \.isFocused) else { break }
             items[i].value = ""
             selectedAll = false
+        case .scroll: onScroll?(self)
         case .key(.character("a"), .command): selectedAll = true
         case .openApp(let name) where !installed.contains(name): throw DriverError.appNotFound(name)
         case .openApp(let name):
