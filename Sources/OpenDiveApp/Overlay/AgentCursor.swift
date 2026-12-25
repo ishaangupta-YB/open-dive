@@ -5,18 +5,24 @@ import OpenDiveCore
 /// place and shows there what is done, once. After that it rests, and nothing runs.
 @MainActor final class AgentCursor {
     let layer = CALayer()
-    private let ring = CALayer(), dot: CAShapeLayer, caret: CAShapeLayer, grip: CAShapeLayer, ripple: CAShapeLayer, chevrons: [CAShapeLayer]
+    private let ring = CALayer(), dot: CALayer, caret: CALayer, grip: CALayer, ripple: CALayer, chevrons: [CALayer]
     private var last: SessionState.Cursor?
 
     init() {
         let agent = NSColor(Paint.agent.fill), light = NSColor(Paint.agent.ink)
         func circle(_ r: Double) -> CGPath { CGPath(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r), transform: nil) }
-        ripple = Words.shape(circle(13), stroke: agent, width: 3)
+        /// In our colour with a light rim, to show on anything.
+        func rimmed(_ path: CGPath, _ width: Double) -> CALayer {
+            let both = CALayer()
+            for (color, w) in [(light, width + 3), (agent, width)] { both.addSublayer(Words.shape(path, stroke: color, width: w)) }
+            return both
+        }
+        ripple = rimmed(circle(13), 3)
         grip = Words.shape(circle(11), fill: agent.withAlphaComponent(0.55))
         dot = Words.shape(circle(3), fill: agent, stroke: light, width: 1.5)
-        caret = Words.shape(.line([CGPoint(x: 0, y: -5), CGPoint(x: 0, y: 5)]), stroke: agent, width: 3)
-        chevrons = [-1.0, 1].map { s in Words.shape(.line([CGPoint(x: -6, y: s * 20), CGPoint(x: 0, y: s * 26), CGPoint(x: 6, y: s * 20)]), stroke: agent, width: 3.5) }
-        for part in [Words.shape(circle(19), fill: agent.withAlphaComponent(0.16)), Words.shape(circle(13), stroke: light, width: 7), Words.shape(circle(13), stroke: agent, width: 4)] { ring.addSublayer(part) }
+        caret = rimmed(.line([CGPoint(x: 0, y: -5.5), CGPoint(x: 0, y: 5.5)]), 3)
+        chevrons = [-1.0, 1].map { s in rimmed(.line([CGPoint(x: -6, y: s * 21), CGPoint(x: 0, y: s * 27), CGPoint(x: 6, y: s * 21)]), 3.5) }
+        for part in [Words.shape(circle(19), fill: agent.withAlphaComponent(0.16)), rimmed(circle(13), 4)] { ring.addSublayer(part) }
         for part in [ripple, ring, grip, dot, caret] + chevrons { layer.addSublayer(part) }
         for part in [ripple, grip, caret] + chevrons { part.opacity = 0 }
         layer.opacity = 0
@@ -57,7 +63,7 @@ import OpenDiveCore
     }
 
     private func play(_ gesture: SessionState.Cursor.Gesture, after delay: Double, _ isStill: Bool) {
-        for (part, key) in [(ripple as CALayer, "ripple"), (ring, "press"), (caret, "type"), (dot, "type")] + chevrons.map({ ($0, "scroll") }) { part.removeAnimation(forKey: key) }
+        for (part, key) in [(ripple, "ripple"), (ring, "press"), (caret, "type"), (dot, "type")] + chevrons.map({ ($0, "scroll") }) { part.removeAnimation(forKey: key) }
         let start = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
         func run(_ part: CALayer, _ key: String, _ path: String, _ values: [Double], _ duration: Double, at times: [NSNumber]? = nil) {
             let a = CAKeyframeAnimation(keyPath: path)
