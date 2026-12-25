@@ -70,6 +70,12 @@ public actor MacDesktop: DesktopDriver {
             let check = try await self.check(target, in: snapshot, access)
             let isPlain = count == 1 && modifiers.isEmpty
             let isElement = if case .element = target { true } else { false }
+            if isPlain, button == .left, access == .full, let submenu = check.submenu {
+                // Pressing an entry that leads to a submenu closes everything in some apps. Resting the pointer there opens it.
+                try await input.move(to: point(check), check: check.readyToClick)
+                _ = try await wait { (AXTree.frame(of: submenu)?.size.isEmpty ?? true) ? nil : true }
+                return
+            }
             if isPlain, isElement || access != .full, try self.press(check, button) { return }
             if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
                 _ = try await focus(check, atEnd: isElement)
