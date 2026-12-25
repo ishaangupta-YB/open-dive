@@ -7,8 +7,9 @@
   scripts/mac.py <sandbox id> build                 compiles the current commit, tests included
   scripts/mac.py <sandbox id> run <filter> [full] [mutate] [package]     see scripts/mac-tests.sh
   scripts/mac.py <sandbox id> gate <task,...> [runs] [provider:model]      see eval/mac/main.swift. Needs the model's key here
-  scripts/mac.py <sandbox id> firstrun [seconds]     builds the app, opens it and writes down when each step of setup is on
-                                                    show, while somebody at its screen goes through it
+  scripts/mac.py <sandbox id> firstrun [seconds] [press]     builds the app, opens it and writes down when each step of setup
+                                                    is on show, while somebody at its screen goes through it. With "press" it does that
+                                                    itself, with the permissions of the test app
   scripts/mac.py <sandbox id> get <file> <to>       copies a file, such as a screenshot, out of this branch's folder there
 
 Use only a Mac the user has named: the account holds machines of other projects. Everything stays in ~/od there,
@@ -127,10 +128,10 @@ class Mac:
         self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
 
-    def firstrun(self, seconds="600"):
+    def firstrun(self, seconds="600", press=""):
         commit, folder = self.copy(), self.folder()
         pipe = f"{folder}.key"
-        self.follow(f"cd {folder} && (swift build --product OpenDiveMacGate && ./scripts/make-app.sh) < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate firstrun \"$PWD/dist/\"*.app {seconds} < {pipe}", commit, pipe,
+        self.follow(f"cd {folder} && (swift build --product OpenDiveMacGate && ./scripts/make-app.sh) < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate firstrun \"$PWD/dist/\"*.app {seconds} {press} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ["OPENROUTER_API_KEY"]}, timeout=900))
 
     def follow(self, command, commit="build", pipe=None, feed=None):

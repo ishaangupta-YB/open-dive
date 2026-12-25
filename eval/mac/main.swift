@@ -190,17 +190,34 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
 
 /// The other half of the gate: opens the app as a double click does and writes down when each step of setup is on show. Somebody
 /// else does the clicking, a person at best. Only watches, through accessibility.
-func watchFirstRun(of app: URL, key: String, seconds: Double) async throws -> Bool {
+///
+/// With `presses` it does the clicking itself, on a Mac where whatever started this has the permissions already: the app is then
+/// started as its child, so that they hold for it too. That measures all but the questions of macOS.
+func watchFirstRun(of app: URL, key: String, seconds: Double, presses: Bool) async throws -> Bool {
     let configuration = NSWorkspace.OpenConfiguration()
     if !key.isEmpty { configuration.environment = ["OPENROUTER_API_KEY": key] }
     let start = ContinuousClock.now
-    var running = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+    var running: NSRunningApplication
+    if presses {
+        let child = Process()
+        child.executableURL = app.appending(path: "Contents/MacOS/OpenDive")
+        child.environment = ProcessInfo.processInfo.environment.merging(key.isEmpty ? [:] : ["OPENROUTER_API_KEY": key]) { $1 }
+        // Arguments win over what an earlier run left behind: a new user every time.
+        let empty = "<" + Data("{}".utf8).map { String(format: "%02x", $0) }.joined() + ">"
+        child.arguments = ["-preferences", empty, "-setup", empty, "-keyChecks", empty]
+        child.standardInput = FileHandle.nullDevice
+        try child.run()
+        for _ in 0..<100 where NSRunningApplication(processIdentifier: child.processIdentifier) == nil { try await Task.sleep(for: .milliseconds(50)) }
+        guard let found = NSRunningApplication(processIdentifier: child.processIdentifier) else { return false }
+        running = found
+    } else { running = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration) }
+    defer { if presses { running.forceTerminate() } }
     func note(_ line: String) { say(String(format: "RUN first %.1f s: ", (ContinuousClock.now - start) / .seconds(1)) + line) }
     func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
-    func texts(_ e: AXUIElement, _ depth: Int = 0) -> [String] {
-        let mine = get(e, "AXRole") as? String == "AXStaticText" ? [get(e, "AXValue") as? String ?? ""] : []
-        return depth > 14 ? mine : mine + (get(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { texts($0, depth + 1) }
-    }
+    func all(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 16 ? [e] : [e] + (get(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) } }
+    func words(_ e: AXUIElement) -> [String] { ["AXTitle", "AXDescription", "AXValue"].compactMap { get(e, $0) as? String } }
+    let buttons = ["Agree and Continue", "Take the Picture", "Open Calculator"]
+    var pressed: Set<String> = []
     let headings = ["sees your screen, and sends it", "Your key for", "use your apps", "see your screen", "One picture", "Try it", "That was your first task"]
     var last = "", isRelaunched = false
     note("opened")
@@ -209,8 +226,14 @@ func watchFirstRun(of app: URL, key: String, seconds: Double) async throws -> Bo
             if !isRelaunched { note("the app has quit"); isRelaunched = true }
             if let again = NSRunningApplication.runningApplications(withBundleIdentifier: Brand.bundleID).first { running = again; isRelaunched = false; note("it is back") }
         }
-        let all = (get(AXUIElementCreateApplication(running.processIdentifier), "AXWindows") as? [AXUIElement] ?? []).flatMap { texts($0) }
-        if let now = all.first(where: { text in headings.contains { text.contains($0) } }), now != last { note(now); last = now }
+        let shown = (get(AXUIElementCreateApplication(running.processIdentifier), "AXWindows") as? [AXUIElement] ?? []).flatMap { all($0) }
+        if let now = shown.lazy.flatMap(words).first(where: { text in headings.contains { text.contains($0) } }), now != last { note(now); last = now }
+        if presses, let (button, name) = shown.lazy.compactMap({ e in buttons.first { b in !pressed.contains(b) && words(e).contains { $0.hasPrefix(b) } }.map { (e, $0) } })
+            .first(where: { get($0.0, "AXRole") as? String == "AXButton" && get($0.0, "AXEnabled") as? Bool == true }) {
+            try await Task.sleep(for: .seconds(1)) // nobody reads faster
+            pressed.insert(name)
+            note("pressing \(name): \(AXUIElementPerformAction(button, "AXPress" as CFString).rawValue)")
+        }
         if last.contains("That was your first task") { return true }
         try await Task.sleep(for: .milliseconds(200))
     }
@@ -218,9 +241,9 @@ func watchFirstRun(of app: URL, key: String, seconds: Double) async throws -> Bo
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-if arguments.first == "firstrun", arguments.count == 3, let seconds = Double(arguments[2]) {
+if arguments.first == "firstrun", arguments.count >= 3, let seconds = Double(arguments[2]) {
     let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
-    let isDone = try await watchFirstRun(of: URL(filePath: arguments[1]), key: key, seconds: seconds)
+    let isDone = try await watchFirstRun(of: URL(filePath: arguments[1]), key: key, seconds: seconds, presses: arguments.contains("press"))
     say("GATE first run: \(isDone ? "finished" : "NOT finished")")
     exit(isDone ? 0 : 1)
 }
