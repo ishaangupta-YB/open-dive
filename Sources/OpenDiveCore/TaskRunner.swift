@@ -2,6 +2,9 @@ import Foundation
 
 public struct RunLimits: Sendable {
     public var maxTurns = 40
+    /// Steps of any kind. Nil means only `maxTurns` counts, and a turn may hold several.
+    public var maxActions: Int?
+    /// Ends a turn that hangs, too. Stands still during a pause and while the person is asked.
     public var maxDuration: Duration = .seconds(600)
     /// How long to wait for an action's effect to show.
     public var settle: Duration = .milliseconds(800)
@@ -10,6 +13,8 @@ public struct RunLimits: Sendable {
     public var maxDollars: Double?
     /// Consecutive steps without a visible effect before asking the person for help.
     public var maxFruitlessSteps = 4
+    /// Checks that failed in a row before a stronger model is asked for: steps that did not work, or an end that was not accepted.
+    public var checksBeforeRelief = 2
     /// Consecutive turns that begin on a screen already seen in this task. Catches going in circles and
     /// waiting forever, where every single step looks fine.
     public var maxRevisits = 6
@@ -27,12 +32,28 @@ public enum TaskResult: Sendable, Hashable {
 }
 
 public enum RunnerEvent: Sendable, Hashable {
+    /// What is about to happen. Its label and app are words from the screen.
+    public struct Step: Sendable, Hashable {
+        public var action: Action
+        public var label: String?
+        /// Where the target is, when it has a place.
+        public var at: Rect<ScreenSpace>?
+        public var app: AppInfo
+        public var tier: RiskTier
+        public init(_ action: Action, label: String? = nil, at: Rect<ScreenSpace>? = nil, app: AppInfo, tier: RiskTier = .run) {
+            self.action = action
+            self.label = label
+            self.at = at
+            self.app = app
+            self.tier = tier
+        }
+    }
+
     case observing
     case text(String)
     /// The model asked for something impossible. Nothing was done.
     case rejected(String)
-    /// `at` is where the target is, when it has a place.
-    case acting(Action, label: String?, at: Rect<ScreenSpace>?)
+    case acting(Step)
     /// To draw for the person. Targets belong to the snapshot.
     case show(Drawing, on: Snapshot)
     case outcome(Action, StepOutcome)
@@ -50,10 +71,13 @@ public actor TaskRunner {
     private enum Turn { case next, done(TaskResult) }
 
     private let driver: any DesktopDriver
-    private let model: any ModelClient
+    private var model: any ModelClient
+    private var relief: (@Sendable () async -> (any ModelClient)?)?
+    private let firstLook: ObservationDetail?
     private let work = Work()
     private let witness: Witness
     private let gate: Gate
+    private let deadline = Deadline()
     private let limits: RunLimits
     private let emit: @Sendable (RunnerEvent) -> Void
 
@@ -62,11 +86,14 @@ public actor TaskRunner {
     private var isStopped = false
     private var isPaused = false
     private var isRunning = false
+    /// The result is settled, so nothing said now can reach the task.
+    private var isOver = false
     /// What the person said or did since the last turn began. Kept apart so it cannot land in the
     /// middle of a turn that is still winding down.
     private var inbox: [HistoryItem] = []
     private var resumeSignal: CheckedContinuation<Void, Never>?
-    private var fruitless = 0
+    private var fruitless = 0, failedChecks = 0, turns = 0, actions = 0
+    private var ledger = Ledger()
     private var seen: Set<Int> = []
     private var revisits = 0
     private var lastTurnActed = false
@@ -74,22 +101,32 @@ public actor TaskRunner {
     private var isPosting = false
     private var usage = TokenUsage()
 
+    /// - firstLook: a cheaper one, for when the first turn is decided without a model. Later ones have a picture.
+    /// - relief: gives the model that goes on, with the whole history, when this one is stuck. Asked once. Nil keeps this one.
     public init(driver: any DesktopDriver, model: any ModelClient, policy: any ActionPolicy, approver: any Approver,
-                judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }) {
+                judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), firstLook: ObservationDetail? = nil,
+                onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }, relief: (@Sendable () async -> (any ModelClient)?)? = nil) {
         self.driver = driver
         self.model = model
         witness = Witness(driver: driver, work: work, limits: limits)
-        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness)
+        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness, deadline: deadline)
         self.limits = limits
+        self.firstLook = firstLook
+        self.relief = relief
         emit = onEvent
     }
 
     public var transcript: [HistoryItem] { history }
     public var totalUsage: TokenUsage { usage }
+    /// What ended the task with `failed`, for telling a missing key from bad luck.
+    public private(set) var failure: (any Error)?
 
-    public func run(_ request: String) async -> TaskResult {
+    /// `notes` are ours. The model reads them, but they give no authority: the policy counts only what the person said in this task.
+    public func run(_ request: String, notes: [String] = []) async -> TaskResult {
         guard !isRunning else { return .failed("a task is already running") }
         isRunning = true
+        isOver = false
+        history += notes.map { .note($0) }
         history.append(.user(request))
         let result = await loop()
         await driver.releaseAll()
@@ -106,9 +143,9 @@ public actor TaskRunner {
         await driver.releaseAll()
     }
 
-    /// The person touched the mouse or keyboard.
+    /// The person touched the mouse or keyboard. Before the start it holds the task back. Nothing is posted after this returns.
     public func pause() async {
-        guard isRunning, !isPaused, !isStopped else { return }
+        guard !isOver, !isPaused, !isStopped else { return }
         isPaused = true
         cancelTurn()
         emit(.paused)
@@ -124,12 +161,20 @@ public actor TaskRunner {
     }
 
     /// A correction while working. Replaces the current plan and keeps everything learned so far.
-    public func steer(_ text: String) {
-        inbox.append(.user(text))
+    /// False when the task has just ended and will not hear it.
+    @discardableResult
+    public func steer(_ text: String, notes: [String] = []) -> Bool {
+        guard !isOver, !isStopped else { return false }
+        inbox += [.user(text)] + notes.map { .note($0) }
         fruitless = 0
+        failedChecks = 0
         revisits = 0
         cancelTurn()
+        return true
     }
+
+    /// Something the model should know from the next turn on.
+    public func tell(_ note: String) { inbox.append(.note(note)) }
 
     private func cancelTurn() {
         turn?.cancel()
@@ -144,16 +189,22 @@ public actor TaskRunner {
     // MARK: Loop
 
     private func loop() async -> TaskResult {
-        var deadline = ContinuousClock.now + limits.maxDuration
+        defer { isOver = true }
+        deadline.start(limits.maxDuration)
+        let alarm = Task {
+            try await deadline.passes()
+            self.cancelTurn()
+        }
+        defer { alarm.cancel() }
         for _ in 0..<limits.maxTurns {
             if isStopped { return .stopped }
             if isPaused {
-                let start = ContinuousClock.now
+                deadline.hold()
                 await withCheckedContinuation { resumeSignal = $0 }
-                deadline += ContinuousClock.now - start
+                deadline.goOn()
             }
             if isStopped { return .stopped }
-            if ContinuousClock.now > deadline { return .limitReached("time limit") }
+            if deadline.isOver { return .limitReached("time limit") }
 
             let task = Task { try await self.takeTurn() }
             turn = task
@@ -166,7 +217,9 @@ public actor TaskRunner {
             case .success(.done(let result)): return result
             case .success(.next): continue
             case .failure(is CancellationError): continue // steered or paused
-            case .failure(let error): return .failed("\(error)")
+            case .failure(let error):
+                failure = error
+                return .failed("\(error)")
             }
         }
         return .limitReached("step limit")
@@ -174,10 +227,19 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
+        if failedChecks >= limits.checksBeforeRelief, let ask = relief {
+            relief = nil
+            if let stronger = try await work.run({ await ask() }) {
+                model = stronger
+                (fruitless, revisits, seen) = (0, 0, [])
+                inbox.append(.note("You take over from another model that got stuck. Look at what it tried, and find another way."))
+            }
+        }
         if lastTurnActed { try await witness.waitUntilStill() }
         lastTurnActed = false
-        let detail = ObservationDetail.full(model.profile.imageLimits)
+        let detail = (turns == 0 ? firstLook : nil) ?? .full(model.profile.imageLimits)
         let planned = try await work.run { [driver] in try await driver.observe(detail) }
+        turns += 1
         history += inbox
         inbox = []
         history.append(.observation(planned))
@@ -215,10 +277,13 @@ public actor TaskRunner {
             case .rejected(let why):
                 acted = true
                 allVerified = false
+                failedChecks += 1
                 emit(.rejected(why))
                 if let end = stalled() { return end }
                 break events
             case .action(let action, let warning):
+                if let most = limits.maxActions, actions >= most { return .done(.limitReached("step limit")) }
+                actions += 1
                 acted = true
                 lastTurnActed = true
                 let outcome: StepOutcome
@@ -228,12 +293,15 @@ public actor TaskRunner {
                     throw error
                 }
                 history.append(.result(action, outcome))
+                ledger.note(action, outcome)
                 emit(.outcome(action, outcome))
                 if outcome == .verified {
-                    if !action.isIdle { fruitless = 0 }
+                    if !action.isIdle { (fruitless, failedChecks) = (0, 0) }
                 } else {
                     // The rest of the batch assumed this worked.
                     allVerified = false
+                    // A no from the person or the rules says nothing about the model.
+                    if case .refused = outcome {} else { failedChecks += 1 }
                     if let end = stalled() { return end }
                     break events
                 }
@@ -244,7 +312,12 @@ public actor TaskRunner {
         try Task.checkCancellation()
 
         if let summary {
-            if allVerified { return .done(.completed(summary)) }
+            if allVerified {
+                guard let doubt = ledger.doubt(summary) else { return .done(.completed(summary)) }
+                failedChecks += 1
+                history.append(.note(doubt))
+                return .next
+            }
             history.append(.note("Not finished: the last action had no confirmed effect. Look again before finishing."))
         } else if !acted, !hasShown { // explaining is what was asked for; `maxRevisits` ends it if it never does
             if let end = stalled() { return end }
@@ -273,7 +346,7 @@ public actor TaskRunner {
         }
         plan.pixels = nil
         try Task.checkCancellation()
-        emit(.acting(ready.action, label: ready.target?.label, at: ready.target?.frame ?? ready.action.place))
+        emit(.acting(.init(ready.action, label: ready.target?.label, at: ready.target?.frame ?? ready.action.place, app: ready.screen.app, tier: ready.tier)))
         isPosting = true
         do {
             try await work.run { [driver] in try await driver.perform(ready.action, in: ready.screen) }

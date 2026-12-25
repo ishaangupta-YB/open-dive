@@ -1,0 +1,67 @@
+import Foundation
+
+/// What was seen to work in this task and what was not, held against the words the model wants to end it with.
+///
+/// Costs no call of its own: only a summary that seems to contradict the last step is sent back, once, and the model
+/// decides again with the newest screen before it. It compares "was something not done?" and nothing finer, so it does
+/// not catch a summary that is wrong about details, one that mixes true and false, or a denial in a language that is
+/// not listed. The note names no control, because names come from the screen and a note is trusted.
+struct Ledger: Sendable {
+    private var worked = 0
+    private var last: (action: Action, outcome: StepOutcome)?
+    private var hasDoubted = false
+
+    mutating func note(_ action: Action, _ outcome: StepOutcome) {
+        guard !action.isPassive else { return }
+        if outcome == .verified { worked += 1 }
+        last = (action, outcome)
+    }
+
+    /// What to tell the model instead of accepting its summary. Nil when nothing speaks against it.
+    mutating func doubt(_ summary: String) -> String? {
+        guard !hasDoubted, let last else { return nil }
+        let denies = Self.denies(summary)
+        let why: String
+        switch last.outcome {
+        case .verified where denies:
+            why = "Your summary says that something was not done, but your last step (\(last.action.kind)) was seen to work\(worked > 1 ? ", like \(worked - 1) before it" : "")."
+        case .refused where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was refused and was not done."
+        case .failed where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) failed and was not done."
+        case .interrupted where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was interrupted, and only part of it may have happened."
+        default: return nil
+        }
+        hasDoubted = true
+        return "Not finished yet. \(why) Check on the newest screen what is really there now. If something is left to do, do it. Then finish with a summary that says exactly what was done and what was not."
+    }
+
+    /// Whether it says that something did not happen.
+    private static func denies(_ text: String) -> Bool {
+        let words = Set(text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }.map(String.init))
+        return !words.isDisjoint(with: denials) || words.contains { $0.hasSuffix("n't") }
+    }
+
+    private static let denials: Set<String> = [
+        "not", "no", "nothing", "none", "never", "cannot", "unable", "failed", "fails", "without", "refused", "declined", "denied", "cancelled", "canceled", "stopped", "unsuccessful",
+        "nicht", "nichts", "kein", "keine", "keinen", "abgelehnt", "pas", "rien", "aucun", "aucune", "jamais", "nada", "ningún", "ninguna", "non", "niente", "nessun", "nessuna", "não", "niet", "niets", "geen",
+    ]
+}
+
+extension Action {
+    /// Changes nothing the person would want to hear about at the end.
+    fileprivate var isPassive: Bool { if case .scroll = self { true } else { isIdle } }
+
+    fileprivate var kind: String {
+        switch self {
+        case .click: "a click"
+        case .hover: "pointing at something"
+        case .drag: "a drag"
+        case .scroll: "scrolling"
+        case .type: "typing"
+        case .setValue: "setting a value"
+        case .key: "a key press"
+        case .openApp: "opening an app"
+        case .openURL: "opening a page"
+        case .wait: "waiting"
+        }
+    }
+}

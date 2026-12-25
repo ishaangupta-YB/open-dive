@@ -1,0 +1,92 @@
+import Foundation
+import OpenDiveCore
+
+/// Steps in words for a person. A name from the screen is cleaned, cut short and quoted.
+enum Words {
+    /// While it happens, for the bar: "Writing in Mail" (F-20).
+    static func now(_ step: RunnerEvent.Step) -> String {
+        let app = name(step.app.name), place = app.isEmpty ? "" : " in \(app)"
+        return switch step.action {
+        case .click: "Pressing " + (quoted(step.label) ?? "a control") + place
+        case .hover: "Pointing" + place
+        case .drag: "Moving something" + place
+        case .scroll: "Scrolling" + place
+        case .type, .setValue: "Writing" + place
+        case .key(let key, let modifiers): modifiers.isDisjoint(with: [.command, .control]) && key.isText ? "Writing" + place : "Using the keyboard" + place
+        case .openApp(let app): "Opening \(name(app))"
+        case .openURL(let url): "Opening \(name(url.host ?? "a page"))"
+        case .wait: "Waiting"
+        }
+    }
+
+    /// Afterwards, for the log and the memory. Never what was typed: only how much.
+    static func done(_ action: Action, on label: String?) -> String {
+        let into = quoted(label).map { " in \($0)" } ?? ""
+        return switch action {
+        case .click(_, let button, let count, _): (button == .right ? "Opened the menu of " : count > 1 ? "Double-clicked " : "Pressed ") + (quoted(label) ?? "a control")
+        case .hover: "Pointed at " + (quoted(label) ?? "a spot")
+        case .drag: "Dragged " + (quoted(label) ?? "something")
+        case .scroll: "Scrolled"
+        case .type(let text, _): "Wrote \(characters(text))\(into)"
+        case .setValue(_, let text): "Set \(quoted(label) ?? "a field") to \(characters(text))"
+        case .key(let key, let modifiers): modifiers.isDisjoint(with: [.command, .control]) && key.isText ? "Wrote 1 character" : "Pressed \(modifiers.words)\(key.name)"
+        case .openApp(let app): "Opened \(name(app))"
+        case .openURL(let url): "Opened \(name(url.host ?? "a page"))"
+        case .wait: "Waited"
+        }
+    }
+
+    static func outcome(_ outcome: StepOutcome) -> String {
+        switch outcome {
+        case .verified: "Done"
+        case .unverified: "No effect seen"
+        case .interrupted: "Interrupted, part of it may have happened"
+        case .refused(let why): "Refused: \(why)"
+        case .failed(let why): "Failed: \(why)"
+        }
+    }
+
+    static func ending(_ result: TaskResult) -> String {
+        switch result {
+        case .completed(let summary): summary.isEmpty ? "Done" : "Done: \(summary)"
+        case .stopped: "Stopped by the user"
+        case .stalled(let why): "Gave up: \(why)"
+        case .limitReached(let which): "Ended: \(which) reached"
+        case .failed(let why): "Failed: \(why)"
+        }
+    }
+
+    /// Errors begin in the middle of a sentence, because most end up inside one.
+    static func sentence(_ text: String) -> String {
+        let text = text.prefix(1).uppercased() + text.dropFirst()
+        return text.last.map { ".!?".contains($0) } ?? true ? text : text + "."
+    }
+
+    private static func name(_ text: String) -> String { ScreenText.clean(text, limit: 30) }
+    private static func quoted(_ label: String?) -> String? { label.map(name).flatMap { $0.isEmpty ? nil : "“\($0)”" } }
+    private static func characters(_ text: String) -> String { text.count == 1 ? "1 character" : "\(text.count) characters" }
+}
+
+extension Key {
+    fileprivate var isText: Bool { if case .character = self { true } else { self == .space } }
+}
+
+extension Modifiers {
+    fileprivate var words: String {
+        [(Modifiers.command, "Command"), (.control, "Control"), (.option, "Option"), (.shift, "Shift")].filter { contains($0.0) }.map { $0.1 + "-" }.joined()
+    }
+}
+
+extension RunnerEvent.Step {
+    /// For the overlay's cursor. Nil when it has no place, such as opening an app.
+    func cursor(_ number: Int) -> SessionState.Cursor? {
+        let gesture: SessionState.Cursor.Gesture = switch action {
+        case .click: .press
+        case .type, .setValue, .key: .type
+        case .scroll: .scroll
+        case .drag: .drag
+        case .hover, .openApp, .openURL, .wait: .move
+        }
+        return at.map { .init(at: $0.center, gesture: gesture, step: number) }
+    }
+}
