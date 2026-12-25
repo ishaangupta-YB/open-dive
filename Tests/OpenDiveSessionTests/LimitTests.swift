@@ -74,8 +74,9 @@ import Testing
     static let stuck: ScriptedModel.Turn = { h in [.usage(TokenUsage(dollars: 0.01)), .action(.openApp("Nowhere"))] }
 
     @Test func itTakesOverWithTheWholeHistoryAndItsPriceCounts() async {
-        let bench = Bench(Array(repeating: Self.stuck, count: 9)) { $0.strongerModel = "openrouter:strong" }
-        let strong = bench.model([{ _ in [.usage(TokenUsage(dollars: 0.2)), .finished(summary: "There is no such app.")] }], for: "openrouter:strong")
+        let opus = "openrouter:anthropic/claude-opus-5.6"
+        let bench = Bench(Array(repeating: Self.stuck, count: 9)) { $0.strongerModel = opus }
+        let strong = bench.model([{ _ in [.usage(TokenUsage(dollars: 0.2)), .finished(summary: "There is no such app.")] }], for: opus)
         let end = await bench.run("get the thing")
         #expect(end.ending == .completed("There is no such app.") && abs(end.spent.dollars! - 0.22) < 0.0001)
         #expect(strong.calls[0].userWords == ["get the thing"] && strong.calls[0].count { if case .result = $0 { true } else { false } } == 2)
@@ -83,11 +84,22 @@ import Testing
     }
 
     @Test func withoutAKeyOrConsentItSaysSoAndStays() async {
-        for (spec, words) in [("openrouter:strong", "No API key"), ("anthropic:strong", "not agreed that Anthropic")] {
+        for (spec, words) in [("openrouter:anthropic/claude-opus-5.6", "No API key"), ("anthropic:claude-opus-5.6", "not agreed that Anthropic"), ("openrouter:somebody/new", "price is unknown")] {
             let bench = Bench(Array(repeating: Self.stuck, count: 9)) { $0.strongerModel = spec }
             if spec.hasPrefix("anthropic") { _ = bench.model([finish("must not be asked")], for: spec) }
             let end = await bench.run("get the thing")
             #expect(end.ending == .stalled("no progress after 4 attempts") && end.reply.contains("stronger model cannot help") && end.reply.contains(words), "\(end.reply)")
+        }
+    }
+
+    /// 25,000 tokens a turn cost $0.10 there, so four turns need more than is left of $0.40.
+    @Test func itIsNotAskedWhenTheMoneyIsNearlyGone() async {
+        let opus = "openrouter:anthropic/claude-opus-5.6"
+        for (cap, comes) in [(0.4, false), (0.6, true)] {
+            let bench = Bench(Array(repeating: { _ in [.usage(TokenUsage(input: 25_000, dollars: 0.01)), .action(.openApp("Nowhere"))] }, count: 9)) { $0.strongerModel = opus; $0.maxTaskDollars = cap }
+            let strong = bench.model([finish("There is no such app.")], for: opus)
+            let end = await bench.run("get the thing")
+            #expect(strong.calls.count == (comes ? 1 : 0) && end.reply.contains("not enough") == !comes, "\(end)")
         }
     }
 }

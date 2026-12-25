@@ -62,6 +62,10 @@ final class Job {
     let policy: SessionPolicy
     var preferences = Preferences()
     var usage = TokenUsage()
+    /// What was used before the request that is open, or was last. The difference is what a turn takes.
+    var usageBefore = TokenUsage()
+    /// The most this task may cost.
+    var cap: Double?
 
     /// Nil while the task is being put together. What the person says until then waits in `corrections`.
     var runner: TaskRunner?
