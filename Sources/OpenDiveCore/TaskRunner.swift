@@ -51,18 +51,14 @@ public actor TaskRunner {
 
     private let driver: any DesktopDriver
     private let model: any ModelClient
-    private let policy: any ActionPolicy
-    private let approver: any Approver
-    private let judge: (any ActionJudge)?
+    private let work = Work()
+    private let witness: Witness
+    private let gate: Gate
     private let limits: RunLimits
     private let emit: @Sendable (RunnerEvent) -> Void
 
     private var history: [HistoryItem] = []
     private var turn: Task<Turn, any Error>?
-    /// Cancels work in progress. Cancelling only the turn is not enough: for an instant the work exists
-    /// and the turn is not yet waiting for it, and an action would slip out after a stop.
-    private var inFlight: [Int: @Sendable () -> Void] = [:]
-    private var nextWork = 0
     private var isStopped = false
     private var isPaused = false
     private var isRunning = false
@@ -74,10 +70,6 @@ public actor TaskRunner {
     private var seen: Set<Int> = []
     private var revisits = 0
     private var lastTurnActed = false
-    /// The pixels behind the picture the model decided on. Nil once this turn has changed something itself.
-    private var plannedPixels: Fingerprint?
-    /// The screen just before and just after each of our own actions this turn, to tell our changes from others.
-    private var ownChanges: [(before: Snapshot, after: Snapshot)] = []
     /// True from the moment an action may have reached the screen until its outcome is known.
     private var isPosting = false
     private var usage = TokenUsage()
@@ -86,9 +78,8 @@ public actor TaskRunner {
                 judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }) {
         self.driver = driver
         self.model = model
-        self.policy = policy
-        self.approver = approver
-        self.judge = judge
+        witness = Witness(driver: driver, work: work, limits: limits)
+        gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness)
         self.limits = limits
         emit = onEvent
     }
@@ -142,7 +133,7 @@ public actor TaskRunner {
 
     private func cancelTurn() {
         turn?.cancel()
-        for cancel in inFlight.values { cancel() }
+        work.cancelAll()
     }
 
     private func wake() {
@@ -183,16 +174,15 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
-        if lastTurnActed { try await waitUntilStill() }
+        if lastTurnActed { try await witness.waitUntilStill() }
         lastTurnActed = false
         let detail = ObservationDetail.full(model.profile.imageLimits)
-        let planned = try await interruptible { [driver] in try await driver.observe(detail) }
+        let planned = try await work.run { [driver] in try await driver.observe(detail) }
         history += inbox
         inbox = []
         history.append(.observation(planned))
-        ownChanges = []
-        plannedPixels = await fingerprint()
-        revisits = seen.insert(planned.looks(with: plannedPixels)).inserted ? 0 : revisits + 1
+        var plan = Plan(screen: planned, pixels: await witness.pixels())
+        revisits = seen.insert(planned.looks(with: plan.pixels)).inserted ? 0 : revisits + 1
         if revisits >= limits.maxRevisits { return .done(.stalled("going in circles: the screen has been the same \(revisits) times")) }
 
         var allVerified = true
@@ -232,7 +222,7 @@ public actor TaskRunner {
                 acted = true
                 lastTurnActed = true
                 let outcome: StepOutcome
-                do { outcome = try await step(action, warning: warning, planned: planned) } catch {
+                do { outcome = try await step(action, warning: warning, plan: &plan) } catch {
                     if isPosting { history.append(.result(action, .interrupted)) }
                     isPosting = false
                     throw error
@@ -275,198 +265,34 @@ public actor TaskRunner {
         TaskContext(userText: history.compactMap { if case .user(let s) = $0 { s } else { nil } }, trust: model.profile.trust)
     }
 
-    private func step(_ action: Action, warning: String?, planned: Snapshot) async throws -> StepOutcome {
-        let watchesPixels = action.mayActWithoutTrace
-        async let early = watchesPixels ? fingerprint() : nil
-        var checked = try await recheck(action, planned: planned)
-        let earlier = await early
-        guard var (ready, now) = checked else { return .failed("the target changed or disappeared; look again") }
-        // Otherwise whatever the app does next on its own would look like the effect of this.
-        if ready.needsEnabledTarget, let e = ready.target.flatMap({ now.element(for: $0) }), !e.isEnabled {
-            return .failed("that control is disabled")
+    private func step(_ action: Action, warning: String?, plan: inout Plan) async throws -> StepOutcome {
+        let ready: Gate.Cleared
+        switch try await gate.clear(action, warning: warning, plan: plan, for: context) {
+        case .stopped(let outcome): return outcome
+        case .cleared(let cleared): ready = cleared
         }
-        let task = context
-        // The planned screen can only make it stricter: relabelling a button must not help.
-        let live = policy.assess(ready, in: now, for: task), before = policy.assess(action, in: planned, for: task)
-        var risk = RiskAssessment.stricter(live, before)
-        let flag = warning.map { ScreenText.clean($0, limit: 300) }
-        if flag != nil { risk.tier = max(risk.tier, .confirm) }
-        if let judge, risk.tier == .runUndoable || risk.tier == .confirm {
-            let label = ready.target.flatMap { now.element(for: $0)?.label }
-            if let opinion = try await interruptible({ [ready, risk] in await judge.review(ready, targetLabel: label, risk: risk, for: task) }) {
-                risk = .stricter(risk, opinion)
-            }
-        }
-
-        // The person approves what is there now. What the model decided on must be the same thing.
-        if risk.tier >= .confirm, risk.tier != .never, someoneElseChanged(action, planned: planned, live: live.details, seen: now.takenAt, for: task) {
-            return .failed("the recipient, amount or content changed since you looked; look again")
-        }
-        risk.details = live.details
-
-        switch risk.tier {
-        case .run, .runUndoable: break
-        case .never: return .refused(risk.reason)
-        case .confirm, .confirmPhysically:
-            let request = ApprovalRequest(action: ready, risk: risk, app: now.app, targetLabel: ready.target.flatMap { now.element(for: $0)?.label }, warning: flag)
-            guard case .approved(let method, _) = try await interruptible({ [approver] in await approver.approve(request) }) else {
-                return .refused("the user did not approve")
-            }
-            if risk.tier == .confirmPhysically, method != .click, method != .touchID {
-                return .refused("this needs a real click or Touch ID from the user")
-            }
-        }
-        if risk.tier >= .confirm || judge != nil {
-            // That took time. An approval covers what was shown, not whatever is there now.
-            checked = try await recheck(ready, planned: now)
-            guard let again = checked else { return .failed("the screen changed while waiting for approval") }
-            let fresh = policy.assess(again.0, in: again.1, for: context)
-            guard fresh.tier <= risk.tier, Volatile.isSame(live.details, fresh.details, after: again.1.takenAt - now.takenAt) else { return .failed("the screen changed while waiting for approval") }
-            (ready, now) = again
-        }
-
+        plan.pixels = nil
         try Task.checkCancellation()
-        let target = ready.target.flatMap { now.element(for: $0) }
-        let latest = watchesPixels ? await fingerprint() : nil
-        // On a canvas there is no element to compare, so the picture at that spot has to do.
-        if target == nil, case .point(let p)? = ready.target, let latest, latest.hasNewContent(at: p, since: plannedPixels, restlessSince: earlier) {
-            return .failed("the picture changed at that spot; look again")
-        }
-        plannedPixels = nil
-        let baseline = watchesPixels ? VisualBaseline(earlier: earlier, now: latest, target: target?.frame) : nil
-        try Task.checkCancellation()
-        emit(.acting(ready, label: target?.label, at: target?.frame ?? ready.place))
+        emit(.acting(ready.action, label: ready.target?.label, at: ready.target?.frame ?? ready.action.place))
         isPosting = true
         do {
-            try await interruptible { [driver, ready, now] in try await driver.perform(ready, in: now) }
+            try await work.run { [driver] in try await driver.perform(ready.action, in: ready.screen) }
         } catch let error as DriverError {
             isPosting = false
             if case .permissionLost = error { throw error }
             if case .partlyDone = error { return .interrupted }
             return .failed("\(error)")
         }
-        let (outcome, after) = try await verify(ready, before: now, baseline: baseline)
+        let (outcome, after) = try await witness.confirm(ready)
         isPosting = false
-        ownChanges.append((now, after))
+        plan.ownChanges.append((ready.screen, after))
         return outcome
-    }
-
-    /// Whether what an approval would cover differs from what the model decided on, apart from what we typed
-    /// ourselves since. Compared across every gap between our own actions.
-    private func someoneElseChanged(_ action: Action, planned: Snapshot, live: [RiskAssessment.Detail], seen: ContinuousClock.Instant, for task: TaskContext) -> Bool {
-        var action = action, screen = planned
-        func details() -> [RiskAssessment.Detail] { policy.assess(action, in: screen, for: task).details }
-        for (before, after) in ownChanges {
-            let expected = details(), then = screen.takenAt
-            guard let same = before.rebind(action, from: screen) else { return true }
-            (action, screen) = (same, before)
-            guard Volatile.isSame(expected, details(), after: before.takenAt - then), let next = after.rebind(action, from: before) else { return true }
-            (action, screen) = (next, after)
-        }
-        return !Volatile.isSame(details(), live, after: seen - screen.takenAt)
-    }
-
-    private func recheck(_ action: Action, planned: Snapshot) async throws -> (Action, Snapshot)? {
-        let now = try await interruptible { [driver] in try await driver.observe(.elements) }
-        return now.rebind(action, from: planned).map { ($0, now) }
-    }
-
-    /// Lists scroll with momentum and pages slide in. A picture taken halfway shows things where they no longer are.
-    private func waitUntilStill() async throws {
-        let deadline = ContinuousClock.now + limits.rest
-        var last = try await interruptible { [driver] in try await driver.observe(.elements) }
-        while ContinuousClock.now < deadline {
-            try await Task.sleep(for: limits.settlePoll)
-            let next = try await interruptible { [driver] in try await driver.observe(.elements) }
-            if next.looksSame(as: last) { return }
-            last = next
-        }
-    }
-
-    /// Only ever a hint, so a failed capture must not fail the step.
-    private func fingerprint() async -> Fingerprint? {
-        (try? await interruptible { [driver] in try await driver.fingerprint() }) ?? nil
-    }
-
-    private func verify(_ action: Action, before: Snapshot, baseline: VisualBaseline?) async throws -> (StepOutcome, Snapshot) {
-        if action.isIdle { return (.verified, before) } // done once performed; a hover often shows nothing
-        let deadline = ContinuousClock.now + limits.settle
-        while true {
-            let after = try await interruptible { [driver] in try await driver.observe(.elements) }
-            if Self.hasEffect(action, before: before, after: after) { return (.verified, after) }
-            if let baseline, baseline.shows(changeIn: await fingerprint()) { return (.verified, after) }
-            guard ContinuousClock.now < deadline else { return (.unverified, after) }
-            try await Task.sleep(for: limits.settlePoll)
-        }
-    }
-
-    static func hasEffect(_ action: Action, before: Snapshot, after: Snapshot) -> Bool {
-        switch action {
-        case .type(let text, let target):
-            guard let field = target.flatMap({ before.element(for: $0) }) ?? before.elements.first(where: \.isFocused) else {
-                return !after.looksSame(as: before)
-            }
-            let old = field.value ?? ""
-            return after.elements.contains {
-                $0.role == field.role && $0.label == field.label && $0.value != old && ($0.value ?? "").contains(text)
-            }
-        case .setValue(let id, let text):
-            guard let field = before.element(id) else { return false }
-            return after.elements.contains { $0.role == field.role && $0.label == field.label && $0.value == text }
-        case .openApp(let name):
-            return after.app.name.caseInsensitiveCompare(name) == .orderedSame || after.app.bundleID == name
-        default:
-            return !after.looksSame(as: before)
-        }
-    }
-
-    /// Returns as soon as the turn is cancelled, even if `work` is stuck inside a hung app.
-    private func interruptible<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
-        try Task.checkCancellation()
-        let (stream, out) = AsyncThrowingStream.makeStream(of: T.self)
-        let task = Task {
-            do { out.yield(try await work()); out.finish() } catch { out.finish(throwing: error) }
-        }
-        // No suspension since the check above, so a stop sees either no work or all of it.
-        let id = nextWork
-        nextWork += 1
-        inFlight[id] = { task.cancel() }
-        defer { inFlight[id] = nil }
-        out.onTermination = { if case .cancelled = $0 { task.cancel() } }
-        for try await value in stream {
-            try Task.checkCancellation()
-            return value
-        }
-        throw CancellationError()
     }
 }
 
 extension Action {
-    /// Harmless and always "works", so it proves no progress.
-    fileprivate var isIdle: Bool {
-        switch self {
-        case .wait, .hover: true
-        default: false
-        }
-    }
-
     /// A bare coordinate, as an empty rectangle.
     fileprivate var place: Rect<ScreenSpace>? {
         if case .point(let p)? = target { Rect(x: p.x, y: p.y, width: 0, height: 0) } else { nil }
-    }
-
-    fileprivate var needsEnabledTarget: Bool {
-        switch self {
-        case .click, .type, .setValue: true
-        default: false
-        }
-    }
-
-    /// Pointer and key actions can change a canvas that accessibility knows nothing about.
-    fileprivate var mayActWithoutTrace: Bool {
-        switch self {
-        case .click, .drag, .scroll, .key: true
-        case .hover, .type, .setValue, .openApp, .openURL, .wait: false
-        }
     }
 }
