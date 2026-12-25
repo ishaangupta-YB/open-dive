@@ -82,14 +82,12 @@ extension Live {
 
         /// With a space of its own, which only a real app gets.
         @Test func itIsAboveAFullScreenApp() async throws {
-            let file = FileManager.default.temporaryDirectory.appending(path: "opendive-full.txt"), overlay = Overlay(sharing: .readOnly) { _ in }, editor = Process()
+            let file = FileManager.default.temporaryDirectory.appending(path: "opendive-full.txt"), overlay = Overlay(sharing: .readOnly) { _ in }
             try "A page of text".write(to: file, atomically: true, encoding: .utf8)
-            editor.executableURL = URL(filePath: "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit")
-            editor.arguments = [file.path]
-            try editor.run()
-            defer { overlay.close(); kill(editor.processIdentifier, SIGKILL) }
+            // Not started directly: macOS calls that a crash, in a box in the middle of the screen.
+            let editor = try await NSWorkspace.shared.open([file], withApplicationAt: URL(filePath: "/System/Applications/TextEdit.app"), configuration: NSWorkspace.OpenConfiguration())
+            defer { overlay.close(); editor.forceTerminate() }
             let window = try await eventually("a window") { () -> Window? in
-                NSRunningApplication(processIdentifier: editor.processIdentifier)?.activate()
                 var v: CFTypeRef?
                 return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(editor.processIdentifier), "AXFocusedWindow" as CFString, &v) == .success ? v.map { Window(ref: $0 as! AXUIElement) } : nil
             }
@@ -120,7 +118,7 @@ extension Live {
 
         /// A function of its own, so that the display is let go at the end.
         private func onASecondDisplay(_ overlay: Overlay) async throws {
-            let second = try #require(VirtualDisplay(width: 1024, height: 768, retina: true))
+            let second = try #require(await Task.detached { VirtualDisplay(width: 1024, height: 768, retina: true) }.value) // the main thread would keep it
             second.move(x: -1024, y: -200)
             let panel = try await eventually("a panel there") { overlay.panels[second.id].flatMap { p in windowsOnScreen().first { $0.id == CGWindowID(p.windowNumber) && $0.frame == CGDisplayBounds(second.id) }.map { _ in p.windowNumber } } }
             #expect(CGDisplayBounds(second.id).origin == CGPoint(x: -1024, y: -200) && panel > 0)
