@@ -1,6 +1,7 @@
 #!/bin/bash
 # test.sh [filter]: builds, then runs the Linux tests, the independent suites side by side.
-# Core goes alone: it measures how fast a stop is, and a busy machine makes that fail for no reason. The lock keeps
+# The tests that measure how fast a stop is go first and alone: beside the attack tests, which keep every core busy
+# for ten seconds, they fail for no reason. The lock keeps
 # agents that work at the same time from disturbing each other's measurements.
 # The runners are started directly, because `swift test` lets only one run at a time.
 cd "$(dirname "$0")/.." || exit 2
@@ -8,11 +9,15 @@ swift build --build-tests 2>&1 | sed $'s/\x1b\\[[0-9;]*m//g' | grep -E "^/.*erro
 [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
 bin="$(swift build --show-bin-path)"; logs="$(mktemp -d)"; failed=0
 run() { # as on macOS threads, which have 512 KB of stack
-  (ulimit -s 512; "$bin/$1-test-runner" --testing-library swift-testing ${filter:+--filter "$filter"} > "$logs/$1.log" 2>&1)
+  local suite="$1"; shift
+  (ulimit -s 512; "$bin/$suite-test-runner" --testing-library swift-testing ${filter:+--filter "$filter"} "$@" >> "$logs/$suite.log" 2>&1)
 }
 filter="$1"
 exec 9> /tmp/open-dive-tests.lock; flock 9
-run OpenDiveCoreTests
+if [ -z "$filter" ]; then
+  filter=TaskRunnerTests run OpenDiveCoreTests
+  run OpenDiveCoreTests --skip TaskRunnerTests
+else run OpenDiveCoreTests; fi
 others=()
 for r in "$bin"/*-test-runner; do n="$(basename "$r" -test-runner)"; [ "$n" = OpenDiveCoreTests ] || { others+=("$n"); run "$n" & }; done
 wait

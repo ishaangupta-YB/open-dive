@@ -43,6 +43,8 @@ extension Tool {
         Tool(name: "set_value", about: "Replace everything in a text field, choose an entry of a popup by its exact name, or move a slider. Not for menus or checkboxes: click those.",
              parameters: [element, need("text", "string", "The new value, or the name of the entry")]),
         Tool(name: "scroll_element", about: "Scroll a listed element.", parameters: [element] + scrolling),
+        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Selected files travel together.",
+             parameters: [element, need("to", "string", "Id of the element to drop it on")]),
         Tool(name: "open_app", about: "Open an installed application or bring it to the front. Not for a section, tab or page inside one.", parameters: [need("name", "string", "Its name, such as Notes")]),
         Tool(name: "open_url", about: "Open a web page in the default browser.", parameters: [need("url", "string", "Full address")]),
         Tool(name: "finish", about: "End the task: when it is done and you can see that, or when you need the user.",
@@ -103,6 +105,7 @@ struct ToolDecoder {
         case "click_at": return [.action(try click(point(args["x"], args["y"]), args))]
         case "hover_at": return [.action(.hover(try point(args["x"], args["y"])))]
         case "drag": return [.action(.drag(from: try point(args["from_x"], args["from_y"]), to: try point(args["to_x"], args["to_y"])))]
+        case "drag_element": return [.action(.drag(from: try element(args), to: try element(args, "to")))]
         case "scroll_element": return [try scroll(element(args), args)]
         case "scroll_at": return [try scroll(point(args["x"], args["y"]), args)]
         case "type_into": return try typing(text(args, "text"), into: args["id"].flatMap { $0 == .null || $0 == "" ? nil : $0 } == nil ? nil : element(args))
@@ -156,8 +159,8 @@ struct ToolDecoder {
     }
 
     /// Only an element of this very screen. Ids of older screens mean something else by now.
-    func element(_ args: JSON) throws -> Target {
-        let raw = args["id"]?.string ?? args["id"]?.int.map(String.init) ?? ""
+    func element(_ args: JSON, _ name: String = "id") throws -> Target {
+        let raw = args[name]?.string ?? args[name]?.int.map(String.init) ?? ""
         guard let screen, let index = Int(raw.hasPrefix("e") ? String(raw.dropFirst()) : raw),
               let e = screen.element(ElementID(generation: screen.generation, index: index)) else {
             throw Problem("there is no element \"\(ScreenText.clean(raw, limit: 20))\" on the newest screen")

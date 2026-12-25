@@ -57,13 +57,14 @@ struct TargetCheck {
     /// `sameWindow` accepts anything in the window the element is in, for a press that needs no coordinate.
     func uncovered(sameWindow: Bool = false) throws {
         guard mustBeInFront, let point else { return }
+        guard !OwnWindows.shared.contain(CGPoint(x: point.x, y: point.y)) else { throw DriverError.targetChanged("it is covered by a window of \(Brand.name)") }
         var hit: AXUIElement?
         let error = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
         guard error == .success, let hit else {
             // Not the same as being covered: the app there may just not have answered.
             throw DriverError.targetChanged("macOS did not say what is at \(Int(point.x)),\(Int(point.y)) (error \(error.rawValue)); the window on top there is \(Self.topWindow(at: point))")
         }
-        guard hit.processID == app.processID else { throw DriverError.targetChanged("it is covered by \(Self.window(of: hit.processID, at: point))") }
+        guard hit.processID == app.processID else { throw DriverError.targetChanged("it is covered by \(Self.window(of: hit, at: point))") }
         guard let element, !CFEqual(hit, element), !hit.isInside(element), !element.isInside(hit) else { return }
         if sameWindow, let a = AXTree.element(hit, "AXWindow"), let b = AXTree.element(element, "AXWindow"), CFEqual(a, b) { return }
         let other = AXTree.live(hit)
@@ -72,8 +73,13 @@ struct TargetCheck {
 
     // MARK: Saying what is in the way
 
-    private static func window(of pid: pid_t, at point: Point<ScreenSpace>) -> String {
-        describe(WindowServer.windows().first { $0.processID == pid && $0.frame.contains(point) }, of: pid)
+    private static func window(of hit: AXUIElement, at point: Point<ScreenSpace>) -> String {
+        let pid = hit.processID
+        // Notifications are drawn in a window as large as the screen, so only the thing itself says what is really covered.
+        if NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.notificationcenterui", let banner = hit.ancestors.first(where: { AXTree.copy($0, "AXSubrole") as? String != nil }).flatMap(AXTree.frame) {
+            return "a notification at \(text(banner)); it may go by itself, or the window can be moved"
+        }
+        return describe(WindowServer.windows().first { $0.processID == pid && $0.frame.contains(point) }, of: pid)
     }
 
     private static func topWindow(at point: Point<ScreenSpace>) -> String {
