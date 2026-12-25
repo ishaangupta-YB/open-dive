@@ -27,6 +27,9 @@ public enum Screens {
     /// The displays that are connected, by name.
     @MainActor public static var displays: [String] { DisplayNames.shared.update() }
 
+    /// The host that a typed site stands for, or nil when it is none.
+    public static func site(_ typed: String) -> String? { ViewingRules.host(typed).flatMap { $0.contains(".") || $0 == "localhost" ? $0 : nil } }
+
     public struct Window: Sendable, Hashable, Identifiable {
         public var id: UInt32, app: String, title: String
     }
