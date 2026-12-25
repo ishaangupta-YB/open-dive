@@ -138,7 +138,7 @@ struct FactsView: View {
             row("Where", facts.region)
         }
         .font(.callout)
-        Text("Read on \(facts.checked) on the provider's own pages. They can change.").font(.caption).foregroundStyle(.secondary)
+        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.caption).foregroundStyle(.secondary)
     }
 
     private func row(_ name: String, _ fact: ProviderFacts.Fact) -> some View {
