@@ -31,11 +31,22 @@ final class BarPart: AppPart {
             NotificationCenter.default.addObserver(self, selector: #selector(tellDriver), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(settle), name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        // Everything is laid out before the first time it is needed, so opening is only showing.
-        bar.contentView?.layoutSubtreeIfNeeded()
         follow { [weak self] in if let self { obey(app.preferences.value) } }
         follow { [weak self] in if let self { react(to: app.session.state) } }
+        warmUp()
         follow { [weak self] in if let self { arrange(model.form, asking: approval.question != nil) } }
+    }
+
+    /// The first time a window is shown and a field is written in, macOS loads fonts, blur and input methods. That
+    /// happens now, unseen, so that the first opening is as fast as all others.
+    private func warmUp() {
+        bar.contentView?.layoutSubtreeIfNeeded()
+        bar.alphaValue = 0
+        bar.orderFrontRegardless()
+        if let field = model.field { bar.makeFirstResponder(field) }
+        bar.displayIfNeeded()
+        bar.orderOut(nil)
+        bar.alphaValue = 1
     }
 
     func show(_ place: AppPlace) -> Bool {
