@@ -161,12 +161,17 @@ extension Live { @Suite struct RuleTests {
         let fixture = FixtureApp()
         defer { fixture.stop() }
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
+        // What the last test closed is still fading out.
+        try await Task.sleep(for: .milliseconds(500))
         let s = try await Perception(excluded: []).pictured(), ours = try #require(Pixels(s.screenshot), "\(s.notes)")
+        try s.screenshot!.data.write(to: URL(filePath: "notes-ours.jpg"))
         func picture(without hidden: Set<String>) async throws -> Pixels {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true), display = try #require(content.displays.first { $0.displayID == CGMainDisplayID() })
             let config = SCStreamConfiguration()
-            (config.width, config.height, config.showsCursor) = (ours.width, ours.height, false)
-            return Pixels(try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingApplications: content.applications.filter { hidden.contains($0.bundleIdentifier) }, exceptingWindows: []), configuration: config))
+            (config.width, config.height, config.showsCursor, config.colorSpaceName) = (ours.width, ours.height, false, CGColorSpace.sRGB)
+            let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingApplications: content.applications.filter { hidden.contains($0.bundleIdentifier) }, exceptingWindows: []), configuration: config)
+            try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: URL(filePath: "notes-\(hidden.count).png"))
+            return Pixels(image)
         }
         let open = try await picture(without: []), right = try await picture(without: ["com.apple.notificationcenterui"])
         func difference(_ picture: Pixels) -> Int {
@@ -191,7 +196,7 @@ extension Live { @Suite struct RuleTests {
         other?.move(x: 1280, y: 0)
         try await Task.sleep(for: .milliseconds(700))
         // Without an app that runs, AppKit hears of a new display when the main thread next has time.
-        let names = try await eventually("two displays") { let all = await MainActor.run { Screens.displays }; return all.count == 2 ? all : nil }
+        let names = try await eventually("two displays") { let all = await MainActor.run { RunLoop.main.run(until: .now + 0.05); return Screens.displays }; return all.count == 2 ? all : nil }
         let name = try #require(DisplayNames.shared[id], "\(names)")
         #expect(Set(names).count == 2, "\(names)")
         let perception = Perception(excluded: []), fixture = FixtureApp()

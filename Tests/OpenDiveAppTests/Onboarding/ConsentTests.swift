@@ -48,9 +48,12 @@ extension Live { @Suite struct ConsentTests {
 
     @Test @MainActor func nothingIsCapturedOrSentBeforeTheYes() async throws {
         _ = NSApplication.shared
-        let server = try await Listener(port: 11_434), looks = Mutex<Int>.Box(), desktop = MacDesktop()
+        // Whichever local server does not really run on this Mac.
+        var found: (Listener, String)?
+        for (port, provider) in [(1234, "lmstudio"), (9931, "llamacpp"), (11_434, "ollama")] as [(UInt16, String)] where found == nil { found = (try? await Listener(port: port)).map { ($0, provider) } }
+        let (server, provider) = try #require(found, "a server runs on every one of these ports"), looks = Mutex<Int>.Box(), desktop = MacDesktop()
         let store = PreferenceStore(UserDefaults(suiteName: "consent-\(UUID().uuidString)")!), keys = KeyStore(vault: MemoryVault())
-        store.value.model = "ollama:a-model"
+        store.value.model = "\(provider):a-model"
         store.value.strongerModel = nil
         let folder = FileManager.default.temporaryDirectory.appending(path: "consent-\(UUID().uuidString)")
         let engine = LiveSession(SessionParts(driver: CountingDriver(desktop: desktop, looks: looks), watcher: MacWatcher(), keys: keys, preferences: { await store.value }, folder: folder))
