@@ -30,7 +30,7 @@ import Testing
             case .type(let text, nil): if let focus { values[focus] += text }
             case .key(.tab, _): focus = focus.map { ($0 + 1) % fields.count } ?? 0
             case .key(.enter, _): onReturn(self)
-            default: app.windowTitle += "." // some effect
+            default: values[1] += "." // some effect that leaves the focus alone
             }
         }
         func releaseAll() {}
@@ -68,7 +68,16 @@ import Testing
         }
     }
 
-    /// The gap before an element step counts as well: what follows it still belongs to the plan.
+    /// The gap before a step that needs no focus counts as well: what is typed after it still belongs to the plan.
+    @Test func aForeignMoveIsNotForgottenOverAClick() async {
+        let form = Form()
+        await form.set { $0.afterStep = [1: { $0.focus = 2 }] }
+        let model = ScriptedModel([{ h in [.action(.type("Ann")), .action(.scroll(h.find("Last"), dx: 0, dy: 10)), .action(.type("Lee"))] }, { _ in [.finished(summary: "It was not done.")] }])
+        _ = await TaskRunner(driver: form, model: model, policy: StandardPolicy(ownBundleID: "dev.own"), approver: FakeApprover { _ in true }, limits: LimitTests.fast { _ in }).run("x")
+        #expect(await form.performed.count == 2)
+        #expect(await form.values[2].isEmpty)
+    }
+
     @Test func whatReturnOpenedIsLookedAtFirst() async {
         let openings: [@Sendable (isolated Form) -> Void] = [
             { $0.extra = [UIElement(id: .init(generation: 0, index: 0), role: "Sheet", label: "Replace the file?")] },

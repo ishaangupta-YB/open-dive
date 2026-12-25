@@ -130,7 +130,8 @@ public actor TaskRunner {
         history += notes.map { .note($0) }
         history.append(.user(request))
         let result = await loop()
-        await driver.releaseAll()
+        // `stop` does it itself. A second time could come late, and take the mouse from the task after this one.
+        if !isStopped { await driver.releaseAll() }
         isRunning = false
         emit(.ended(result))
         return result

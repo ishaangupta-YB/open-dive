@@ -40,5 +40,6 @@ struct SessionTiming: Sendable {
     var quietCheck: Duration = .milliseconds(250)
     /// How often to see whether something marked has moved.
     var markCheck: Duration = .milliseconds(250)
+    var minute: Duration = .seconds(60)
     var settle: Duration = RunLimits().settle, settlePoll = RunLimits().settlePoll, rest = RunLimits().rest
 }
