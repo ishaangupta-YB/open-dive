@@ -33,7 +33,8 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         /// Apps and windows left out of the picture.
         var apps: Set<pid_t>, windows: Set<UInt32>
     }
-    private struct State { var frame: Frame?; var isStopped = false }
+    /// `single` is the last picture from the other route, forgotten as soon as the stream speaks again.
+    private struct State { var frame: Frame?; var single: Frame?; var isStopped = false }
 
     let setup: Setup
     private var stream: SCStream?
@@ -88,7 +89,8 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         return nil
     }
 
-    /// A single picture through another route, for when the stream is silent. What changed before it is unknown.
+    /// A single picture through another route, for when the stream is silent, as on a virtual Mac whenever nothing
+    /// moves. If it is the same to the last byte as what was there before, nothing has changed. Else that is unknown.
     func snapshot() async throws -> Frame {
         guard let filter else { throw CaptureError.noFrame }
         let before = Moment.now
@@ -97,7 +99,20 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         // display as it was set up, unless that has changed meanwhile.
         guard let pixels = sample.imageBuffer, Rect<ScreenSpace>(CGDisplayBounds(setup.display)) == setup.area,
               let viewport = viewport(of: Self.info(sample)) ?? Viewport(screen: setup.area, image: image) else { throw CaptureError.noFrame }
-        return Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: [(Moment.now, viewport.screen)])
+        let now = Moment.now, last = state.withLock { ($0.frame, $0.single) }
+        let same = [last.0, last.1].compactMap { $0 }.first { $0.viewport == viewport && Self.isSame($0.pixels, pixels) }
+        let frame = Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: same?.changes ?? [(now, viewport.screen)])
+        state.withLock { if !$0.isStopped, $0.frame?.pixels === last.0?.pixels { $0.single = frame } }
+        return frame
+    }
+
+    private static func isSame(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> Bool {
+        CVPixelBufferLockBaseAddress(a, .readOnly)
+        CVPixelBufferLockBaseAddress(b, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(a, .readOnly); CVPixelBufferUnlockBaseAddress(b, .readOnly) }
+        let width = CVPixelBufferGetWidth(a) * 4, height = CVPixelBufferGetHeight(a)
+        guard width == CVPixelBufferGetWidth(b) * 4, height == CVPixelBufferGetHeight(b), let p = CVPixelBufferGetBaseAddress(a), let q = CVPixelBufferGetBaseAddress(b) else { return false }
+        return (0..<height).allSatisfy { memcmp(p + $0 * CVPixelBufferGetBytesPerRow(a), q + $0 * CVPixelBufferGetBytesPerRow(b), width) == 0 }
     }
 
     private static func info(_ sample: CMSampleBuffer) -> [SCStreamFrameInfo: Any] {
@@ -133,10 +148,11 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
                 // Nobody saw what changed before the first frame.
                 let old = s.frame?.changes ?? [(shownAt, viewport.screen)]
                 s.frame = new
+                s.single = nil
                 s.frame?.changes = Frame.log(old, adding: new.changes, on: viewport.screen)
             }
         case .idle: state.withLock { $0.frame?.shownAt = shownAt }
-        case .blank, .suspended, .stopped: state.withLock { $0.frame = nil }
+        case .blank, .suspended, .stopped: state.withLock { $0.frame = nil; $0.single = nil }
         @unknown default: break
         }
     }
@@ -172,7 +188,8 @@ actor ScreenCapture {
         lastUse = .now
         let setup = ScreenStream.Setup(display: display, area: area, limits: limits ?? stream?.setup.limits ?? .standard, apps: apps, windows: windows)
         let stream = try await running(setup)
-        if let frame = try await stream.frame(after: after, within: 150) { return frame }
+        // Frames come within two or three refreshes, or not at all.
+        if let frame = try await stream.frame(after: after, within: 60) { return frame }
         if stream.isStopped { throw CaptureError.noFrame }
         do { return try await bounded(.milliseconds(500)) { try await stream.snapshot() } } catch {
             stop()
