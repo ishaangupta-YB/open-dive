@@ -279,8 +279,9 @@ enum AXTree {
                            isEnabled: item.isEnabled, isSecure: item.isSecure)
     }
 
-    /// What a click there would reach, in whichever app.
+    /// What a click there would reach, in whichever app but ours, which may not be asked (`OwnWindows`).
     static func live(at p: Point<ScreenSpace>) -> LiveElement? {
+        guard !OwnWindows.shared.contain(CGPoint(x: p.x, y: p.y)) else { return nil }
         var hit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &hit) == .success else { return nil }
         return hit.flatMap(live)

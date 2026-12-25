@@ -1,0 +1,240 @@
+import AppKit
+import OpenDiveCore
+import SwiftUI
+
+/// The words of a question. Ours are written here; everything from the screen or a model is cleaned, marked with where it
+/// comes from, and stands in a box of its own, so that none of it can pass for one of ours.
+@MainActor struct QuestionText {
+    struct Row: Hashable { var name: String, value: String, origin: RiskAssessment.Detail.Origin }
+
+    var title: String, place: String, reason: String, rows: [Row], warning: String?, consequence: String?
+
+    init(_ q: ApprovalRequest) {
+        title = switch q.risk.kind {
+        case .send: "Send this?"
+        case .pay: "Pay this?"
+        case .delete: "Delete this?"
+        case .edit: "Change this?"
+        case .security: "Change a security setting?"
+        case .credentials: "Use a password or key?"
+        case .install: "Open or install this?"
+        case .terminal: "Run this command?"
+        case .sharing: "Give others access?"
+        case .upload: "Send this file away?"
+        case .terms: "Agree to these terms?"
+        case .none, .captcha, .ownWindow, .unknown: "Go on with this step?"
+        }
+        place = ScreenText.clean(q.app.name, limit: 60)
+        reason = ScreenText.clean(q.risk.reason)
+        rows = [Self.step(q)] + q.risk.details.map { Row(name: Self.name($0.name), value: ScreenText.clean($0.value), origin: $0.origin) }
+        warning = q.warning.map { ScreenText.clean($0) }
+        consequence = q.risk.consequence.map { ScreenText.clean($0) }
+    }
+
+    /// What will be done if they say yes.
+    private static func step(_ q: ApprovalRequest) -> Row {
+        let on = ScreenText.clean(q.targetLabel ?? ""), target = on.isEmpty ? "a place without a name" : "“\(on)”"
+        let (what, origin): (String, RiskAssessment.Detail.Origin) = switch q.action {
+        case .click(_, _, let count, _): (count > 1 ? "Click \(count) times on \(target)" : "Click \(target)", .screen)
+        case .hover: ("Point at \(target)", .screen)
+        case .drag: ("Drag \(target)", .screen)
+        case .scroll: ("Scroll \(target)", .screen)
+        case .type(let text, _): ("Type “\(ScreenText.clean(text))”", .model)
+        case .setValue(_, let text): ("Set \(target) to “\(ScreenText.clean(text))”", .model)
+        case .key(let key, let modifiers): ("Press \(ShortcutCheck.text(.init(key: key, modifiers: modifiers)))" + (on.isEmpty ? "" : " in \(target)"), .model)
+        case .openApp(let name): ("Open “\(ScreenText.clean(name))”", .model)
+        case .openURL(let url): ("Open \(ScreenText.clean(url.absoluteString))", .model)
+        case .wait: ("Wait", .model)
+        }
+        return Row(name: "Step", value: what, origin: origin)
+    }
+
+    private static func name(_ s: String) -> String {
+        typealias Name = RiskAssessment.Detail.Name
+        switch s {
+        case Name.recipient: return "To"
+        case Name.shownRecipient: return "To, as shown"
+        case Name.payee: return "Paid to"
+        case Name.option: return "Choice"
+        case Name.shown: return "Also there"
+        default:
+            let s = ScreenText.clean(s, limit: 40)
+            return s.prefix(1).uppercased() + s.dropFirst()
+        }
+    }
+
+    /// Read out when the question appears.
+    var spoken: String { "Needs your OK. \(title) \(rows[0].value) in \(place)." }
+}
+
+extension Color {
+    /// For whatever did not come from the person. The system's orange is too pale for small text on a light sheet.
+    fileprivate static let foreign = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .systemOrange : NSColor(red: 0.64, green: 0.3, blue: 0, alpha: 1) })
+}
+
+extension RiskAssessment.Detail.Origin {
+    var mark: (text: String, symbol: String) {
+        switch self {
+        case .user: ("from you", "person.fill")
+        case .screen: ("read from the screen", "display")
+        case .model: ("written by the AI", "sparkles")
+        }
+    }
+}
+
+struct ApprovalView: View {
+    let model: ApprovalModel
+    static let width = 460.0
+    private static let tallest = 300.0
+    @State private var height = 0.0
+
+    var body: some View {
+        Group { if let question = model.question { content(question, QuestionText(question.request)) } }
+            .onSheet()
+            .focusEffectDisabled()
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
+    }
+
+    private func content(_ q: SessionState.Question, _ text: QuestionText) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Badge(face: Face(SessionState.reviewing), size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "\(Brand.name) needs your OK").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                    Text(verbatim: text.title).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: "In \(text.place). Why it asks: \(text.reason).").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let warning = text.warning { Warning(text: warning) }
+                    ForEach(Array(text.rows.enumerated()), id: \.offset) { DetailRow(row: $1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(max(height, 40), Self.tallest))
+            if height > Self.tallest { Label("There is more. Scroll to read all of it.", systemImage: "arrow.down.circle.fill").font(.system(size: 12, weight: .medium)) }
+            if let consequence = text.consequence {
+                Label { Text(verbatim: consequence).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red) }.font(.system(size: 12, weight: .medium))
+            }
+            answers(q)
+            HStack(spacing: 4) {
+                Text(verbatim: model.hint).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button("Use Touch ID or Password…") { model.askForProof(remember: false) }.buttonStyle(.link).fixedSize()
+            }
+            .font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .frame(width: Self.width)
+    }
+
+    private func answers(_ q: SessionState.Question) -> some View {
+        HStack(spacing: 10) {
+            Answer(title: "Don’t Allow", model: model, spokenHint: "Nothing is done.", reply: .denied)
+            Spacer(minLength: 0)
+            if q.mayRemember {
+                Answer(title: "Always Allow", model: model, spokenHint: "Asks for Touch ID or your password. The same kind of step to the same people is then not asked again for up to a day.", reply: .approved(.click, remember: true))
+                    .help("Not asked again for the same kind of step in this app and to the same people, for up to a day")
+            }
+            Answer(title: "Allow Once", model: model, isMain: true, spokenHint: "Asks for Touch ID or your password.", reply: .approved(.click))
+        }
+        .opacity(model.isReady ? 1 : 0.45)
+    }
+}
+
+extension SessionState {
+    fileprivate static let reviewing = { var s = SessionState(); s.phase = .review; return s }()
+}
+
+private struct Warning: View {
+    let text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("The AI service warns about this step", systemImage: "exclamationmark.triangle.fill").font(.system(size: 12, weight: .semibold))
+            Text(verbatim: "“\(text)”").font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DetailRow: View {
+    let row: QuestionText.Row
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(verbatim: row.name).font(.system(size: 11, weight: .semibold))
+                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol); Text(verbatim: row.origin.mark.text) }.font(.system(size: 11)).foregroundStyle(row.origin == .user ? Color.secondary : .foreign)
+            }
+            Text(verbatim: row.value).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.name), \(row.origin.mark.text): \(row.value)")
+    }
+}
+
+/// Looks like a button and is one for VoiceOver, but only `PressArea` decides whether it was pressed.
+private struct Answer: View {
+    let title: String, model: ApprovalModel
+    var isMain = false
+    let spokenHint: String, reply: ApprovalAnswer
+    @State private var isPressed = false
+
+    var body: some View {
+        Text(verbatim: title).font(.system(size: 13, weight: .medium)).foregroundStyle(isMain ? Color.white : .primary)
+            .padding(.horizontal, 16).frame(height: 32)
+            .background(isMain ? AnyShapeStyle(Color.accentColor.opacity(isPressed ? 0.7 : 1)) : AnyShapeStyle(.primary.opacity(isPressed ? 0.22 : 0.1)), in: .capsule)
+            .accessibilityHidden(true)
+            .overlay { PressArea(name: title, hint: spokenHint, model: model, reply: reply, isPressed: $isPressed) }
+    }
+}
+
+/// The only way to answer with the mouse. An accessibility press has no event that could be looked at, so it may say
+/// no, but for a yes the person has to prove that they are there.
+struct PressArea: NSViewRepresentable {
+    let name: String, hint: String, model: ApprovalModel, reply: ApprovalAnswer
+    @Binding var isPressed: Bool
+
+    /// Set, not overridden: macOS may ask for these on any thread, and an override that belongs to the main one ends the app.
+    func makeNSView(context: Context) -> Area {
+        let view = Area()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.button)
+        return view
+    }
+    func updateNSView(_ view: Area, context: Context) {
+        view.area = self
+        view.setAccessibilityLabel(name)
+        view.setAccessibilityHelp(hint)
+    }
+
+    final class Area: NSView {
+        var area: PressArea?
+        private var isDown = false
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { set(area?.model.accepts(event) ?? false) }
+        override func mouseUp(with event: NSEvent) {
+            let wasDown = isDown
+            set(false)
+            guard wasDown, let area, area.model.accepts(event), bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            area.model.answer(area.reply)
+        }
+        private func set(_ down: Bool) { isDown = down; area?.isPressed = down }
+
+        nonisolated override func accessibilityPerformPress() -> Bool {
+            Task { @MainActor in
+                guard let area else { return }
+                if case .approved(_, let remember) = area.reply { area.model.askForProof(remember: remember) } else { area.model.answer(.denied) }
+            }
+            return true
+        }
+    }
+}

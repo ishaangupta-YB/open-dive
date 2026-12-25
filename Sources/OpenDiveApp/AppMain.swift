@@ -1,65 +1,59 @@
 import AppKit
 import OpenDiveCore
 import OpenDiveMac
-import SwiftUI
+import OpenDiveModels
+import OpenDiveSession
 
-// App shell: menu bar item plus the floating command bar. Phase 2 connects it to a running task.
+/// Puts the app together: one driver, one watcher and one session for the life of the process.
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: NSStatusItem?
-    private var bar: NSPanel?
+    private let engine: any SessionEngine
+    private let desktop = MacDesktop()
+    private let app: AppContext
+    private var menuBar: MenuBar?
+    private var isQuitting = false
+
+    override init() {
+        let preferences = PreferenceStore(), keys = KeyStore(environment: ProcessInfo.processInfo.environment, vault: Keychain())
+        let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder))
+        app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: Brand.name)
-        let menu = NSMenu()
-        menu.addItem(withTitle: "Show Command Bar", action: #selector(showBar), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit \(Brand.name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
-        item.menu = menu
-        statusItem = item
-        showBar()
+        MainMenu.install()
+        menuBar = MenuBar(app)
+        app.launch()
     }
 
-    @objc private func showBar() {
-        let panel = bar ?? makeBar()
-        bar = panel
-        if let screen = NSScreen.main {
-            let area = screen.visibleFrame // already below the menu bar and notch
-            panel.setFrameOrigin(NSPoint(x: area.midX - panel.frame.width / 2, y: area.maxY - panel.frame.height - 8))
+    /// Opened again from Finder or Launchpad while it runs.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        app.show(.bar)
+        return false
+    }
+
+    /// Stops the agent first, so that nothing is held down when we are gone. An engine that does not answer cannot
+    /// keep the app open.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isQuitting else { return .terminateLater }
+        isQuitting = true
+        Task { [engine, desktop] in
+            await atMost(.seconds(2)) {
+                await engine.send(.stop)
+                await desktop.releaseAll()
+            }
+            sender.reply(toApplicationShouldTerminate: true)
         }
-        panel.orderFrontRegardless()
-    }
-
-    private func makeBar() -> NSPanel {
-        let panel = KeyablePanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 56), styleMask: [.borderless, .nonactivatingPanel],
-                                 backing: .buffered, defer: false)
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isMovableByWindowBackground = true
-        panel.contentView = NSHostingView(rootView: CommandBar())
-        return panel
+        return .terminateLater
     }
 }
 
-/// Borderless panels refuse the keyboard by default.
-final class KeyablePanel: NSPanel { override var canBecomeKey: Bool { true } }
-
-struct CommandBar: View {
-    @State private var text = ""
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "cursorarrow.rays").font(.system(size: 18, weight: .medium)).foregroundStyle(.tint)
-            TextField("What should I do?", text: $text).textFieldStyle(.plain).font(.system(size: 16))
-            if Permissions.accessibility != .full || !Permissions.screenRecording {
-                Label("Permissions needed", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
-            }
-        }
-        .padding(.horizontal, 18).frame(width: 520, height: 56)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
+/// Returns when `work` is done or the time is up, whichever comes first. Then nobody waits for the rest of it.
+func atMost(_ limit: Duration, _ work: @escaping @Sendable () async -> Void) async {
+    let (done, finish) = AsyncStream.makeStream(of: Void.self)
+    Task { await work(); finish.finish() }
+    Task { try? await Task.sleep(for: limit); finish.finish() }
+    for await _ in done {}
 }
 
 /// Where the app starts. The launcher calls it and does nothing else.
