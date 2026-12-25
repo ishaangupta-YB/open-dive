@@ -7,7 +7,7 @@ import Testing
 /// Found by the first real model on a real Mac: the name of a new folder could not be typed.
 extension Live { @Suite struct FinderTests {
     /// Opens a folder of ours in Finder and waits until it is in front.
-    private func open(_ folder: URL, in desktop: MacDesktop) async throws {
+    func open(_ folder: URL, in desktop: MacDesktop) async throws {
         try refuseBehindADialog()
         #expect(NSWorkspace.shared.open(folder))
         for _ in 0..<200 {
@@ -35,3 +35,21 @@ extension Live { @Suite struct FinderTests {
         #expect(names == ["Images"])
     }
 } }
+
+extension Live.FinderTests {
+    /// Three files, one after the other: every drop changes what stands in the row of the next one.
+    @Test func filesAreDraggedIntoAFolder() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "Drag test \(UUID().uuidString.prefix(4))"), files = FileManager.default
+        try files.createDirectory(at: folder.appending(path: "Images"), withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        for name in ["a.txt", "b.txt", "c.txt"] { try Data(name.utf8).write(to: folder.appending(path: name)) }
+        let desktop = MacDesktop()
+        try await open(folder, in: desktop)
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            _ = try await desktop.sees(name)
+            #expect(try await desktop.attempt { .drag(from: .element(try $0.id(name)), to: .element(try $0.id("Images"))) } == nil)
+            for _ in 0..<100 where !files.fileExists(atPath: folder.appending(path: "Images/\(name)").path) { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(files.fileExists(atPath: folder.appending(path: "Images/\(name)").path), "\(name) did not arrive")
+        }
+    }
+}
