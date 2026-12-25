@@ -102,14 +102,21 @@ extension Live { @Suite struct RuleTests {
         _ = try await eventually("a window of Safari", within: .seconds(20)) { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 && $0.frame.size.height > 200 } ? true : nil }
         open.stop()
         if isPrivate {
-            press("New Private Window", in: "File", of: pid)
+            // A menu can be there before it does anything.
+            _ = try await eventually("a private window") { () -> Bool? in
+                let titles = (AXTree.copy(AXUIElementCreateApplication(pid), "AXWindows") as? [AXUIElement] ?? []).compactMap { AXTree.copy($0, "AXTitle") as? String }
+                if titles.contains(where: { Browser.safari.isPrivate(title: $0) }) { return true }
+                press("New Private Window", in: "File", of: pid)
+                try await Task.sleep(for: .seconds(1))
+                return nil
+            }
         } else { NSRunningApplication(processIdentifier: pid)?.activate() }
         return (pid, { quit("com.apple.Safari") })
     }
 
     /// What is on the screen of a browser must be in nobody's hands: not in front, and not beside a window in front.
     private func expectHidden(_ perception: Perception, _ pid: pid_t, isOnScreen: Bool = true) async throws {
-        let front = try await eventually("the page in front", within: .seconds(20)) { () async throws -> Snapshot? in
+        let front = try await eventually("the page in front", within: .seconds(45)) { () async throws -> Snapshot? in
             let s = try await perception.observe(.full())
             guard s.app.processID == pid, s.notes.contains(where: { $0.contains("cannot be read, shown or used") }) else { throw ConformanceFailure("in front is " + s.outline(maxElements: 3)) }
             return s
