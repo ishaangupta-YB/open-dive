@@ -67,9 +67,7 @@ actor Perception {
     // MARK: Looking
 
     func observe(_ detail: ObservationDetail) async throws -> Snapshot {
-        // Between two apps nothing is in front for a moment.
-        for _ in 0..<15 where Self.frontProcess().flatMap(NSRunningApplication.init) == nil { try await Task.sleep(for: .milliseconds(20)) }
-        var scene = try look(forPicture: detail != .elements)
+        var scene = try await lookPatiently(forPicture: detail != .elements)
         var shot: Screenshot?
         if case .full(let limits) = detail, !scene.isPrivate {
             do {
@@ -132,6 +130,15 @@ actor Perception {
                 return $0 == b
             }
         }
+    }
+
+    /// Between two apps nothing is in front for a moment, which is no reason to end a task.
+    private func lookPatiently(forPicture: Bool) async throws -> Scene {
+        for _ in 0..<50 {
+            if let pid = Self.frontProcess(), NSRunningApplication(processIdentifier: pid) != nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return try look(forPicture: forPicture)
     }
 
     private func look(forPicture: Bool = false) throws -> Scene {
@@ -251,7 +258,7 @@ actor Perception {
             func covers(_ windows: [ScreenWindow]) -> Bool { privateProcesses(in: windows).isSubset(of: current.hidden) }
             if changes.isEmpty, covers(now) { return photograph }
 
-            var next = try look(forPicture: true)
+            var next = try await lookPatiently(forPicture: true)
             let hasSecrets = !masks.isEmpty || !next.tree.secure.isEmpty, isSame = next.matches(scene)
             let isLate = Moment.now > first.start + (hasSecrets ? 600 : 300)
             if covers(next.windows), next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {

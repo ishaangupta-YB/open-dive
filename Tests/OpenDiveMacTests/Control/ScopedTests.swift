@@ -17,7 +17,14 @@ extension Live { @Suite struct ScopedTests {
             try await scoped.perform(.scroll(.element(page.id("Page")), dx: 0, dy: 600), in: page)
             try await stage.run("done")
             #expect(stage.records("pressed").map { $0.words } == [["Target"], ["Bystander"]])
-            let y = Int(stage.records("scrolled").last?.words[1] ?? "") ?? 0
+            // Pages scroll with an animation.
+            var y = 0
+            for _ in 0..<40 {
+                let now = Int(stage.records("scrolled").last?.words[1] ?? "") ?? 0
+                if now > 0, now == y { break }
+                y = now
+                try await Task.sleep(for: .milliseconds(50))
+            }
             #expect((300...700).contains(y), "\(y)") // four pages of 160 points, which overlap
             let refused: [@Sendable (Snapshot) throws -> Action] = [
                 { .click(.element(try $0.id("Pad"))) }, { .click(.element(try $0.id("Target")), count: 2) }, { .hover(.element(try $0.id("Pad"))) },
@@ -40,7 +47,8 @@ extension Live { @Suite struct ScopedTests {
             #expect(try await scoped.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
             #expect(try await scoped.attempt { _ in .key(.delete) } == nil)
             #expect(try await scoped.attempt { .setValue(try $0.id("Plain"), "set") } == nil)
-            #expect(try await stage.settled("Masked", at: "") == "")
+            let masked = try await stage.settled("Masked", at: "")
+            #expect(masked == "", "\(masked)")
             #expect(try await stage.settled("Plain", at: "set") == "set")
         }
         try await Task.sleep(for: .milliseconds(100))
