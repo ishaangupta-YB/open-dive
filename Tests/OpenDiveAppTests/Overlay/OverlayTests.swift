@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import OpenDiveCore
 import OpenDiveMac
+import OpenDiveModels
 import OpenDiveTestKit
 import Testing
 @testable import OpenDiveApp
