@@ -43,4 +43,13 @@ import Testing
         await stopped
         #expect(!FileManager.default.fileExists(atPath: folder.path + "/memory.json"))
     }
+
+    @Test func forgettingLeavesNoHalfWrittenFile() throws {
+        let folder = PrivateFolder(url: MemoryTests.folder())
+        try folder.make()
+        try folder.write(Data("old".utf8), to: Memory.file)
+        try Data("cut off by a crash".utf8).write(to: folder.url.appending(path: Memory.file + ".new"))
+        try folder.remove(Memory.file)
+        #expect(folder.names(in: "").isEmpty)
+    }
 }
