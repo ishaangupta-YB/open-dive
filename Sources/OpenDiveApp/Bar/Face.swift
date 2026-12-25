@@ -71,7 +71,6 @@ struct Face: Equatable {
 struct Badge: View {
     let face: Face
     var size = 32.0
-    @State private var turn = 0.0
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
@@ -97,9 +96,47 @@ struct Badge: View {
         case .triangle: Image(systemName: "triangle.fill").resizable().scaledToFit().foregroundStyle(fill)
         case .ring:
             Circle().stroke(fill, lineWidth: 3).padding(1.5)
-            Circle().trim(from: 0, to: 0.3).stroke(face.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round)).padding(1.5)
-                .rotationEffect(.degrees(turn))
-                .onAppear { if !isStill { withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { turn = 360 } } }
+            Arc(isStill: isStill)
+        }
+    }
+}
+
+/// The turning part of the ring. A layer, so that the window server turns it: SwiftUI would draw every step of it here,
+/// for as long as a task runs.
+private struct Arc: NSViewRepresentable {
+    let isStill: Bool
+    func makeNSView(context: Context) -> Turning { Turning() }
+    func updateNSView(_ view: Turning, context: Context) { view.isStill = isStill }
+
+    final class Turning: NSView {
+        var isStill = false { didSet { if isStill != oldValue { turn() } } }
+        private let arc = CAShapeLayer()
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            (arc.fillColor, arc.lineWidth, arc.lineCap) = (nil, 3, .round)
+            layer?.addSublayer(arc)
+        }
+        required init?(coder: NSCoder) { nil }
+
+        override func layout() {
+            super.layout()
+            arc.frame = bounds
+            arc.path = CGPath(ellipseIn: bounds.insetBy(dx: 1.5, dy: 1.5), transform: nil)
+            arc.strokeEnd = 0.3
+            viewDidChangeEffectiveAppearance()
+        }
+        override func viewDidChangeEffectiveAppearance() { effectiveAppearance.performAsCurrentDrawingAppearance { arc.strokeColor = NSColor.controlAccentColor.cgColor } }
+        // Animations are lost when a view leaves its window.
+        override func viewDidMoveToWindow() { turn() }
+
+        private func turn() {
+            arc.removeAllAnimations()
+            guard !isStill, window != nil else { return }
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            (turn.fromValue, turn.toValue, turn.duration, turn.repeatCount, turn.isRemovedOnCompletion) = (0, -2 * Double.pi, 1.1, .infinity, false)
+            arc.add(turn, forKey: "turn")
         }
     }
 }
