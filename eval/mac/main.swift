@@ -153,7 +153,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     let runner = TaskRunner(driver: driver, model: model, policy: StandardPolicy(ownBundleID: Brand.bundleID), approver: Yes(), limits: limits) { event in
         switch event {
         case .observing: words.withLock { if !$0.isEmpty { say("   said: \($0)") }; $0 = "" }
-        case .acting(let action, let label, _): say("   \("\(action)".replacing("OpenDiveCore.", with: "").replacing(#/, (count: 1|modifiers: Modifiers\(rawValue: 0\)|button: MouseButton.left)/#, with: "")) on \"\(label ?? "")\"")
+        case .acting(let step): say("   \("\(step.action)".replacing("OpenDiveCore.", with: "").replacing(#/, (count: 1|modifiers: Modifiers\(rawValue: 0\)|button: MouseButton.left)/#, with: "")) on \"\(step.label ?? "")\"")
         case .outcome(_, let outcome) where outcome != .verified: say("     -> \(outcome)")
         case .rejected(let why): say("   impossible: \(why)")
         case .text(let text): words.withLock { $0 += text }
