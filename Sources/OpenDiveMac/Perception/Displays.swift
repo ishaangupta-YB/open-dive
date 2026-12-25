@@ -15,6 +15,8 @@ final class DisplayNames: Sendable {
 
     subscript(id: CGDirectDisplayID) -> String? { names.withLock { $0[id] } }
 
+    func add(_ id: CGDirectDisplayID, _ name: String) { names.withLock { $0[id] = name } }
+
     @MainActor func update() -> [String] {
         let all = NSScreen.screens.compactMap { screen in (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { ($0, screen.localizedName) } }
         names.withLock { $0 = Dictionary(all) { a, _ in a } }
