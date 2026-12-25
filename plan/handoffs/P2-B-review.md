@@ -38,4 +38,5 @@ Reviewed 7f0b0e7, then rebased on debe2e3. macOS 26.6.2, 1280x800 at 1x. No real
 3. A mark without words in the upper right corner, or around a window that fills the screen, has no place for an X. "Clear" and time still remove it.
 4. The first words in a script can hold the main thread while macOS loads the font: 3.2 s for Arabic, 0.9 s for Chinese, once, in the first run on this Mac. After that 2 ms.
 5. The X goes with the first click, so the second one of a double click reaches the app below. Read in the code.
-6. Not this task: `BarTests/opensAtOnceAndLeavesTheAppInFront` fails here, also with the sources of debe2e3. With a filled field the focus is not in the app in front. The first opening took 30 to 126 ms in nine runs; the limit is 100.
+6. Not this task: `BarTests/opensAtOnceAndLeavesTheAppInFront` fails here, also with the sources of debe2e3. With a filled field the focus is not in the app in front. The first opening took 30 to 126 ms in eight runs; the limit is 100.
+7. `itIsAboveAFullScreenApp` failed once in six runs: TextEdit was not in full screen after 10 s, so the overlay was not asked. Everything else in the last run passed, 16 of 17, and this one 3 of 3 right after.
