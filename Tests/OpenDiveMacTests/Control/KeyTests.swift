@@ -35,6 +35,20 @@ extension Live { @Suite struct KeyTests {
         }
     }
 
+    /// Keys wait in the app's queue, and accessibility does not. The Delete once landed in the field of the next action.
+    @Test(arguments: [ControlAccess.scoped, .full]) func theNextActionDoesNotOvertakeKeys(_ access: ControlAccess) async throws {
+        let desktop = MacDesktop(access: { access }), stage = try await Stage("fields", in: desktop)
+        for _ in 0..<runs(15, full: 60) {
+            try await stage.run("clear Plain")
+            #expect(try await desktop.attempt { .type("abc", into: .element(try $0.id("Plain"))) } == nil)
+            #expect(try await desktop.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
+            #expect(try await desktop.attempt { _ in .key(.delete) } == nil)
+            #expect(try await desktop.attempt { .setValue(try $0.id("Slow"), "next") } == nil)
+            let plain = try await stage.settled("Plain", at: ""), slow = try await stage.settled("Slow", at: "next")
+            #expect(plain == "" && slow == "next", "\(plain) \(slow)")
+        }
+    }
+
     @Test func arrowsAndHomeMoveTheCaret() async throws {
         let desktop = MacDesktop(), stage = try await Stage("fields", in: desktop)
         try await stage.run("clear Correcting")

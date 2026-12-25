@@ -87,7 +87,9 @@ public actor MacDesktop: DesktopDriver {
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
-        case .key(let key, let modifiers): try await press(key, modifiers, check: focused(in: snapshot, access), access)
+        case .key(let key, let modifiers):
+            try await press(key, modifiers, check: focused(in: snapshot, access), access)
+            try await Task.sleep(for: Self.keysAreRead)
         case .openApp, .openURL, .wait: break // handled above
         }
     }
@@ -232,7 +234,12 @@ public actor MacDesktop: DesktopDriver {
             try await Task.sleep(for: .milliseconds(8))
         }
         if case .value(let before, let after) = entry { try await keepQuotes(before + entered + after, check) }
+        if case .keys = entry { try await Task.sleep(for: Self.keysAreRead) }
     }
+
+    /// Keys wait in the app's queue, and accessibility does not. Without a pause the next action overtakes them, moves
+    /// the focus, and they land in another field. Delivery took up to 17 ms (p99).
+    private static let keysAreRead = Duration.milliseconds(30)
 
     /// Safari's engine may still curl the quotes of the last word, some time after it was entered. Then the value
     /// is set again, which cannot enter anything twice, until it has stayed as it was meant for a while.
