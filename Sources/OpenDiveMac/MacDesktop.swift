@@ -358,14 +358,13 @@ public actor MacDesktop: DesktopDriver {
     private func choose(_ name: String, from check: TargetCheck) async throws {
         guard let button = check.element else { throw DriverError.noSuchTarget }
         guard AXTree.copy(button, "AXValue") as? String != name else { return }
-        /// The menu hangs below the button in AppKit. Browsers show one that belongs to the app.
+        func isMenu(_ e: AXUIElement) -> Bool { AXTree.copy(e, "AXRole") as? String == "AXMenu" }
+        /// In AppKit the menu hangs below the button. Web pages show one that belongs to nothing, but it opens over the button.
         func entries() -> [AXUIElement]? {
-            func items(_ e: AXUIElement) -> [AXUIElement]? {
-                guard let menu = (AXTree.copy(e, "AXChildren") as? [AXUIElement])?.first(where: { AXTree.copy($0, "AXRole") as? String == "AXMenu" }) else { return nil }
-                let all = AXTree.copy(menu, "AXChildren") as? [AXUIElement] ?? []
-                return all.isEmpty ? nil : all
-            }
-            return items(button) ?? items(AXUIElementCreateApplication(check.app.processID))
+            var menu = (AXTree.copy(button, "AXChildren") as? [AXUIElement])?.first(where: isMenu)
+            if menu == nil, let p = check.point, let hit = AXTree.live(at: p), hit.processID == check.app.processID { menu = hit.handle.ref.ancestors.first(where: isMenu) }
+            let all = menu.flatMap { AXTree.copy($0, "AXChildren") as? [AXUIElement] } ?? []
+            return all.isEmpty ? nil : all
         }
         guard try press(check, .left) else { throw DriverError.unsupported("this pop-up does not open; click it") }
         guard let menu = try await wait(entries) else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
