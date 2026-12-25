@@ -154,8 +154,19 @@ actor ScreenCapture {
 
     var isRunning: Bool { stream.map { !$0.isStopped } ?? false }
 
-    /// A frame that shows the screen at `after` or later. `limits` nil takes whatever size is running.
+    /// A frame that shows the screen at `after` or later. `limits` nil takes whatever size is running, and is for
+    /// hints that are not worth waiting for. Otherwise a first failure is tried again: after a display is unplugged
+    /// ScreenCaptureKit stalls now and then, and a fresh stream works.
     func frame(of display: CGDirectDisplayID, area: Rect<ScreenSpace>, limits: ImageLimits?, hiding apps: Set<pid_t>, windows: Set<UInt32>, after: Moment) async throws -> Frame {
+        do { return try await oneFrame(of: display, area: area, limits: limits, hiding: apps, windows: windows, after: after) } catch let error as CaptureError {
+            let now = Moment.now
+            guard limits != nil, retryAt < now + 300 else { throw error }
+            if retryAt > now { try await Task.sleep(for: .nanoseconds(Int64(retryAt.nanoseconds - now.nanoseconds))) }
+            return try await oneFrame(of: display, area: area, limits: limits, hiding: apps, windows: windows, after: after)
+        }
+    }
+
+    private func oneFrame(of display: CGDirectDisplayID, area: Rect<ScreenSpace>, limits: ImageLimits?, hiding apps: Set<pid_t>, windows: Set<UInt32>, after: Moment) async throws -> Frame {
         // Whoever was cancelled no longer needs it, and must not start a capture that was just stopped.
         try Task.checkCancellation()
         lastUse = .now
