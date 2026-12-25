@@ -35,6 +35,19 @@ import Testing
         #expect(decode("finish", ["summary": "ok"]) == [.finish("ok")])
     }
 
+    @Test func aDragAcrossCellsSelectsThem() {
+        func sheet(focus: Int) -> Snapshot {
+            Snapshot(generation: 3, app: AppInfo(bundleID: "a", name: "A"), elements: ["A1", "B5", "Total"].enumerated().map { i, label in
+                UIElement(id: ElementID(generation: 3, index: i), role: "TextField", label: label, isFocused: i == focus)
+            })
+        }
+        func e(_ i: Int) -> Target { .element(ElementID(generation: 3, index: i)) }
+        let toB5: [Decision] = [.action(.click(e(1), modifiers: .shift))]
+        #expect(decode("drag_element", ["id": "e0", "to": "e1"], on: sheet(focus: 2)) == [.action(.click(e(0)))] + toB5)
+        #expect(decode("drag_element", ["id": "e0", "to": "e1"], on: sheet(focus: 0)) == toB5, "clicking the chosen cell again would show no effect and end the batch")
+        #expect(decode("drag_element", ["id": "e0", "to": "e2"], on: sheet(focus: 0)) == [.action(.drag(from: e(0), to: e(2)))])
+    }
+
     /// Showing is never an action, whatever the arguments say.
     @Test func drawingChangesNothing() {
         #expect(decode("draw", ["shape": "arrow", "id": "e2", "text": "here"]) == [.show(.mark(.arrow, at: e2, text: "here"))])

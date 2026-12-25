@@ -311,6 +311,10 @@ struct Assessor {
         if !scene.isStrict, scene.apps.contains(.finder), let a = start.first, let b = end.first, scene.isSameListing(a, b), !scene.row(of: b).contains(where: isProgram) {
             return .stricter(.init(.runUndoable, "moving files between folders", kind: .edit), ends)
         }
+        // In a document it is an edit like typing, and ⌘Z takes it back.
+        if !scene.isStrict, scene.apps.contains(.documents), !start.isEmpty, !end.isEmpty, !(start + end).contains(where: { ApprovalDetails.isFileName($0.label) }) {
+            return .stricter(.init(.runUndoable, "moving something within the document", kind: .edit), ends)
+        }
         return .init(.confirm, "dragging can move or upload items", kind: scene.takesFiles ? .upload : .edit)
     }
 

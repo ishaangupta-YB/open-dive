@@ -91,7 +91,7 @@ public enum Places {
             ]),
             (.documents, [
                 "com.apple.iwork.numbers", "com.apple.iwork.pages", "com.apple.iwork.keynote", "com.microsoft.excel", "com.microsoft.word", "com.microsoft.powerpoint",
-                "com.apple.preview", "com.apple.textedit", "com.apple.notes", "com.apple.ical", "com.apple.reminders", "com.apple.calculator",
+                "org.libreoffice.script", "org.openoffice.script", "com.apple.preview", "com.apple.textedit", "com.apple.notes", "com.apple.ical", "com.apple.reminders", "com.apple.calculator",
             ]),
         ]
         var map: [String: Set<Kind>] = [:]

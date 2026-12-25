@@ -318,6 +318,15 @@ import Testing
         #expect(drop(on: 3, trust: .strict) >= .confirm)
     }
 
+    @Test func movingAFieldInADocumentIsAnEdit() {
+        func drag(_ app: String, onto goal: String = "Row Fields", trust: ModelProfile.Trust = .standard) -> RiskTier {
+            Policy.assess({ .drag(from: $0.target(0), to: $0.target(1)) }, .init(app: app, [Thing("StaticText", "Region"), Thing("Group", goal)]), trust: trust).tier
+        }
+        #expect(drag("org.libreoffice.script") == .runUndoable && drag("com.apple.iWork.Numbers") == .runUndoable)
+        #expect(drag("com.example.app") == .confirm && drag("org.libreoffice.script", trust: .strict) == .confirm)
+        #expect(drag("org.libreoffice.script", onto: "report.pdf") == .confirm)
+    }
+
     /// In a spreadsheet the Name Box and every button came after 400 cells and were cut off.
     @Test func emptyCellsMakeRoomForButtons() {
         let cells = (0..<500).map { Thing("TextField", "C\($0)", value: $0 % 5 == 0 ? "\($0)" : "", in: 0) }
