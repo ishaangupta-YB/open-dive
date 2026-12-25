@@ -52,7 +52,13 @@ class Mac:
         self.home = self.sh("echo $HOME").strip()
 
     def sh(self, command, timeout=90):
-        r = self.box.exec(command, login=True, timeout=timeout)
+        from daytona.v2.errors import ProcessStartFailedError
+        for wait in (3, 6, 12, 24, 0):
+            # Its service there may have 256 files open, and agents working at the same time reach that. Nothing ran then.
+            try: r = self.box.exec(command, login=True, timeout=timeout); break
+            except ProcessStartFailedError:
+                if not wait: raise
+                time.sleep(wait)
         if r.exit_code != 0: sys.exit(f"on the Mac: {command[:80]}\n{r.stdout}{r.stderr}")
         return r.stdout
 
@@ -125,7 +131,7 @@ class Mac:
             for line in text[done:].splitlines():
                 if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
-            time.sleep(3)
+            time.sleep(6)
         print(text[done:][-1500:])
         out = ROOT / "dist" / f"mac-{commit}"
         out.mkdir(parents=True, exist_ok=True)
