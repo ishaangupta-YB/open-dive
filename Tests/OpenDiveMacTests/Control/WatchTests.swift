@@ -82,6 +82,8 @@ extension Live { @Suite struct WatchTests {
         // A window reaches the screen a little later than its app asks for it.
         _ = try await signals.next(after: 300)
         let panel = try #require(WindowServer.windows().first { $0.processID == stage.app.processID && $0.frame.size.width == 300 })
+        let above = WindowServer.windows().filter { $0.frame.contains(panel.frame.center) && !$0.isWindowServers }.prefix { $0.id != panel.id }
+        try #require(above.isEmpty, "something lies over the panel: \(above.map { "\(NSRunningApplication(processIdentifier: $0.processID)?.localizedName ?? "?") layer \($0.layer) \($0.frame)" })")
         func click(_ p: Point<ScreenSpace>) {
             for type in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: p.x, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap) }
         }
