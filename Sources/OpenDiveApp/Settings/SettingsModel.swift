@@ -39,7 +39,10 @@ import OpenDiveSession
     func hide(_ window: Screens.Window) { hiddenWindows.append(window); tellAboutWindows() }
     func show(_ window: Screens.Window) { hiddenWindows.removeAll { $0 == window }; tellAboutWindows() }
 
-    private func tellAboutWindows() { app.desktop?.exclude(windows: Set(hiddenWindows.map(\.id))) }
+    private func tellAboutWindows() {
+        let ids = Set(hiddenWindows.map(\.id))
+        Task { [desktop = app.desktop] in await desktop?.exclude(windows: ids) }
+    }
 
     // MARK: What was done
 
