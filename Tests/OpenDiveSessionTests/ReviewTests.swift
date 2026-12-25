@@ -72,4 +72,39 @@ import Testing
         await bench.until { !$0.hasTask }
         #expect(await bench.session.records().map(\.outcome) == ["Done: ok", "Done"])
     }
+
+    /// The hand is left alone after the person did something, and not when the agent goes on by itself.
+    @Test func whoGoesOnByItselfWatchesTheHandAtOnce() async {
+        var timing = Bench.quick
+        timing.handLeaves = .milliseconds(200)
+        let bench = Bench([Self.still, Self.still], timing: timing) { $0.resume = .automatic }
+        await bench.session.send(.submit("x"))
+        await bench.until { $0.sendingTo != nil }
+        try? await Task.sleep(for: .milliseconds(250))
+        bench.watcher.signal(.pause)
+        await bench.until { $0.phase == .paused(.takeover) }
+        bench.watcher.state.withLock { $0.mayResume = true }
+        await bench.until { $0.phase == .working && $0.sendingTo != nil }
+        bench.watcher.state.withLock { $0.mayResume = false }
+        bench.watcher.signal(.pause)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(bench.last.phase == .paused(.takeover))
+        await bench.session.send(.stop)
+    }
+
+    @Test func aTaskFromTheQueueWatchesTheHandAtOnce() async {
+        var timing = Bench.quick
+        timing.handLeaves = .milliseconds(300)
+        let bench = Bench([Self.still, finish("1"), Self.still], timing: timing)
+        await bench.session.send(.submit("first"))
+        await bench.until { $0.sendingTo != nil }
+        await bench.session.send(.enqueue("second"))
+        try? await Task.sleep(for: .milliseconds(10))
+        await bench.session.send(.submit("go"))
+        await bench.until { $0.instruction == "second" && $0.sendingTo != nil }
+        bench.watcher.signal(.pause)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(bench.last.phase == .paused(.takeover))
+        await bench.session.send(.stop)
+    }
 }

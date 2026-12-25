@@ -138,9 +138,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if let job { await correct(job, text, showsOnly: showsOnly) } else { start(text, showsOnly: showsOnly) }
     }
 
-    private func start(_ text: String, showsOnly: Bool = false) {
+    private func start(_ text: String, showsOnly: Bool = false, byPerson: Bool = true) {
         let job = Job(text, showsOnly: showsOnly, ownBundleID: parts.ownBundleID)
-        job.forgets = forgets
+        (job.forgets, job.isByPerson) = (forgets, byPerson)
         self.job = job
         tracker.startTask()
         change {
@@ -219,10 +219,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     /// Only after a task that went well: after a stop or a failure the person decides whether to go on.
-    private func nextInQueue() {
+    private func nextInQueue(byPerson: Bool = true) {
         guard job == nil, let next = state.queue.first else { return }
         change { $0.queue.removeFirst() }
-        start(next.text)
+        start(next.text, byPerson: byPerson)
     }
 
     // MARK: Pausing
@@ -242,13 +242,13 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     /// Ends a pause, but never into a task that nobody could stop.
-    private func letGo(_ job: Job) async {
+    private func letGo(_ job: Job, byPerson: Bool = true) async {
         if job.runner != nil, !parts.watcher.isWatching, !watch(job) {
             job.hold = .interrupted
             return await align(job)
         }
         parts.watcher.begin()
-        leaveHandAlone()
+        if byPerson { leaveHandAlone() }
         job.hold = nil
         await align(job)
     }
@@ -296,7 +296,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard let job = current(id) else { return false }
         // Looks only once the hand is gone, because it is their screen now.
         if job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
-           current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await resume() }
+           current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await letGo(job, byPerson: false) }
         guard current(id) != nil, job.hold == .takeover else { job.waitsForQuiet = false; return false }
         return true
     }
@@ -414,7 +414,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             finish(job, result)
             // Said when it had just ended. Otherwise the queue goes on, but only after a task that went well: after a
             // stop or a failure the person decides.
-            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if case .completed = result { nextInQueue() }
+            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if case .completed = result { nextInQueue(byPerson: false) }
         } catch {
             guard let job = current(id) else { return }
             self.job = nil
@@ -451,7 +451,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             throw Problem("your mouse and keyboard cannot be seen at the moment, so you could not stop a task. Check that the Mac is unlocked, that no password field is active, and the permissions in Settings")
         }
         parts.watcher.begin()
-        leaveHandAlone()
+        if job.isByPerson { leaveHandAlone() }
 
         var limits = RunLimits()
         (limits.settle, limits.settlePoll, limits.rest) = (timing.settle, timing.settlePoll, timing.rest)
