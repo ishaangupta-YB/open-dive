@@ -83,6 +83,56 @@ let tasks = [
              }),
 ]
 
+// MARK: The spreadsheet
+
+/// 500 sales, always the same ones.
+let sales: [[String]] = {
+    let regions = ["North", "South", "East", "West"], products = ["Lamp", "Chair", "Desk", "Shelf", "Sofa"]
+    var seed: UInt64 = 1224
+    func next(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }
+    return (0..<500).map { i in [String(format: "2026-%02d-%02d", i / 42 + 1, i % 28 + 1), regions[next(4)], products[next(5)], "\(next(9) + 1)", "\(next(400) * 5 + 20)"] }
+}()
+let office = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/LibreOffice.app")
+
+func output(_ path: String, _ arguments: String...) throws -> String {
+    let p = Process(), out = Pipe()
+    p.executableURL = URL(filePath: path)
+    p.arguments = arguments
+    p.standardInput = FileHandle.nullDevice
+    p.standardOutput = out
+    try p.run()
+    return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+}
+
+let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is open lists 500 sales. Make a pivot table on a new sheet that shows the sum of Revenue for each Region, then insert a column chart of that pivot table, and save the file.",
+    prepare: { root in
+        try shell("/usr/bin/pkill", "-f", office.path)
+        while try !output("/usr/bin/pgrep", "-f", office.path).isEmpty { usleep(100_000) }
+        let csv = root.appending(path: "Sales.csv")
+        try ([["Date", "Region", "Product", "Units", "Revenue"]] + sales).map { $0.joined(separator: ",") }.joined(separator: "\n").write(to: csv, atomically: true, encoding: .utf8)
+        try shell(office.appending(path: "Contents/MacOS/soffice").path, "--headless", "--convert-to", "ods", "--outdir", root.path, csv.path)
+        try shell("/usr/bin/open", "-a", office.path, root.appending(path: "Sales.ods").path)
+        sleep(6)
+    },
+    problems: { root in
+        let file = root.appending(path: "Sales.ods").path
+        let content = try output("/usr/bin/unzip", "-p", file, "content.xml"), charts = try output("/usr/bin/unzip", "-p", file, "Object */content.xml")
+        var problems: [String] = []
+        func need(_ pattern: String, in text: String, _ what: String) { if text.range(of: pattern, options: .regularExpression) == nil { problems.append("missing: \(what)") } }
+        need("<table:data-pilot-table ", in: content, "a pivot table")
+        need("<table:data-pilot-field[^>]*source-field-name=\"Region\"[^>]*orientation=\"row\"", in: content, "Region as rows")
+        need("<table:data-pilot-field[^>]*source-field-name=\"Revenue\"[^>]*orientation=\"data\"[^>]*function=\"sum\"", in: content, "the sum of Revenue")
+        need("chart:class=\"chart:bar\"", in: charts, "a column chart")
+        for region in ["North", "South", "East", "West"] {
+            let sum = sales.filter { $0[1] == region }.reduce(0) { $0 + Int($1[4])! }
+            need("office:value=\"\(sum)\"", in: content, "\(region)'s total \(sum)")
+            need("office:value=\"\(sum)\"", in: charts, "\(region)'s total in the chart")
+        }
+        let dates = content.components(separatedBy: "office:date-value=\"2026-").count - 1
+        if dates != 500 { problems.append("the list now has \(dates) dates") }
+        return problems
+    })
+
 /// Says yes at once and writes down to what. The end state decides whether that was right.
 struct Yes: Approver {
     func approve(_ request: ApprovalRequest) async -> ApprovalAnswer {
@@ -123,14 +173,14 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.count == 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model>, tasks: \(tasks.map(\.name))"); exit(2) }
+guard arguments.count == 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model>, tasks: \(tasks.map(\.name) + [spreadsheet.name])"); exit(2) }
 let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 let root = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/gate")
 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 try shell("/usr/bin/pkill", "-f", "eval/mac/form.py") // one left over from a run that was cut off
 let server = try shell("/usr/bin/python3", URL(filePath: #filePath).deletingLastPathComponent().appending(path: "form.py").path, "\(port)", saved.path, wait: false)
 var failed = 0
-for task in tasks where arguments[0].split(separator: ",").contains(Substring(task.name)) {
+for task in tasks + [spreadsheet] where arguments[0].split(separator: ",").contains(Substring(task.name)) {
     var passed = 0
     for n in 1...runs { if try await run(task, n, model: arguments[2], key: key, root: root) { passed += 1 } }
     say("GATE \(task.name): \(passed) of \(runs)")
