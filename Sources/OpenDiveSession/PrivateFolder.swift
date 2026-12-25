@@ -30,6 +30,7 @@ struct PrivateFolder: Sendable {
     func names(in folder: String) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: path(folder))) ?? []).sorted() }
 
     func remove(_ name: String) throws {
+        unlink(path(name + ".new")) // what a crash left half written
         guard FileManager.default.fileExists(atPath: path(name)) else { return }
         try FileManager.default.removeItem(atPath: path(name))
     }
