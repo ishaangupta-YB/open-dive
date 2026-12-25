@@ -115,7 +115,9 @@ final class TestApp {
     }
 
     static func chrome(_ page: URL) throws -> TestApp {
-        try TestApp("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
+        // A Mac where the tests may not write to /Applications has it in the home folder.
+        let app = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        return try TestApp(FileManager.default.fileExists(atPath: app) ? app : NSHomeDirectory() + app, [
             "--user-data-dir=\(NSTemporaryDirectory())chrome-\(UUID().uuidString)", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", page.absoluteString,
         ])
     }
