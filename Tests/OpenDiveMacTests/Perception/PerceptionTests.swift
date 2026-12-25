@@ -182,7 +182,7 @@ extension Live { @Suite struct PerceptionTests {
             // On a virtual Mac with Chrome open, macOS takes up to nine seconds to start a capture.
             _ = try await eventually("a picture of \(name)", within: .seconds(30)) { try await perception.observe(.full()).screenshot }
             try await expectNoLeak(name, looks: 5, fields: s.elements.filter(\.isSecure).count)
-            let full = try await perception.observe(.full())
+            let full = try await perception.pictured()
             #expect(labels(full).isDisjoint(with: ["clear text", "pale text"]), "\(full.outline())")
             #expect(labels(full).contains("plain text"))
             try await expectHiddenWhenRevealed(name)
@@ -198,7 +198,7 @@ extension Live { @Suite struct PerceptionTests {
                 return labels(quick).isDisjoint(with: ["sizeless text", "outside text", "covered text", "scrolled out"]) ? quick : nil
             }
             #expect(labels(quick).isSuperset(of: ["plain text", "scrolled in"]))
-            let s = try await perception.observe(.full())
+            let s = try await perception.pictured()
             #expect(labels(s).isSuperset(of: ["plain text", "scrolled in"]))
             #expect(labels(s).isDisjoint(with: ["clear text", "pale text", "sizeless text", "outside text", "buried text", "covered text", "scrolled out"]), "\(s.outline())")
             #expect(s.notes.contains { $0.contains("not listed") })
@@ -306,7 +306,7 @@ extension Live { @Suite struct PerceptionTests {
             var wrong = 0, warned = 0, seen = Set<String>()
             let looks = isFullRun ? 200 : 40
             for _ in 0..<looks {
-                let s = try await perception.observe(.full())
+                let s = try await perception.pictured()
                 guard let label = s.elements.first(where: { ["dark", "light"].contains($0.label) }), let shot = s.screenshot, let image = Pixels(shot), let frame = label.frame else {
                     Issue.record("nothing to compare\n\(s.outline())")
                     return
