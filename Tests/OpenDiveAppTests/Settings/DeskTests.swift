@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
@@ -78,5 +78,19 @@ import Testing
         model.hide(app: URL(filePath: "/System/Applications/Calculator.app"))
         #expect(model.preferences.excludedApps == ["com.apple.calculator"] && InstalledApp("com.apple.calculator").name.contains("Calculator"))
         #expect(InstalledApp("com.example.gone").name == "com.example.gone")
+    }
+
+    @Test func aShortcutIsRecordedAndABadOneIsNot() throws {
+        let store = context().preferences, recorder = ShortcutRecorder(), old = store.value.shortcut
+        func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+        }
+        #expect(try !recorder.hear(press("k", 40, [.control, .option]), store), "nobody asked for it")
+        recorder.start(store)
+        #expect(try recorder.hear(press("k", 40, []), store) && recorder.problem == .needsModifier && recorder.isRecording && store.value.shortcut == old)
+        #expect(try recorder.hear(press("\u{1b}", 53, []), store) && !recorder.isRecording && store.value.shortcut == old)
+        recorder.start(store)
+        #expect(try recorder.hear(press("k", 40, [.control, .option, .shift]), store) && !recorder.isRecording && recorder.problem == nil)
+        #expect(store.value.shortcut == .init(key: .character("k"), modifiers: [.control, .option, .shift]))
     }
 }

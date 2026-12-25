@@ -260,7 +260,7 @@ private struct TaskStep: View {
                 Text("Move the mouse whenever you want it back. Press Esc twice to stop.").font(.callout).foregroundStyle(.secondary)
             case .ended(.completed(let words)):
                 Notice(words.isEmpty ? "It is done." : words, .good)
-                Text("From now on, press \(ShortcutText.text(model.app.preferences.value.shortcut)) in any app and say what you need. What it may do and see is in Settings.").fixedSize(horizontal: false, vertical: true)
+                Text("From now on, press \(ShortcutCheck.text(model.app.preferences.value.shortcut)) in any app and say what you need. What it may do and see is in Settings.").fixedSize(horizontal: false, vertical: true)
             default:
                 if let trouble { Notice(trouble, .warning) }
                 Text("Pick one, or write your own. \(Brand.name) works with your mouse and keyboard, so let go of them for a moment. Move the mouse to take over.").fixedSize(horizontal: false, vertical: true)
