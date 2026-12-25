@@ -153,7 +153,10 @@ extension Live { @Suite struct PerceptionTests {
             #expect(try await perception.observe(.elements).isSecureInputActive)
             try await expectNoLeak("native", looks: 5, fields: 1)
         }
-        try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: 12, fields: 1) }
+        // It swings back and forth. A sliver showed in 1 look of 15 when both readings found it at the same place.
+        try await scene("secure", [canary, "moving"]) { _ in try await expectNoLeak("native_moving", looks: runs(40, full: 150), fields: 1) }
+        // A few points between two looks must not pass for a blinking cursor.
+        try await scene("secure", [canary, "moving", "0.3"]) { _ in try await expectNoLeak("native_creeping", looks: 10, fields: 1) }
         try await scene("secure", [canary, "reveal"]) { _ in try await expectHiddenWhenRevealed("native") }
         // Behind another window.
         try await scene("secure", [canary]) { _ in

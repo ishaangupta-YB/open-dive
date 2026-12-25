@@ -257,20 +257,28 @@ actor Perception {
             // The elements were read while and after this was drawn. If nothing was redrawn until now, they belong together.
             let watched = [scene.window].compactMap { $0 } + behind.fields.map(\.window.frame)
             let later = try await frame(after: scene.end)
-            let changes = later.changes(since: scene.start).filter { area in
-                // The blinking cursor inside a password field is not a movement.
-                watched.contains { $0.intersection(area) != nil } && !masks.contains { $0.union($0, margin: 8).contains(area) }
+            let changed = later.changes(since: scene.start).filter { area in
+                watched.contains { $0.intersection(area) != nil } && !masks.contains { $0.contains(area) }
             }
+            // The blinking cursor of a password field can reach a little beyond it, and is not a movement. But a field
+            // that moved a little looks the same, so then all of that surrounding is covered.
+            let wider = masks.map { $0.union($0, margin: 8) }, changes = changed.filter { area in !wider.contains { $0.contains(area) } }
             // Something private may have come up after the capture began.
             func covers(_ windows: [ScreenWindow]) -> Bool { privateProcesses(in: windows).isSubset(of: current.hidden) }
-            if changes.isEmpty, covers(now) { return photograph }
+            if changes.isEmpty, covers(now) {
+                return changed.isEmpty ? photograph : try develop(scene, paint(shown, masks: wider, unread: behind.unread, windows: now, hidden: scene.hidden))
+            }
 
             var next = try await lookPatiently(forPicture: true)
             let hasSecrets = !masks.isEmpty || !next.tree.secure.isEmpty, isSame = next.matches(scene)
             let isLate = Moment.now > first.start + (hasSecrets ? 600 : 300)
             if covers(next.windows), next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {
                 if !isSame { next.notes.append("The window keeps changing. Its elements and the screenshot may not show the same moment.") }
-                let areas = try masks + Self.sweep(scene.tree.secure, next.tree.secure)
+                // A field that swung out and back is at the same place in both readings, and was not in between. But
+                // whatever moves is redrawn, so it can only have been where something was redrawn.
+                let fields = try masks + Self.sweep(scene.tree.secure, next.tree.secure), near = fields.map { $0.union($0, margin: 8) }
+                let redrawn = changed.filter { area in near.contains { $0.intersection(area) != nil } }.map { $0.union($0, margin: 2) }
+                let areas = fields + (redrawn.isEmpty ? [] : near + redrawn)
                 // Only `later` lies between the two readings.
                 return try develop(next, paint(later, masks: areas, unread: behind.unread, windows: next.windows, hidden: scene.hidden))
             }
