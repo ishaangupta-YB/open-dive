@@ -18,11 +18,13 @@ On a Mac, build the app shell:
 ./scripts/make-app.sh
 ```
 
-The live tests take over the mouse and keyboard, and need Accessibility and Screen Recording permission:
+The live tests take over the mouse and keyboard, and need Accessibility and Screen Recording permission. `.` stands for all of them:
 
 ```bash
-OPENDIVE_LIVE_DESKTOP=1 swift test --filter OpenDiveMacTests
+./scripts/mac-tests.sh .
 ```
+
+`scripts/mac.py` runs the same on a rented Mac.
 
 ## Where things are
 
