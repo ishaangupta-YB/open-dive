@@ -107,7 +107,7 @@ extension Live {
         }
         private struct Window: @unchecked Sendable { let ref: AXUIElement } // an immutable reference
 
-        @Test func displaysComeAndGo() async throws {
+        @Test func aSecondDisplayGetsAPanelOfItsOwn() async throws {
             let overlay = Overlay(sharing: .readOnly) { _ in }
             defer { overlay.close() }
             overlay.show(Self.content())
@@ -122,12 +122,8 @@ extension Live {
             let layer = try #require(overlay.panels[second.id]?.scene.layer(of: 2)), place = layer.convert(CGPoint.zero, to: overlay.panels[second.id]!.scene.root)
             #expect(place == CGPoint(x: 124, y: 100))
             try await eventually("the picture of the second display") { try await picture(of: second.id).magenta > 0.9 ? true : nil }
-            // Showing what the main one shows, it is no display of its own any more. Letting go of it is no use: macOS keeps it until we quit.
-            var config: CGDisplayConfigRef?
-            CGBeginDisplayConfiguration(&config)
-            CGConfigureDisplayMirrorOfDisplay(config, second.id, CGMainDisplayID())
-            #expect(CGCompleteDisplayConfiguration(config, .forAppOnly) == .success)
-            try await eventually("the panel gone") { overlay.panels.count == 1 ? true : nil }
+            // macOS keeps it until this process ends, so nobody here sees it go. Never mirror or remove displays by
+            // other means: that restarted the window server, and with it the whole session.
         }
 
         /// Once nothing is shown there is not even a window.
