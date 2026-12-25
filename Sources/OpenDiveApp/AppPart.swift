@@ -1,0 +1,51 @@
+import AppKit
+import OpenDiveCore
+import OpenDiveMac
+import OpenDiveModels
+
+/// What every part of the app gets. Made once, in main.swift.
+@MainActor final class AppContext {
+    let session: Session
+    let preferences: PreferenceStore
+    let keys: KeyStore
+    /// Nil in tests that only draw windows.
+    let desktop: MacDesktop?
+    private(set) var parts: [any AppPart] = []
+
+    init(session: Session, preferences: PreferenceStore, keys: KeyStore, desktop: MacDesktop? = nil) {
+        self.session = session
+        self.preferences = preferences
+        self.keys = keys
+        self.desktop = desktop
+    }
+
+    /// Makes and launches the parts, in the order of `appParts`.
+    func launch(_ types: [any AppPart.Type] = appParts) {
+        parts = types.map { $0.init(self) }
+        for part in parts { part.launch() }
+    }
+
+    /// How one part opens another without knowing it: the bar's gear asks for settings, a missing permission for setup.
+    func show(_ place: AppPlace) { for part in parts where part.show(place) { return } }
+}
+
+enum AppPlace: Hashable, Sendable {
+    case bar
+    /// The first run, or whichever of its steps is still missing.
+    case setup
+    case settings(SettingsPage = .general)
+}
+
+enum SettingsPage: String, CaseIterable, Sendable { case general, model, privacy, limits, history }
+
+/// One area of the app with its windows. The list below is the only place where they are registered.
+@MainActor protocol AppPart: AnyObject {
+    init(_ app: AppContext)
+    /// After the app has started. Opens nothing the person did not ask for, except on the first run.
+    func launch()
+    /// True when the place belongs to this part and is now on screen.
+    func show(_ place: AppPlace) -> Bool
+}
+
+/// Setup comes before the bar, because until the person has agreed nothing may look at the screen.
+@MainActor let appParts: [any AppPart.Type] = [OnboardingPart.self, SettingsPart.self, OverlayPart.self, BarPart.self]

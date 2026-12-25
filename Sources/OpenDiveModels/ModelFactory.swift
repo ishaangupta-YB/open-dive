@@ -10,7 +10,7 @@ public enum ModelFactory {
         try client(spec, keys: KeyStore(environment: environment), desktop: desktop)
     }
 
-    public static func client(_ spec: String, keys: KeyStore, desktop: Desktop = .mac) throws -> any ModelClient {
+    public static func client(_ spec: String, keys: KeyStore, desktop: Desktop = .mac, instructions: String = "") throws -> any ModelClient {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2, let provider = Provider.named(parts[0]) else { throw ModelError.unknownProvider(parts.first ?? "") }
         var key: APIKey?
@@ -19,7 +19,7 @@ public enum ModelFactory {
             key = APIKey(value: value, provider: provider)
         }
         let info = ModelCatalogue.info(for: parts[1])
-        let settings = ModelSettings(provider: provider, model: parts[1], info: info, points: info?.points, desktop: desktop)
+        let settings = ModelSettings(provider: provider, model: parts[1], info: info, points: info?.points, desktop: desktop, instructions: instructions)
         let profile = ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict)
         let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key) }
         // Native computer tools document how they count. Our own tools leave it to the model.

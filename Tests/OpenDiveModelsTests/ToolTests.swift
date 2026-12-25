@@ -34,6 +34,18 @@ import Testing
         #expect(decode("finish", ["summary": "ok"]) == [.finish("ok")])
     }
 
+    /// Showing is never an action, whatever the arguments say.
+    @Test func drawingChangesNothing() {
+        #expect(decode("draw", ["shape": "arrow", "id": "e2", "text": "here"]) == [.show(.mark(.arrow, at: e2, text: "here"))])
+        #expect(decode("draw", ["shape": "step", "id": "e2", "number": 3, "color": "green"]) == [.show(.color(.green)), .show(.mark(.step, at: e2, text: "", number: 3))])
+        #expect(decode("draw", ["shape": "badge", "text": "2 : 1"]) == [.show(.mark(.badge, at: nil, text: "2 : 1"))])
+        #expect(decode("draw", ["shape": "line", "points": "0,0 400,250"]) == [.show(.line([Point(x: 100, y: 200), Point(x: 900, y: 700)]))])
+        #expect(decode("draw", ["shape": "clear"]) == [.show(.erase)])
+        for bad in [["shape": "star"], ["shape": "circle"], ["shape": "bubble"], ["shape": "line", "points": "0,0"], ["shape": "line", "points": "0,0 9000,1"], ["shape": "box", "id": "e99"], ["shape": "box", "id": "e2", "color": "mauve"]] as [JSON] {
+            guard case .reject? = decode("draw", bad).first else { Issue.record("accepted \(bad)"); continue }
+        }
+    }
+
     /// Return must reach the policy as a key, not hidden at the end of a text.
     @Test func aLineBreakAtTheEndIsTheReturnKey() {
         #expect(decode("type_into", ["text": "penguin\n", "id": "e2"]) == [.action(.type("penguin", into: e2)), .action(.key(.enter))])

@@ -162,7 +162,7 @@ final class RunLog: Sendable {
                 Self.endTurn(&s)
                 s.record.turns += 1
                 (s.turnBegan, s.turnEnded) = (now, nil)
-            case .acting(let action, let label):
+            case .acting(let action, let label, _):
                 s.record.actions += 1
                 s.record.steps.append("\(action.summary)\(label.map { " on \"\($0)\"" } ?? "")")
             case .outcome(let action, let outcome):
@@ -173,7 +173,7 @@ final class RunLog: Sendable {
             case .rejected(let why): s.record.steps.append("impossible request: \(why)")
             case .text(let text): // arrives in pieces
                 if s.record.steps.last?.hasPrefix("said: ") == true { s.record.steps[s.record.steps.count - 1] += text } else { s.record.steps.append("said: \(text)") }
-            case .paused, .resumed, .usage: break
+            case .paused, .resumed, .usage, .show: break
             case .ended: Self.endTurn(&s)
             }
         }

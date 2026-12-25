@@ -1,0 +1,126 @@
+import Foundation
+import Observation
+
+/// What the person has chosen. Holds no keys: those are in the Keychain.
+public struct Preferences: Sendable, Hashable, Codable {
+    /// What they agreed to on the first run. It names who receives the screen, so another provider needs a new yes.
+    public struct Consent: Sendable, Hashable, Codable {
+        /// `Provider.id`.
+        public var provider: String
+        public var date: Date
+        public init(provider: String, date: Date = Date()) { self.provider = provider; self.date = date }
+    }
+
+    /// How fast the pointer moves and text appears. Does not change the model.
+    public enum Pace: String, Sendable, Hashable, Codable, CaseIterable { case deliberate, balanced, fast }
+    /// What happens when the person has taken over and then goes quiet.
+    public enum Resume: String, Sendable, Hashable, Codable, CaseIterable { case automatic, ask }
+    public enum BarPlace: String, Sendable, Hashable, Codable, CaseIterable { case left, center, right }
+
+    public struct Shortcut: Sendable, Hashable, Codable {
+        public var key: Key, modifiers: Modifiers
+        public init(key: Key, modifiers: Modifiers) { self.key = key; self.modifiers = modifiers }
+    }
+
+    public var consent: Consent?
+    /// `provider:model`, as `ModelFactory` reads it.
+    public var model = "openrouter:anthropic/claude-haiku-5.5"
+    /// Takes over when the first one fails twice. Nil means never.
+    public var strongerModel: String? = "openrouter:anthropic/claude-opus-5.6"
+    /// Added to every task, in the person's own words.
+    public var instructions = ""
+    public var pace = Pace.balanced
+    public var resume = Resume.ask
+    public var shortcut = Shortcut(key: .space, modifiers: .control)
+    public var barPlace = BarPlace.center
+    /// Bundle IDs, on top of the ones that are never read.
+    public var excludedApps: Set<String> = []
+    /// Hosts such as "bank.example". Their subdomains count too.
+    public var excludedSites: Set<String> = []
+    public var hidesPrivateBrowsing = true
+    /// The name of the display to work on. Nil means wherever the window in front is.
+    public var display: String?
+    public var maxSteps = 40
+    public var maxMinutes = 10
+    public var maxTaskDollars: Double? = 0.50
+    public var maxSessionDollars: Double? = 5
+    /// Days until the action log deletes itself. Zero keeps none.
+    public var logDays = 30
+    /// Pictures and prompts on disk, for finding bugs. Off unless the person turns it on, and shown while it is on.
+    public var recordsForDebugging = false
+
+    public init() {}
+
+    /// Whether what is on the screen may be read and sent to this provider at all.
+    public func allows(provider: String) -> Bool { consent?.provider == provider }
+
+    /// Anything a newer or older version did not write keeps its default, so an update never loses the rest.
+    public init(from decoder: any Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, into value: inout T) { if let found = try? c.decodeIfPresent(T.self, forKey: key) { value = found } }
+        /// Here "none" was a choice, and is not the same as "never written".
+        func readOptional<T: Decodable>(_ key: CodingKeys, into value: inout T?) {
+            if (try? c.decodeNil(forKey: key)) == true { value = nil } else if let found = try? c.decode(T.self, forKey: key) { value = found }
+        }
+        readOptional(.consent, into: &consent)
+        read(.model, into: &model)
+        readOptional(.strongerModel, into: &strongerModel)
+        read(.instructions, into: &instructions)
+        read(.pace, into: &pace)
+        read(.resume, into: &resume)
+        read(.shortcut, into: &shortcut)
+        read(.barPlace, into: &barPlace)
+        read(.excludedApps, into: &excludedApps)
+        read(.excludedSites, into: &excludedSites)
+        read(.hidesPrivateBrowsing, into: &hidesPrivateBrowsing)
+        readOptional(.display, into: &display)
+        read(.maxSteps, into: &maxSteps)
+        read(.maxMinutes, into: &maxMinutes)
+        readOptional(.maxTaskDollars, into: &maxTaskDollars)
+        readOptional(.maxSessionDollars, into: &maxSessionDollars)
+        read(.logDays, into: &logDays)
+        read(.recordsForDebugging, into: &recordsForDebugging)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(consent, forKey: .consent)
+        try c.encode(model, forKey: .model)
+        try c.encode(strongerModel, forKey: .strongerModel)
+        try c.encode(instructions, forKey: .instructions)
+        try c.encode(pace, forKey: .pace)
+        try c.encode(resume, forKey: .resume)
+        try c.encode(shortcut, forKey: .shortcut)
+        try c.encode(barPlace, forKey: .barPlace)
+        try c.encode(excludedApps, forKey: .excludedApps)
+        try c.encode(excludedSites, forKey: .excludedSites)
+        try c.encode(hidesPrivateBrowsing, forKey: .hidesPrivateBrowsing)
+        try c.encode(display, forKey: .display)
+        try c.encode(maxSteps, forKey: .maxSteps)
+        try c.encode(maxMinutes, forKey: .maxMinutes)
+        try c.encode(maxTaskDollars, forKey: .maxTaskDollars)
+        try c.encode(maxSessionDollars, forKey: .maxSessionDollars)
+        try c.encode(logDays, forKey: .logDays)
+        try c.encode(recordsForDebugging, forKey: .recordsForDebugging)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case consent, model, strongerModel, instructions, pace, resume, shortcut, barPlace, excludedApps, excludedSites, hidesPrivateBrowsing, display
+        case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
+    }
+}
+
+/// The preferences as windows edit them. Every change is saved at once.
+@MainActor @Observable public final class PreferenceStore {
+    public var value: Preferences { didSet { if value != oldValue { save() } } }
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let key = "preferences"
+
+    public init(_ defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        value = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Preferences.self, from: $0) } ?? Preferences()
+    }
+
+    private func save() { if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: Self.key) } }
+}

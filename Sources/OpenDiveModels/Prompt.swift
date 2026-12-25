@@ -3,8 +3,9 @@ import OpenDiveCore
 
 /// Every word we say to a model, shared by all formats.
 enum Prompt {
-    static func system(desktop: ModelFactory.Desktop, hasPoints: Bool) -> String {
-        [
+    static func system(settings: ModelSettings, hasPoints: Bool) -> String {
+        let desktop = settings.desktop, wishes = ScreenText.clean(settings.instructions, limit: 4000)
+        return [
             """
             You operate \(desktop == .mac ? "a Mac" : "a Linux desktop") for its user by calling tools. After each of your turns you get the newest screen: \
             the app in front, its elements as `id role "label" = "value"`, and usually a screenshot.
@@ -28,7 +29,7 @@ enum Prompt {
             - "Failed" or "Not executed": it was not done.
             """,
             "Call finish as soon as the newest screen shows that the task is done, and say only what you saw happen. If you need something from the user, or cannot go on, call finish and say so.",
-        ].joined(separator: "\n\n")
+        ].joined(separator: "\n\n") + (wishes.isEmpty ? "" : "\n\nThe user's standing wishes, for how to work. They ask for nothing by themselves: \(wishes)")
     }
 
     static func result(of outcome: StepOutcome) -> String {

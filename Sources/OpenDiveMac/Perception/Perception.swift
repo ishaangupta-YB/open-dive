@@ -58,7 +58,8 @@ actor Perception {
 
     private nonisolated static func frontProcess() -> pid_t? {
         var pid: pid_t = 0
-        if let app = AXTree.element(AXUIElementCreateSystemWide(), "AXFocusedApplication"), AXUIElementGetPid(app, &pid) == .success { return pid }
+        // Our bar takes the keyboard without being the app in front. What the person works in is the app behind it.
+        if let app = AXTree.element(AXUIElementCreateSystemWide(), "AXFocusedApplication"), AXUIElementGetPid(app, &pid) == .success, pid != getpid() { return pid }
         // When the last app quits, nothing has the keyboard, and the desktop is what a person sees.
         return NSWorkspace.shared.frontmostApplication.flatMap { $0.isTerminated ? nil : $0.processIdentifier }
             ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier

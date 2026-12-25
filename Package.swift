@@ -9,6 +9,9 @@ var targets: [Target] = [
     .target(name: "OpenDiveTestKit", dependencies: ["OpenDiveCore"]),
     .testTarget(name: "OpenDiveCoreTests", dependencies: ["OpenDiveCore", "OpenDiveTestKit"]),
     .target(name: "OpenDiveModels", dependencies: ["OpenDiveCore"]),
+    // One session: memory, queue, instant commands and the engine behind the windows. No window code.
+    .target(name: "OpenDiveSession", dependencies: ["OpenDiveCore", "OpenDiveModels"]),
+    .testTarget(name: "OpenDiveSessionTests", dependencies: ["OpenDiveSession", "OpenDiveTestKit"]),
     .testTarget(name: "OpenDiveModelsTests", dependencies: ["OpenDiveModels", "OpenDiveTestKit"], resources: [.copy("Recordings")]),
     // Drives a remote Linux desktop, so whole tasks can run without a Mac.
     .target(name: "OpenDiveRemote", dependencies: ["OpenDiveCore"], resources: [.embedInCode("desktop.py")]),
@@ -24,11 +27,12 @@ var products: [Product] = [
 #if os(macOS)
 targets += [
     .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore"]),
-    .executableTarget(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveMac"]),
+    .executableTarget(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveMac"]),
     // A test app the Mac tests launch. Never shipped.
     .executableTarget(name: "OpenDiveFixture", path: "Fixtures/Mac"),
     .testTarget(name: "OpenDiveMacTests", dependencies: ["OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]),
 ]
+targets.append(.testTarget(name: "OpenDiveAppTests", dependencies: ["OpenDiveApp", "OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]))
 products.append(.executable(name: "OpenDiveApp", targets: ["OpenDiveApp"]))
 #endif
 

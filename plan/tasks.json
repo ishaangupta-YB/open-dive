@@ -180,14 +180,20 @@
    "id": "P2-A",
    "phase": 2,
    "title": "Command bar and session states",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P1-B",
     "P1-D"
    ],
    "owns": [
     "Sources/OpenDiveApp/Bar/",
-    "Sources/OpenDiveApp/main.swift"
+    "Sources/OpenDiveApp/main.swift",
+    "Sources/OpenDiveMac/TakeoverMonitor.swift",
+    "Sources/OpenDiveMac/MacWatcher.swift",
+    "Sources/OpenDiveCore/Takeover.swift",
+    "Tests/OpenDiveAppTests/Bar/",
+    "Tests/OpenDiveCoreTests/TakeoverTests.swift",
+    "Tests/OpenDiveMacTests/Control/WatchTests.swift"
    ],
    "features": [
     "F-01",
@@ -200,7 +206,6 @@
     "F-20"
    ],
    "security": [
-    "S-16",
     "S-18"
    ],
    "accept": [
@@ -214,12 +219,15 @@
    "id": "P2-B",
    "phase": 2,
    "title": "Overlay: agent cursor, bubbles, annotations, show-me",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P1-A"
    ],
    "owns": [
-    "Sources/OpenDiveApp/Overlay/"
+    "Sources/OpenDiveApp/Overlay/",
+    "Sources/OpenDiveCore/Marks/",
+    "Tests/OpenDiveAppTests/Overlay/",
+    "Tests/OpenDiveCoreTests/Marks/"
    ],
    "features": [
     "F-18",
@@ -241,14 +249,22 @@
    "id": "P2-C",
    "phase": 2,
    "title": "Onboarding, permissions and settings",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P1-B",
     "P1-C"
    ],
    "owns": [
     "Sources/OpenDiveApp/Onboarding/",
-    "Sources/OpenDiveApp/Settings/"
+    "Sources/OpenDiveApp/Settings/",
+    "Sources/OpenDiveMac/Permissions.swift",
+    "Sources/OpenDiveMac/Perception/",
+    "Sources/OpenDiveModels/Facts/",
+    "Tests/OpenDiveAppTests/Onboarding/",
+    "Tests/OpenDiveAppTests/Settings/",
+    "Tests/OpenDiveMacTests/Perception/",
+    "Fixtures/Mac/Perception/",
+    "Tests/OpenDiveModelsTests/Facts/"
    ],
    "features": [
     "F-02",
@@ -273,7 +289,7 @@
    "id": "P2-D",
    "phase": 2,
    "title": "Session: memory, history, instant local commands, delegation",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P1-C",
     "P1-D"
@@ -281,8 +297,12 @@
    "owns": [
     "Sources/OpenDiveCore/TaskRunner.swift",
     "Sources/OpenDiveCore/Proof.swift",
+    "Sources/OpenDiveCore/Runner/",
     "Sources/OpenDiveSession/",
-    "Tests/OpenDiveSessionTests/"
+    "Tests/OpenDiveSessionTests/",
+    "Tests/OpenDiveCoreTests/TaskRunnerTests.swift",
+    "Tests/OpenDiveCoreTests/ProofTests.swift",
+    "Tests/OpenDiveCoreTests/Runner/"
    ],
    "features": [
     "F-09",
@@ -293,6 +313,7 @@
     "F-48"
    ],
    "security": [
+    "S-16",
     "S-31",
     "S-32"
    ],
@@ -300,7 +321,8 @@
     "Local grammar handles open, scroll, switch, close and undo with no model call: p50 <= 50 ms",
     "Context survives provider reconnect and app relaunch",
     "Log has no screenshots by default and is redacted",
-    "Escalates to the stronger model after two failed checks"
+    "Escalates to the stronger model after two failed checks",
+    "A second session is refused, and every limit in the preferences ends a run"
    ]
   },
   {

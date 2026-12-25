@@ -91,8 +91,8 @@ import Testing
 
     @Test func theAppDoesNotContainTheExceptions() throws {
         let package = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../Package.swift").standardizedFileURL, encoding: .utf8)
-        let app = package.split(separator: "\n").filter { line in ["OpenDiveApp", "OpenDiveMac", "OpenDiveCore", "OpenDiveModels"].contains { name in line.contains("arget(name: \"\(name)\"") } }
-        #expect(app.count == 4 && !app.contains { line in ["Eval", "TestKit", "Remote", "Fixture"].contains { line.contains($0) } })
+        let app = package.split(separator: "\n").filter { line in ["OpenDiveApp", "OpenDiveMac", "OpenDiveCore", "OpenDiveModels", "OpenDiveSession"].contains { name in line.contains("arget(name: \"\(name)\"") } }
+        #expect(app.count == 5 && !app.contains { line in ["Eval", "TestKit", "Remote", "Fixture"].contains { line.contains($0) } })
     }
 
     @Test(arguments: [

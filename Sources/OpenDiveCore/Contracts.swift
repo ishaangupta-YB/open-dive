@@ -81,6 +81,8 @@ public enum ModelEvent: Sendable, Hashable {
     case action(Action, warning: String? = nil)
     /// The model asked to see the screen again before deciding.
     case look
+    /// The model wants to show the person something. Drawn by the overlay; nothing on the desktop changes.
+    case show(Drawing)
     /// The model asked for something that cannot be done: bad arguments, a point outside the image, an
     /// unknown tool. Ends the turn. The adapter explains it to the model when it replays the turn.
     case rejected(String)

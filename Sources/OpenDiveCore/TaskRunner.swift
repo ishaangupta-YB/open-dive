@@ -31,7 +31,10 @@ public enum RunnerEvent: Sendable, Hashable {
     case text(String)
     /// The model asked for something impossible. Nothing was done.
     case rejected(String)
-    case acting(Action, label: String?)
+    /// `at` is where the target is, when it has a place.
+    case acting(Action, label: String?, at: Rect<ScreenSpace>?)
+    /// To draw for the person. Targets belong to the snapshot.
+    case show(Drawing, on: Snapshot)
     case outcome(Action, StepOutcome)
     case paused
     case resumed
@@ -195,6 +198,7 @@ public actor TaskRunner {
         var allVerified = true
         var acted = false
         var looked = false
+        var hasShown = false
         var summary: String?
         var record: Int?
         events: for try await event in model.next(history) {
@@ -215,6 +219,9 @@ public actor TaskRunner {
                     return .done(.limitReached(usage.dollars == nil ? "spending limit: this model's price is unknown" : "spending limit"))
                 }
             case .look: looked = true
+            case .show(let drawing):
+                hasShown = true
+                emit(.show(drawing, on: planned))
             case .rejected(let why):
                 acted = true
                 allVerified = false
@@ -249,7 +256,7 @@ public actor TaskRunner {
         if let summary {
             if allVerified { return .done(.completed(summary)) }
             history.append(.note("Not finished: the last action had no confirmed effect. Look again before finishing."))
-        } else if !acted {
+        } else if !acted, !hasShown { // explaining is what was asked for; `maxRevisits` ends it if it never does
             if let end = stalled() { return end }
             if !looked { history.append(.note("Continue with an action, or finish.")) }
         }
@@ -328,7 +335,7 @@ public actor TaskRunner {
         plannedPixels = nil
         let baseline = watchesPixels ? VisualBaseline(earlier: earlier, now: latest, target: target?.frame) : nil
         try Task.checkCancellation()
-        emit(.acting(ready, label: target?.label))
+        emit(.acting(ready, label: target?.label, at: target?.frame ?? ready.place))
         isPosting = true
         do {
             try await interruptible { [driver, ready, now] in try await driver.perform(ready, in: now) }
@@ -441,6 +448,11 @@ extension Action {
         case .wait, .hover: true
         default: false
         }
+    }
+
+    /// A bare coordinate, as an empty rectangle.
+    fileprivate var place: Rect<ScreenSpace>? {
+        if case .point(let p)? = target { Rect(x: p.x, y: p.y, width: 0, height: 0) } else { nil }
     }
 
     fileprivate var needsEnabledTarget: Bool {

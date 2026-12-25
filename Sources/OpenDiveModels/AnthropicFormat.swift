@@ -16,7 +16,7 @@ struct AnthropicFormat: WireFormat {
             // One mark after the fixed part, and one that moves with the end of the conversation without
             // changing any message.
             "cache_control": ["type": "ephemeral"],
-            "system": [["type": "text", "text": .string(Prompt.system(desktop: settings.desktop, hasPoints: true)), "cache_control": ["type": "ephemeral"]]],
+            "system": [["type": "text", "text": .string(Prompt.system(settings: settings, hasPoints: true)), "cache_control": ["type": "ephemeral"]]],
             "tools": .array([toolset] + Tool.elements.map { ["name": .string($0.name), "description": .string($0.about), "input_schema": $0.schema] }),
             "messages": .array(messages(for: exchanges)),
         ]

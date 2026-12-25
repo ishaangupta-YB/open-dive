@@ -16,7 +16,7 @@ struct GeminiFormat: WireFormat {
         if let effort = settings.info?.effort { options["thinking_level"] = .string(effort) }
         return [
             "model": .string(settings.model), "stream": true, "store": false, "generation_config": options,
-            "system_instruction": .string(Prompt.system(desktop: settings.desktop, hasPoints: true)),
+            "system_instruction": .string(Prompt.system(settings: settings, hasPoints: true)),
             "tools": .array([["type": "computer_use", "environment": "desktop", "excluded_predefined_functions": .array(Self.withheld)]] + Tool.elements.map {
                 ["type": "function", "name": .string($0.name), "description": .string($0.about), "parameters": $0.schema]
             }),
