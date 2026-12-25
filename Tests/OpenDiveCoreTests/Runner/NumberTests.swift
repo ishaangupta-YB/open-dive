@@ -50,6 +50,22 @@ import Testing
         #expect(Set(s[2].numbers).isDisjoint(with: s[0].numbers))
     }
 
+    @Test func aScrollThatSkipsRowsIsSaid() async throws {
+        func screen(_ first: Int) -> [FakeDesktop.Item] {
+            [.init("StaticText", "Orders", frame: Rect(x: 0, y: -40, width: 80, height: 20))] + rows((first..<first + 5).map { "order \($0)" })
+        }
+        for (next, isSkipped) in [(4, false), (5, false), (6, true), (20, true), (1, false)] {
+            let after = screen(next)
+            let desk = FakeDesktop(items: screen(1))
+            await desk.configure { $0.moreBelow = [10] }
+            await desk.when(scroll: { $0.items = after })
+            let model = ScriptedModel([{ _ in [.action(.scroll(.point(Point(x: 10, y: 10)), dx: 0, dy: 800))] }, { _ in [.finished(summary: "ok")] }])
+            _ = await TaskRunnerTests.runner(desk, model).run("find the highest")
+            let isSaid = model.calls.last?.contains { if case .note(let s) = $0 { s.contains("too far") } else { false } } ?? false
+            #expect(isSaid == isSkipped, "from 1 to \(next)")
+        }
+    }
+
     @Test func anotherWindowStartsAnew() async throws {
         let desk = FakeDesktop(items: rows(["a"]))
         var next = 0, first = try await desk.observe(.elements)

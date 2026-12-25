@@ -94,6 +94,8 @@ public actor TaskRunner {
     private var inbox: [HistoryItem] = []
     /// The last screen a model saw, and the next number that no element has had yet.
     private var lastShown: Snapshot?, nextNumber = 0
+    /// The screens that the last turn scrolled away from.
+    private var scrolledFrom: [Snapshot] = []
     private var resumeSignal: CheckedContinuation<Void, Never>?
     private var fruitless = 0, failedChecks = 0, turns = 0, actions = 0
     private var ledger = Ledger()
@@ -243,6 +245,10 @@ public actor TaskRunner {
         var planned = try await work.run { [driver] in try await driver.observe(detail) }
         planned.takeNumbers(from: lastShown, next: &nextNumber)
         lastShown = planned
+        if zip(scrolledFrom, scrolledFrom.dropFirst() + [planned]).contains(where: { $1.hasGap(after: $0) }) {
+            inbox.append(.note("Your last scroll went too far to be sure: nothing you saw before is left, so there may be things in between that you have not seen. Scroll back by about half of it to check."))
+        }
+        scrolledFrom = []
         turns += 1
         history += inbox
         inbox = []
@@ -303,6 +309,7 @@ public actor TaskRunner {
                 ledger.note(action, outcome)
                 emit(.outcome(action, outcome))
                 if outcome == .verified {
+                    if case .scroll = action, let before = plan.ownChanges.last?.before { scrolledFrom.append(before) }
                     if !action.isIdle { (fruitless, failedChecks) = (0, 0) }
                 } else {
                     // The rest of the batch assumed this worked.

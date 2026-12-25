@@ -138,6 +138,24 @@ public struct Snapshot: Sendable, Hashable {
         for i in numbers.indices where numbers[i] < 0 { numbers[i] = next; next += 1 }
     }
 
+    /// After scrolling away from `old`: whether something new came up and nothing that scrolled is still there. Then a part
+    /// lies in between that nobody has seen. Found by the gate: a list 700 high was scrolled by 800, fifteen rows were
+    /// skipped, and the highest total was among them.
+    func hasGap(after old: Snapshot) -> Bool {
+        guard app.isSameWindow(as: old.app), !old.moreBelow.isEmpty || !old.moreAbove.isEmpty else { return false }
+        struct Kind: Hashable { var role: String, label: String }
+        func singles(_ s: Snapshot) -> [Kind: UIElement] {
+            Dictionary(grouping: s.elements.filter { !$0.label.isEmpty }) { Kind(role: $0.role, label: $0.label) }.compactMapValues { $0.count == 1 ? $0[0] : nil }
+        }
+        let before = singles(old)
+        var isNew = false
+        for (kind, e) in singles(self) {
+            guard let was = before[kind] else { isNew = true; continue }
+            if was.frame?.minY != e.frame?.minY || was.frame?.minX != e.frame?.minX { return false } // it came along
+        }
+        return isNew
+    }
+
     public func element(_ id: ElementID) -> UIElement? {
         guard id.generation == generation else { return nil }
         return elements.first { $0.id == id }
