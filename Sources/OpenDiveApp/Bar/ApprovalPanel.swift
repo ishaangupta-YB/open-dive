@@ -93,19 +93,19 @@ final class ApprovalPanel: FloatingPanel {
         model.closed = { [weak self] in self?.orderOut(nil) }
     }
 
-    /// Return alone does nothing: it may have been meant for the app in front.
-    override func sendEvent(_ event: NSEvent) {
-        guard event.type == .keyDown else { return super.sendEvent(event) }
-        guard !event.isARepeat, model.accepts(event) else { return }
-        let isCommand = event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
-        switch Int(event.keyCode) {
-        case kVK_Escape: model.answer(.denied)
-        case kVK_Return where isCommand && model.allowsKeyboard: model.answer(.approved(.keyboard))
-        case _ where isCommand: break
-        default: super.sendEvent(event)
-        }
-    }
+    override func sendEvent(_ event: NSEvent) { if event.type != .keyDown || !takes(event) { super.sendEvent(event) } }
+    /// ⌘ keys come here first, and others when nothing in the window wanted them.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool { takes(event) }
 
-    /// ⌘ keys come here first. They take the same way as all others.
-    override func performKeyEquivalent(with event: NSEvent) -> Bool { sendEvent(event); return true }
+    /// True when the key goes no further: it answered, or it did not come from the person. Return alone does nothing,
+    /// because it may have been meant for the app in front.
+    private func takes(_ event: NSEvent) -> Bool {
+        guard !event.isARepeat, model.accepts(event) else { return true }
+        switch (Int(event.keyCode), event.modifierFlags.intersection([.command, .shift, .option, .control])) {
+        case (kVK_Escape, []): model.answer(.denied)
+        case (kVK_Return, .command) where model.allowsKeyboard: model.answer(.approved(.keyboard))
+        default: return false
+        }
+        return true
+    }
 }
