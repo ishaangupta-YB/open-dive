@@ -208,6 +208,7 @@ private struct PrivacyPage: View {
                     Button("Hide a Window…") { isPickingWindow = true }
                         .popover(isPresented: $isPickingWindow, arrowEdge: .leading) { WindowPicker(hidden: model.hiddenWindows) { model.hide($0); isPickingWindow = false } }
                 } label: { Explained("Single windows", "Hidden until they close. Notifications are never in a picture.") }
+            }
             Section("For finding bugs") {
                 Toggle(isOn: $model.preferences.recordsForDebugging) { Explained("Keep pictures and prompts on this Mac", "Leave this off, unless you are looking for a mistake together with somebody.") }
                 if model.preferences.recordsForDebugging {
