@@ -61,8 +61,11 @@ struct TargetCheck {
         var hit: AXUIElement?
         let error = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
         guard error == .success, let hit else {
+            // Some apps, LibreOffice for one, never say. That a window of theirs is on top there is then all that can be known,
+            // and enough: what the element is and where, `unchanged` has asked.
+            if error != .cannotComplete, Self.topWindow(at: point)?.processID == app.processID { return }
             // Not the same as being covered: the app there may just not have answered.
-            throw DriverError.targetChanged("macOS did not say what is at \(Int(point.x)),\(Int(point.y)) (error \(error.rawValue)); the window on top there is \(Self.topWindow(at: point))")
+            throw DriverError.targetChanged("macOS did not say what is at \(Int(point.x)),\(Int(point.y)) (error \(error.rawValue)); the window on top there is \(Self.topWindow(at: point).map { Self.describe($0, of: $0.processID) } ?? "unknown")")
         }
         guard hit.processID == app.processID else { throw DriverError.targetChanged("it is covered by \(Self.window(of: hit, at: point))") }
         guard let element, !CFEqual(hit, element), !hit.isInside(element), !element.isInside(hit) else { return }
@@ -82,9 +85,10 @@ struct TargetCheck {
         return describe(WindowServer.windows().first { $0.processID == pid && $0.frame.contains(point) }, of: pid)
     }
 
-    private static func topWindow(at point: Point<ScreenSpace>) -> String {
-        guard let top = WindowServer.windows().first(where: { $0.frame.contains(point) }) else { return "unknown" }
-        return describe(top, of: top.processID)
+    /// Without the Dock, the menu bar and notifications, whose sheets are as large as the screen and mostly empty, and
+    /// without our own overlay, which lets clicks through.
+    private static func topWindow(at point: Point<ScreenSpace>) -> ScreenWindow? {
+        WindowServer.windows().first { $0.frame.contains(point) && $0.layer >= 0 && !(9...25).contains($0.layer) && !$0.isWindowServers && $0.processID != getpid() }
     }
 
     private static func describe(_ window: ScreenWindow?, of pid: pid_t) -> String {
@@ -142,11 +146,19 @@ struct TargetCheck {
         try patiently {
             try inFront()
             guard let element else { return }
-            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), CFEqual(focused, element) else {
+            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), Self.isSame(focused, element) else {
                 throw DriverError.targetChanged("the focus moved")
             }
             try unchanged()
         }
+    }
+
+    /// Some apps, LibreOffice for one, make a new object for the same control at every question. Then it has to be the same
+    /// kind with the same name in exactly the same place. A password field is never taken for another one.
+    static func isSame(_ a: AXUIElement, _ b: AXUIElement) -> Bool {
+        if CFEqual(a, b) { return true }
+        guard let x = AXTree.live(a), let y = AXTree.live(b), let place = x.frame, !place.size.isEmpty else { return false }
+        return x.role == y.role && x.subrole == y.subrole && x.label == y.label && place == y.frame && !x.isSecure && !y.isSecure
     }
 
     /// In scoped mode every question to an app that was not chosen fails the same way.
