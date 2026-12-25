@@ -137,7 +137,7 @@ final class BarPart: AppPart {
 
     @objc private func settle() {
         guard let position else { return }
-        bar.setFrame(position.frame(place, size: bar.frame.size), display: true)
+        bar.setFrameOrigin(position.frame(place, size: bar.frame.size).origin) // draws nothing anew, so it is quick
         placeQuestion()
     }
 
