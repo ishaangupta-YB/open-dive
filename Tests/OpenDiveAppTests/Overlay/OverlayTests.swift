@@ -199,10 +199,11 @@ extension Live {
         // MARK: Clearing
 
         @Test func theXAppearsBesideAPointerThatRestsAndOnlyThen() async throws {
-            let app = try await ControlsApp(), stage = try await StageApp("working")
+            let app = try await ControlsApp(), stage = try await StageApp("idle")
             defer { app.stop(); stage.stop() }
+            stage.tell("alone") // the bar would be in the way
             let target = try #require(app.frame(of: "Target")), corner = CGPoint(x: target.maxX + 5, y: target.minY - 5)
-            let button = { windowsOnScreen().first { $0.processID == stage.processID && $0.frame.width == 22 }?.frame }
+            let button = { windowsOnScreen().first { $0.processID == stage.processID && $0.frame.size == CGSize(width: 22, height: 22) && $0.layer == 102 }?.frame }
             Hand.move(to: CGPoint(x: 5, y: 500))
             stage.tell("mark box red \(target.minX) \(target.minY) \(target.width) \(target.height)")
             try await Task.sleep(for: .milliseconds(500))
@@ -316,6 +317,7 @@ extension Live {
         @Test func nothingRunsWhileNothingMoves() async throws {
             let stage = try await StageApp("idle"), seconds = ProcessInfo.processInfo.environment["CONTROL_FULL"] == "1" ? 20.0 : 5
             defer { stage.stop() }
+            stage.tell("alone") // the bar has a life of its own while a task runs
             Hand.move(to: CGPoint(x: 5, y: 500))
             for (name, lines) in [("nothing", []), ("marks", Mark.Shape.allCases.filter { $0 != .line }.enumerated().map { "mark \($1.rawValue) blue \(100 + $0 * 130) 300 80 24 Words here" } + ["reply Here is what I found on this page"]), ("cursor", ["cursor 600 500 type"])] {
                 for line in lines { stage.tell(line) }
