@@ -1,0 +1,79 @@
+/// The one answer to "did it work?". An action counts as done only when its effect can be seen, in what
+/// accessibility says or, where that says nothing, in the pixels.
+///
+/// It also decides how long to wait, before an answer and before the next look, because the two have to agree.
+struct Witness: Sendable {
+    let driver: any DesktopDriver
+    let work: Work
+    let limits: RunLimits
+
+    func confirm(_ done: Gate.Cleared) async throws -> (StepOutcome, Snapshot) {
+        if done.action.isIdle { return (.verified, done.screen) } // done once performed; a hover often shows nothing
+        let baseline = VisualBaseline(earlier: done.earlier, now: done.latest, target: done.target?.frame)
+        let deadline = ContinuousClock.now + limits.settle
+        while true {
+            let after = try await look()
+            if Self.hasEffect(done.action, before: done.screen, after: after) { return (.verified, after) }
+            if let baseline, baseline.shows(changeIn: await pixels()) { return (.verified, after) }
+            guard ContinuousClock.now < deadline else { return (.unverified, after) }
+            try await Task.sleep(for: limits.settlePoll)
+        }
+    }
+
+    /// Lists scroll with momentum and pages slide in. A picture taken halfway shows things where they no longer are.
+    func waitUntilStill() async throws {
+        let deadline = ContinuousClock.now + limits.rest
+        var last = try await look()
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: limits.settlePoll)
+            let next = try await look()
+            if next.looksSame(as: last) { return }
+            last = next
+        }
+    }
+
+    /// Only ever a hint, so a failed capture must not fail the step.
+    func pixels() async -> Fingerprint? {
+        (try? await work.run { [driver] in try await driver.fingerprint() }) ?? nil
+    }
+
+    private func look() async throws -> Snapshot { try await work.run { [driver] in try await driver.observe(.elements) } }
+
+    private static func hasEffect(_ action: Action, before: Snapshot, after: Snapshot) -> Bool {
+        switch action {
+        case .type(let text, let target):
+            guard let field = target.flatMap({ before.element(for: $0) }) ?? before.elements.first(where: \.isFocused) else {
+                return !after.looksSame(as: before)
+            }
+            let old = field.value ?? ""
+            return after.elements.contains {
+                $0.role == field.role && $0.label == field.label && $0.value != old && ($0.value ?? "").contains(text)
+            }
+        case .setValue(let id, let text):
+            guard let field = before.element(id) else { return false }
+            return after.elements.contains { $0.role == field.role && $0.label == field.label && $0.value == text }
+        case .openApp(let name):
+            return after.app.name.caseInsensitiveCompare(name) == .orderedSame || after.app.bundleID == name
+        default:
+            return !after.looksSame(as: before)
+        }
+    }
+}
+
+extension Action {
+    /// Harmless and always "works", so it proves no progress.
+    var isIdle: Bool {
+        switch self {
+        case .wait, .hover: true
+        default: false
+        }
+    }
+
+    /// Pointer and key actions can change a canvas that accessibility knows nothing about.
+    var mayActWithoutTrace: Bool {
+        switch self {
+        case .click, .drag, .scroll, .key: true
+        case .hover, .type, .setValue, .openApp, .openURL, .wait: false
+        }
+    }
+}

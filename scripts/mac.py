@@ -6,6 +6,7 @@
   scripts/mac.py <sandbox id> screen shot.png       what the Mac shows, for instance a question nobody answered
   scripts/mac.py <sandbox id> build                 compiles the current commit, tests included
   scripts/mac.py <sandbox id> run <filter> [full] [mutate] [package]     see scripts/mac-tests.sh
+  scripts/mac.py <sandbox id> gate <task,...> [runs] [provider:model]      see eval/mac/main.swift. Needs the model's key here
   scripts/mac.py <sandbox id> get <file> <to>       copies a file, such as a screenshot, out of this branch's folder there
 
 Use only a Mac the user has named: the account holds machines of other projects. Everything stays in ~/od there,
@@ -17,7 +18,7 @@ Integrity Protection is on. So a small app of our own starts the tests, and is a
 Daytona's computer use, in System Settings > Privacy & Security under Accessibility and Screen & System Audio
 Recording. macOS shows one question at a time and drops the second, so run `setup` again after the first.
 """
-import base64, pathlib, shlex, subprocess, sys, time
+import base64, os, pathlib, shlex, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAUNCHER = """import ApplicationServices
@@ -57,8 +58,8 @@ class Mac:
 
     def put(self, data, path): self.box.fs.write_bytes(path.replace("~", self.home), data)
 
-    def as_app(self, command, log):
-        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
+    def as_app(self, command, log, stdin=None):
+        self.sh(f"rm -f {log}; open -n {f'--stdin {stdin} ' if stdin else ''}--stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
 
     def setup(self):
         # Built once: a new build is a new app to macOS, and would have to be allowed again.
@@ -102,15 +103,27 @@ class Mac:
         commit, folder = self.copy(), self.folder()
         self.follow(f"cd {folder} && rm -f test.log stacks.txt app.png; ./scripts/mac-tests.sh '{filter}' {' '.join(wanted)}", commit)
 
-    def follow(self, command, commit="build"):
+    def gate(self, tasks, runs="1", model="openrouter:anthropic/claude-haiku-5.5"):
+        commit, folder = self.copy(), self.folder()
+        # The key goes through a pipe: into no file and no list of arguments.
+        name = model.split(":")[0].upper() + "_API_KEY"
+        if not os.environ.get(name): sys.exit(f"{name} is not set")
+        pipe = f"{folder}.key"
+        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model}", commit, stdin=pipe,
+                    feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
+
+    def follow(self, command, commit="build", stdin=None, feed=None):
         """Runs it there as the test app and shows what matters while it runs. Exits like the command."""
         folder = self.folder()
         log = folder + ".log"
-        self.as_app(f"({command}); echo mac-tests: exit $?", log)
+        if stdin: self.sh(f"rm -f {stdin}; mkfifo -m 600 {stdin}")
+        # First the writer: opening a pipe waits for its other end.
+        if feed: threading.Thread(target=feed, daemon=True).start()
+        self.as_app(f"({command}); echo mac-tests: exit $?", log, stdin)
         done = 0
         while "mac-tests: exit" not in (text := self.sh(f"cat {log}")):
             for line in text[done:].splitlines():
-                if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
+                if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
             time.sleep(3)
         print(text[done:][-1500:])
@@ -123,5 +136,5 @@ class Mac:
         sys.exit(0 if text.rstrip().endswith("exit 0") else 1)
 
 
-if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "get"): sys.exit(__doc__)
+if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "gate", "get"): sys.exit(__doc__)
 getattr(Mac(sys.argv[1]), sys.argv[2])(*sys.argv[3:])
