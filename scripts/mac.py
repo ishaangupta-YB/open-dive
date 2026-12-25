@@ -62,6 +62,13 @@ class Mac:
         if r.exit_code != 0: sys.exit(f"on the Mac: {command[:80]}\n{r.stdout}{r.stderr}")
         return r.stdout
 
+    def read(self, path):
+        """None when there is no such file. Not by a command: the service there keeps a file open for every command of the
+        last minutes, may have 256 of them, and then starts nothing any more, for nobody."""
+        from daytona.v2.errors import DaytonaError
+        try: return self.box.fs.read_bytes(path.replace("~", self.home))
+        except DaytonaError: return None
+
     def put(self, data, path): self.box.fs.write_bytes(path.replace("~", self.home), data)
 
     def as_app(self, command, log):
@@ -127,7 +134,7 @@ class Mac:
         if feed: threading.Thread(target=feed, daemon=True).start()
         self.as_app(f"({command}); echo mac-tests: exit $?", log)
         done = 0
-        while "mac-tests: exit" not in (text := self.sh(f"cat {log}")):
+        while "mac-tests: exit" not in (text := (self.read(log) or b"").decode(errors="replace")):
             for line in text[done:].splitlines():
                 if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
@@ -137,7 +144,7 @@ class Mac:
         out.mkdir(parents=True, exist_ok=True)
         (out / "run.log").write_text(text)
         for name in ("stacks.txt", "app.png"):
-            if "yes" in self.sh(f"[ -f {folder}/{name} ] && echo yes || true"): (out / name).write_bytes(self.box.fs.read_bytes(f"{self.home}/{folder.removeprefix('~/')}/{name}"))
+            if data := self.read(f"{folder}/{name}"): (out / name).write_bytes(data)
         print(f"log: {out}/run.log")
         sys.exit(0 if text.rstrip().endswith("exit 0") else 1)
 
