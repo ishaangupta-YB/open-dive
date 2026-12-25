@@ -30,4 +30,17 @@ import Testing
         #expect(lost.withLock { $0 } == 0)
         withExtendedLifetime(first) {}
     }
+
+    /// A stop takes a moment, and "forget" may be said in it.
+    @Test func whatIsForgottenDuringAStopStaysForgotten() async {
+        let folder = MemoryTests.folder()
+        let bench = Bench([Self.still], driver: SluggishDesk(Timeline()), folder: folder)
+        await bench.session.send(.submit("sort my files"))
+        await bench.until { $0.sendingTo != nil }
+        async let stopped: Void = bench.session.send(.stop)
+        await bench.until { $0.label == "Stopping" }
+        await bench.session.send(.forget)
+        await stopped
+        #expect(!FileManager.default.fileExists(atPath: folder.path + "/memory.json"))
+    }
 }
