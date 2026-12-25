@@ -395,6 +395,20 @@ import Testing
         #expect(await bench.desk.observations == looks)
     }
 
+    /// A mark may stay for minutes after its task. While it keeps still there is no need to look four times a second.
+    @Test func aMarkThatKeepsStillIsLookedAtLessOften() async throws {
+        var timing = Bench.quick
+        (timing.markCheck, timing.markCheckAtRest, timing.markChecks) = (.milliseconds(5), .milliseconds(200), 5)
+        let bench = Bench(items: Self.page, timing: timing)
+        _ = bench.model([{ h in [.show(.mark(.circle, at: h.find("Body"), text: ""))] }, finish("There.")])
+        _ = await bench.run("show me the body")
+        try await Task.sleep(for: .milliseconds(300))
+        let before = await bench.desk.observations
+        try await Task.sleep(for: .milliseconds(500))
+        let looks = await bench.desk.observations - before
+        #expect((1...4).contains(looks), "\(looks) looks in half a second at rest")
+    }
+
     @Test func theModelHearsWhenNothingCouldBeDrawn() async {
         let bench = Bench(items: Self.page)
         let model = bench.model([{ _ in [.show(.mark(.bubble, at: nil, text: ""))] }, { _ in try await Task.sleep(for: .milliseconds(20)); return [.look] }, finish("ok")])
