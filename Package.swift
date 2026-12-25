@@ -32,6 +32,8 @@ targets += [
     .executableTarget(name: "OpenDiveLauncher", dependencies: ["OpenDiveApp"]),
     // Shows one window in one state for tests and pictures. Never shipped.
     .executableTarget(name: "OpenDiveStage", dependencies: ["OpenDiveApp", "OpenDiveTestKit"], path: "Fixtures/App"),
+    // The Phase 2 gate: real tasks in real Mac apps, with a real model, judged by code. Never shipped.
+    .executableTarget(name: "OpenDiveMacGate", dependencies: ["OpenDiveCore", "OpenDiveMac", "OpenDiveModels", "OpenDiveSession"], path: "eval/mac", exclude: ["form.py"]),
     // A test app the Mac tests launch. Never shipped.
     .executableTarget(name: "OpenDiveFixture", path: "Fixtures/Mac"),
     .testTarget(name: "OpenDiveMacTests", dependencies: ["OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]),
