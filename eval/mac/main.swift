@@ -140,6 +140,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     preferences.model = spec
     preferences.maxSteps = 60
     preferences.maxTaskDollars = 0.08
+    preferences.strongerModel = nil // the gate is about the default model; one step of the stronger one costs as much as ten tasks
     let folder = root.appending(path: "session")
     try? FileManager.default.removeItem(at: folder) // a new user every time
     let session = LiveSession(SessionParts(driver: MacDesktop(), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
