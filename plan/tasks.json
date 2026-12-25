@@ -5,7 +5,7 @@
    "id": "P1-A",
    "phase": 1,
    "title": "Perception: persistent capture, fast accessibility reads, exclusions, all displays",
-   "status": "review",
+   "status": "done",
    "depends": [],
    "owns": [
     "Sources/OpenDiveMac/Perception/",
@@ -36,7 +36,7 @@
    "id": "P1-B",
    "phase": 1,
    "title": "Control: full and scoped modes, exact-once input, effect checks, takeover",
-   "status": "doing",
+   "status": "review",
    "depends": [],
    "owns": [
     "Sources/OpenDiveMac/InputPoster.swift",
@@ -80,7 +80,7 @@
    "id": "P1-C",
    "phase": 1,
    "title": "Model adapters, keys and cost",
-   "status": "review",
+   "status": "done",
    "depends": [],
    "owns": [
     "Sources/OpenDiveModels/",
@@ -113,7 +113,7 @@
    "id": "P1-D",
    "phase": 1,
    "title": "Safety policy and approvals",
-   "status": "review",
+   "status": "done",
    "depends": [],
    "owns": [
     "Sources/OpenDiveCore/Policy.swift",
@@ -151,7 +151,7 @@
    "id": "P1-E",
    "phase": 1,
    "title": "Evaluation: fixture app, remote driver, statistics",
-   "status": "review",
+   "status": "done",
    "depends": [],
    "owns": [
     "Sources/OpenDiveEval/",
