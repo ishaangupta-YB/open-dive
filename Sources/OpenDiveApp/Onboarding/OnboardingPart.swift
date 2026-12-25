@@ -58,6 +58,8 @@ final class OnboardingPart: AppPart {
         if NSApp.mainMenu == nil { NSApp.mainMenu = Self.editMenu() }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // macOS may decide not to activate us. On the first run the window then opened behind another, and nothing seemed to happen.
+        window.orderFrontRegardless()
         // Otherwise the first step wears the focus ring, as if it had been chosen.
         if isNew { window.makeFirstResponder(nil) }
     }
