@@ -181,7 +181,7 @@ actor Perception {
         var scene = Scene(generation: generation, app: AppInfo(bundleID: bundleID, name: running.localizedName ?? bundleID, processID: pid))
         scene.windows = WindowServer.windows()
         scene.hidden = privateProcesses(in: scene.windows)
-        scene.notices = Set(scene.windows.map(\.processID)).filter { known(app: $0)?.bundleID == "com.apple.notificationcenterui" }
+        scene.notices = Set(scene.windows.map(\.processID)).filter { identity(of: $0)?.bundleID == "com.apple.notificationcenterui" }
         let rules = rules.withLock { $0 }
         scene.rules = rules
         apps = apps.filter { entry in scene.windows.contains { $0.processID == entry.key } }
@@ -253,11 +253,11 @@ actor Perception {
         if pid == getpid() { return true }
         // An app that has only just started may not be registered yet. Nobody knows what it is, so it stays
         // hidden, and the answer is not kept.
-        guard let app = known(app: pid) else { return true }
+        guard let app = identity(of: pid) else { return true }
         return app.isSecret || rules.withLock { $0.apps.contains(app.bundleID) }
     }
 
-    private func known(app pid: pid_t) -> (bundleID: String, isSecret: Bool)? {
+    private func identity(of pid: pid_t) -> (bundleID: String, isSecret: Bool)? {
         if let known = apps[pid] { return known }
         guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
         let id = app.bundleIdentifier ?? "", answer = (bundleID: id, isSecret: Exclusions.contains(id))
@@ -293,7 +293,7 @@ actor Perception {
                 try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: current.hidden.union(current.notices), windows: current.rules.windows, after: after + Self.lag(current))
             }
             let known = Dictionary(uniqueKeysWithValues: scene.windows.map { ($0.id, knownSecrets(in: $0.id, titled: nil)) })
-            let browsers = Dictionary(scene.windows.compactMap { w in known(app: w.processID).flatMap { Browser($0.bundleID) }.map { (w.processID, $0) } }) { a, _ in a }
+            let browsers = Dictionary(scene.windows.compactMap { w in identity(of: w.processID).flatMap { Browser($0.bundleID) }.map { (w.processID, $0) } }) { a, _ in a }
             async let others = passwordsBehind(current, on: display.frame, secrets: known, browsers: browsers)
             let shown = try await frame(after: scene.tree.secure.isEmpty ? scene.start : scene.end), behind = await others
             let input = try secureInput(in: scene)
