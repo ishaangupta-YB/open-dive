@@ -1,0 +1,91 @@
+import Foundation
+import OpenDiveCore
+import OpenDiveModels
+import Synchronization
+
+/// The rules of the app, and on top of them the promise of "show me": nothing is changed (F-23).
+final class SessionPolicy: ActionPolicy {
+    private let base: StandardPolicy
+    /// May change in the middle of a task, when the person corrects it.
+    let showsOnly: Mutex<Bool>
+
+    init(ownBundleID: String, showsOnly: Bool) {
+        base = StandardPolicy(ownBundleID: ownBundleID)
+        self.showsOnly = Mutex(showsOnly)
+    }
+
+    func assess(_ action: Action, in snapshot: Snapshot, for task: TaskContext) -> RiskAssessment {
+        if case .wait = action {} else if showsOnly.withLock({ $0 }) { return .init(.never, "the user asked to be shown, not to have it done. Point it out instead") }
+        return base.assess(action, in: snapshot, for: task)
+    }
+
+    static let showNote = "The user wants to be shown, not to have it done. Change nothing: no clicks, no typing, no scrolling, no opening. Point things out with the draw tool on what is on the screen now, explain in a few words, and finish."
+}
+
+/// Tells the session while a request with the screen in it is open (S-29).
+struct WatchedModel: ModelClient {
+    let model: any ModelClient
+    /// Nil when nothing may be sent any more.
+    let opens: @Sendable ([HistoryItem]) async -> Int?
+    let closes: @Sendable (Int) async -> Void
+    var profile: ModelProfile { model.profile }
+
+    func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> {
+        AsyncThrowingStream { out in
+            let task = Task {
+                guard let request = await opens(history) else { return out.finish(throwing: CancellationError()) }
+                var failure: (any Error)?
+                do {
+                    try Task.checkCancellation()
+                    for try await event in model.next(history) { out.yield(event) }
+                } catch { failure = error }
+                await closes(request)
+                out.finish(throwing: failure)
+            }
+            out.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+/// Why a task cannot begin, for the person.
+struct Problem: Error {
+    let text: String
+    init(_ text: String) { self.text = Words.sentence(text) }
+}
+
+/// Everything about the task that is running. Belongs to the session's actor.
+final class Job {
+    let id = UUID(), began = Date()
+    var said: [String]
+    var did: [String] = []
+    let policy: SessionPolicy
+    var preferences = Preferences()
+    var usage = TokenUsage()
+
+    /// Nil while the task is being put together. What the person says until then waits in `corrections`.
+    var runner: TaskRunner?
+    var corrections: [(text: String, notes: [String])] = []
+    var approver: RememberingApprover?
+    var trust = ModelProfile.Trust.strict
+
+    /// Why it should be paused, and whether it is. The runner needs a moment to follow, and may be told something else meanwhile.
+    var hold: SessionState.Pause?
+    var isHeld = false, isAligning = false
+    var question: (id: UUID, answer: CheckedContinuation<ApprovalAnswer, Never>)?
+
+    /// The step between its beginning and its outcome, and what was asked about it.
+    var step: RunnerEvent.Step?
+    var asked: ApprovalRequest?
+    var lastTier = RiskTier.run
+    /// The app the agent was working in.
+    var appID: String?
+    var requests: Set<Int> = [], turn = 0
+    /// Said when the task had just ended: the next one.
+    var followUp: (text: String, showsOnly: Bool)?
+    var isForgotten = false
+
+    init(_ text: String, showsOnly: Bool, ownBundleID: String) {
+        said = [text]
+        policy = SessionPolicy(ownBundleID: ownBundleID, showsOnly: showsOnly)
+    }
+}

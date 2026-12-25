@@ -304,6 +304,20 @@ import Testing
         #expect(set("Pay now") == .confirmPhysically)
     }
 
+    /// Sorting nine files must not take nine questions. Anything that leaves the folder still asks.
+    @Test func filesMoveBetweenFoldersOfOneListing() {
+        func drop(on i: Int, app: String = "com.apple.finder", trust: ModelProfile.Trust = .standard) -> RiskTier {
+            Policy.assess({ .drag(from: $0.target(2), to: $0.target(i)) }, .init(app: app, title: "To sort", [
+                Thing("Outline", "sidebar"), Thing("List", "icon view"), Thing("Image", "beach.png", in: 1), Thing("Image", "Pictures", in: 1), Thing("Image", "Tool.app", in: 1), Thing("StaticText", "AirDrop", in: 0),
+            ]), trust: trust).tier
+        }
+        #expect(drop(on: 3) == .runUndoable)
+        #expect(drop(on: 4) >= .confirm, "dropping a file on a program starts it")
+        #expect(drop(on: 5) >= .confirm, "AirDrop")
+        #expect(drop(on: 3, app: "com.example.app") >= .confirm)
+        #expect(drop(on: 3, trust: .strict) >= .confirm)
+    }
+
     @Test func theOutlineSaysThatAListGoesOn() {
         var s = Snapshot([Thing("StaticText", "Row 1"), Thing("StaticText", "Row 2"), Thing("Button", "Next")])
         #expect(!s.outline().contains("more "))
