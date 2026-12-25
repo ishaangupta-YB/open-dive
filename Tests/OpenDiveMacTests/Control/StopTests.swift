@@ -107,6 +107,7 @@ extension Live { @Suite struct StopTests {
         try #require(monitor.start())
         defer { monitor.stop() }
         _ = try await signals.next(after: 300)
+        var finished = 0
         for _ in 0..<runs(6, full: 30) {
             try await stage.run("reset")
             let s = try await desktop.observe(.elements), mark = stage.mark
@@ -114,12 +115,14 @@ extension Live { @Suite struct StopTests {
             try await stage.wait(for: "the parcel being lifted", since: mark) { $0.kind == "lifted" }
             try await Task.sleep(for: .milliseconds(.random(in: 0...120)))
             await desktop.releaseAll()
-            _ = await work.result
+            let result = await work.result
             try await Task.sleep(for: .milliseconds(300))
-            #expect(stage.records("dropped", since: mark).map { $0.words } == [])
+            // The fixture says "lifted" late, so now and then the drag was over before the stop.
+            if case .success = result { finished += 1 } else { #expect(stage.records("dropped", since: mark).map { $0.words } == []) }
             #expect(!Hardware.isButtonDown)
         }
-        print("METRIC stopped_drags=\(runs(6, full: 30)) called_off_with_escape=\(tap.own.filter { $0.type == .keyDown }.count)")
+        #expect(finished <= runs(6, full: 30) / 2)
+        print("METRIC stopped_drags=\(runs(6, full: 30) - finished) finished_before=\(finished) called_off_with_escape=\(tap.own.filter { $0.type == .keyDown }.count)")
         #expect(try await signals.next() == [], "our Escape was taken for the person's")
     }
 
