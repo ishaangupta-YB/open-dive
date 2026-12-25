@@ -1,12 +1,12 @@
 # tests: keysDoNotFollowTheFocus
---- a/Sources/OpenDiveMac/MacDesktop.swift
-+++ b/Sources/OpenDiveMac/MacDesktop.swift
-@@ -137,7 +137,7 @@
-         if let e = snapshot.elements.first(where: \.isFocused) { expected = try await perception.handle(e.id).ref }
-         let now = TargetCheck.focused(in: snapshot.app, mustBeInFront: access == .full)
-         // The very same element: another field may have the same name. And none is not the same as a new one.
--        guard expected.map({ e in now.element.map { CFEqual($0, e) } ?? false }) ?? (now.element == nil) else {
-+        guard expected.map({ e in now.element.map { AXTree.live($0)?.role == AXTree.live(e)?.role } ?? false }) ?? (now.element == nil) else {
-             throw DriverError.targetChanged("the focus moved")
-         }
-         return now
+--- a/Sources/OpenDiveMac/Control/TargetCheck.swift
++++ b/Sources/OpenDiveMac/Control/TargetCheck.swift
+@@ -158,7 +158,7 @@
+     static func isSame(_ a: AXUIElement, _ b: AXUIElement) -> Bool {
+         if CFEqual(a, b) { return true }
+         guard let x = AXTree.live(a), let y = AXTree.live(b), let place = x.frame, !place.size.isEmpty else { return false }
+-        return x.role == y.role && x.subrole == y.subrole && x.label == y.label && place == y.frame && !x.isSecure && !y.isSecure
++        return x.role == y.role
+     }
+ 
+     /// In scoped mode every question to an app that was not chosen fails the same way.

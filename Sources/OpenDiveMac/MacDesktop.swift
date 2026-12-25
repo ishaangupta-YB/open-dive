@@ -138,8 +138,8 @@ public actor MacDesktop: DesktopDriver {
         if let e = snapshot.elements.first(where: \.isFocused) { expected = try await perception.handle(e.id).ref }
         let now = TargetCheck.focused(in: snapshot.app, mustBeInFront: access == .full)
         // The very same element: another field may have the same name. And none is not the same as a new one.
-        guard expected.map({ e in now.element.map { CFEqual($0, e) } ?? false }) ?? (now.element == nil) else {
-            throw DriverError.targetChanged("the focus moved")
+        guard expected.map({ e in now.element.map { TargetCheck.isSame($0, e) } ?? false }) ?? (now.element == nil) else {
+            throw DriverError.targetChanged("the focus moved to \(now.role.isEmpty ? "nothing" : "a \(now.role)")")
         }
         return now
     }
