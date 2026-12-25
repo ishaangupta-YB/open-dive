@@ -163,8 +163,6 @@ public struct MarkTracker: Sendable {
 }
 
 extension Rect {
-    func moved(x: Double, y: Double) -> Rect { Rect(x: minX + x, y: minY + y, width: size.width, height: size.height) }
-
     fileprivate func including(_ p: Point<Space>) -> Rect {
         let x = min(minX, p.x), y = min(minY, p.y)
         return Rect(x: x, y: y, width: max(maxX, p.x) - x, height: max(maxY, p.y) - y)
