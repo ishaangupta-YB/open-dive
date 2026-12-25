@@ -399,8 +399,8 @@ import Testing
     @Test func aMarkThatKeepsStillIsLookedAtLessOften() async throws {
         var timing = Bench.quick
         (timing.markCheck, timing.markCheckAtRest, timing.markChecks) = (.milliseconds(5), .milliseconds(200), 5)
-        let bench = Bench(items: Self.page, timing: timing)
-        _ = bench.model([{ h in [.show(.mark(.circle, at: h.find("Body"), text: ""))] }, finish("There.")])
+        let bench = Bench(items: [.init("Button", "Export", frame: Rect(x: 10, y: 10, width: 80, height: 20))], timing: timing)
+        _ = bench.model([{ h in [.show(.mark(.circle, at: h.find("Export"), text: ""))] }, finish("There.")])
         _ = await bench.run("show me the body")
         try await Task.sleep(for: .milliseconds(300))
         let before = await bench.desk.observations
