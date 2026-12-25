@@ -31,16 +31,16 @@ struct BarView: View {
             if state.phase != .idle, model.showsField { field }
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
             if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending) { model.dismiss() } }
-            if !state.queue.isEmpty { QueueRows(queue: state.queue) { model.app.session.send(.dequeue($0)) } }
+            if !state.queue.isEmpty { QueueRows(queue: state.queue, start: state.hasTask ? nil : { model.app.session.send(.resume) }) { model.app.session.send(.dequeue($0)) } }
             if state.hasTask || state.isRecording { Footer(state: state) }
         }
         .frame(width: Self.width)
     }
 
-    /// The agent's own words while it works, else what it was asked.
+    /// The last thing the agent said while it works, else what it was asked.
     private var detail: String {
-        if state.phase == .working { return state.reply.isEmpty ? state.instruction.map { "“\(Face.clean($0))”" } ?? "" : Face.clean(state.reply) }
-        return Face(state).hint
+        guard state.phase == .working else { return Face(state).hint }
+        return Face.lines(state.reply).split(separator: "\n").last.map(String.init) ?? state.instruction.map { "“\(Face.clean($0))”" } ?? ""
     }
 
     private var field: some View {
@@ -109,7 +109,7 @@ private struct Controls: View {
                 }
                 RoundButton(symbol: "stop.fill", name: "Stop", tint: .red) { model.app.session.send(.stop) }
             } else if case .failed = state.phase {
-                Button("Fix…") { model.fix() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 RoundButton(symbol: "xmark", name: "Dismiss") { model.dismiss() }
             } else {
                 RoundButton(symbol: model.wantsVoice ? "keyboard" : "mic", name: model.wantsVoice ? "Type instead (⌘D)" : "Speak instead (⌘D)") { model.switchInput() }
@@ -227,12 +227,19 @@ private struct EndingRow: View {
 }
 
 private struct QueueRows: View {
-    let queue: [SessionState.Queued], remove: (SessionState.Queued.ID) -> Void
+    let queue: [SessionState.Queued]
+    /// After a stop or a failure the queue waits for a word.
+    let start: (() -> Void)?
+    let remove: (SessionState.Queued.ID) -> Void
     private static let most = 4
     var body: some View {
         Part {
             VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: "Next").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).allowsHitTesting(false)
+                HStack {
+                    Text(verbatim: "Next").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).allowsHitTesting(false)
+                    Spacer(minLength: 0)
+                    if let start { Button("Start", action: start).controlSize(.small) }
+                }
                 ForEach(Array(queue.prefix(Self.most).enumerated()), id: \.element.id) { i, item in
                     let text = Face.clean(item.text)
                     HStack(spacing: 8) {
