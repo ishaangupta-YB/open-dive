@@ -109,7 +109,7 @@ class Mac:
         name = model.split(":")[0].upper() + "_API_KEY"
         if not os.environ.get(name): sys.exit(f"{name} is not set")
         pipe = f"{folder}.key"
-        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model}", commit, stdin=pipe,
+        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model}", commit, stdin=pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
 
     def follow(self, command, commit="build", stdin=None, feed=None):
@@ -117,8 +117,9 @@ class Mac:
         folder = self.folder()
         log = folder + ".log"
         if stdin: self.sh(f"rm -f {stdin}; mkfifo -m 600 {stdin}")
-        self.as_app(f"({command}); echo mac-tests: exit $?", log, stdin)
+        # First the writer: opening a pipe waits for its other end.
         if feed: threading.Thread(target=feed, daemon=True).start()
+        self.as_app(f"({command}); echo mac-tests: exit $?", log, stdin)
         done = 0
         while "mac-tests: exit" not in (text := self.sh(f"cat {log}")):
             for line in text[done:].splitlines():
