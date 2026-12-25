@@ -38,14 +38,14 @@ import Testing
 
     /// A browser that does not say what it shows is hidden, but only while there is something to hide.
     @Test func whatCannotBeJudgedIsHidden() {
-        var silent = WindowFacts()
-        silent.hasAnswered = false
+        var window = WindowFacts(), silent = WindowFacts()
+        (window.exists, silent.exists, silent.hasAnswered) = (true, true, false)
         var rules = rules("bank.example")
         rules.hidesPrivateBrowsing = false
-        #expect(rules.whyHidden(.chrome, WindowFacts()) == nil && rules.whyHidden(.chrome, WindowFacts(), tree: .init()) != nil)
-        #expect(rules.whyHidden(nil, WindowFacts(), tree: .init()) == nil)
+        #expect(rules.whyHidden(.chrome, window) == nil && rules.whyHidden(.chrome, window, tree: .init()) != nil)
+        #expect(rules.whyHidden(nil, window, tree: .init()) == nil && rules.whyHidden(.safari, WindowFacts(), tree: .init()) == nil)
         let start = UIElement(id: ElementID(generation: 1, index: 0), role: "TextField", label: "", hints: ["WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"])
-        #expect(rules.whyHidden(.safari, WindowFacts(), tree: .init(elements: [start])) == nil, "an empty start page has nothing to hide")
+        #expect(rules.whyHidden(.safari, window, tree: .init(elements: [start])) == nil, "an empty start page has nothing to hide")
         rules.sites = []
         #expect(rules.whyHidden(.chrome, silent, tree: .init()) == nil)
         rules.hidesPrivateBrowsing = true
