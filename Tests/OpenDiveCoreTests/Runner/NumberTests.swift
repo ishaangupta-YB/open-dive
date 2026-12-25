@@ -34,10 +34,10 @@ import Testing
             #expect(edit(beside: name, s[1]) == edit(beside: name, s[0]), "the button in the row of \(name)")
         }
         #expect(edit(beside: "d", s[2]) == edit(beside: "d", s[0]))
-        let used = Set(s[0].numbers + s[1].numbers)
+        let used = Set(s[0].numbers.values).union(s[1].numbers.values)
         let back = [try #require(number(of: "a", s[2])), try #require(edit(beside: "a", s[2]))]
         #expect(used.isDisjoint(with: back), "gone for one screen, so nobody knows whether it is the same")
-        for screen in s { #expect(Set(screen.numbers).count == screen.elements.count) }
+        for screen in s { #expect(Set(screen.numbers.values).count == screen.elements.count) }
         #expect(s[1].outline().contains("e\(number(of: "d", s[1])!) StaticText \"d\""))
         #expect(s[1].element(numbered: number(of: "a", s[0])!) == nil, "an old number names nothing")
     }
@@ -47,7 +47,7 @@ import Testing
         let one: (Double) -> [FakeDesktop.Item] = { y in (0..<3).map { .init("Button", "Open", frame: Rect(x: 0, y: y + Double($0) * 40, width: 40, height: 20)) } }
         let s = try await numbered([one(0), one(0), one(7)])
         #expect(s[1].numbers == s[0].numbers)
-        #expect(Set(s[2].numbers).isDisjoint(with: s[0].numbers))
+        #expect(Set(s[2].numbers.values).isDisjoint(with: s[0].numbers.values))
     }
 
     /// The box that names the chosen cell of a sheet is called what it holds.
@@ -85,7 +85,20 @@ import Testing
         await desk.configure { $0.app.windowTitle = "Other" }
         var second = try await desk.observe(.elements)
         second.takeNumbers(from: first, next: &next)
-        #expect(Set(second.numbers).isDisjoint(with: first.numbers))
+        #expect(Set(second.numbers.values).isDisjoint(with: first.numbers.values))
+    }
+
+    /// The real app ended in its first task: perception had left out texts that nobody can see, and what came after them had an
+    /// index beyond the end. The policy looked up parents by the same index, and found others.
+    @Test func whatIsLeftOutLeavesNoHoles() async throws {
+        func e(_ i: Int, _ role: String, _ label: String, in parent: Int? = nil) -> UIElement { UIElement(id: ElementID(generation: 4, index: i), parent: parent, role: role, label: label) }
+        let all = [e(0, "StaticText", "ghost"), e(1, "WebArea", "Page"), e(2, "StaticText", "ghost", in: 1), e(3, "Button", "Pay", in: 2), e(4, "Button", "Help")]
+        let (left, kept) = all.leavingOut { $0.label == "ghost" }
+        #expect(left.map(\.label) == ["Page", "Pay", "Help"] && kept == [1, 3, 4])
+        #expect(left.map(\.id.index) == [0, 1, 2] && left.map(\.parent) == [nil, 0, nil] && left.isNumberedByPlace && !Array(all.dropFirst()).isNumberedByPlace)
+        var s = Snapshot(generation: 4, app: AppInfo(bundleID: "a", name: "A"), elements: Array(all.dropFirst(2))), next = 0
+        s.takeNumbers(from: nil, next: &next) // a driver that gets this wrong must not end the app
+        #expect(Set(s.numbers.values).count == 3)
     }
 
     @Test func aFullPageIsNumberedInNoTime() async throws {

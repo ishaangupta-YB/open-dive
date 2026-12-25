@@ -40,6 +40,35 @@ public struct UIElement: Hashable, Sendable, Codable {
     }
 }
 
+extension [UIElement] {
+    /// Without some of them, and numbered anew from zero: the policy and much else take an element's index for its place, and
+    /// its parent's too. A child of one that goes belongs to the nearest parent that stays. `kept` are the old places.
+    public func leavingOut(_ drop: (UIElement) -> Bool) -> (elements: [UIElement], kept: [Int]) {
+        var kept: [Int] = [], new: [Int?] = []
+        for (i, e) in enumerated() {
+            if drop(e) { new.append(nil) } else { new.append(kept.count); kept.append(i) }
+        }
+        func place(of parent: Int?) -> Int? {
+            var next = parent
+            for _ in 0..<count {
+                guard let i = next, indices.contains(i) else { return nil }
+                if let n = new[i] { return n }
+                next = self[i].parent
+            }
+            return nil
+        }
+        return (kept.enumerated().map { n, i in
+            var e = self[i]
+            e.id = ElementID(generation: e.id.generation, index: n)
+            e.parent = place(of: e.parent)
+            return e
+        }, kept)
+    }
+
+    /// Every index is the element's place, and every parent is there.
+    public var isNumberedByPlace: Bool { enumerated().allSatisfy { i, e in e.id.index == i && e.parent.map(indices.contains) ?? true } }
+}
+
 public struct AppInfo: Hashable, Sendable, Codable {
     public var bundleID: String
     public var name: String
@@ -93,7 +122,7 @@ public struct Snapshot: Sendable, Hashable {
     /// above, and of its last when there is more below. Without this a model takes what it sees for all there is.
     public var moreAbove: Set<Int> = [], moreBelow: Set<Int> = []
     /// What a model calls each element, by index. Empty means by index itself. See `takeNumbers`.
-    public private(set) var numbers: [Int] = []
+    public private(set) var numbers: [Int: Int] = [:]
     /// When it was read. Tells how far a clock on the screen may have moved since.
     public var takenAt: ContinuousClock.Instant
 
@@ -110,7 +139,7 @@ public struct Snapshot: Sendable, Hashable {
     }
 
     /// The number a model knows an element by.
-    public func number(of e: UIElement) -> Int { numbers.indices.contains(e.id.index) ? numbers[e.id.index] : e.id.index }
+    public func number(of e: UIElement) -> Int { numbers[e.id.index] ?? e.id.index }
     public func element(numbered n: Int) -> UIElement? { elements.first { number(of: $0) == n } }
 
     /// Gives what was on the last screen the number it had there, and everything else one that was never used. A model
@@ -119,7 +148,7 @@ public struct Snapshot: Sendable, Hashable {
     mutating func takeNumbers(from last: Snapshot?, next: inout Int) {
         struct Kind: Hashable { var role: String, subrole: String, label: String }
         func kinds(_ s: Snapshot) -> [Kind: [UIElement]] { Dictionary(grouping: s.elements) { Kind(role: $0.role, subrole: $0.subrole, label: $0.label) } }
-        numbers = [Int](repeating: -1, count: elements.count)
+        numbers = [:]
         if let last, app.isSameWindow(as: last.app) {
             let before = kinds(last)
             for (kind, now) in kinds(self) {
@@ -135,7 +164,7 @@ public struct Snapshot: Sendable, Hashable {
                 }
             }
         }
-        for i in numbers.indices where numbers[i] < 0 { numbers[i] = next; next += 1 }
+        for e in elements where numbers[e.id.index] == nil { numbers[e.id.index] = next; next += 1 }
     }
 
     /// After scrolling away from `old`: whether something new came up and nothing that scrolled is still there. Then a part
@@ -184,7 +213,7 @@ public struct Snapshot: Sendable, Hashable {
         if spare > 0 {
             for i in elements.indices.reversed() where spare > 0 {
                 let e = elements[i]
-                guard ["TextField", "Cell", "StaticText"].contains(e.role), e.value?.isEmpty ?? true, !e.isFocused, !e.isSelected, !e.isSecure, !moreAbove.contains(i), !moreBelow.contains(i),
+                guard ["TextField", "Cell", "StaticText"].contains(e.role), e.value?.isEmpty ?? true, !e.isFocused, !e.isSelected, !e.isSecure, !moreAbove.contains(e.id.index), !moreBelow.contains(e.id.index),
                       let parent = e.parent, elements.indices.contains(parent), ["Table", "Outline", "Grid", "Row"].contains(elements[parent].role) else { continue }
                 empty.insert(i)
                 spare -= 1
