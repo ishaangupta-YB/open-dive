@@ -39,7 +39,9 @@ extension Live { @Suite struct ExclusionTests {
         let c = try #require(Pixels(shot)), at = shot.viewport.toImage(secret.frame.center)
         // Some windows are still growing when they first show.
         let grown = try #require(WindowServer.windows().first { $0.id == secret.id })
-        #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y)))")
+        let above = WindowServer.windows().prefix { $0.id != grown.id }.filter { $0.frame.intersection(grown.frame) != nil }.map { "\(NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier ?? "?") \($0.layer) \($0.frame)" }
+        #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y))) at \(grown.frame), in front: \(above)")
+        try shot.data.write(to: URL(filePath: "excluded-\(app.bundleIdentifier ?? "").jpg"))
         print("METRIC excluded_\(app.bundleIdentifier ?? "?") front=\(front.app.bundleID) window=\(secret.frame.size)")
     }
 
