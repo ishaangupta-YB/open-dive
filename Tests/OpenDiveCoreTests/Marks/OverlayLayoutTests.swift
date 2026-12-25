@@ -123,12 +123,12 @@ import Testing
         for shape in Mark.Shape.allCases where shape != .line {
             for text in ["", "Press this"] where !(text.isEmpty && (shape == .bubble || shape == .badge)) {
                 let layout = Self.layout([Mark(id: 1, shape: shape, text: text, number: 1, frame: target)]), item = layout.items[0]
-                #expect(layout.item(at: target.center) == nil, "the pointer is on its way to the button")
                 var found = 0
                 for x in stride(from: 400.0, to: 900, by: 3) {
                     for y in stride(from: 250.0, to: 550, by: 3) {
                         let p = Point<ScreenSpace>(x: x, y: y)
                         guard layout.item(at: p) != nil else { continue }
+                        #expect(!target.contains(p), "\(shape): the pointer is on its way to the button")
                         found += 1
                         let button = try #require(layout.button(for: item, pointer: p, on: Self.one))
                         #expect(!button.contains(p) && button.intersection(target) == nil, "\(shape) \(p) \(button)")
