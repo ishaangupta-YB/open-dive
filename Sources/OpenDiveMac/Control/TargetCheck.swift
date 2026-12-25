@@ -95,37 +95,52 @@ struct TargetCheck {
         return ScreenText.clean(app.localizedName ?? app.bundleIdentifier ?? "process \(pid)", limit: 60)
     }
 
+    /// macOS can name something else for a moment, the window instead of a button after a menu has closed, or another
+    /// field while a page works. So ask again for a little before giving up. All of it is asked anew each time, and
+    /// nothing is sent until every answer is right.
+    private func patiently(_ check: () throws -> Void) throws {
+        for wait in [5, 10, 20] as [UInt32] {
+            do { return try check() } catch DriverError.targetChanged { usleep(wait * 1000) }
+        }
+        try check()
+    }
+
     func readyToClick() throws {
-        try inFront()
-        try unchanged(inPlace: true)
-        try uncovered()
+        try patiently {
+            try inFront()
+            try unchanged(inPlace: true)
+            try uncovered()
+        }
     }
 
     /// What the element is comes last: a press reaches that element whatever is drawn over it, so this is
     /// the answer that must be as fresh as possible.
     func readyToPress() throws {
-        try inFront()
-        try uncovered(sameWindow: true)
-        try unchanged()
+        try patiently {
+            try inFront()
+            try uncovered(sameWindow: true)
+            try unchanged()
+        }
     }
 
     /// What is under the pointer changes while scrolling, so only the window counts.
     func readyToScroll() throws {
-        try inFront()
-        try uncovered(sameWindow: true)
+        try patiently {
+            try inFront()
+            try uncovered(sameWindow: true)
+        }
     }
 
-    /// Keys go to whatever has the focus, so that must still be this element. A web page can name another for a
-    /// moment while it works, so ask again for a little before giving up. Nothing is sent until the answer is right.
+    /// Keys go to whatever has the focus, so that must still be this element.
     func readyToType() throws {
-        for wait in [0, 5, 10, 15, 20] as [UInt32] {
-            usleep(wait * 1000)
+        try patiently {
             try inFront()
             guard let element else { return }
-            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), CFEqual(focused, element) else { continue }
-            return try unchanged()
+            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), CFEqual(focused, element) else {
+                throw DriverError.targetChanged("the focus moved")
+            }
+            try unchanged()
         }
-        throw DriverError.targetChanged("the focus moved")
     }
 
     /// In scoped mode every question to an app that was not chosen fails the same way.
