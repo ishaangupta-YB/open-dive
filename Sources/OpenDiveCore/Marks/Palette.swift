@@ -21,7 +21,7 @@ public struct Paint: Sendable, Hashable {
     /// Words on it, and the casing around lines.
     public var ink: RGB
 
-    static let light = RGB(0xFFFFFF), dark = RGB(0x15181D)
+    public static let light = RGB(0xFFFFFF), dark = RGB(0x15181D)
     /// The agent's cursor, whatever colour marks have.
     public static let agent = Paint(fill: RGB(0x00796B), ink: light)
 }

@@ -112,7 +112,7 @@ public struct MarkTracker: Sendable {
     public mutating func startTask() { items = [] }
 
     /// Long enough to notice the bubble and read it slowly.
-    static func readingTime(_ text: String) -> Duration { .milliseconds(min(4_000 + 80 * text.count, 45_000)) }
+    public static func readingTime(_ text: String) -> Duration { .milliseconds(min(4_000 + 80 * text.count, 45_000)) }
 
     private func ends(_ item: Item) -> ContinuousClock.Instant { item.missingSince.map { min(item.until, $0 + Self.patience) } ?? item.until }
 
