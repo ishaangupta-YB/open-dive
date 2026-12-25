@@ -48,6 +48,7 @@ extension Live { @Suite struct ExclusionTests {
         let grown = try #require(WindowServer.windows().first { $0.id == secret.id })
         let above = WindowServer.windows().prefix { $0.id != grown.id }.filter { $0.frame.intersection(grown.frame) != nil }.map { "\(NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier ?? "?") \($0.layer) \($0.frame)" }
         #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y))) at \(grown.frame), in front: \(above)")
+        try shot.data.write(to: URL(filePath: "excluded-\(app.bundleIdentifier ?? "").jpg"))
         print("METRIC excluded_\(app.bundleIdentifier ?? "?") front=\(front.app.bundleID) window=\(secret.frame.size)")
     }
 
