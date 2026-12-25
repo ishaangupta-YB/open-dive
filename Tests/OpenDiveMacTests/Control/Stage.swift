@@ -146,7 +146,10 @@ extension MacDesktop {
     @discardableResult
     nonisolated func attempt(_ action: @Sendable (Snapshot) throws -> Action) async throws -> DriverError? {
         let s = try await observe(.elements)
-        do { try await perform(action(s), in: s); return nil } catch let error as DriverError { return error }
+        do { try await perform(action(s), in: s); return nil } catch let error as DriverError {
+            print("REFUSED \(error)") // a failed expectation shows only that there was one
+            return error
+        }
     }
 
     /// Waits until the snapshot has this element.
