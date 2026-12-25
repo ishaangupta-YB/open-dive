@@ -141,7 +141,10 @@ extension NSPanel {
 
     func update(_ new: OverlayLayout, _ screens: ScreenLayout) {
         self.screens = screens
-        if let shown, new.items.first(where: { $0.id == shown })?.box != layout.items.first(where: { $0.id == shown })?.box || !new.items.contains(where: { $0.id == shown }) { hide() }
+        if let shown {
+            let old = layout.items.first { $0.id == shown }, now = new.items.first { $0.id == shown }
+            if now == nil || now?.box != old?.box || now?.outline != old?.outline { hide() }
+        }
         layout = new
         if layout.items.isEmpty { stop() } else if monitors.isEmpty { start() }
     }
