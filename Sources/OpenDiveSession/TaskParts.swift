@@ -88,6 +88,8 @@ final class Job {
     /// Said when the task had just ended: the next one.
     var followUp: (text: String, showsOnly: Bool)?
     var forgets = 0
+    /// Began because the person did something just now, so that their hand is still moving. Not from the queue.
+    var isByPerson = true
 
     init(_ text: String, showsOnly: Bool, ownBundleID: String) {
         said = [text]
