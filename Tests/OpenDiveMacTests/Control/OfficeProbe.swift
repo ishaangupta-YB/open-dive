@@ -3,7 +3,6 @@ import OpenDiveCore
 @testable import OpenDiveMac
 import Testing
 
-extension MacDesktop { fileprivate func handleForProbe(_ id: ElementID) async throws -> AXUIElement { try await handleRef(id) } }
 
 extension Live { @Suite struct OfficeProbe {
     @Test func whatASpreadsheetSays() async throws {
@@ -24,7 +23,7 @@ extension Live { @Suite struct OfficeProbe {
         for name in ["B5", "A2", "C7"] {
             guard let cell = s.elements.first(where: { $0.label == name }) else { print("METRIC office no cell \(name)"); continue }
             var names: CFArray?
-            if let h = try? await d.handleForProbe(cell.id) { AXUIElementCopyActionNames(h, &names) }
+            if let p = cell.frame?.center, let h = AXTree.live(at: p) { print("METRIC office hit \(h.role) \(h.label)"); AXUIElementCopyActionNames(h.handle.ref, &names) }
             print("METRIC office click \(name) actions=\(names as? [String] ?? []): \(String(describing: try await d.attempt { s in .click(.element(try s.id(name))) }))")
             for ms in [50, 400] { try await Task.sleep(for: .milliseconds(ms)); s = try await show("after \(name) \(ms)") { ["ComboBox"].contains($0.role) && $0.frame.map { $0.minX < 300 } ?? false } }
         }

@@ -106,8 +106,6 @@ public actor MacDesktop: DesktopDriver {
     /// The policy refuses these too. The driver does not rely on that.
     nonisolated func isOffLimits(_ app: AppInfo) -> Bool { perception.isOffLimits(app) || Places.isProtected(app.bundleID) }
 
-    func handleRef(_ id: ElementID) async throws -> AXUIElement { try await perception.handle(id).ref }
-
     // MARK: Targets
 
     private func check(_ target: Target, in snapshot: Snapshot, _ access: ControlAccess) async throws -> TargetCheck {
