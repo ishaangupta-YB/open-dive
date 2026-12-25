@@ -2,6 +2,7 @@ import AppKit
 import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
+import OpenDiveSession
 
 /// What every part of the app gets. Made once, in AppMain.swift.
 @MainActor final class AppContext {
@@ -10,13 +11,16 @@ import OpenDiveModels
     let keys: KeyStore
     /// Nil in tests that only draw windows.
     let desktop: MacDesktop?
+    /// The action log and the "always allow" answers, for the settings.
+    let history: (any ActionHistory)?
     private(set) var parts: [any AppPart] = []
 
-    init(session: Session, preferences: PreferenceStore, keys: KeyStore, desktop: MacDesktop? = nil) {
+    init(session: Session, preferences: PreferenceStore, keys: KeyStore, desktop: MacDesktop? = nil, history: (any ActionHistory)? = nil) {
         self.session = session
         self.preferences = preferences
         self.keys = keys
         self.desktop = desktop
+        self.history = history
     }
 
     /// Makes and launches the parts, in the order of `appParts`.
