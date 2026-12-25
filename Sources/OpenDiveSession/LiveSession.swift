@@ -26,6 +26,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var tracker = MarkTracker(), lookout: Task<Void, Never>?
     private var ignoresHandUntil = ContinuousClock.now
     private var nextRequest = 0
+    /// How often the person said "forget". A task from before it leaves nothing in the memory, however late it ends.
+    private var forgets = 0
     /// What the driver was last told to hide.
     private var applied: Preferences?
 
@@ -103,7 +105,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             showMarks()
         case .forget:
             memory.forget()
-            job?.isForgotten = true
+            forgets += 1
             // Gone from the disk too, and not only empty.
             if lock != nil { try? folder.remove(Memory.file) }
         case .dismiss:
@@ -138,6 +140,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func start(_ text: String, showsOnly: Bool = false) {
         let job = Job(text, showsOnly: showsOnly, ownBundleID: parts.ownBundleID)
+        job.forgets = forgets
         self.job = job
         tracker.startTask()
         change {
@@ -636,7 +639,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// Written when a task begins and when it ends, so that one the app did not survive is remembered as cut off.
     private func remember(_ job: Job, ending: String?) {
-        guard !job.isForgotten else { return }
+        guard job.forgets == forgets else { return }
         memory.keep(.init(id: job.id, date: job.began, said: job.said, did: job.did, ending: ending))
         try? memory.save(to: folder)
     }

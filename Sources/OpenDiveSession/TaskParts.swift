@@ -87,7 +87,7 @@ final class Job {
     var requests: Set<Int> = [], hasAsked = false, turn = 0
     /// Said when the task had just ended: the next one.
     var followUp: (text: String, showsOnly: Bool)?
-    var isForgotten = false
+    var forgets = 0
 
     init(_ text: String, showsOnly: Bool, ownBundleID: String) {
         said = [text]
