@@ -90,6 +90,9 @@ final class Job {
     var forgets = 0
     /// Began because the person did something just now, so that their hand is still moving. Not from the queue.
     var isByPerson = true
+    /// Corrections on their way to the runner.
+    var hearing = 0
+    var isHearing: Bool { hearing > 0 }
 
     init(_ text: String, showsOnly: Bool, ownBundleID: String) {
         said = [text]
