@@ -456,6 +456,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
         limits.maxDuration = .seconds(60 * max(1, preferences.maxMinutes))
         limits.maxDollars = [preferences.maxTaskDollars, preferences.maxSessionDollars.map { $0 - (settled ?? 0) }].compactMap(\.self).min()
 
+        job.cap = limits.maxDollars
+
         let showsOnly = job.policy.showsOnly.withLock { $0 }
         let watched = self.watched(model, from: provider, id)
         let command = showsOnly || !job.corrections.isEmpty ? nil : InstantCommand(job.said[0])
@@ -515,6 +517,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if !job.hasAsked { $0.label = "Thinking" }
         }
         job.hasAsked = true
+        job.usageBefore = job.usage
         return nextRequest
     }
 
@@ -524,12 +527,20 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if job.requests.isEmpty { change { $0.sendingTo = nil } }
     }
 
+    private static let turnsWorthwhile = 4.0
+
     /// The model that goes on when the first is stuck (F-48). It gets the same screen, so it needs the same consent.
     private func relieve(_ id: UUID) -> (any ModelClient)? {
         guard let job = current(id), let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
         do {
             let provider = try Self.provider(of: spec)
             guard job.preferences.allows(provider: provider.id) else { throw Problem("you have not agreed that \(provider.name) may see your screen") }
+            if let cap = job.cap, let spent = job.usage.dollars {
+                // A model that can only look around before the money is gone helps nobody.
+                let turn = TokenUsage(input: max(2000, job.usage.input - job.usageBefore.input), output: 300)
+                guard let price = ModelCatalogue.dollars(turn, spec: spec) else { throw Problem("its price is unknown, and this task has a spending limit") }
+                guard spent + Self.turnsWorthwhile * price < cap else { throw Problem("what is left of the spending limit is not enough for it") }
+            }
             let model = try parts.model(spec, parts.keys, job.preferences.instructions)
             if model.profile.trust == .strict, job.trust != .strict {
                 // "Always allow" was given to a model that is harder to fool.

@@ -65,6 +65,13 @@ public enum ModelCatalogue {
 
     private static let aliases = ["deepseek-v4-1-flash-1214": "deepseek-flash", "deepseek-v4-1-flash": "deepseek-flash"]
 
+    /// What a request of this size costs. Nil when the price is unknown.
+    public static func dollars(_ usage: TokenUsage, spec: String) -> Double? {
+        let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let provider = Provider.named(parts[0]) else { return nil }
+        return Billing(isFree: provider.isLocal, price: info(for: parts[1])?.price).dollars(usage)
+    }
+
     /// Finds a model by any provider's name for it, such as `anthropic/claude-haiku-5.5`.
     public static func info(for model: String) -> ModelInfo? {
         let bare = model.split(separator: "/").last.map(String.init) ?? model
