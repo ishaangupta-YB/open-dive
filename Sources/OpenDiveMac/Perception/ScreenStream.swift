@@ -200,6 +200,8 @@ actor ScreenCapture {
     private var lastUse = Moment.now
     /// Where the pictures came from. Mostly single ones means that this Mac's stream does not vouch for the present.
     private(set) var served = (stream: 0, single: 0)
+    /// Single pictures in a row that did not come.
+    private var missed = 0
     private var failures = 0
     private var retryAt = Moment(nanoseconds: 0)
 
@@ -233,14 +235,20 @@ actor ScreenCapture {
         served.single += 1
         if stream.isStopped { throw CaptureError.noFrame }
         do {
-            return try await bounded(.milliseconds(500)) {
+            let frame: Frame = try await bounded(.milliseconds(700)) {
                 while true {
                     let frame = try await stream.snapshot()
                     if frame.shownAt >= after { return frame }
                     try Task.checkCancellation()
                 }
             }
+            missed = 0
+            return frame
         } catch {
+            // A busy Mac can be late with one picture, and starting the stream anew may take it seconds.
+            missed += 1
+            guard missed >= 3 || stream.isStopped else { throw CaptureError.noFrame }
+            missed = 0
             stop()
             throw failed(error)
         }
