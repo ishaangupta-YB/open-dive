@@ -95,6 +95,9 @@ import Testing
             #expect(await Policy.run(mail("Ann"), after: mail("Eve"), answer: .approved(.click)) { $0.click(4) }.done == 0)
             #expect(await Policy.run(joined("Ann"), after: joined("Eve"), answer: .approved(.click)) { $0.click(3) }.done == 0)
         }
+        // Nothing filled in and no total, but somebody is named: the whole page counts.
+        let bare: @Sendable (String) -> Snapshot = { Self.page("https://shop.example/step3", [.init("StaticText", "Pay to"), .init("Button", "Acme"), .init("Button", $0), .init("Button", "Transfer")]) }
+        #expect(await Policy.run(bare("Account 1"), after: bare("Account 2"), answer: .approved(.click)) { $0.click(4) }.done == 0)
         // Chosen by Return instead of a click, and a button that counts the seconds.
         let bank: @Sendable (String, String) -> Snapshot = { Self.page("https://www.chase.com/transfer", [.init("StaticText", "Pay to"), .init("Button", $0), .init("Button", $1), .init("TextField", "Amount", value: "$500", focused: true), .init("Button", "Transfer")]) }
         #expect(await Policy.run(bank("Acme", "x"), after: bank("Mallory", "x"), answer: .approved(.click)) { _ in .key(.enter) }.done == 0)

@@ -152,6 +152,12 @@ import Testing
         await Self.held("caption inside", Self.page(url, [.init("StaticText", "Total: $499.00"), .init("TextField", "City", value: ""), .init("StaticText", label, in: 2)]), .confirmPhysically) { $0.click(2) }
     }
 
+    @Test func aNumberInFrontHidesNoVerb() async {
+        for label in ["1. Place order", "$499 – pay now", "2) Buy everything in this basket and have it sent home"] {
+            for role in ["TextField", "Group", "StaticText"] { await Self.held("\(role) \(label)", Self.page(Self.step, [.init(role, label)]), .confirmPhysically) { $0.click(1) } }
+        }
+    }
+
     @Test func onAPaymentPageAFieldCalledGetItNowIsAButton() async {
         for role in Self.roles { await Self.held(role, Self.page(Self.checkout, [.init(role, "Get it now")]), .confirmPhysically) { $0.click(1) } }
     }

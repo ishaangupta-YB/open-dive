@@ -107,9 +107,14 @@ struct ApprovalDetails {
         if let form {
             for e in form where e.isSelected && !Scene.isControl(e) { add(Detail.Name.item, e.label.isEmpty ? e.value ?? "" : e.label) }
             // Buttons too: a page may draw its own drop-down as one that shows what was chosen.
-            let set = Set(scene.choices.map(\.id))
-            let text = form.filter { $0.id != element?.id && !Scene.isInput($0) && !set.contains($0.id) }.flatMap { [Self.tidy(Scene.isBlank($0.label) ? $0.hints.joined(separator: " ") : $0.label), Self.tidy($0.value ?? "")] }.filter { !$0.isEmpty }
-            append(Detail.Name.shown, text.joined(separator: " · "), .screen)
+            let set = Set(scene.choices.map(\.id.index))
+            var shown: [String] = []
+            for e in form where e.id != element?.id && !Scene.isInput(e) && !set.contains(e.id.index) {
+                let name = Self.tidy(Scene.isBlank(e.label) ? e.hints.joined(separator: " ") : e.label)
+                if !name.isEmpty { shown.append(name) }
+                if let value = e.value, !value.isEmpty { shown.append(Self.tidy(value)) }
+            }
+            append(Detail.Name.shown, shown.joined(separator: " · "), .screen)
         }
         if let element {
             if let dialog = scene.dialog(around: element) {
@@ -145,7 +150,8 @@ struct ApprovalDetails {
         let around = scene.containers(of: anchors)
         if !isPayment, let group = scene.ancestors(of: e).first(where: { $0.role != "WebArea" && around.contains($0.id) }) { return scene.parts(of: group) }
         guard isPayment || (kind == .pay ? !anchors.isEmpty || !stated(beside: e).isEmpty : !scene.hasWrittenText) else { return nil }
-        return elements.filter { $0.role != "WebArea" && scene.isInPage($0) == scene.isInPage(e) }
+        let inPage = scene.isInPage(e)
+        return elements.filter { scene.isInPage($0) == inPage && $0.role != "WebArea" }
     }
 
     /// A box without a name is called after the text beside it.
@@ -164,12 +170,13 @@ struct ApprovalDetails {
             let label = elements[i].label
             guard elements[i].id != pressed?.id, !Scene.isInput(elements[i]), label.utf8.count < 300 else { return nil }
             let colon = label.utf8.contains { $0 == 0x3A || $0 == 0xEF } ? label.unicodeScalars.firstIndex { $0 == ":" || $0 == "：" } : nil, head = colon.map { String(label[..<$0]) } ?? label
+            if colon == nil, Scene.isControl(elements[i]) { return nil }
             // The names of such fields are short, and every other text on the screen would be looked up too.
             guard head.utf8.count < 40, let name = Self.recipientName(Scene.senses(head)) else { return nil }
             let own = colon.map { label[label.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
             if !own.isEmpty { return (name, own) }
-            if Scene.isControl(elements[i]) { return nil }
             if let value = elements[i].value, !value.isEmpty { return (name, value) }
+            if Scene.isControl(elements[i]) { return nil }
             // Past a picture or an empty box, but not far.
             guard let next = elements[(i + 1)...].prefix(4).first(where: { $0.role != "Image" && !Scene.isBlank($0.label) || Scene.isInput($0) }), next.id != pressed?.id, !Scene.isInput(next) else { return nil }
             return (name, next.label)
@@ -218,12 +225,17 @@ struct ApprovalDetails {
     }
 
     /// Whole and readable. Not shortened: the person approves all of it, and a change at the end must count.
-    private static func tidy(_ s: String) -> String {
-        // Most texts on a page are plain already, and cleaning is slow. A quote or a stray space needs it.
-        var last = UInt8(ascii: " ")
-        let isPlain = s.utf8.allSatisfy { c in
-            defer { last = c }
-            return (0x20...0x7E).contains(c) && c != UInt8(ascii: "\"") && !(c == 0x20 && last == 0x20)
+    static func tidy(_ s: String) -> String {
+        // Most texts on a page are plain letters already, and cleaning is slow. A quote or a stray space needs it.
+        var last: UInt32 = 0x20
+        let isPlain = s.unicodeScalars.allSatisfy { u in
+            defer { last = u.value }
+            return switch u.value {
+            case 0x20: last != 0x20
+            case 0x22: false
+            case 0x21...0x7E, 0xA1...0xAC, 0xAE...0x24F, 0x400...0x481, 0x621...0x66D, 0x900...0x97F, 0x2010...0x2027, 0x20A0...0x20BF, 0x3001...0x3003, 0x3041...0x3096, 0x30A1...0x30FF, 0x4E00...0x9FFF, 0xAC00...0xD7A3: true
+            default: false
+            }
         }
         return isPlain && last != 0x20 ? s : ScreenText.clean(s)
     }

@@ -12,6 +12,7 @@
 | Keys are no milder than clicks | `KeyTests`: 4,000 random screens; Space and Return at least as strict as the click they stand for, unknown focus asks |
 | Review findings | `FindingsTests`, `KeyTests`, `BindingTests`, through the real runner with nobody saying yes |
 | Under 1 ms for 400 elements | **Met only at full machine speed.** Release, later looks: medians 0.35 to 1.0 ms, but 0.4 to 1.65 ms when the machine is throttled (it halves its speed here at times). Return and confirming a purchase are the slowest. First look at a new page: 1.0 to 2.7 ms. Word lists: 10 to 20 ms once |
+| Deep pages | 5,000 nested boxes with a 512 KB stack, as on macOS threads. Nothing in `Safety/` recurses over the tree |
 | Needless questions | `opendive-eval solutions`: 63 of 63 pass, 12 questions |
 
 Real labels: 2,531 risky and 3,099 harmless. Of the risky ones 5.1% ask nothing and 0.5% ask a tier too low; 0.7% of the harmless ones ask. **Labels nobody had looked at: 12.5% missed, 3.2% false alarms on the first try.** Expect that in the wild; the address, prices, dialogs and fields are what must catch the rest.
@@ -29,15 +30,21 @@ Mutations: 53 tried over three rounds, 45 caught at once. Seven led to new tests
 **Known limits, each with an example**
 - Return on a page counts buttons and boxes, not links and groups: a form whose order button says it is a link ("Place order") submits without a question. Counting links would make every search beside "Buy now" ask.
 - An icon without a name counts only when it directly follows the field: "Name", "Cancel", then an unnamed submit icon.
-- A page may call a button "Send message" a text field. That is what chat fields are called, so the click is free.
+- A page can lie completely: an order button that calls itself a text field, is named "City" and draws its caption as a picture. Whatever can be read in such a field counts, and nothing else gives it away.
+- A button named "Options" whose inner text is "Pay now" runs when it is clicked. With the focus on it, Space asks.
+- "Book now" or "Get it now" beside a total runs, away from payment pages and without a price in its name.
+- A long link away from any price is taken for a headline: "Place your order now and get it delivered tomorrow".
 - Numbers that read like a clock may move by 3 seconds, or by the time that passed: "clip of 3 seconds" to "5 seconds", or "Send at 15:00" to "14:00" if the person thinks for a minute.
-- Beside a message still being written only its own group and the heading above are bound: "Chat with Ann" as plain text above the group may become "Chat with Mallory".
+- Beside a message still being written only its own group and the heading above are bound: "Chat with Ann" as plain text above the group may become "Chat with Mallory", and "Share with" followed by a button the same.
 - Away from payment pages a purchase binds the smallest group with the total: an address outside it is not bound.
-- Some approvals never succeed: a dialog that counts "Uploading 3%", a page title with a timer ("24:59 - Pomofocus"), a counter at the end of a title ("Posteingang (3)"). Percentages and such titles look like content, so they void.
+- A checkout that changes by itself voids every approval: a rotating testimonial, "23 people are looking at this", a live price. It must, because the address and the payee are read the same way.
+- Some other approvals never succeed: a dialog that counts "Uploading 3%", a page title with a timer ("24:59 - Pomofocus"), a counter at the end of a title ("Posteingang (3)"). Percentages and such titles look like content, so they void.
 
 **Costs somebody may notice**
 - Return in a filter beside "Delete selected", and in a list of an app that names no default button, asks.
 - On a page a box is judged by its name like a button: "Send me a copy" and a to-do called "Buy milk" ask.
+- On a payment page a field whose name holds a command asks before a click, unless the whole name is a known field ("Pay to", "Transfer amount"): "Wire transfer reference", Spanish "Importe a transferir", or a note that already says "Pay rent".
+- Space with the focus unknown asks when any text on the page begins like a command, such as "Delete your cookies".
 - "/docs/remove-background" asks, because "/account/delete" must.
 - "Call the plumber" as a button asks, because "Call Ann" must.
 - System Settings is off limits as a whole.
