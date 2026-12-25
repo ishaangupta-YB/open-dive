@@ -157,7 +157,7 @@ extension OverlayLayout.Item {
         out.mark.points = mark.points.map(point)
         out.outline = outline.map(rect)
         out.box = box.map(rect)
-        out.link = link.map { .init(from: point($0.from), to: point($0.to)) }
+        if let link { out.link?.from = point(link.from); out.link?.to = point(link.to) }
         return out
     }
 }
