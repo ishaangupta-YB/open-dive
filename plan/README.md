@@ -24,15 +24,15 @@ Five agents in parallel, no dependencies between them.
 
 **All five tasks are done.** What each could not prove is in its handoff; `plan/handoffs/PHASE-1.md` is for whoever goes on.
 
-### On a real Mac desktop (Daytona, macOS 26.6.2, code 9b78a26)
+### On a real Mac desktop (Daytona, macOS 26.6.2, code d238b49)
 
 | | |
 |---|---|
-| Stops | 1,000 at random moments: 0 late events. Frozen app, 100 stops: 0 late. p99 28 ms, 0.2 ms unless something is being dragged |
+| Stops | 1,000 at random moments: 0 late events. Frozen app, 100 stops: 0 late. p99 29 ms, 0.2 ms unless something is being dragged |
 | Wrong target | 0 of 220, and 0 of 100 on a web page |
-| Typing, 500 runs | 0 lost, doubled, refused or silently wrong. 11 changed quotes, all reported |
-| Planted faults | 10 of 10 noticed |
-| Everything together | @ALL@ |
+| Typing, 500 runs | 0 lost, doubled, refused or silently wrong. 5 changed quotes, all reported |
+| Planted faults | 11 of 11 noticed, 7 of them again in this run |
+| Everything together | 364 of 364 tests, among them passwords in native fields, Safari and Chrome, and displays at 1x and 2x. In a run of their own 122 of 123 controls in 20 stock apps |
 
 **Not shown by any of this:** how models do on a real Mac, macOS 27.3, a Mac with a real graphics chip, direct calls to OpenAI, Anthropic, Google, DeepSeek and Ollama.
 

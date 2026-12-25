@@ -20,6 +20,7 @@
 Run the gate again after any change to the runner, the policy, the prompt or a driver.
 
 ## What will bite you
+- **Do not believe the first explanation.** Twice today a fix looked right and the measurement said no: a shorter wait mixed two moments, and a password sliver came from somewhere else than it seemed. Show the fault on the old code first.
 - Three questions from macOS, not two, before a new Mac works (board #31).
 - `mac.py` copies the commit. A run that is killed during `mutate` leaves a planted fault behind until the next copy: do not believe anything measured in between. That cost me a false alarm.
 - A test that acts at a random moment must wait until its change has happened, or a faster machine carries it into the next trial.
