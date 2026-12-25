@@ -94,12 +94,11 @@ import Testing
 
     @Test func aTaskFromTheQueueWatchesTheHandAtOnce() async {
         var timing = Bench.quick
-        timing.handLeaves = .milliseconds(300)
-        let bench = Bench([Self.still, finish("1"), Self.still], timing: timing)
+        timing.handLeaves = .milliseconds(200)
+        let bench = Bench([Self.still, { _ in try await Task.sleep(for: .milliseconds(300)); return [.finished(summary: "1")] }, Self.still], timing: timing)
         await bench.session.send(.submit("first"))
         await bench.until { $0.sendingTo != nil }
         await bench.session.send(.enqueue("second"))
-        try? await Task.sleep(for: .milliseconds(10))
         await bench.session.send(.submit("go"))
         await bench.until { $0.instruction == "second" && $0.sendingTo != nil }
         bench.watcher.signal(.pause)
@@ -140,5 +139,26 @@ import Testing
         #expect(await bench.desk.observations == looks)
         #expect(bench.last.phase == .paused(.takeover))
         await bench.session.send(.stop)
+    }
+
+    @Test(arguments: [
+        ("my password is: hunter2", "my password is: [hidden]"), ("the password for the router is hunter2, thanks", "the password for the router is [hidden] thanks"), ("password for the bank: Sommer", "password for the bank: [hidden]"),
+        ("mein Passwort lautet Sommer", "mein Passwort lautet [hidden]"), ("password „Sommer Regen“ please", "password „Sommer Regen“ please"), ("password: „Sommer Regen“ please", "password: [hidden] please"),
+        ("пароль: qwerty", "пароль: [hidden]"), ("мой пароль qwerty12", "мой пароль [hidden]"), ("hasło: tajne", "hasło: [hidden]"), ("wachtwoord is geheim", "wachtwoord is [hidden]"), ("şifre: gizli", "şifre: [hidden]"),
+        ("lösenord: hemligt", "lösenord: [hidden]"), ("كلمة المرور: secret", "كلمة المرور: [hidden]"), ("पासवर्ड: gupt", "पासवर्ड: [hidden]"), ("pw: hunter2", "pw: [hidden]"),
+        ("我的密码是hunter2，谢谢", "我的密码是[hidden]，谢谢"), ("パスワードは hunter2", "パスワードは [hidden]"), ("비밀번호는 abcd", "비밀번호는 [hidden]"),
+        ("Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.SflKxwRJSMeKKF2QT4", "Bearer [hidden]"),
+        // Nothing secret in these.
+        ("reset my password for the shop at 10:30", "reset my password for the shop at 10:30"), ("パスワードを忘れた", "パスワードを忘れた"), ("the secret santa party is tomorrow", "the secret santa party is tomorrow"),
+    ])
+    func secretsInOtherWords(text: String, kept: String) { #expect(Redaction.secrets(text) == kept) }
+
+    /// It runs on the session's actor at every step, and a stop has to get through there.
+    @Test func aPastedDocumentDoesNotHoldUpAStop() {
+        for text in [String(repeating: "今天天气很好我们去公园吧，", count: 8000), String(repeating: "abcdefghij", count: 10_000), String(repeating: "“a@", count: 30_000)] {
+            let start = ContinuousClock.now
+            _ = Redaction.log(text)
+            #expect(ContinuousClock.now - start < .milliseconds(300), "\(text.prefix(5))")
+        }
     }
 }
