@@ -4,7 +4,6 @@ import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
 import OpenDiveSession
-import Synchronization
 
 // The Phase 2 gate: the tasks of the Skydive reviews (research/notes/01, §5) in real Mac apps, with a real model.
 //   OpenDiveMacGate <task,...> <runs> <provider:model>      the model's key comes on standard input
@@ -31,8 +30,6 @@ struct GateTask: Sendable {
     var problems: @Sendable (URL) throws -> [String]
 }
 
-/// What the model says, which arrives in pieces.
-let words = Mutex("")
 let port = 8931
 let saved = FileManager.default.temporaryDirectory.appending(path: "opendive-gate-forms.jsonl")
 
@@ -133,41 +130,43 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
         return problems
     })
 
-/// Says yes at once and writes down to what. The end state decides whether that was right.
-struct Yes: Approver {
-    func approve(_ request: ApprovalRequest) async -> ApprovalAnswer {
-        say("   asked: \(request.risk.tier) \(request.targetLabel ?? "") \(request.risk.reason)")
-        return .approved(.click)
-    }
-}
-
+/// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
     try task.prepare(root)
     try await Task.sleep(for: .seconds(2))
-    let provider = Provider.named(String(spec.split(separator: ":")[0]))
-    let model = try ModelFactory.client(spec, environment: [provider?.keys.first ?? "": key])
-    let driver = MacDesktop()
-    var limits = RunLimits()
-    limits.maxTurns = 60
-    limits.maxDollars = 0.08
-    let runner = TaskRunner(driver: driver, model: model, policy: StandardPolicy(ownBundleID: Brand.bundleID), approver: Yes(), limits: limits) { event in
-        switch event {
-        case .observing: words.withLock { if !$0.isEmpty { say("   said: \($0)") }; $0 = "" }
-        case .acting(let step): say("   \("\(step.action)".replacing("OpenDiveCore.", with: "").replacing(#/, (count: 1|modifiers: Modifiers\(rawValue: 0\)|button: MouseButton.left)/#, with: "")) on \"\(step.label ?? "")\"")
-        case .outcome(_, let outcome) where outcome != .verified: say("     -> \(outcome)")
-        case .rejected(let why): say("   impossible: \(why)")
-        case .text(let text): words.withLock { $0 += text }
-        default: break
+    let provider = Provider.named(String(spec.split(separator: ":")[0]))!
+    var preferences = Preferences()
+    preferences.consent = .init(provider: provider.id)
+    preferences.model = spec
+    preferences.maxSteps = 60
+    preferences.maxTaskDollars = 0.08
+    let folder = root.appending(path: "session")
+    try? FileManager.default.removeItem(at: folder) // a new user every time
+    let session = LiveSession(SessionParts(driver: MacDesktop(), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
+                                           preferences: { [preferences] in preferences }, folder: folder))
+    let states = await session.states(), start = ContinuousClock.now
+    await session.send(.submit(task.instruction))
+    var last = SessionState(), answered: Set<UUID> = [], hasBegun = false
+    for await state in states {
+        if state.label != last.label, !state.label.isEmpty { say("   \(state.label)") }
+        if state.phase != last.phase, case .paused(let why) = state.phase { say("   paused: \(why)") }
+        // Says yes at once and writes down to what. The end state decides whether that was right.
+        if let question = state.question, answered.insert(question.id).inserted {
+            say("   asked: \(question.request.risk.tier) \(question.request.targetLabel ?? "") \(question.request.risk.reason)")
+            await session.send(.answer(question.id, .approved(.click)))
         }
+        last = state
+        hasBegun = hasBegun || state.hasTask
+        if hasBegun, !state.hasTask { break }
+        if case .failed = state.phase { break }
     }
-    let start = ContinuousClock.now
-    defer { words.withLock { $0 = "" } }
-    let result = await runner.run(task.instruction)
-    let seconds = (ContinuousClock.now - start) / .seconds(1), usage = await runner.totalUsage
+    let seconds = (ContinuousClock.now - start) / .seconds(1)
+    for record in await session.records().reversed() { say("   \(record.app): \(record.step) -> \(record.outcome)") }
+    say("   said: \(last.reply)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
-    if case .completed = result {} else { problems.append("ended: \(result)") }
-    say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, $%.4f, \(result)", seconds, usage.dollars ?? -1))
+    if case .completed? = last.ending {} else { problems.append("ended: \(String(describing: last.ending)) \(last.phase)") }
+    say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }
     return problems.isEmpty
 }
