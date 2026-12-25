@@ -146,7 +146,7 @@ extension Live {
             app.launch([OverlayPart.self])
             let overlay = try #require((app.parts[0] as? OverlayPart)?.overlay)
             defer { overlay.close() }
-            let shown = { overlay.layout.items.map(\.id) }
+            let shown = { () -> [Mark.ID] in overlay.layout.items.map { $0.id } }
             engine.change { $0.phase = .working; $0.reply = "Hello"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
             try await eventually("both") { shown() == [1, 0] ? true : nil }
             let question = try #require(SessionState.examples.first { $0.name == "review" }?.state.question)
