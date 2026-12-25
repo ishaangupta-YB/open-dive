@@ -28,6 +28,8 @@ final class InputPoster: Sendable {
     /// raised it, nothing from an earlier round can still get out.
     private struct State { var drag: Drag?; var holdsModifiers = false; var round = 0; var effects = 0 }
     private let state = Mutex(State())
+    /// How the pointer travels and text appears. Checks and safety margins are the same at every pace.
+    let pace = Mutex(Preferences.Pace.fast)
     /// One action: the round it began in, and whether anything has reached the screen for it.
     private final class Round: Sendable {
         let number: Int
@@ -94,6 +96,16 @@ final class InputPoster: Sendable {
 
     /// Moves there and waits for the pointer to arrive, so that hover states and tracking areas see it first.
     func move(to p: CGPoint, isolation: isolated (any Actor)? = #isolation, check: Check) async throws {
+        // Seeing where the pointer goes is what a slower pace is for. At the fast one it is simply there.
+        let glide = pace.withLock { $0 }.glide
+        if glide > 0, let from = CGEvent(source: nil)?.location, hypot(p.x - from.x, p.y - from.y) > 8 {
+            let steps = Int(glide / 0.016)
+            for i in 1..<steps {
+                let t = Double(i) / Double(steps), eased = t * t * (3 - 2 * t)
+                try post([Self.mouse(.mouseMoved, CGPoint(x: from.x + (p.x - from.x) * eased, y: from.y + (p.y - from.y) * eased))], to: .session, check: {})
+                try await Task.sleep(for: .milliseconds(16))
+            }
+        }
         try post([Self.mouse(.mouseMoved, p)], to: .session, check: check)
         for _ in 0..<20 {
             try await Task.sleep(for: .milliseconds(4))
@@ -248,4 +260,11 @@ final class InputPoster: Sendable {
         case .process(let pid): e.postToPid(pid)
         }
     }
+}
+
+extension Preferences.Pace {
+    /// Seconds the pointer takes to a new place.
+    fileprivate var glide: Double { switch self { case .deliberate: 0.35; case .balanced: 0.12; case .fast: 0 } }
+    /// Between two pieces of text of up to 16 characters.
+    var typing: Duration { switch self { case .deliberate: .milliseconds(60); case .balanced, .fast: .milliseconds(8) } }
 }
