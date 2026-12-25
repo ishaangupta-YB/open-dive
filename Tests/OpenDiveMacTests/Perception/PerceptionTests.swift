@@ -23,7 +23,7 @@ extension Live { @Suite struct PerceptionTests {
     func streamVouches() async -> Bool {
         let served = await perception.capture.served
         print("METRIC pictures_from stream=\(served.stream) single=\(served.single)")
-        return served.stream >= served.single
+        return served.single * 20 <= served.stream
     }
 
     // MARK: Speed
