@@ -9,12 +9,19 @@ import Testing
         #expect(Set(ProviderFacts.all.flatMap(\.providers)) == Set(Provider.all.map(\.id)))
         let day = Date.ISO8601FormatStyle().year().month().day()
         for facts in ProviderFacts.all {
-            #expect(try day.parse(facts.checked) > day.parse("2026-12-01"))
+            #expect(try day.parse(#require(facts.checked)) > day.parse("2026-12-01"))
             for fact in [facts.retention, facts.training, facts.region] {
                 #expect(fact.source.scheme == "https" && !fact.text.isEmpty && fact.text.hasSuffix("."))
                 #expect(fact.isKnown != fact.text.hasPrefix("Unknown"), "\(fact.text)")
             }
         }
+    }
+
+    /// The test above demands facts. Should one slip through, the page says so instead of crashing or calming anybody.
+    @Test func aProviderWithoutFactsIsCalledUnknown() {
+        let new = Provider(id: "brand-new", name: "Brand New", format: .chat, url: "https://api.new.example/v1", keys: ["NEW_KEY"]), facts = new.facts
+        #expect([facts.retention, facts.training, facts.region].allSatisfy { !$0.isKnown && $0.text.hasPrefix("Unknown") } && facts.checked == nil)
+        #expect(new.warning(model: "x")?.contains("We do not know what Brand New does") == true && !new.isVerifiedByUs)
     }
 
     @Test func whoTrainsOnTheScreenIsMarked() {

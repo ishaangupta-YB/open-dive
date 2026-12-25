@@ -19,8 +19,8 @@ public struct ProviderFacts: Sendable, Hashable {
     public var region: Fact
     /// Something a person should know before they send their screen there.
     public var warning: String?
-    /// The day the sources were read.
-    public var checked = "2026-12-25"
+    /// The day the sources were read. Nil when nobody has.
+    public var checked: String? = "2026-12-25"
 
     private init(_ providers: [String], place: String, retention: Fact, training: Fact, region: Fact, warning: String? = nil) {
         (self.providers, self.place, self.retention, self.training, self.region, self.warning) = (providers, place, retention, training, region, warning)
@@ -28,6 +28,15 @@ public struct ProviderFacts: Sendable, Hashable {
 
     private static func known(_ text: String, _ source: String) -> Fact { Fact(text: text, isKnown: true, source: URL(string: source)!) }
     private static func unknown(_ text: String, _ source: String) -> Fact { Fact(text: "Unknown. " + text, isKnown: false, source: URL(string: source)!) }
+
+    /// For a provider nobody has looked up yet. A person must see that, and not something reassuring.
+    static func missing(for provider: Provider) -> ProviderFacts {
+        let page = Fact(text: "Unknown. We have not looked this up.", isKnown: false, source: provider.keyPage ?? URL(string: provider.url) ?? URL(filePath: "/"))
+        var facts = ProviderFacts([provider.id], place: provider.isLocal ? "\(provider.name) on this Mac" : "\(provider.name)'s servers", retention: page, training: page, region: page,
+                                  warning: "We do not know what \(provider.name) does with what it receives. Read its privacy policy before you agree.")
+        facts.checked = nil
+        return facts
+    }
 
     private static let openRouterHosts = "https://openrouter.ai/docs/guides/privacy/provider-logging"
     private static let vercel = "https://vercel.com/docs/ai-gateway/security-and-compliance/"
@@ -83,8 +92,8 @@ public struct ProviderFacts: Sendable, Hashable {
 }
 
 extension Provider {
-    /// Every provider has them; a test sees to it.
-    public var facts: ProviderFacts { ProviderFacts.all.first { $0.providers.contains(id) }! }
+    /// Every provider should have them; a test sees to it.
+    public var facts: ProviderFacts { ProviderFacts.all.first { $0.providers.contains(id) } ?? .missing(for: self) }
 
     /// Whether the screen stays here with this model. A local server can pass a model on to its maker's cloud.
     public func isOnThisMac(model: String) -> Bool { isLocal && !(id == "ollama" && model.lowercased().hasSuffix("cloud")) }
