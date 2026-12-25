@@ -13,6 +13,8 @@ final class OnboardingPart: AppPart {
     init(_ app: AppContext) { self.app = app }
 
     func launch() {
+        // Without a driver nothing can be set up: a test that shows one window.
+        guard app.desktop != nil else { return }
         if !model.isFinished {
             model.desk.startWhereAKeyIs()
             present()
@@ -62,9 +64,9 @@ final class OnboardingPart: AppPart {
         window.contentViewController = NSHostingController(rootView: SetupView(model: model) { [weak self] in self?.window?.close() })
         window.title = "Set Up \(Brand.name)"
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 720, height: 520))
+        window.setContentSize(SetupView.size)
         // Left of the middle, so that System Settings and the boxes of macOS leave it readable.
-        if let area = NSScreen.main?.visibleFrame { window.setFrameOrigin(NSPoint(x: area.minX + max(20, (area.width - 720) / 6), y: area.midY - window.frame.height / 2)) }
+        if let area = NSScreen.main?.visibleFrame { window.setFrameOrigin(NSPoint(x: area.minX + max(20, (area.width - SetupView.size.width) / 6), y: area.midY - window.frame.height / 2)) }
         return window
     }
 

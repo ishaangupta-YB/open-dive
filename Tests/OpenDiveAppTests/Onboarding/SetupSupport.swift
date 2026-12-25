@@ -81,6 +81,9 @@ struct OneWordModel: ModelClient {
     window.title = title
     window.setContentSize(size)
     window.center()
+    // As it looks in use: gray buttons belong to windows in the back.
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
     window.orderFrontRegardless()
     window.makeKey()
     defer { window.orderOut(nil) }

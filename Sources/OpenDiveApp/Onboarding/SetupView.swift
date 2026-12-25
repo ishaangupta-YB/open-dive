@@ -6,10 +6,10 @@ import SwiftUI
 extension SetupStep {
     var title: String {
         switch self {
-        case .consent: "Your screen"
+        case .consent: "Your consent"
         case .model: "Model"
-        case .control: "Control"
-        case .screen: "Seeing"
+        case .control: "Use your apps"
+        case .screen: "See your screen"
         case .picture: "First picture"
         case .task: "First task"
         }
@@ -28,6 +28,7 @@ extension SetupStep {
 
 /// One window: the steps on the left with where each stands, the one to do now on the right.
 struct SetupView: View {
+    static let size = CGSize(width: 720, height: 480)
     let model: SetupModel
     let close: () -> Void
 
@@ -47,8 +48,9 @@ struct SetupView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(width: 720, height: 520)
-        .onChange(of: model.desk.isReady) { if model.step == .model { model.advance() } }
+        .frame(width: Self.size.width, height: Self.size.height)
+        // Nobody has to press Continue after good news.
+        .onChange(of: model.desk.standing) { if model.step == .model, model.desk.isReady { model.advance() } }
         // Only while somebody looks at a permission step.
         .task(id: model.step) {
             guard model.step == .control || model.step == .screen else { return }
@@ -69,7 +71,7 @@ struct SetupView: View {
                     .padding(.horizontal, 10).padding(.vertical, 7).contentShape(Rectangle())
                     .background(step == model.step ? AnyShapeStyle(.selection.opacity(0.35)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
-                .buttonStyle(.plain).disabled(!isReachable).opacity(isReachable ? 1 : 0.45)
+                .buttonStyle(.plain).disabled(!isReachable)
                 .accessibilityLabel("Step \(step.rawValue + 1) of \(SetupStep.allCases.count), \(step.title)")
                 .accessibilityValue(isDone ? "done" : step == model.step ? "now" : "to do")
                 .accessibilityAddTraits(step == model.step ? .isSelected : [])
@@ -163,7 +165,7 @@ private struct ModelStep: View {
                 Text("\(desk.provider.name) has to be running, with a model that can see pictures.").fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 12) {
-                KeyRow(desk: desk) { desk.test() }
+                KeyRow(desk: desk, takesFocus: true) { desk.test() }
                 ModelPicker(desk: desk)
             }
             if desk.hasKey { KeyTest(desk: desk) }
@@ -292,7 +294,7 @@ private struct TaskStep: View {
         switch model.trial {
         case .failed(let why), .ended(.failed(let why)): why
         case .ended(.stopped): "Stopped. Nothing more happens."
-        case .ended(.stalled(let why)): "It got stuck: \(why)."
+        case .ended(.stalled(let why)): "It got stuck: \(why.trimmingCharacters(in: ["."]))."
         case .ended(.limitReached(let what)): "It reached the \(what)."
         default: nil
         }

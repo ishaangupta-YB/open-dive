@@ -4,6 +4,7 @@ import Network
 import OpenDiveCore
 @testable import OpenDiveMac
 import OpenDiveTestKit
+import ScreenCaptureKit
 import Synchronization
 import Testing
 
@@ -97,11 +98,12 @@ extension Live { @Suite struct RuleTests {
         try await waitUntilGone("Safari")
         let open = try TestApp("/usr/bin/open", ["-a", "Safari"] + (isPrivate ? [] : [address]))
         let pid = try await eventually("Safari", within: .seconds(20)) { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first { $0.isFinishedLaunching }?.processIdentifier }
+        // Ended too early, it takes the page along.
+        _ = try await eventually("a window of Safari", within: .seconds(20)) { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 && $0.frame.size.height > 200 } ? true : nil }
         open.stop()
         if isPrivate {
-            _ = try await eventually("a window") { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 } ? true : nil }
             press("New Private Window", in: "File", of: pid)
-        }
+        } else { NSRunningApplication(processIdentifier: pid)?.activate() }
         return (pid, { quit("com.apple.Safari") })
     }
 
@@ -153,28 +155,34 @@ extension Live { @Suite struct RuleTests {
         try await expectHidden(perception, pid, isOnScreen: name == "Chrome")
     }
 
-    /// Banners and widgets are drawn by the same process. The widgets on this desktop are always there to look for.
+    /// Banners and widgets are drawn by the same process. The widgets on this desktop are always there to look for. What a picture
+    /// must look like without them comes from macOS itself.
     @Test func whatNotificationCentreDrawsIsInNoPicture() async throws {
         let fixture = FixtureApp()
         defer { fixture.stop() }
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
-        let notifier = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first?.processIdentifier)
-        let drawn = WindowServer.windows().filter { $0.processID == notifier }, widget = try #require(drawn.first { $0.frame.size.width < 500 }, "nothing of it is on the screen: \\(drawn)").frame
-        let s = try await Perception(excluded: []).pictured(), ours = try #require(Pixels(s.screenshot), "\(s.notes)"), open = try await unprotectedPicture()
-        var different = 0, shades = Set<Int>()
-        let shot = s.screenshot!.viewport
-        for i in 1..<30 {
-            for j in 1..<30 {
-                let p = Point<ScreenSpace>(x: widget.minX + widget.size.width * Double(i) / 30, y: widget.minY + widget.size.height * Double(j) / 30), q = shot.toImage(p)
-                let a = open.color(Int(p.x), Int(p.y)), b = ours.color(Int(q.x), Int(q.y)), distance: Int = abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b)
-                if distance > 40 { different += 1 }
-                shades.insert((b.r + b.g + b.b) / 24)
-            }
+        let s = try await Perception(excluded: []).pictured(), ours = try #require(Pixels(s.screenshot), "\(s.notes)")
+        func picture(without hidden: Set<String>) async throws -> Pixels {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true), display = try #require(content.displays.first { $0.displayID == CGMainDisplayID() })
+            let config = SCStreamConfiguration()
+            (config.width, config.height, config.showsCursor) = (ours.width, ours.height, false)
+            return Pixels(try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingApplications: content.applications.filter { hidden.contains($0.bundleIdentifier) }, exceptingWindows: []), configuration: config))
         }
-        try s.screenshot!.data.write(to: URL(filePath: "notifications.jpg"))
-        print("METRIC notification_layer different=\(different)/841 shades_in_ours=\(shades.count) windows=\(drawn.count)")
-        #expect(different > 200, "it still shows, or there was nothing to see")
-        #expect(shades.count < 12, "something is left of it")
+        let open = try await picture(without: []), right = try await picture(without: ["com.apple.notificationcenterui"])
+        func difference(_ picture: Pixels) -> Int {
+            var count = 0
+            // Without the menu bar, where a clock runs.
+            for y in stride(from: ours.height / 20, to: ours.height, by: 8) {
+                for x in stride(from: 4, to: ours.width, by: 8) {
+                    let a = picture.color(x, y), b = right.color(x, y), distance: Int = abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b)
+                    if distance > 60 { count += 1 }
+                }
+            }
+            return count
+        }
+        print("METRIC notification_layer shown=\(difference(open)) in_ours=\(difference(ours)) of \(ours.width * ours.height / 64)")
+        #expect(difference(open) > 100, "nothing of it is on the screen, so this proves nothing")
+        #expect(difference(ours) < 15)
     }
 
     @Test func theChosenDisplayIsShownAndAMissingOneIsNot() async throws {
