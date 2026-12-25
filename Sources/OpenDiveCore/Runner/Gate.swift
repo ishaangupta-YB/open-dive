@@ -19,6 +19,7 @@ struct Gate: Sendable {
     let judge: (any ActionJudge)?
     let work: Work
     let witness: Witness
+    let deadline: Deadline
 
     /// An action that may be performed on `screen`, now.
     struct Cleared: Sendable {
@@ -65,6 +66,8 @@ struct Gate: Sendable {
         case .never: return .stopped(.refused(risk.reason))
         case .confirm, .confirmPhysically:
             let request = ApprovalRequest(action: ready, risk: risk, app: now.app, targetLabel: ready.target.flatMap { now.element(for: $0)?.label }, warning: flag)
+            deadline.hold()
+            defer { deadline.goOn() }
             guard case .approved(let method, _) = try await work.run({ [approver] in await approver.approve(request) }) else {
                 return .stopped(.refused("the user did not approve"))
             }

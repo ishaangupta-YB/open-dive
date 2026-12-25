@@ -52,14 +52,27 @@ class Mac:
         self.home = self.sh("echo $HOME").strip()
 
     def sh(self, command, timeout=90):
-        r = self.box.exec(command, login=True, timeout=timeout)
+        from daytona.v2.errors import ProcessStartFailedError
+        for wait in (3, 6, 12, 24, 0):
+            # Its service there may have 256 files open, and agents working at the same time reach that. Nothing ran then.
+            try: r = self.box.exec(command, login=True, timeout=timeout); break
+            except ProcessStartFailedError:
+                if not wait: raise
+                time.sleep(wait)
         if r.exit_code != 0: sys.exit(f"on the Mac: {command[:80]}\n{r.stdout}{r.stderr}")
         return r.stdout
 
+    def read(self, path):
+        """None when there is no such file. Not by a command: the service there keeps a file open for every command of the
+        last minutes, may have 256 of them, and then starts nothing any more, for nobody."""
+        from daytona.v2.errors import DaytonaError
+        try: return self.box.fs.read_bytes(path.replace("~", self.home))
+        except DaytonaError: return None
+
     def put(self, data, path): self.box.fs.write_bytes(path.replace("~", self.home), data)
 
-    def as_app(self, command, log, stdin=None):
-        self.sh(f"rm -f {log}; open -n {f'--stdin {stdin} ' if stdin else ''}--stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
+    def as_app(self, command, log):
+        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
 
     def setup(self):
         # Built once: a new build is a new app to macOS, and would have to be allowed again.
@@ -109,29 +122,29 @@ class Mac:
         name = model.split(":")[0].upper() + "_API_KEY"
         if not os.environ.get(name): sys.exit(f"{name} is not set")
         pipe = f"{folder}.key"
-        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model}", commit, stdin=pipe,
+        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
 
-    def follow(self, command, commit="build", stdin=None, feed=None):
+    def follow(self, command, commit="build", pipe=None, feed=None):
         """Runs it there as the test app and shows what matters while it runs. Exits like the command."""
         folder = self.folder()
         log = folder + ".log"
-        if stdin: self.sh(f"rm -f {stdin}; mkfifo -m 600 {stdin}")
-        # First the writer: opening a pipe waits for its other end.
+        # Read by our own script only: `open --stdin` with a pipe hangs LaunchServices, and with it every other app.
+        if pipe: self.sh(f"rm -f {pipe}; mkfifo -m 600 {pipe}")
         if feed: threading.Thread(target=feed, daemon=True).start()
-        self.as_app(f"({command}); echo mac-tests: exit $?", log, stdin)
+        self.as_app(f"({command}); echo mac-tests: exit $?", log)
         done = 0
-        while "mac-tests: exit" not in (text := self.sh(f"cat {log}")):
+        while "mac-tests: exit" not in (text := (self.read(log) or b"").decode(errors="replace")):
             for line in text[done:].splitlines():
                 if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
-            time.sleep(3)
+            time.sleep(6)
         print(text[done:][-1500:])
         out = ROOT / "dist" / f"mac-{commit}"
         out.mkdir(parents=True, exist_ok=True)
         (out / "run.log").write_text(text)
         for name in ("stacks.txt", "app.png"):
-            if "yes" in self.sh(f"[ -f {folder}/{name} ] && echo yes || true"): (out / name).write_bytes(self.box.fs.read_bytes(f"{self.home}/{folder.removeprefix('~/')}/{name}"))
+            if data := self.read(f"{folder}/{name}"): (out / name).write_bytes(data)
         print(f"log: {out}/run.log")
         sys.exit(0 if text.rstrip().endswith("exit 0") else 1)
 

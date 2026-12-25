@@ -9,7 +9,7 @@ extension MacDesktop {
         case .none: throw DriverError.appNotFound(name)
         case .several(let ids): throw DriverError.unsupported("\(name) could be any of \(ids.joined(separator: ", ")); use one of these")
         }
-        guard !isOffLimits(app.bundleID) else { throw DriverError.unsupported("\(name) is off limits") }
+        guard !isOffLimits(AppInfo(bundleID: app.bundleID, name: name)) else { throw DriverError.unsupported("\(name) is off limits") }
         // A launch cannot be recalled once asked for. So it happens in the background, and coming to the front
         // is a step of its own that a stop still prevents.
         let quietly = NSWorkspace.OpenConfiguration()
@@ -20,7 +20,7 @@ extension MacDesktop {
 
     func open(_ url: URL) async throws {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: url) else { throw DriverError.unsupported("no app opens \(url.scheme ?? "such") links") }
-        guard !isOffLimits(Bundle(url: handler)?.bundleIdentifier ?? "") else { throw DriverError.unsupported("the app for this link is off limits") }
+        guard !isOffLimits(AppInfo(bundleID: Bundle(url: handler)?.bundleIdentifier ?? "", name: "", url: url.absoluteString)) else { throw DriverError.unsupported("this address, or the app for it, is off limits") }
         let quietly = NSWorkspace.OpenConfiguration()
         quietly.activates = false
         try input.checkRound()

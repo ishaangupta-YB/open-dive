@@ -44,6 +44,6 @@ public struct Provider: Sendable, Hashable {
         Provider(id: "sandbase-gemini", name: "Sandbase", format: .gemini, url: "https://api.sandbase.ai/v1beta/interactions", keys: ["SANDBASE_API_KEY"]),
         Provider(id: "ollama", name: "Ollama", format: .chat, url: "http://127.0.0.1:11434/v1/chat/completions"),
         Provider(id: "lmstudio", name: "LM Studio", format: .chat, url: "http://127.0.0.1:1234/v1/chat/completions"),
-        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:8080/v1/chat/completions"),
+        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:9931/v1/chat/completions"),
     ]
 }

@@ -162,9 +162,9 @@ final class RunLog: Sendable {
                 Self.endTurn(&s)
                 s.record.turns += 1
                 (s.turnBegan, s.turnEnded) = (now, nil)
-            case .acting(let action, let label, _):
+            case .acting(let step):
                 s.record.actions += 1
-                s.record.steps.append("\(action.summary)\(label.map { " on \"\($0)\"" } ?? "")")
+                s.record.steps.append("\(step.action.summary)\(step.label.map { " on \"\($0)\"" } ?? "")")
             case .outcome(let action, let outcome):
                 if let performed = s.performed { s.record.stages["verify", default: []].append(performed.duration(to: now).seconds) } else { s.record.steps.append(action.summary) }
                 s.performed = nil
