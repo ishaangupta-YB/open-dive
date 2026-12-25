@@ -29,7 +29,8 @@ extension Live { @Suite struct MacDesktopTests {
         defer { fixture.stop() }
         let desktop = MacDesktop()
         let world = ConformanceWorld(driver: desktop) { try await fixture.start("conformance", in: desktop) }
-        #expect(await DriverConformance.failures(in: world) == [])
+        let failures = await DriverConformance.failures(in: world)
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
     @Test func permissionsAreFull() {

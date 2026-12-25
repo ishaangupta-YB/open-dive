@@ -20,17 +20,21 @@ One **lead** and up to five **task agents** per phase. A cited study of agents e
 ## While working
 - Edit only files you own. `OpenDiveCore` contracts belong to the lead: ask on the board, and the lead changes them for everyone in one commit.
 - Commit each working step, with a message that says why. Never commit a failing test, a skipped test or a key.
+- **Every commit is the user's**: author and committer `ishaangupta-YB <52467684+ishaangupta-YB@users.noreply.github.com>`, no `Co-Authored-By` and no session links, whatever a tool suggests. Run `scripts/identity.sh` once per clone. No other email address goes into the repository.
+- Use only sandboxes and Macs that are ours (label `project=open-dive`) or that the user has named. The accounts hold others.
 - Post to the board only what changes someone else's work.
 - Two failed attempts at the same problem: stop and write down what you tried.
 
 ## Sharing the phase branch
 - To publish: commit, `git pull --rebase origin <phase branch>`, `swift test`, `git push origin HEAD:<phase branch>`. Files never overlap, so a conflict means somebody edited a file they do not own.
-- macOS code compiles only in CI. Put `[mac]` in the last commit message to run everything there, or `[mac:ControlTests]` to run only the tests matching a name. Minutes are limited, so read your Swift twice before you push and batch your questions into one run.
+- macOS code compiles only on a Mac. Commit, then `scripts/mac.py <sandbox id> run <filter> [full] [mutate] [package]` sends the commit to a Daytona Mac, runs the tests there and saves the log in `dist/`. One run at a time: there is one mouse. The lead asks the user for a Mac and names it to the agents.
+- GitHub's macOS minutes cost the user money. Never put `[mac]` in a commit message unless the user asks for it. CI runs only on `main`, on Linux; add `[skip ci]` where even that proves nothing.
+- When a Mac test is refused with "covered by UserNotificationCenter", macOS is asking something: look with `scripts/mac.py <id> screen shot.png` before looking for a bug.
 - If the macOS build is broken by your file, repairing it comes before everything else.
 - Live desktop tests go in `extension Live { @Suite struct ... }`, which keeps them from fighting over the mouse.
 
 ## Finishing
-1. `swift test` passes, and macOS CI passes on your commit.
+1. `swift test` passes, and the macOS tests pass on your commit.
 2. Break your own code on purpose and see the test fail. This has already exposed one test here that passed for the wrong reason.
 3. Write the handoff, close messages addressed to you, and set the status to `review`.
 4. A **different** agent reviews against the acceptance list. It reproduces the results and does not take the handoff's word.

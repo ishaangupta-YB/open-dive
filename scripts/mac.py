@@ -14,7 +14,7 @@ Integrity Protection is on. So a small app of our own starts the tests, and is a
 Daytona's computer use, in System Settings > Privacy & Security under Accessibility and Screen & System Audio
 Recording. macOS shows one question at a time and drops the second, so run `setup` again after the first.
 """
-import base64, pathlib, subprocess, sys, time
+import base64, pathlib, shlex, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAUNCHER = """import ApplicationServices
@@ -55,7 +55,7 @@ class Mac:
     def put(self, data, path): self.box.fs.write_bytes(path.replace("~", self.home), data)
 
     def as_app(self, command, log):
-        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {APP} --args {command!r}")
+        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
 
     def setup(self):
         # Built once: a new build is a new app to macOS, and would have to be allowed again.
