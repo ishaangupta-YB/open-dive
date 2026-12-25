@@ -11,6 +11,7 @@ private let desktop = MacDesktop()
 ///   write, minimise           what the shortcut does; text <words> fills the field
 ///   cursor <x> <y>            the agent acts there
 ///   dark, light, right        appearance, and the bar's place
+///   photo                     lets other programs take pictures of the question, for docs/screens
 ///   proof yes|no              answers instead of Touch ID
 ///   hardware click <button>   an event with the fields of real hardware, which no program can send from outside
 ///   hardware key <code> [command]
@@ -33,6 +34,7 @@ private let desktop = MacDesktop()
     case "voice": part.model.switchInput()
     case "cursor": stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) }
     case "dark", "light": NSApp.appearance = NSAppearance(named: line == "dark" ? .darkAqua : .aqua)
+    case "photo": part.question.sharingType = .readOnly
     case "right": app.preferences.value.barPlace = .right
     case "proof": part.approval.prove = { reason in say("asked for proof: \(reason)"); return line == "proof yes" }
     case "hardware": say(words.count == 3 && press(words[1], words[2], in: part.question) ? "pressed" : "nothing to press")
