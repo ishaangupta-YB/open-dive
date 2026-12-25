@@ -74,6 +74,29 @@ struct DaytonaTests {
         }
     }
 
+    /// Found by the gate: the list of a pop-up in a dialog stayed on the screen after an entry was chosen. The model chose
+    /// again, and the page stored nothing at all.
+    @Test func aPopupIsClosedOnceItHasBeenSet() async throws {
+        try await withDesktop { desk, page in
+            for round in 1...4 {
+                try await page.reset(["view": ["screen": "orders"]], seenBy: desk)
+                var s = try await desk.observe(.elements)
+                let edit = try #require(s.elements.first { e in e.label == "Edit" && s.neighbours(of: e).contains { $0.label == "1052" } })
+                try await desk.perform(.click(.element(edit.id)), in: s)
+                func popup(_ s: Snapshot) -> UIElement? { s.elements.last { $0.role == "PopUpButton" && $0.label == "Status" && $0.value != "All" } }
+                for _ in 0..<50 where popup(s) == nil { s = try await desk.observe(.elements) }
+                try await desk.perform(.setValue(#require(popup(s)).id, "Delivered"), in: s)
+                s = try await desk.observe(.elements)
+                #expect(!s.elements.contains { $0.role == "MenuItem" }, "round \(round): the list is still open")
+                #expect(popup(s)?.value == "Delivered")
+                try await desk.perform(.click(.element(s.labelled("Save").id)), in: s)
+                var status = JSON.null
+                for _ in 0..<40 where status != "Delivered" { status = try await page.world().state["orders"]["1052"]["status"]; try await Task.sleep(for: .milliseconds(50)) }
+                #expect(status == "Delivered", "round \(round)")
+            }
+        }
+    }
+
     @Test func aPageScrolledToItsEndGoesOnAbove() async throws {
         try await withDesktop { desk, page in
             try await page.reset(["view": ["screen": "orders"]], seenBy: desk)

@@ -92,6 +92,8 @@ public struct Snapshot: Sendable, Hashable {
     /// Where a list or page goes on beyond what is listed: the index of its first listed element when there is more
     /// above, and of its last when there is more below. Without this a model takes what it sees for all there is.
     public var moreAbove: Set<Int> = [], moreBelow: Set<Int> = []
+    /// What a model calls each element, by index. Empty means by index itself. See `takeNumbers`.
+    public private(set) var numbers: [Int] = []
     /// When it was read. Tells how far a clock on the screen may have moved since.
     public var takenAt: ContinuousClock.Instant
 
@@ -105,6 +107,35 @@ public struct Snapshot: Sendable, Hashable {
         self.isPartial = isPartial
         self.notes = notes
         self.takenAt = takenAt
+    }
+
+    /// The number a model knows an element by.
+    public func number(of e: UIElement) -> Int { numbers.indices.contains(e.id.index) ? numbers[e.id.index] : e.id.index }
+    public func element(numbered n: Int) -> UIElement? { elements.first { number(of: $0) == n } }
+
+    /// Gives what was on the last screen the number it had there, and everything else one that was never used. A model
+    /// sometimes takes a number from an older screen. It then means the same thing or nothing, and never something else:
+    /// one file was moved to the wrong folder because its number had been another file's a moment before.
+    mutating func takeNumbers(from last: Snapshot?, next: inout Int) {
+        struct Kind: Hashable { var role: String, subrole: String, label: String }
+        func kinds(_ s: Snapshot) -> [Kind: [UIElement]] { Dictionary(grouping: s.elements) { Kind(role: $0.role, subrole: $0.subrole, label: $0.label) } }
+        numbers = [Int](repeating: -1, count: elements.count)
+        if let last, app.isSameWindow(as: last.app) {
+            let before = kinds(last)
+            for (kind, now) in kinds(self) {
+                guard let then = before[kind] else { continue }
+                if now.count == 1, then.count == 1, !kind.label.isEmpty { numbers[now[0].id.index] = last.number(of: then[0]); continue }
+                // One of many alike, or without a name: what stands in its row tells which it is, and if that does not, its place.
+                func row(_ e: UIElement, _ s: Snapshot) -> [String] { s.neighbours(of: e).flatMap { [$0.role, $0.label, $0.value ?? ""] } }
+                let old = Dictionary(grouping: then) { row($0, last) }, new = now.map { row($0, self) }
+                let times = new.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+                for (e, mine) in zip(now, new) {
+                    let same = old[mine] ?? [], isAlone = !mine.isEmpty && same.count == 1 && times[mine] == 1
+                    if let hit = isAlone ? same[0] : same.first(where: { $0.frame == e.frame && e.frame != nil }) { numbers[e.id.index] = last.number(of: hit) }
+                }
+            }
+        }
+        for i in numbers.indices where numbers[i] < 0 { numbers[i] = next; next += 1 }
     }
 
     public func element(_ id: ElementID) -> UIElement? {
@@ -132,7 +163,7 @@ public struct Snapshot: Sendable, Hashable {
         if let url = app.url { lines.append("url: \(ScreenText.clean(url, limit: 300))") }
         for e in elements.prefix(maxElements) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
-            var line = "\(e.id) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
+            var line = "e\(number(of: e)) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
             if e.isSecure { line += " (hidden value)" }
             else if let v = e.value, !v.isEmpty { line += " = \"\(ScreenText.clean(v, limit: maxTextLength))\"" }
             if e.isFocused { line += " focused" }

@@ -169,12 +169,26 @@ extension Snapshot {
     /// with it: nobody has looked at that yet.
     func rebind(_ action: Action, acrossOwnStepFrom old: Snapshot) -> Action? {
         guard action.goesToFocus else { return rebind(action, from: old) }
-        return app.isSameWindow(as: old.app) && app.url == old.app.url && !hasNewDialog(since: old) ? action : nil
+        return app.isSameWindow(as: old.app) && app.url == old.app.url && !hasNewDialog(since: old, reading: true) ? action : nil
     }
 
-    private func hasNewDialog(since old: Snapshot) -> Bool {
-        let known = old.elements.filter(Scene.isDialog).map(Look.init)
-        return elements.contains { e in Scene.isDialog(e) && !known.contains { $0.isLike(Look(e)) } }
+    /// Sheets seldom have a name, so it also counts them. `reading` compares what they say too: right after a step of
+    /// ours another one may stand in the place of the first. Not at other times, or nobody could cancel a sheet that
+    /// counts its files.
+    private func hasNewDialog(since old: Snapshot, reading: Bool = false) -> Bool {
+        var known = old.dialogs(reading)
+        return dialogs(reading).contains { new in
+            guard let i = known.firstIndex(where: { $0.look.isLike(new.look) && Volatile.isSame($0.words, new.words, after: takenAt - old.takenAt) }) else { return true }
+            known.remove(at: i)
+            return false
+        }
+    }
+
+    private func dialogs(_ reading: Bool) -> [(look: Look, words: String)] {
+        let found = elements.filter(Scene.isDialog)
+        guard reading, !found.isEmpty else { return found.map { (Look($0), "") } }
+        let scene = Scene(self, TaskContext())
+        return found.map { d in (Look(d), scene.contents(of: d).filter { $0.role == "StaticText" || $0.role == "Heading" }.map { $0.label.isEmpty ? $0.value ?? "" : $0.label }.joined(separator: "\n")) }
     }
 
     /// The very same element, not one that looks alike: forms are full of fields without a label.

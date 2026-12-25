@@ -20,6 +20,7 @@ struct Gate: Sendable {
     let work: Work
     let witness: Witness
     let deadline: Deadline
+    let patience: Duration
 
     /// An action that may be performed on `screen`, now.
     struct Cleared: Sendable {
@@ -46,6 +47,9 @@ struct Gate: Sendable {
         // Otherwise whatever the app does next on its own would look like the effect of this.
         if ready.needsEnabledTarget, let e = ready.target.flatMap({ now.element(for: $0) }), !e.isEnabled {
             return .stopped(.failed("that control is disabled"))
+        }
+        if case .click(.element(let id), _, _, _) = ready, let e = now.element(id), let inside = now.other(inTheMiddleOf: e) {
+            return .stopped(.failed("a click there would hit the \(inside.role) \"\(ScreenText.clean(inside.label, limit: 60))\" inside it; choose exactly what you mean"))
         }
         // The planned screen can only make it stricter: relabelling a button must not help.
         let live = policy.assess(ready, in: now, for: task), before = policy.assess(action, in: planned, for: task)
@@ -115,7 +119,18 @@ struct Gate: Sendable {
         return !Volatile.isSame(details(), live, after: seen - screen.takenAt)
     }
 
+    /// Lists settle a moment after something was dropped, and a control can be missing from one reading. So a look that does
+    /// not find the target is followed by a few more before anybody is told that it is gone. Each asks everything anew.
     private func recheck(_ action: Action, _ plan: Plan) async throws -> (Action, Snapshot)? {
+        let end = ContinuousClock.now + patience
+        while true {
+            if let found = try await look(for: action, plan) { return found }
+            guard ContinuousClock.now < end else { return nil }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+    }
+
+    private func look(for action: Action, _ plan: Plan) async throws -> (Action, Snapshot)? {
         let now = try await work.run { [driver] in try await driver.observe(.elements) }
         var last = plan.screen
         // Keys go to the focus. Our own steps may have moved it, and nobody else may, in any gap between them.
@@ -126,6 +141,16 @@ struct Gate: Sendable {
             }
         }
         return now.rebind(action, from: last).map { ($0, now) }
+    }
+}
+
+extension Snapshot {
+    /// A group is clicked in its middle, and what lies there gets the click: "Main" was judged, and "Shop" was opened.
+    /// Fine when the group is only a frame around that one thing and says so in its name.
+    fileprivate func other(inTheMiddleOf e: UIElement) -> UIElement? {
+        guard !Scene.isControl(e), !Scene.isInput(e), let middle = e.frame?.center, let hit = element(at: middle), hit.id != e.id,
+              Scene.isControl(hit) || Scene.isInput(hit), hit.label.isEmpty || !e.label.localizedCaseInsensitiveContains(hit.label) else { return nil }
+        return hit
     }
 }
 

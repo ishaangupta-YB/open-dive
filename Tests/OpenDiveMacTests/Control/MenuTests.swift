@@ -1,3 +1,4 @@
+import AppKit
 import OpenDiveCore
 import OpenDiveMac
 import Testing
@@ -18,6 +19,24 @@ extension Live { @Suite struct MenuTests {
         #expect(try await desktop.attempt { .click(.element(try $0.id("Bystander"))) } == nil)
         try await stage.wait(for: "the next press", since: mark) { $0.kind == "pressed" }
         #expect(stage.records("picked", since: mark).isEmpty)
+    }
+
+    /// The Edit menu of TextEdit leads to Find, and that to another menu.
+    @Test func aSubmenuOpens() async throws {
+        let desktop = MacDesktop()
+        try await waitUntilGone("TextEdit")
+        defer { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").forEach { $0.forceTerminate() } }
+        let file = URL.temporaryDirectory.appending(path: "submenu.txt")
+        try Data("one two".utf8).write(to: file)
+        _ = try await NSWorkspace.shared.open([file], withApplicationAt: URL(filePath: "/System/Applications/TextEdit.app"), configuration: .init())
+        for _ in 0..<200 { if let s = try? await desktop.observe(.elements), s.app.bundleID == "com.apple.TextEdit", !s.app.windowTitle.isEmpty { break }; try await Task.sleep(for: .milliseconds(25)) }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(try await desktop.attempt { .click(.element(try $0.id("Edit"))) } == nil)
+        _ = try await desktop.sees("Find")
+        #expect(try await desktop.attempt { .click(.element(try $0.id("Find"))) } == nil)
+        let s = try await desktop.sees("Find Next")
+        #expect(try s.labelled("Find Next").role == "MenuItem")
+        #expect(try await desktop.attempt { _ in .key(.escape) } == nil)
     }
 
     @Test func soDoesOneOnAWebPage() async throws {

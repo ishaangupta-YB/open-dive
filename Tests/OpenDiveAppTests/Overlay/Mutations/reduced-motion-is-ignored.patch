@@ -1,0 +1,14 @@
+# tests: nothingTravelsWithReducedMotion
+diff --git a/Sources/OpenDiveApp/Overlay/Overlay.swift b/Sources/OpenDiveApp/Overlay/Overlay.swift
+index ba2354a..416b5ab 100644
+--- a/Sources/OpenDiveApp/Overlay/Overlay.swift
++++ b/Sources/OpenDiveApp/Overlay/Overlay.swift
+@@ -50,7 +50,7 @@ import OpenDiveCore
+         guard let screens else { return }
+         let ours = NSApp?.windows.filter { $0.isVisible && !($0 is OverlayPanel) && !($0 is ClearPanel) }.map { screens.screen(Rect(window: $0.frame)) } ?? []
+         layout = OverlayLayout(marks: content.marks, reply: content.reply, cursor: content.cursor?.at, on: screens, keepClear: ours, after: layout, measure: Words.size)
+-        let isStill = reducesMotion()
++        let isStill = false
+         for panel in panels.values { panel.scene.show(layout, content.cursor, isWaiting: content.isWaiting, isStill: isStill) }
+         if content.isEmpty {
+             // Once everything has faded.
