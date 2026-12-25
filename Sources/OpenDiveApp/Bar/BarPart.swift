@@ -12,7 +12,7 @@ final class BarPart: AppPart {
     private lazy var shortcut = GlobalShortcut { [weak self] in self?.pressed() }
     /// Where the bar is now. It leaves the place the person chose while the agent works beneath it.
     private var place = Preferences.BarPlace.center
-    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, asked: SessionState.Question.ID?
+    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, asked: SessionState.Question?
 
     init(_ app: AppContext) {
         self.app = app
@@ -81,8 +81,8 @@ final class BarPart: AppPart {
         // What begins or ends while the bar is away has to be seen.
         if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .full }
         if model.form == .small, !state.hasTask { model.form = .full }
-        if asked != state.question?.id {
-            asked = state.question?.id
+        if asked != state.question { // all of it: what they said yes to is what they read
+            asked = state.question
             approval.ask(state.question)
         }
         avoid(state.phase == .working ? state.cursor?.at : nil)
