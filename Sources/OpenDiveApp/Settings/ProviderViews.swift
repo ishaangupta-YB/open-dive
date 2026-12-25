@@ -23,10 +23,13 @@ struct ProviderPicker: View {
 /// Where the key is, or a place to paste one.
 struct KeyRow: View {
     let desk: ModelDesk
+    /// In setup it is the only thing to do.
+    var takesFocus = false
     /// Called when a new key was saved.
     var onSave: () -> Void = {}
     @State private var typed = ""
     @State private var isReplacing = false
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         if desk.provider.isLocal {
@@ -45,7 +48,7 @@ struct KeyRow: View {
             LabeledContent("Key") {
                 HStack {
                     SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key")).labelsHidden().textFieldStyle(.roundedBorder).frame(minWidth: 180)
-                        .accessibilityLabel("API key for \(desk.provider.name)").onSubmit(save)
+                        .accessibilityLabel("API key for \(desk.provider.name)").onSubmit(save).focused($isFocused).onAppear { isFocused = takesFocus || isReplacing }
                     Button("Save", action: save).disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isReplacing { Button("Cancel") { (typed, isReplacing) = ("", false) } }
                 }
@@ -120,7 +123,7 @@ struct KeyTest: View {
         }
     }
 
-    private func seconds(_ check: KeyCheck) -> String { Measurement(value: check.seconds ?? 0, unit: UnitDuration.seconds).formatted(.measurement(width: .abbreviated, numberFormatStyle: .number.precision(.fractionLength(1)))) }
+    private func seconds(_ check: KeyCheck) -> String { "\((check.seconds ?? 0).formatted(.number.precision(.fractionLength(1)))) seconds" }
 }
 
 /// What the provider says about keeping, training and place, with the pages it says it on (S-33).

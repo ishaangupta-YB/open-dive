@@ -102,7 +102,7 @@ extension Live { @Suite struct WindowPictures {
 
     @Test @MainActor func everyStepAndPageInLightAndDark() async throws {
         for (name, model) in try await setup() {
-            for isDark in [false, true] { try await photograph(SetupView(model: model) {}, size: NSSize(width: 720, height: 520), title: "Set Up \(Brand.name)", isDark: isDark, to: name) }
+            for isDark in [false, true] { try await photograph(SetupView(model: model) {}, size: SetupView.size, title: "Set Up \(Brand.name)", isDark: isDark, to: name) }
         }
         for (name, model) in try await settings() {
             for isDark in [false, true] { try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 560), title: "\(Brand.name) Settings", isDark: isDark, to: name) }
@@ -118,7 +118,7 @@ final class PretendHistory: ActionHistory {
     func records() async -> [ActionRecord] { list }
     func clear() async throws {}
     func grants() async -> [Grant] {
-        let risk = RiskAssessment(.confirm, "sends a message", kind: .send, details: [.init(name: "To", value: "ann@example.com", origin: .screen)], consequence: "")
+        let risk = RiskAssessment(.confirm, "sends a message", kind: .send, details: [.init(name: "recipient", value: "ann@example.com", origin: .screen)], consequence: "")
         let request = ApprovalRequest(action: .key(.enter, modifiers: []), risk: risk, app: AppInfo(bundleID: "com.apple.mail", name: "Mail"), targetLabel: "Send", warning: nil)
         let store = GrantStore()
         guard let scope = Grant.Scope(request, trust: .standard) else { return [] }

@@ -34,7 +34,17 @@ struct SettingsView: View {
     }
 }
 
-/// A short explanation under a control.
+/// A name with a short explanation under it. The label of a control in a grouped form.
+struct Explained: View {
+    let title: String, hint: String
+    init(_ title: String, _ hint: String) { (self.title, self.hint) = (title, hint) }
+    var body: some View {
+        Text(title)
+        Text(hint)
+    }
+}
+
+/// A short explanation of a whole section.
 struct Hint: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -58,17 +68,15 @@ private struct GeneralPage: View {
                 }
             }
             Section {
-                Picker("Action speed", selection: $model.preferences.pace) {
+                Picker(selection: $model.preferences.pace) {
                     Text("Deliberate").tag(Preferences.Pace.deliberate)
                     Text("Balanced").tag(Preferences.Pace.balanced)
                     Text("Fast").tag(Preferences.Pace.fast)
-                }
-                Hint("How fast the pointer moves and text appears. The model thinks as fast as it does.")
-                Picker("After you took over", selection: $model.preferences.resume) {
+                } label: { Explained("Action speed", "How fast the pointer moves and text appears. The model does not think faster.") }
+                Picker(selection: $model.preferences.resume) {
                     Text("Wait for me").tag(Preferences.Resume.ask)
                     Text("Go on when I stop").tag(Preferences.Resume.automatic)
-                }
-                Hint(model.preferences.resume == .ask ? "Moving the mouse or typing pauses a task. It goes on when you say so." : "Moving the mouse or typing pauses a task. It goes on by itself a moment after you stop.")
+                } label: { Explained("After you took over", "Moving the mouse or typing pauses a task.") }
                 DisplayPicker(display: $model.preferences.display)
             }
             Section("Instructions for every task") {
@@ -80,10 +88,9 @@ private struct GeneralPage: View {
                 Hint("Sent to the model with each task. They cannot switch off a question or a limit.")
             }
             Section {
-                LabeledContent("Memory of this session") {
+                LabeledContent {
                     Button("Forget") { model.app.session.send(.forget); hasForgotten = true }.accessibilityLabel("Forget what was said in this session")
-                }
-                Hint(hasForgotten ? "Forgotten. The next task starts fresh." : "What you asked for so far, which helps with “now do the same for…”.")
+                } label: { Explained("Memory of this session", hasForgotten ? "Forgotten. The next task starts fresh." : "Helps with “now do the same for…”.") }
             }
         }
     }
@@ -94,17 +101,18 @@ private struct DisplayPicker: View {
     @State private var names: [String] = []
 
     var body: some View {
-        Picker("Work on", selection: $display) {
+        Picker(selection: $display) {
             Text("The display with the window in front").tag(String?.none)
             ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
             if let display, !names.contains(display) { Text("\(display) (not connected)").tag(String?.some(display)) }
-        }
+        } label: { if isAway { Explained("Work on", "Until it is back, the display with the window in front is used.") } else { Text("Work on") } }
         .task {
             names = Screens.displays
             for await _ in NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification).map({ _ in () }) { names = Screens.displays }
         }
-        if let display, !names.contains(display) { Hint("Until it is back, the display with the window in front is used.") }
     }
+
+    private var isAway: Bool { display.map { !names.isEmpty && !names.contains($0) } ?? false }
 }
 
 // MARK: Model
@@ -126,13 +134,12 @@ private struct ModelPage: View {
                 ModelPicker(desk: desk)
                 KeyTest(desk: desk)
             }
-            Section {
-                if desk.provider.choices.count > 1 {
-                    Picker("When it is stuck", selection: Binding(get: { model.preferences.strongerModel.map { ModelSpec($0).model } }, set: { desk.choose(stronger: $0) })) {
+            if desk.provider.choices.count > 1 {
+                Section {
+                    Picker(selection: Binding(get: { model.preferences.strongerModel.map { ModelSpec($0).model } }, set: { desk.choose(stronger: $0) })) {
                         Text("Give up").tag(String?.none)
                         ForEach(desk.provider.choices.filter { $0.id != desk.spec.model }) { Text($0.label).tag(String?.some($0.id)) }
-                    }
-                    Hint("Another model takes over when the first fails twice. It costs more. Only models of \(desk.provider.name), because you agreed to nobody else.")
+                    } label: { Explained("When it is stuck", "Another model takes over after two failures. It costs more.") }
                 }
             }
             Section("What \(desk.provider.name) does with your screen") { FactsView(provider: desk.provider) }
@@ -166,8 +173,9 @@ private struct PrivacyPage: View {
         Form {
             Section("Who sees your screen") {
                 if let consent = model.preferences.consent, model.desk.hasConsent {
-                    LabeledContent("\(model.desk.provider.name), while a task runs") { Button("Withdraw") { model.desk.withdraw() }.accessibilityLabel("Withdraw your consent for \(model.desk.provider.name)") }
-                    Hint("You agreed on \(consent.date.formatted(date: .long, time: .omitted)). After withdrawing, nothing is looked at or sent, and a running task ends.")
+                    LabeledContent {
+                        Button("Withdraw") { model.desk.withdraw() }.accessibilityLabel("Withdraw your consent for \(model.desk.provider.name)")
+                    } label: { Explained("\(model.desk.provider.name), while a task runs", "You agreed on \(consent.date.formatted(date: .long, time: .omitted)). If you withdraw, a running task ends, and nothing is looked at or sent any more.") }
                 } else { AgreeRow(desk: model.desk) }
             }
             Section("Hidden apps") {
@@ -194,18 +202,17 @@ private struct PrivacyPage: View {
                 Hint("With everything that ends in it, such as www.bank.example. The whole window is hidden while it shows such a page.")
             }
             Section("Windows") {
-                Toggle("Hide private browsing", isOn: $model.preferences.hidesPrivateBrowsing)
-                Hint("In Safari, Chrome, Firefox, Edge, Brave and others like them. A best effort: a browser says so only in the title of its window.")
+                Toggle(isOn: $model.preferences.hidesPrivateBrowsing) { Explained("Hide private browsing", "In Safari, Chrome, Firefox, Edge and Brave. A best effort: browsers only say so in the title of the window.") }
                 ForEach(model.hiddenWindows) { window in Removable(name: window.name) { Text(window.name).lineLimit(1).truncationMode(.middle) } remove: { model.show(window) } }
-                Button("Hide a Window…") { isPickingWindow = true }
-                Hint("Until it closes. Notifications are never in a picture.")
-            }
-            .popover(isPresented: $isPickingWindow, arrowEdge: .trailing) { WindowPicker(hidden: model.hiddenWindows) { model.hide($0); isPickingWindow = false } }
+                LabeledContent {
+                    Button("Hide a Window…") { isPickingWindow = true }
+                        .popover(isPresented: $isPickingWindow, arrowEdge: .leading) { WindowPicker(hidden: model.hiddenWindows) { model.hide($0); isPickingWindow = false } }
+                } label: { Explained("Single windows", "Hidden until they close. Notifications are never in a picture.") }
             Section("For finding bugs") {
-                Toggle("Keep pictures and prompts on this Mac", isOn: $model.preferences.recordsForDebugging)
+                Toggle(isOn: $model.preferences.recordsForDebugging) { Explained("Keep pictures and prompts on this Mac", "Leave this off, unless you are looking for a mistake together with somebody.") }
                 if model.preferences.recordsForDebugging {
                     WarningBox("Everything the model sees is now written to disk: pictures of your screen, and all text on it. The bar shows it all the time. Clear History deletes it.")
-                } else { Hint("Leave this off, unless you are looking for a mistake together with somebody.") }
+                }
             }
         }
     }
@@ -254,26 +261,35 @@ private struct LimitsPage: View {
     var body: some View {
         Form {
             Section("Every task ends after") {
-                Stepper(value: $model.preferences.maxSteps, in: 5...200, step: 5) { LabeledContent("Steps", value: "\(model.preferences.maxSteps)") }
-                Stepper(value: $model.preferences.maxMinutes, in: 1...60) { LabeledContent("Minutes", value: "\(model.preferences.maxMinutes)") }
-                DollarRow(title: "Dollars", dollars: $model.preferences.maxTaskDollars, usual: 0.50, step: 0.25)
+                Count("Steps", "\(model.preferences.maxSteps)") { Stepper("Steps", value: $model.preferences.maxSteps, in: 5...200, step: 5) }
+                Count("Minutes", "\(model.preferences.maxMinutes)") { Stepper("Minutes", value: $model.preferences.maxMinutes, in: 1...60) }
+                DollarRow(dollars: $model.preferences.maxTaskDollars, usual: 0.50, step: 0.25)
             }
             Section("All tasks together, until \(Brand.name) quits") {
-                DollarRow(title: "Dollars", dollars: $model.preferences.maxSessionDollars, usual: 5, step: 1)
+                DollarRow(dollars: $model.preferences.maxSessionDollars, usual: 5, step: 1)
                 Hint("Counted from the list prices of your provider. A model whose price is unknown ends a task that has a limit in dollars. Set a limit with your provider too.")
             }
         }
     }
 }
 
+/// A number with its stepper beside it, on the right like every other value.
+private struct Count<Control: View>: View {
+    let title: String, value: String
+    let stepper: Control
+    init(_ title: String, _ value: String, @ViewBuilder _ stepper: () -> Control) { (self.title, self.value, self.stepper) = (title, value, stepper()) }
+    var body: some View {
+        LabeledContent(title) { HStack(spacing: 8) { Text(value).monospacedDigit(); stepper.labelsHidden().accessibilityValue(value) } }
+    }
+}
+
 private struct DollarRow: View {
-    let title: String
     @Binding var dollars: Double?
     let usual: Double, step: Double
     var body: some View {
         Toggle("Limit in dollars", isOn: Binding(get: { dollars != nil }, set: { dollars = $0 ? usual : nil }))
         if let now = dollars {
-            Stepper(value: Binding(get: { now }, set: { dollars = $0 }), in: step...500, step: step) { LabeledContent(title, value: now.formatted(.currency(code: "USD"))) }
+            Count("Dollars", now.formatted(.currency(code: "USD").presentation(.narrow))) { Stepper("Dollars", value: Binding(get: { now }, set: { dollars = $0 }), in: step...500, step: step) }
         } else { Notice("No limit. A task that goes in circles costs until its steps run out.", .caution) }
     }
 }
