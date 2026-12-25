@@ -1,6 +1,8 @@
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import OpenDiveCore
+import ScreenCaptureKit
 
 public enum Permissions {
     /// From macOS 27.3 a user can allow control of chosen apps only. `AXIsProcessTrusted()` is still true
@@ -20,5 +22,76 @@ public enum Permissions {
 
     private static func constant(_ name: String) -> String? {
         dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)?.load(as: Unmanaged<CFString>.self).takeUnretainedValue() as String?
+    }
+
+    // MARK: Asking for them
+
+    /// `OpenDiveModels.MacPrivacy` knows what macOS calls them.
+    public enum Pane: Sendable, Hashable { case control, screen }
+
+    /// Puts up the question of macOS and the app on its list. Never both together: macOS shows one question and drops the other.
+    @MainActor public static func ask(for pane: Pane, again: Bool = false) {
+        switch pane {
+        case .control: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        case .screen:
+            guard !CGRequestScreenCaptureAccess(), again else { return }
+            // The request alone sometimes leaves the app off the list on macOS 15 and later (research/notes/07-macos-platform.md, 7).
+            Task { _ = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) }
+        }
+    }
+
+    /// Both links work on macOS 15 to 27.3, whatever the pane is called there.
+    @MainActor public static func open(_ pane: Pane) {
+        let name = switch pane { case .control: "Privacy_Accessibility"; case .screen: "Privacy_ScreenCapture" }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(name)") { NSWorkspace.shared.open(url) }
+    }
+
+    /// Says when it is worth looking again: when macOS reports that a switch was moved, and once a second for the rest, because
+    /// it reports nothing about the screen. Ends with whoever listens, so nothing polls while nobody waits.
+    public static func changes() -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { out in
+            let timer = Task { while !Task.isCancelled { out.yield(); try? await Task.sleep(for: .seconds(1)) } }
+            let listener = Task { for await _ in controlChanges() { out.yield() } }
+            out.onTermination = { _ in timer.cancel(); listener.cancel() }
+        }
+    }
+
+    /// Only what macOS reports by itself, which costs nothing to wait for. The new answer follows a moment later.
+    public static func controlChanges() -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { out in
+            nonisolated(unsafe) let token = DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.accessibility.api"), object: nil, queue: nil) { _ in
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { out.yield() }
+            }
+            out.onTermination = { _ in DistributedNotificationCenter.default().removeObserver(token) }
+        }
+    }
+
+    /// One picture on purpose, so that the question macOS asks about the first one comes now and not in a task. It is too small
+    /// to read and is thrown away. Returns when the person has answered and a picture came; throws when they said no.
+    public static func takeFirstPicture() async throws {
+        let capture = ScreenCapture()
+        do {
+            while true {
+                try Task.checkCancellation()
+                guard let display = WindowServer.displays().first else { throw CaptureError.noFrame }
+                do {
+                    _ = try await capture.frame(of: display.id, area: display.frame, limits: ImageLimits(maxLongEdge: 64, maxPixels: 4_096), hiding: [], windows: [], after: .now)
+                    break
+                } catch CaptureError.waiting, CaptureError.backingOff, CaptureError.noFrame { try await Task.sleep(for: .milliseconds(400)) }
+            }
+        } catch {
+            await capture.stop()
+            throw error
+        }
+        await capture.stop()
+    }
+
+    /// Some permissions only count for a new process. The new one is started before this one ends.
+    @MainActor public static func relaunch() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
+            if error == nil { DispatchQueue.main.async { NSApp.terminate(nil) } }
+        }
     }
 }
