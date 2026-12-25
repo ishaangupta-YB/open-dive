@@ -15,7 +15,7 @@ import Testing
         #expect(end.ending == .completed("I wrote the list.") && end.phase == .idle && end.instruction == nil && end.label.isEmpty)
         #expect(end.reply == "Writing.\nI wrote the list." && end.steps == 1 && end.spent.dollars == 0.01 && end.sessionDollars == 0.01)
         #expect(await bench.desk.items[0].value == "milk")
-        let labels = bench.states.withLock { $0.map(\.label) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+        let labels = bench.shelf.states.withLock { $0.map(\.label) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
         #expect(labels == ["Getting ready", "Looking at the screen", "Thinking", "Writing in Notes", ""])
         #expect(bench.watcher.state.withLock { $0.onSignal == nil })
     }
@@ -31,13 +31,13 @@ import Testing
             #expect(why.contains(spec.hasPrefix("nobody") ? "nobody" : spec.hasPrefix("ollama") ? "Ollama on this Mac" : "OpenRouter"))
             let looks = await bench.desk.observations, steps = await bench.desk.performed
             #expect(looks == 0 && steps.isEmpty)
-            #expect(bench.asked.withLock { $0 }.isEmpty)
+            #expect(bench.shelf.asked.withLock { $0 }.isEmpty)
         }
     }
 
     @Test func withoutAKeyNothingIsLookedAt() async {
         let bench = Bench()
-        bench.models.withLock { $0 = [:] }
+        bench.shelf.models.withLock { $0 = [:] }
         let end = await bench.run("write a list")
         #expect(end.phase == .failed("No API key for OpenRouter. Add one in settings, or set OPENROUTER_API_KEY."))
         #expect(await bench.desk.observations == 0)
@@ -62,7 +62,7 @@ import Testing
             _ = bench.model([{ h in ask(); return [.action(.type("a", into: h.find("Body")))] }, { _ in ask(); return [.finished(summary: "ok")] }])
             let end = await bench.run("write")
             #expect(inside.withLock { $0 } == [name, name] && end.sendingTo == nil)
-            let changes = bench.states.withLock { $0.map(\.sendingTo) }.reduce(into: [String?]()) { if $0.last != $1 { $0.append($1) } }
+            let changes = bench.shelf.states.withLock { $0.map(\.sendingTo) }.reduce(into: [String?]()) { if $0.last != $1 { $0.append($1) } }
             #expect(changes == (name == nil ? [nil] : [nil, name, nil, name, nil]))
         }
     }

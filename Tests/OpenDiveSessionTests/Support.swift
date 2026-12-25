@@ -18,16 +18,21 @@ final class FakeWatcher: PersonWatcher {
     func signal(_ signal: TakeoverDetector.Signal) { state.withLock { $0.onSignal }?(signal) }
 }
 
-/// Everything a session needs, held in memory, with a folder of its own.
-final class Bench: Sendable {
-    let desk: FakeDesktop
-    let watcher = FakeWatcher()
+/// What a test and the session's closures both hold.
+final class Shelf: Sendable {
     let choices = Mutex(Preferences())
     /// By `provider:model`. One that is missing has no key.
     let models = Mutex<[String: any ModelClient]>([:])
     let asked = Mutex<[String]>([])
-    let folder: URL
     let states = Mutex<[SessionState]>([])
+}
+
+/// Everything a session needs, held in memory, with a folder of its own.
+final class Bench: Sendable {
+    let desk: FakeDesktop
+    let watcher = FakeWatcher()
+    let shelf = Shelf()
+    let folder: URL, ownsFolder: Bool
     let session: LiveSession
 
     static let quick = SessionTiming(handLeaves: .zero, question: .seconds(30), quietCheck: .milliseconds(5), markCheck: .milliseconds(5),
@@ -36,36 +41,33 @@ final class Bench: Sendable {
     init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], driver: (any DesktopDriver)? = nil, folder: URL? = nil, timing: SessionTiming = quick,
          _ change: (inout Preferences) -> Void = { _ in }, onChange: (@Sendable (SessionState) -> Void)? = nil) {
         desk = FakeDesktop(items: items)
+        ownsFolder = folder == nil
         self.folder = folder ?? FileManager.default.temporaryDirectory.appending(path: "session-\(UUID().uuidString)")
         var preferences = Preferences()
         preferences.consent = .init(provider: "openrouter")
         change(&preferences)
-        choices.withLock { [preferences] in $0 = preferences }
-        let box = Box()
-        let parts = SessionParts(driver: driver ?? desk, watcher: watcher, keys: KeyStore(), preferences: { box.bench!.choices.withLock { $0 } }, model: { spec, _, _ in
-            box.bench!.asked.withLock { $0.append(spec) }
-            guard let model = box.bench!.models.withLock({ $0[spec] }) else { throw ModelError.missingKey(provider: "OpenRouter", variable: "OPENROUTER_API_KEY") }
+        shelf.choices.withLock { [preferences] in $0 = preferences }
+        let parts = SessionParts(driver: driver ?? desk, watcher: watcher, keys: KeyStore(), preferences: { [shelf] in shelf.choices.withLock { $0 } }, model: { [shelf] spec, _, _ in
+            shelf.asked.withLock { $0.append(spec) }
+            guard let model = shelf.models.withLock({ $0[spec] }) else { throw ModelError.missingKey(provider: "OpenRouter", variable: "OPENROUTER_API_KEY") }
             return model
         }, ownBundleID: "dev.own", folder: self.folder)
-        session = LiveSession(parts, timing: timing) { state in
-            box.bench?.states.withLock { $0.append(state) }
+        session = LiveSession(parts, timing: timing) { [shelf] state in
+            shelf.states.withLock { $0.append(state) }
             onChange?(state)
         }
-        box.bench = self
-        models.withLock { [preferences] in $0[preferences.model] = ScriptedModel(turns) }
+        shelf.models.withLock { [preferences] in $0[preferences.model] = ScriptedModel(turns) }
     }
 
-    private final class Box: @unchecked Sendable { weak var bench: Bench? }
-
-    deinit { try? FileManager.default.removeItem(at: folder) }
+    deinit { if ownsFolder { try? FileManager.default.removeItem(at: folder) } }
 
     func model(_ turns: [ScriptedModel.Turn], for spec: String? = nil) -> ScriptedModel {
-        let model = ScriptedModel(turns), spec = spec ?? choices.withLock { $0.model }
-        models.withLock { $0[spec] = model }
+        let model = ScriptedModel(turns), spec = spec ?? shelf.choices.withLock { $0.model }
+        shelf.models.withLock { $0[spec] = model }
         return model
     }
 
-    var last: SessionState { states.withLock { $0.last ?? SessionState() } }
+    var last: SessionState { shelf.states.withLock { $0.last ?? SessionState() } }
 
     /// The first state from now on, or already, for which it holds.
     @discardableResult
