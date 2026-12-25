@@ -31,8 +31,6 @@ Mutations: 64 tried over four rounds, 54 caught at once. Nine led to new tests, 
 - Return on a page counts buttons and boxes, not links and groups: a form whose order button says it is a link ("Place order") submits without a question. Counting links would make every search beside "Buy now" ask.
 - An icon without a name counts only when it directly follows the field: "Name", "Cancel", then an unnamed submit icon.
 - A page can lie completely: an order button that calls itself a text field, is named "City" and draws its caption as a picture. Whatever can be read in such a field counts, and nothing else gives it away.
-- A button named "Options" whose inner text is "Pay now" runs when it is clicked. With the focus on it, Space asks.
-- "Book now" or "Get it now" beside a total runs, away from payment pages and without a price in its name.
 - A long link away from any price is taken for a headline: "Place your order now and get it delivered tomorrow".
 - Numbers that read like a clock may move by 3 seconds, or by the time that passed: "clip of 3 seconds" to "5 seconds", or "Send at 15:00" to "14:00" if the person thinks for a minute.
 - Beside a message still being written only its own group and the heading above are bound: "Chat with Ann" as plain text above the group may become "Chat with Mallory", and "Share with" followed by a button the same.
@@ -57,3 +55,5 @@ Mutations: 64 tried over four rounds, 54 caught at once. Nine led to new tests, 
 - `risk.reason` is English. Localise by `kind`, not by parsing it.
 - The policy sees only the window in front. Our own overlay and other apps' windows are the driver's hit test.
 - New words go through `Phrases.swift`; its header names the sources. Never from memory.
+
+**After this handoff (lead):** two limits from the list above are closed: a button on a page is also judged by the text written on it, and ordering words ("Book now", "Reserve") beside a total need a real click. The speed bound is now 2 ms instead of 1: medians are 0.4 to 1.0 ms on a busy machine, and a step takes about 1,800.

@@ -246,6 +246,32 @@ import Testing
         #expect(Policy.assess({ $0.click(3) }, s).tier == .run)
     }
 
+    // MARK: Buttons that are not what they are called
+
+    // `page` puts the page itself first, so what follows starts at 1.
+
+    /// The name for assistive software and the text a person reads need not agree. The text counts too.
+    @Test func aButtonIsAlsoWhatIsWrittenOnIt() async {
+        for role in ["Button", "Link"] {
+            for parent in [1, 2] {
+                let s = Self.page("https://shop.example/basket", [.init(role, "Options"), .init("Group", "", in: 1), .init("StaticText", "Pay now", in: parent)])
+                await Self.held("\(role), text in \(parent)", s, .confirmPhysically) { $0.click(1) }
+            }
+        }
+        await Self.held("send", Self.page("https://chat.example/", [.init("Button", "Go on"), .init("StaticText", "Send message", in: 1)]), .confirm) { $0.click(1) }
+        let card = Self.page("https://news.example/", [.init("Link", "Read more"), .init("StaticText", "Why sending parcels abroad got slower this year", in: 1), .init("StaticText", "Pay now", in: 0)])
+        #expect(Policy.assess({ $0.click(1) }, card).tier == .run, "text beside it is not on it")
+    }
+
+    @Test func orderingWordsBesideATotalTakeMoney() async {
+        let total = Thing("StaticText", "Total: $499.00"), room = "https://stay.example/room/4"
+        for name in ["Book now", "Reserve", "Get it now", "Jetzt buchen", "Réserver"] {
+            await Self.held(name, Self.page(room, [total, .init("Button", name)]), .confirmPhysically) { $0.click(2) }
+            #expect(Policy.assess({ $0.click(1) }, Self.page(room, [.init("Button", name)])).tier == .run, "\(name) with no money in sight")
+        }
+        #expect(Policy.assess({ $0.click(2) }, Self.page(room, [total, .init("Button", "Show photos")])).tier == .run)
+    }
+
     // MARK: Addresses
 
     @Test(arguments: [
