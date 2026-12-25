@@ -184,17 +184,19 @@ public actor LiveSession: SessionEngine, ActionHistory {
     /// Nothing is posted after this returns, whatever hangs.
     private func end(_ job: Job, _ result: TaskResult) async {
         self.job = nil // from here on nothing of this task is listened to
+        change { $0.label = "Stopping" }
         parts.watcher.stop()
         let barrier = Task { [before = stopping] in
             await before?.value
-            guard let runner = job.runner else { return }
-            await runner.stop()
-            withdraw(job)
-            count(await runner.totalUsage, of: job)
+            if let runner = job.runner {
+                await runner.stop()
+                withdraw(job)
+                count(await runner.totalUsage, of: job)
+            }
+            finish(job, result)
         }
         stopping = barrier
         await barrier.value
-        finish(job, result)
     }
 
     private func finish(_ job: Job, _ result: TaskResult) {
@@ -511,8 +513,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.requests.insert(nextRequest)
         change {
             $0.sendingTo = provider.isLocal ? nil : provider.name
-            if $0.label == Self.looking { $0.label = "Thinking" }
+            if !job.hasAsked { $0.label = "Thinking" }
         }
+        job.hasAsked = true
         return nextRequest
     }
 
@@ -553,7 +556,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             // The watcher says so itself, and four times a second. This is for one that could not.
             if job.hold == nil, job.question == nil, !parts.watcher.isWatching { return await hold(.interrupted) }
             change {
-                if job.step == nil, job.did.isEmpty { $0.label = Self.looking }
+                // This may arrive after the model was already asked.
+                if !job.hasAsked { $0.label = Self.looking }
                 if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
             }
         case .text(let text): change { $0.reply += text }

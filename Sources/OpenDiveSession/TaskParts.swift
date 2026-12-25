@@ -79,7 +79,7 @@ final class Job {
     var lastTier = RiskTier.run
     /// The app the agent was working in.
     var appID: String?
-    var requests: Set<Int> = [], turn = 0
+    var requests: Set<Int> = [], hasAsked = false, turn = 0
     /// Said when the task had just ended: the next one.
     var followUp: (text: String, showsOnly: Bool)?
     var isForgotten = false
