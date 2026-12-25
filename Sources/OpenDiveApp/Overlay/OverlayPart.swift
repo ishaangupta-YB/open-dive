@@ -4,7 +4,7 @@ import OpenDiveCore
 /// The agent's cursor, its words and its marks, over everything else on the screen.
 final class OverlayPart: AppPart {
     private let app: AppContext
-    private var overlay: Overlay?
+    private(set) var overlay: Overlay?
     private var timer = ReplyTimer(), wake: Task<Void, Never>?
 
     init(_ app: AppContext) { self.app = app }

@@ -111,14 +111,7 @@ extension Live {
             defer { overlay.close() }
             overlay.show(Self.content())
             #expect(overlay.panels.count == 1)
-            try await onASecondDisplay(overlay)
-            defer { var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n); print("METRIC displays online=\(n) appkit=\(NSScreen.screens.count) panels=\(overlay.panels.count)") }
-            try await eventually("the panel gone") { overlay.panels.count == 1 ? true : nil }
-        }
-
-        /// A function of its own, so that the display is let go at the end.
-        private func onASecondDisplay(_ overlay: Overlay) async throws {
-            let second = try #require(await Task.detached { VirtualDisplay(width: 1024, height: 768, retina: true) }.value) // the main thread would keep it
+            let second = try #require(VirtualDisplay(width: 1024, height: 768, retina: true))
             second.move(x: -1024, y: -200)
             let panel = try await eventually("a panel there") { overlay.panels[second.id].flatMap { p in windowsOnScreen().first { $0.id == CGWindowID(p.windowNumber) && $0.frame == CGDisplayBounds(second.id) }.map { _ in p.windowNumber } } }
             #expect(CGDisplayBounds(second.id).origin == CGPoint(x: -1024, y: -200) && panel > 0)
@@ -128,6 +121,12 @@ extension Live {
             let layer = try #require(overlay.panels[second.id]?.scene.layer(of: 2)), place = layer.convert(CGPoint.zero, to: overlay.panels[second.id]!.scene.root)
             #expect(place == CGPoint(x: 124, y: 100))
             try await eventually("the picture of the second display") { try await picture(of: second.id).magenta > 0.9 ? true : nil }
+            // Showing what the main one shows, it is no display of its own any more. Letting go of it is no use: macOS keeps it until we quit.
+            var config: CGDisplayConfigRef?
+            CGBeginDisplayConfiguration(&config)
+            CGConfigureDisplayMirrorOfDisplay(config, second.id, CGMainDisplayID())
+            #expect(CGCompleteDisplayConfiguration(config, .forAppOnly) == .success)
+            try await eventually("the panel gone") { overlay.panels.count == 1 ? true : nil }
         }
 
         /// Once nothing is shown there is not even a window.
@@ -137,6 +136,67 @@ extension Live {
             #expect(overlay.panels.values.allSatisfy { $0.isVisible })
             overlay.show(OverlayContent())
             try await eventually("no window") { overlay.panels.values.allSatisfy { !$0.isVisible } ? true : nil }
+        }
+
+        // MARK: What the session says
+
+        /// The part as the app makes it, on a scripted session.
+        @Test func thePartFollowsTheSession() async throws {
+            let engine = ScriptedSession(), app = AppContext(session: Session(engine), preferences: PreferenceStore(UserDefaults(suiteName: UUID().uuidString)!), keys: KeyStore())
+            app.launch([OverlayPart.self])
+            let overlay = try #require((app.parts[0] as? OverlayPart)?.overlay)
+            defer { overlay.close() }
+            let shown = { overlay.layout.items.map(\.id) }
+            engine.change { $0.phase = .working; $0.reply = "Hello"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
+            try await eventually("both") { shown() == [1, 0] ? true : nil }
+            let question = try #require(SessionState.examples.first { $0.name == "review" }?.state.question)
+            engine.change { $0.phase = .review; $0.question = question }
+            try await eventually("our question alone") { shown() == [] ? true : nil }
+            engine.change { $0.phase = .working; $0.question = nil }
+            try await eventually("both again") { shown() == [1, 0] ? true : nil }
+            overlay.onClear(1)
+            overlay.onClear(OverlayLayout.replyID)
+            try await eventually("the command") { engine.commands == [.erase(1)] ? true : nil }
+            #expect(shown() == [1], "clearing the reply is nobody else's business")
+            engine.change { $0.reply = "Hello again" }
+            engine.change { $0.marks = [] }
+            try await eventually("nothing") { shown() == [] ? true : nil }
+            engine.change { $0.reply = "" }
+            try await Task.sleep(for: .milliseconds(100))
+            engine.change { $0.reply = "Next" }
+            try await eventually("the next reply") { shown() == [0] ? true : nil }
+            try await eventually("it to leave by itself", within: .seconds(8)) { shown() == [] ? true : nil }
+        }
+
+        @Test func nothingTravelsWithReducedMotion() throws {
+            for isStill in [false, true] {
+                let overlay = Overlay(reducesMotion: { isStill }) { _ in }
+                defer { overlay.close() }
+                var moved = Self.mark
+                moved.frame?.origin.x += 80
+                overlay.show(Self.content(cursor: CGPoint(x: 100, y: 100)))
+                overlay.show(Self.content([moved], cursor: CGPoint(x: 500, y: 400), step: 1))
+                let scene = try #require(overlay.panels[CGMainDisplayID()]).scene
+                var keys: Set<String> = []
+                func collect(_ layer: CALayer) { keys.formUnion(layer.animationKeys() ?? []); for part in layer.sublayers ?? [] { collect(part) } }
+                collect(scene.root)
+                #expect(keys.isDisjoint(with: ["go", "glide", "draw", "press.transform.scale"]) == isStill, "\(keys)")
+            }
+        }
+
+        /// Words arrive many times a second.
+        @Test func aGrowingReplyCostsLittle() {
+            let overlay = Overlay { _ in }, words = (0..<300).map { "word\($0)" }
+            defer { overlay.close() }
+            var content = Self.content(cursor: CGPoint(x: 600, y: 500))
+            let start = ContinuousClock.now
+            for n in 1...300 {
+                content.reply = .init(text: words[..<n].joined(separator: " "), color: .blue)
+                overlay.show(content)
+            }
+            let each = (ContinuousClock.now - start) / 300
+            print("METRIC reply_update=\(each)")
+            #expect(each < .milliseconds(8))
         }
 
         // MARK: Clearing
