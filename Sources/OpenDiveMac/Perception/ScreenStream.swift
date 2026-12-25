@@ -181,7 +181,6 @@ actor ScreenCapture {
     private var stream: ScreenStream?
     private var starting: (setup: ScreenStream.Setup, task: Task<ScreenStream, any Error>)?
     private var lastUse = Moment.now
-    private var wasSilent = false
     private var failures = 0
     private var retryAt = Moment(nanoseconds: 0)
 
@@ -205,12 +204,9 @@ actor ScreenCapture {
         lastUse = .now
         let setup = ScreenStream.Setup(display: display, area: area, limits: limits ?? stream?.setup.limits ?? .standard, apps: apps, windows: windows)
         let stream = try await running(setup)
-        // Frames come within two or three refreshes, or not at all. A stream that was silent last time gets less.
-        if let frame = try await stream.frame(after: after, within: wasSilent ? 12 : 60) {
-            wasSilent = false
-            return frame
-        }
-        wasSilent = true
+        // Frames come within two or three refreshes, or not at all. Never ask for the single picture sooner: what
+        // accessibility already says can take 22 ms to reach the screen, and a single picture does not tell its age.
+        if let frame = try await stream.frame(after: after, within: 60) { return frame }
         if stream.isStopped { throw CaptureError.noFrame }
         do { return try await bounded(.milliseconds(500)) { try await stream.snapshot() } } catch {
             stop()
