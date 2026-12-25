@@ -25,7 +25,8 @@ import OpenDiveMac
     /// The bar has a new size, or was let go somewhere.
     @ObservationIgnored var moved: () -> Void = {}
     /// When the agent last paused because of the person, and when the bar last took the keyboard.
-    @ObservationIgnored private var pausedAt = -1.0, keyboardAt = -1.0
+    @ObservationIgnored private var pausedAt = -1.0
+    @ObservationIgnored private var keyboardAt = -1.0
 
     init(_ app: AppContext) { self.app = app }
 
