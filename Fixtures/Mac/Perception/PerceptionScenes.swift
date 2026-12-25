@@ -83,7 +83,7 @@ import AppKit
     RunLoop.main.add(timer, forMode: .common)
 }
 
-/// `secure <canary> [moving|reveal]`: a password field painted in the leak colour. With `reveal`, a button puts
+/// `secure <canary> [moving [speed]|reveal]`: a password field painted in the leak colour. It swings, 9 being fast. With `reveal`, a button puts
 /// an ordinary field in its place, which is how Mac apps show a password.
 @MainActor private func secureScene(_ arguments: [String]) {
     let field = NSSecureTextField(frame: NSRect(x: 20, y: 40, width: 200, height: 30))
@@ -113,8 +113,9 @@ import AppKit
         content.addSubview(show)
     }
     guard arguments.contains("moving") else { return }
+    let speed = Double(arguments.last ?? "") ?? 9
     let timer = Timer(timeInterval: 1 / 60, repeats: true) { _ in
-        MainActor.assumeIsolated { field.frame.origin = NSPoint(x: 130 + 110 * sin(Date.now.timeIntervalSinceReferenceDate * 9), y: 40) }
+        MainActor.assumeIsolated { field.frame.origin = NSPoint(x: 130 + 110 * sin(Date.now.timeIntervalSinceReferenceDate * speed), y: 40) }
     }
     RunLoop.main.add(timer, forMode: .common)
 }
