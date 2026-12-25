@@ -81,6 +81,11 @@ final class Shelf: NSView {
         record("answered", alert.runModal().rawValue)
     }, "Ask", 500, 10, 80, 30)
 
+    let combo = NSComboBox()
+    combo.stringValue = "C7"
+    combo.addItems(withObjectValues: ["A1", "C7"])
+    place(combo, "Cell", 440, 330, 140, 26)
+
     let pad = Pad(), parcel = Parcel(), shelf = Shelf(), trap = Shelf()
     shelf.name = "Shelf"
     trap.name = "Trap"

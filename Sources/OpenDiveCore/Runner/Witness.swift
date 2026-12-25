@@ -40,18 +40,18 @@ struct Witness: Sendable {
     private func look() async throws -> Snapshot { try await work.run { [driver] in try await driver.observe(.elements) } }
 
     private static func hasEffect(_ action: Action, before: Snapshot, after: Snapshot) -> Bool {
+        /// By name, or by place: some boxes are named after what they hold, so their name changes with it.
+        func isStill(_ field: UIElement, _ e: UIElement) -> Bool { e.role == field.role && (e.label == field.label || field.frame != nil && e.frame == field.frame) }
         switch action {
         case .type(let text, let target):
             guard let field = target.flatMap({ before.element(for: $0) }) ?? before.elements.first(where: \.isFocused) else {
                 return !after.looksSame(as: before)
             }
             let old = field.value ?? ""
-            return after.elements.contains {
-                $0.role == field.role && $0.label == field.label && $0.value != old && ($0.value ?? "").contains(text)
-            }
+            return after.elements.contains { isStill(field, $0) && $0.value != old && ($0.value ?? "").contains(text) }
         case .setValue(let id, let text):
             guard let field = before.element(id) else { return false }
-            return after.elements.contains { $0.role == field.role && $0.label == field.label && $0.value == text }
+            return after.elements.contains { isStill(field, $0) && $0.value == text }
         case .openApp(let name):
             return after.app.name.caseInsensitiveCompare(name) == .orderedSame || after.app.bundleID == name
         default:

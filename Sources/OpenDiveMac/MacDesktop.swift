@@ -216,6 +216,12 @@ public actor MacDesktop: DesktopDriver {
             (check, isNew) = try await focus(self.check(target, in: snapshot, access), atEnd: isElement)
             isNew = isNew && isElement
         } else { check = try await focused(in: snapshot, access) }
+        try await write(text, into: check, isNew: isNew, access)
+    }
+
+    /// Into what has the focus, in place of whatever is selected there. `isNew` when we have just given it the focus.
+    private func write(_ text: String, into field: TargetCheck, isNew: Bool, _ access: ControlAccess) async throws {
+        var check = field
         var entry = Self.entry(for: check, atEnd: isNew), entered = ""
         let takesKeys = if case .keys = entry { true } else { false }
         if isNew, takesKeys, Self.textRoles.contains(check.role) { try await press(.down, .command, check: check, access) }
@@ -349,7 +355,9 @@ public actor MacDesktop: DesktopDriver {
                 try select(from: 0, length: AXTree.copy(field, "AXNumberOfCharacters") as? Int ?? 0, in: field)
             } else { try await selectAll(in: field, access) }
             guard !text.isEmpty else { return try await press(.delete, [], check: field, access) }
-            return try await type(text, into: .element(id), in: snapshot, access)
+            // Not by way of `type`, which gives the focus once more: inside a combo box that put the caret at the end again, and
+            // the new text came after the old instead of in its place.
+            return try await write(text, into: field, isNew: false, access)
         }
         if check.role == "PopUpButton" { return try await choose(text, from: check) }
         let value: CFTypeRef = if AXTree.copy(element, "AXValue") is NSNumber, let n = Double(text) { n as CFNumber } else { text as CFString }
