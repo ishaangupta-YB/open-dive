@@ -26,6 +26,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var tracker = MarkTracker(), lookout: Task<Void, Never>?
     private var ignoresHandUntil = ContinuousClock.now
     private var nextRequest = 0
+    /// What the driver was last told to hide.
+    private var applied: Preferences?
 
     public init(_ parts: SessionParts) { self.init(parts, timing: SessionTiming()) }
 
@@ -439,7 +441,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.trust = model.profile.trust
         job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: job.trust)
 
-        await parts.driver.apply(preferences)
+        await apply(preferences)
         guard current(id) != nil else { return nil }
         guard watch(job) else {
             throw Problem("your mouse and keyboard cannot be seen at the moment, so you could not stop a task. Check that the Mac is unlocked, that no password field is active, and the permissions in Settings")
@@ -472,6 +474,12 @@ public actor LiveSession: SessionEngine, ActionHistory {
         return current(id) == nil ? nil : Begun(runner: runner, events: events, out: out, notes: notes)
     }
 
+    private func apply(_ preferences: Preferences) async {
+        guard preferences != applied else { return }
+        applied = preferences
+        await parts.driver.apply(preferences)
+    }
+
     private static func provider(of spec: String) throws -> Provider {
         let name = String(spec.prefix { $0 != ":" })
         guard let provider = Provider.named(name) else { throw Problem("\(ModelError.unknownProvider(name))") }
@@ -482,8 +490,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
         WatchedModel(model: model, opens: { [weak self] in await self?.opens($0, to: provider, id) }, closes: { [weak self] in await self?.closes($0, id) })
     }
 
-    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) -> Int? {
-        guard let job = current(id), job.hold == nil else { return nil }
+    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) async -> Int? {
+        let preferences = await parts.preferences()
+        await apply(preferences)
+        guard let job = current(id), job.hold == nil, !Task.isCancelled else { return nil }
+        guard preferences.allows(provider: provider.id) else { // taken back while it worked
+            await end(job, .failed("you no longer allow \(provider.name) to see your screen"))
+            return nil
+        }
         if case .observation(let screen)? = history.last(where: { if case .observation = $0 { true } else { false } }) {
             job.appID = screen.app.bundleID
             tracker.look(screen)
@@ -637,6 +651,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if tracker.needsLooks {
             let preferences = await parts.preferences()
             if (try? Self.provider(of: preferences.model)).map({ preferences.allows(provider: $0.id) }) ?? false {
+                await apply(preferences)
                 if let screen = try? await parts.driver.observe(.elements) { tracker.look(screen) }
             } else { tracker.erase(nil) }
         }
