@@ -92,6 +92,9 @@ extension Live { @Suite struct ConsentTests {
         setup.model.takePicture()
         for _ in 0..<500 where setup.model.picture == .waiting { try await Task.sleep(for: .milliseconds(20)) }
         let after = try captures(since: start)
+        let all = try OSLogStore(scope: .currentProcessIdentifier).getEntries(at: OSLogStore(scope: .currentProcessIdentifier).position(date: start)).compactMap { ($0 as? OSLogEntryLog).map { "\($0.subsystem)|\($0.sender)" } }
+        print("METRIC logs \(Dictionary(all.map { ($0, 1) }, uniquingKeysWith: +))")
+        print("METRIC picture \(setup.model.picture) \(setup.model.isDone(.picture)) \(setup.model.screen)")
         print("METRIC consent before: 0 captures, \(looks.value) looks; after: \(after.count) lines about captures, \(server.count.withLock { $0 }) requests")
         #expect(!after.isEmpty && setup.model.isDone(.picture))
     }
