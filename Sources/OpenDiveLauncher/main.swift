@@ -1,0 +1,3 @@
+import OpenDiveApp
+
+AppMain.run()

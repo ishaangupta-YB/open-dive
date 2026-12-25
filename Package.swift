@@ -27,13 +27,17 @@ var products: [Product] = [
 #if os(macOS)
 targets += [
     .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore"]),
-    .executableTarget(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveMac"]),
+    .target(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveMac"]),
+    // Two lines. Everything is in the library, so that tests and the stage can use it too.
+    .executableTarget(name: "OpenDiveLauncher", dependencies: ["OpenDiveApp"]),
+    // Shows one window in one state for tests and pictures. Never shipped.
+    .executableTarget(name: "OpenDiveStage", dependencies: ["OpenDiveApp", "OpenDiveTestKit"], path: "Fixtures/App"),
     // A test app the Mac tests launch. Never shipped.
     .executableTarget(name: "OpenDiveFixture", path: "Fixtures/Mac"),
     .testTarget(name: "OpenDiveMacTests", dependencies: ["OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]),
 ]
-targets.append(.testTarget(name: "OpenDiveAppTests", dependencies: ["OpenDiveApp", "OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]))
-products.append(.executable(name: "OpenDiveApp", targets: ["OpenDiveApp"]))
+targets.append(.testTarget(name: "OpenDiveAppTests", dependencies: ["OpenDiveApp", "OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture", "OpenDiveStage"]))
+products.append(.executable(name: "OpenDiveLauncher", targets: ["OpenDiveLauncher"]))
 #endif
 
 let package = Package(

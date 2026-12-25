@@ -5,10 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 brand() { sed -n "s/.*static let $1 = \"\(.*\)\"/\1/p" Sources/OpenDiveCore/Brand.swift; }
 NAME="$(brand name)"; ID="$(brand bundleID)"; VERSION="${VERSION:-0.0.1}"
-swift build -c release --product OpenDiveApp
+swift build -c release --product OpenDiveLauncher
 APP="dist/$NAME.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/OpenDiveApp" "$APP/Contents/MacOS/OpenDive"
+cp "$(swift build -c release --show-bin-path)/OpenDiveLauncher" "$APP/Contents/MacOS/OpenDive"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
