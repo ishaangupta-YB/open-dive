@@ -72,8 +72,8 @@ extension Live { @Suite struct ConsentTests {
         app.show(.setup)
         app.show(.bar)
         // Everything that could look or send, without the yes.
+        #expect(setup.model.desk === settings.model.desk)
         setup.model.desk.test()
-        settings.model.desk.test()
         setup.model.takePicture()
         setup.model.start("Open Calculator")
         app.session.send(.submit("Open Calculator"))

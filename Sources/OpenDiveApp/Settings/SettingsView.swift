@@ -91,6 +91,9 @@ private struct GeneralPage: View {
                 LabeledContent {
                     Button("Forget") { model.app.session.send(.forget); hasForgotten = true }.accessibilityLabel("Forget what was said in this session")
                 } label: { Explained("Memory of this session", hasForgotten ? "Forgotten. The next task starts fresh." : "Helps with “now do the same for…”.") }
+                LabeledContent {
+                    Button("Open Setup…") { model.app.show(.setup) }
+                } label: { Explained("Permissions", "What macOS allows, step by step.") }
             }
         }
     }

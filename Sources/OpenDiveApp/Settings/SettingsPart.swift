@@ -4,7 +4,8 @@ import SwiftUI
 
 final class SettingsPart: AppPart {
     private let app: AppContext
-    private(set) lazy var model = SettingsModel(app)
+    /// One desk for both windows, so that a key tested in setup counts here at once.
+    private(set) lazy var model = SettingsModel(app, desk: app.parts.lazy.compactMap { ($0 as? OnboardingPart)?.model.desk }.first)
     private(set) var window: NSWindow?
 
     init(_ app: AppContext) { self.app = app }

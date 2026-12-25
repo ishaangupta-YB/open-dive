@@ -79,7 +79,10 @@ import Testing
         #expect(model.preferences.excludedApps == ["com.apple.calculator"] && InstalledApp("com.apple.calculator").name.contains("Calculator"))
         #expect(InstalledApp("com.example.gone").name == "com.example.gone")
     }
+}
 
+/// macOS only gives out shortcuts where somebody is logged in.
+extension Live { @MainActor @Suite struct ShortcutTests {
     @Test func aShortcutIsRecordedAndABadOneIsNot() throws {
         let store = context().preferences, recorder = ShortcutRecorder(), old = store.value.shortcut
         func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
@@ -93,4 +96,4 @@ import Testing
         #expect(try recorder.hear(press("k", 40, [.control, .option, .shift]), store) && !recorder.isRecording && recorder.problem == nil)
         #expect(store.value.shortcut == .init(key: .character("k"), modifiers: [.control, .option, .shift]))
     }
-}
+} }

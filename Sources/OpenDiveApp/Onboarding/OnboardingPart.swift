@@ -9,6 +9,7 @@ final class OnboardingPart: AppPart {
     private(set) lazy var model = SetupModel(app)
     private(set) var window: NSWindow?
     private var listener: Task<Void, Never>?
+    private var closing: (any NSObjectProtocol)?
 
     init(_ app: AppContext) { self.app = app }
 
@@ -64,10 +65,19 @@ final class OnboardingPart: AppPart {
         window.contentViewController = NSHostingController(rootView: SetupView(model: model) { [weak self] in self?.window?.close() })
         window.title = "Set Up \(Brand.name)"
         window.isReleasedWhenClosed = false
+        // A closed window must not go on asking macOS for its permissions every second.
+        closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.forgetWindow() }
+        }
         window.setContentSize(SetupView.size)
         // Left of the middle, so that System Settings and the boxes of macOS leave it readable.
         if let area = NSScreen.main?.visibleFrame { window.setFrameOrigin(NSPoint(x: area.minX + max(20, (area.width - SetupView.size.width) / 6), y: area.midY - window.frame.height / 2)) }
         return window
+    }
+
+    private func forgetWindow() {
+        closing.map(NotificationCenter.default.removeObserver)
+        (closing, window) = (nil, nil)
     }
 
     private static func editMenu() -> NSMenu {
