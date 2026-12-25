@@ -1,0 +1,14 @@
+# tests: aChangeSinceTheLookIsRefused
+diff --git a/Sources/OpenDiveCore/Proof.swift b/Sources/OpenDiveCore/Proof.swift
+index cfc66ac..e8d8145 100644
+--- a/Sources/OpenDiveCore/Proof.swift
++++ b/Sources/OpenDiveCore/Proof.swift
+@@ -78,7 +78,7 @@ public struct Proof: Sendable, Hashable {
+             }
+         }
+         // Last, because it is still the same control then.
+-        return seen.isEnabled ? nil : .disabled
++        return nil
+     }
+ 
+     /// Every look at another app takes time in which things may change, so right before an event the first of a long
