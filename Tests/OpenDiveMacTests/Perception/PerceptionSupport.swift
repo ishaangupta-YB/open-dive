@@ -72,6 +72,15 @@ func unprotectedPicture() async throws -> Pixels {
     return Pixels(try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config))
 }
 
+/// Whether the leak colour is on the screen at all. A single picture can be half a second old.
+func leakIsOnScreen() async throws -> Bool {
+    for _ in 0..<20 {
+        if try await unprotectedPicture().leak() != nil { return true }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return false
+}
+
 /// Types like a person would, into whatever has the focus.
 func typeOnKeyboard(_ text: String) {
     for c in text {
