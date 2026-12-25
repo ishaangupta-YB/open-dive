@@ -26,4 +26,7 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - From macOS 27.3, `AXIsProcessTrusted()` can be true while clicks are silently dropped.
 - An `AXPress` that opens a dialog may return `cannotComplete` although it worked. Do not press again.
 - The first screenshot raises a question of its own ("bypass the private window picker"), after both permissions are granted. It covers the middle of the screen until answered.
+- ScreenCaptureKit's "nothing changed" is only true as of the time it gives, and a single picture can be half a second old. Never start a second capture while the first has not answered: each start can add a permission box.
+- An app reopened while it is still quitting makes macOS put up a box ("is not open anymore") that covers the middle of the screen.
+- ⌘A in a web page selects a little later than the keys are sent. Wait for the selection before Delete.
 - Keyboard layout functions must run on the main actor.

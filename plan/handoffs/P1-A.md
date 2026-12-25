@@ -34,9 +34,9 @@ p50 in ms, every run of the 391-node window, oldest first. The code changed betw
 
 **Not proven**
 - Slack and VS Code (not on the runner); password managers and wallets other than Apple's (matched by bundle ID only).
-- Refused permission, back-off and the one-shot fallback: written, never exercised. Real sleep, lock and display-change events: only the lock notification was posted by hand.
+- Refused permission and back-off: written, never exercised. Real sleep, lock and display-change events: only the lock notification was posted by hand.
 - A password that was already revealed before the first look, or that is replaced by a field elsewhere: it is read and shown.
-- macOS 27.3 scoped access, the capture consent alert, real Retina hardware.
+- macOS 27.3 scoped access, real Retina hardware.
 - F-39's target-display setting is not built; it is P2-C's (board). The display showing the window is used.
 
 **Surprises**
@@ -45,6 +45,12 @@ p50 in ms, every run of the 391-node window, oldest first. The code changed betw
 - A display can change size under a running stream, so the viewport comes from each frame's `screenRect`.
 - Scroll lag, asked by the lead: the reverse of Linux. Positions in Safari and Chrome were right 9-49 ms after the scroll, up to 32 ms *before* the picture. So nothing waits for positions, but web windows wait 40 ms for the picture.
 - Chrome refuses `AXManualAccessibility` and answers "not implemented" to `AXEnhancedUserInterface`, yet builds its tree after the second.
+
+**Added by the lead on 2026-12-25, from the first runs on a Daytona Mac (macOS 26.6.2)**
+- *The one-shot fallback never worked.* A single picture does not say which part of the desktop it shows, so it was thrown away. Fixed and tested (`theSinglePictureIsAsExactAsTheStream`). It can also be half a second old (558 ms measured), so it now has to be newer than the look it is for.
+- *Several boxes with the same question.* While macOS asks whether the screen may be seen, starting a capture does not return, and every retry added a box. Now there is never more than one start; a late one is used when it arrives; the model is told what macOS waits for (`aSlowStartIsNeverRepeated`). With Chrome open, starting took 1 to 9 s on that Mac.
+- *The stream does not vouch for the present there.* Its "nothing changed" reports carry the time of the last change, and one change in ten never arrived while such reports kept coming. So most pictures are single ones: `.full` takes 100 to 155 ms there instead of 56, and text and picture disagreed in 1 look of 400. The strict limits still apply to Macs whose stream does vouch, as GitHub's did. **Which kind a real Mac is has not been measured** (board #32).
+- After a display is unplugged ScreenCaptureKit stalls now and then. One retry within the same look hides it: 0 of 386 looks without a picture, before that 27.
 
 **Next agent**
 - F-16's bug: two equal readings were accepted with a picture from before the first. Now the picture lies between them. After 0.3 s of constant change the latest pair is returned with a note to the model.
