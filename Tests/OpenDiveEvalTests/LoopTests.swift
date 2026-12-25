@@ -113,12 +113,27 @@ import Testing
         #expect(try !snapshot(false).isPartial)
     }
 
-    @Test func anOrderNeverCarriesAnElementFromAnotherScreen() throws {
-        let s = Snapshot(generation: 5, app: AppInfo(bundleID: "b", name: "n"), elements: [])
-        #expect(throws: DriverError.staleElement(ElementID(generation: 4, index: 0))) { try Order(.click(.element(ElementID(generation: 4, index: 0))), in: s) }
-        let press = try #require(try Order(.click(.element(ElementID(generation: 5, index: 2))), in: s)), click = try #require(try Order(.click(.point(Point(x: 1, y: 2))), in: s))
-        #expect(press.press == true && press.target?.element == 2)
-        #expect(click.press == false && click.target?.point == [1, 2])
+    /// The helper has no rule of its own for what makes a control the same one, so the order has to carry the core's.
+    @Test func anOrderCarriesWhatMustStillBeTrue() throws {
+        func e(_ i: Int, _ role: String, _ label: String, y: Double, focused: Bool = false) -> UIElement {
+            UIElement(id: ElementID(generation: 5, index: i), role: role, label: label, frame: Rect(x: role == "Button" ? 50 : 0, y: y, width: 40, height: 20), isFocused: focused)
+        }
+        let s = Snapshot(generation: 5, app: AppInfo(bundleID: "b", name: "n"), elements: [e(0, "StaticText", "Ann", y: 0), e(1, "Button", "Edit", y: 0), e(2, "StaticText", "Ben", y: 30), e(3, "Button", "Edit", y: 30), e(4, "TextField", "Note", y: 60, focused: true)])
+        for gone in [ElementID(generation: 4, index: 3), ElementID(generation: 5, index: 9)] {
+            #expect(throws: DriverError.staleElement(gone)) { try Order(.click(.element(gone)), in: s) }
+        }
+        let press = try #require(try Order(.click(.element(s.elements[3].id)), in: s))
+        #expect(press.press == true && press.focus == nil && press.target?.element == 3 && press.target?.point == nil)
+        #expect(press.target?.facts.map(\.element) == [3, 2], "one of two Edit buttons, so its row counts")
+        #expect(press.target?.facts[0].enabled == true && press.target?.facts[0].secure == false && press.target?.facts[0].frame == nil, "an element may move")
+        #expect(press.target?.facts[1].label == "Ben" && press.target?.facts[1].enabled == nil)
+        let click = try #require(try Order(.click(.point(Point(x: 60, y: 40))), in: s))
+        #expect(click.press == false && click.target?.point == [60, 40] && click.target?.element == 3 && click.target?.facts[0].frame == [50, 30, 40, 20], "a coordinate may not")
+        let empty = try #require(try Order(.click(.point(Point(x: 300, y: 300))), in: s)).target, scroll = try #require(try Order(.scroll(.point(Point(x: 60, y: 40)), dx: 0, dy: 9), in: s)).target
+        #expect(empty?.element == nil && empty?.facts.isEmpty == true && empty?.anything == nil, "an empty spot has to be empty still")
+        #expect(scroll?.anything == true && scroll?.facts.isEmpty == true)
+        #expect(try Order(.key(.enter), in: s)?.focus == 4 && Order(.type("x"), in: s)?.focus == 4 && Order(.type("x", into: .element(s.elements[4].id)), in: s)?.focus == nil)
+        #expect(try Order(.key(.enter), in: Snapshot(generation: 5, app: s.app, elements: []))?.focus == -1)
         #expect(throws: DriverError.appNotFound("Mail")) { try Order(.openApp("Mail"), in: s) }
     }
 }
