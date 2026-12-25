@@ -18,14 +18,12 @@ public actor MacDesktop: DesktopDriver {
 
     nonisolated let input = InputPoster()
     private nonisolated let perception: Perception
-    private let excluded: Set<String>
     private let access: @Sendable () -> ControlAccess
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
     public init(excluded: Set<String> = []) { self.init(excluded: excluded) { Permissions.accessibility } }
 
     init(excluded: Set<String> = [], access: @escaping @Sendable () -> ControlAccess) {
-        self.excluded = excluded
         self.access = access
         perception = Perception(excluded: excluded)
     }
@@ -38,8 +36,10 @@ public actor MacDesktop: DesktopDriver {
 
     public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await perception.observe(detail) }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
-    /// What must stay hidden, and the display, are for `Perception`.
-    public nonisolated func apply(_ preferences: Preferences) async { input.pace.withLock { $0 = preferences.pace } }
+    public nonisolated func apply(_ preferences: Preferences) async {
+        input.pace.withLock { $0 = preferences.pace }
+        perception.apply(preferences)
+    }
 
     /// Single windows the person does not want seen, by window number.
     public nonisolated func exclude(windows: Set<UInt32>) async { await perception.exclude(windows: windows) }
@@ -58,7 +58,7 @@ public actor MacDesktop: DesktopDriver {
 
     private func act(_ action: Action, in snapshot: Snapshot, access: ControlAccess) async throws {
         guard access != .none else { throw DriverError.permissionLost("Accessibility") }
-        guard !isOffLimits(snapshot.app.bundleID) else { throw DriverError.unsupported("\(snapshot.app.name) is yours to handle") }
+        guard !isOffLimits(snapshot.app) else { throw DriverError.unsupported("\(snapshot.app.name) is yours to handle") }
         if access != .full { try TargetCheck.refuseUnlessAllowed(snapshot.app) }
         /// Mouse events need the whole session.
         func needFullAccess(_ what: String) throws {
@@ -98,7 +98,7 @@ public actor MacDesktop: DesktopDriver {
     }
 
     /// The policy refuses these too. The driver does not rely on that.
-    func isOffLimits(_ bundleID: String) -> Bool { excluded.contains(bundleID) || Exclusions.contains(bundleID) || Places.isProtected(bundleID) }
+    nonisolated func isOffLimits(_ app: AppInfo) -> Bool { perception.isOffLimits(app) || Places.isProtected(app.bundleID) }
 
     // MARK: Targets
 
