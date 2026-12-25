@@ -70,6 +70,7 @@ enum AXTree {
         "Application", "Group", "ScrollArea", "SplitGroup", "Unknown", "LayoutArea", "LayoutItem", "Window", "ScrollBar", "ValueIndicator", "Splitter", "List", "Row",
         "Cell", "Column", "Table", "Outline", "WebArea", "Menu", "MenuBar",
     ]
+    private static let passive: Set<String> = ["Image", "Unknown", "Group", "LayoutArea", "LayoutItem", "ScrollArea", "SplitGroup", "Window", "WebArea", "Application", "Canvas"]
     /// Drawn in a window of their own, so the window they belong to does not cut them off.
     private static let floating: Set<String> = ["Window", "Menu", "Sheet", "Popover", "Drawer"]
     private static let clipping: Set<String> = ["ScrollArea", "Window"]
@@ -422,8 +423,9 @@ enum AXTree {
 
     /// Takes the answer to `control`.
     private static func describe(_ item: inout Item, _ details: [AnyObject]) {
-        // An image view calls itself disabled whenever it cannot be edited. Every icon in Finder is one.
-        item.isEnabled = item.role == "Image" || details.first as? Bool ?? true
+        // What is no control may call itself disabled and mean something else: every icon in Finder is an image view that
+        // cannot be edited, and a chart in a sheet says it as well.
+        item.isEnabled = passive.contains(item.role) || details.first as? Bool ?? true
         item.hints += details.dropFirst().compactMap { $0 as? String }
         item.isDescribed = true
     }

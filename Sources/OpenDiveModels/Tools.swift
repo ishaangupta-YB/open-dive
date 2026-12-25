@@ -43,7 +43,7 @@ extension Tool {
         Tool(name: "set_value", about: "Replace everything in a text field, choose an entry of a popup by its exact name, or move a slider. Not for menus or checkboxes: click those.",
              parameters: [element, need("text", "string", "The new value, or the name of the entry")]),
         Tool(name: "scroll_element", about: "Scroll a listed element.", parameters: [element] + scrolling),
-        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Selected files travel together. Not for selecting cells, rows or text: click the first, then the last with modifiers shift.",
+        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Selected files travel together. From one cell of a sheet to another it selects everything between. To select rows or text, click the first, then the last with modifiers shift.",
              parameters: [element, need("to", "string", "Id of the element to drop it on")]),
         Tool(name: "open_app", about: "Open an installed application or bring it to the front. Not for a section, tab or page inside one.", parameters: [need("name", "string", "Its name, such as Notes")]),
         Tool(name: "open_url", about: "Open a web page in the default browser.", parameters: [need("url", "string", "Full address")]),
@@ -105,7 +105,12 @@ struct ToolDecoder {
         case "click_at": return [.action(try click(point(args["x"], args["y"]), args))]
         case "hover_at": return [.action(.hover(try point(args["x"], args["y"])))]
         case "drag": return [.action(.drag(from: try point(args["from_x"], args["from_y"]), to: try point(args["to_x"], args["to_y"])))]
-        case "drag_element": return [.action(.drag(from: try element(args), to: try element(args, "to")))]
+        case "drag_element":
+            let from = try element(args), to = try element(args, "to")
+            // Across a sheet this means "select from here to there". A real drag moves things in some places, such as the
+            // header of a pivot table, which lost its rows that way.
+            guard let a = cell(from), let b = cell(to), a.id != b.id else { return [.action(.drag(from: from, to: to))] }
+            return (a.isFocused ? [] : [.action(.click(from))]) + [.action(.click(to, modifiers: .shift))]
         case "scroll_element": return [try scroll(element(args), args)]
         case "scroll_at": return [try scroll(point(args["x"], args["y"]), args)]
         case "type_into": return try typing(text(args, "text"), into: args["id"].flatMap { $0 == .null || $0 == "" ? nil : $0 } == nil ? nil : element(args))
@@ -165,6 +170,11 @@ struct ToolDecoder {
             throw Problem("there is no element \"\(ScreenText.clean(raw, limit: 20))\" on the newest screen")
         }
         return .element(e.id)
+    }
+
+    /// A cell of a spreadsheet, known by its address.
+    private func cell(_ target: Target) -> UIElement? {
+        screen?.element(for: target).flatMap { $0.label.wholeMatch(of: #/\$?[A-Z]{1,3}\$?[0-9]{1,7}/#) != nil && ["TextField", "Cell", "StaticText"].contains($0.role) ? $0 : nil }
     }
 
     func point(_ x: JSON?, _ y: JSON?) throws -> Target {
