@@ -395,6 +395,20 @@ import Testing
         #expect(await bench.desk.observations == looks)
     }
 
+    /// What they hide while a task runs is in the history already, and every request carries all of that.
+    @Test func whatIsHiddenDuringATaskIsNotSentAgain() async {
+        let bench = Bench(items: Self.page)
+        let model = bench.model([{ [shelf = bench.shelf] h in
+            let app = h.lastSnapshot.app.bundleID
+            shelf.choices.withLock { $0.excludedApps = [app] }
+            return [.look]
+        }, finish("ok")])
+        _ = await bench.run("look")
+        #expect(model.calls.count == 2)
+        #expect("\(model.calls[0])".contains("Body"))
+        for case .observation(let screen) in model.calls[1] { #expect(screen.screenshot == nil && screen.elements.allSatisfy { $0.label.isEmpty && $0.value == nil } && !screen.elements.isEmpty) }
+    }
+
     @Test func consentTakenBackEndsTheTask() async {
         let bench = Bench(items: Self.page)
         let model = bench.model([{ [shelf = bench.shelf] h in shelf.choices.withLock { $0.consent = nil }; return [.action(.type("a", into: h.find("Body")))] }, finish("no")])

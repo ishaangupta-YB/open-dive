@@ -507,7 +507,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         WatchedModel(model: model, opens: { [weak self] in await self?.opens($0, to: provider, id) }, closes: { [weak self] in await self?.closes($0, id) })
     }
 
-    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) async -> Int? {
+    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) async -> (request: Int, history: [HistoryItem])? {
         let preferences = await parts.preferences()
         await apply(preferences)
         guard let job = current(id), job.hold == nil, !Task.isCancelled else { return nil }
@@ -515,6 +515,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             await end(job, .failed("you no longer allow \(provider.name) to see your screen"))
             return nil
         }
+        let history = history.map { $0.hiding(by: preferences) }
         if case .observation(let screen)? = history.last(where: { if case .observation = $0 { true } else { false } }) {
             job.appID = screen.app.bundleID
             tracker.look(screen)
@@ -532,7 +533,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         }
         job.hasAsked = true
         job.usageBefore = job.usage
-        return nextRequest
+        return (nextRequest, history)
     }
 
     private func closes(_ request: Int, _ id: UUID) {
