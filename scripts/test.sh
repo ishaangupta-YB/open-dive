@@ -5,7 +5,7 @@
 # agents that work at the same time from disturbing each other's measurements.
 # The runners are started directly, because `swift test` lets only one run at a time.
 cd "$(dirname "$0")/.." || exit 2
-swift build --build-tests 2>&1 | sed $'s/\x1b\\[[0-9;]*m//g' | grep -E "^/.*error:|^error: [^S]|^Build complete" | sort -u
+swift build --build-tests 2>&1 | sed $'s/\x1b\\[[0-9;]*m//g' | grep -E "^/.*error:|^macro.*error:|^error: [^S]|^Build complete" | sort -u
 [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
 bin="$(swift build --show-bin-path)"; logs="$(mktemp -d)"; failed=0
 run() { # as on macOS threads, which have 512 KB of stack
