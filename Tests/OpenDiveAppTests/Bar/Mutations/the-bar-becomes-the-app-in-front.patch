@@ -1,17 +1,9 @@
 # tests: theKeyboardComesAndGoesAndNothingElseMoves|opensAtOnceAndLeavesTheAppInFront
 diff --git a/Sources/OpenDiveApp/Bar/BarModel.swift b/Sources/OpenDiveApp/Bar/BarModel.swift
-index 885710c..a668f07 100644
+index 1dbe9db..a668f07 100644
 --- a/Sources/OpenDiveApp/Bar/BarModel.swift
 +++ b/Sources/OpenDiveApp/Bar/BarModel.swift
-@@ -28,6 +28,7 @@ import OpenDiveMac
-     /// When the agent last paused because of the person, and when the bar last took the keyboard.
-     @ObservationIgnored private var pausedAt = -1.0
-     @ObservationIgnored private var keyboardAt = -1.0
-+    @ObservationIgnored private var input = SessionState.Input.typing
- 
-     init(_ app: AppContext) { self.app = app }
- 
-@@ -45,6 +46,7 @@ import OpenDiveMac
+@@ -46,6 +46,7 @@ import OpenDiveMac
          panel.orderFrontRegardless()
          keyboardAt = Self.now
          panel.makeKey()
@@ -19,13 +11,3 @@ index 885710c..a668f07 100644
          if let field { panel.makeFirstResponder(field) }
      }
  
-@@ -105,7 +107,8 @@ import OpenDiveMac
- 
-     func note(_ new: SessionState) {
-         if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
--        if new.phase == .listening { (wantsVoice, notice) = (true, nil) }
-+        if new.input != input { (input, wantsVoice) = (new.input, new.input == .voice) }
-+        if new.phase == .listening { notice = nil }
-     }
- 
-     private static var now: Double { ProcessInfo.processInfo.systemUptime }

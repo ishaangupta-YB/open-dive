@@ -18,6 +18,7 @@ private let desktop = MacDesktop()
 ///   hardware key <code> [command]
 ///   look <file>               what our own driver sees; writes its picture
 ///   try <x> <y>               what our own driver says when it is told to click there
+///   act <x> <y>               the same, right after the bar has heard where the agent goes
 ///   long                      a question with more text than fits
 @MainActor func obeyBar(_ line: String, _ app: AppContext) -> Bool {
     guard let part = app.parts.compactMap({ $0 as? BarPart }).first else { return false }
@@ -48,7 +49,8 @@ private let desktop = MacDesktop()
             if let png = s.screenshot?.data { try png.write(to: URL(filePath: rest)) }
             say("looked \(s.app.processID) \(s.screenshot == nil ? "no picture" : "picture") ours \(s.app.processID == getpid())")
         }
-    case "try":
+    case "act", "try":
+        if words[0] == "act" { stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) } }
         Task {
             do {
                 try await desktop.perform(.click(.point(Point(x: Double(words[1])!, y: Double(words[2])!))), in: try await desktop.observe(.elements))
