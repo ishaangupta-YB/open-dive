@@ -3,7 +3,7 @@ import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
 
-/// What every part of the app gets. Made once, in main.swift.
+/// What every part of the app gets. Made once, in AppMain.swift.
 @MainActor final class AppContext {
     let session: Session
     let preferences: PreferenceStore

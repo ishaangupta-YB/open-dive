@@ -13,6 +13,8 @@ The bar, the overlay, setup and settings all need to know what the agent is doin
 - **Showing is not acting.** A model asks for a `Drawing`. It goes to the overlay as a `Mark`, never through the driver, and the runner counts it neither as progress nor as a stall.
 - **`AppPart` is how windows are registered**, in the one list in `AppPart.swift`. Parts open each other through `AppContext.show`.
 
+- **The app is a library with a two-line launcher.** `OpenDiveStage` (`Fixtures/App`) shows any window in any example state in a process of its own, and writes down every command it gets.
+
 ## Consequences
 - Windows can be built and photographed without a model, a driver or permissions.
 - The bar can take the keyboard without counting as the app in front: `Perception` skips our own process.

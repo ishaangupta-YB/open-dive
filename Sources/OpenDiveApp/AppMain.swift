@@ -62,8 +62,15 @@ struct CommandBar: View {
     }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
+/// Where the app starts. The launcher calls it and does nothing else.
+public enum AppMain {
+    @MainActor private static var delegate: AppDelegate?
+
+    @MainActor public static func run() {
+        let app = NSApplication.shared, delegate = AppDelegate()
+        Self.delegate = delegate // AppKit does not keep it
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
