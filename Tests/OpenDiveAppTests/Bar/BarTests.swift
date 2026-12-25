@@ -16,7 +16,11 @@ extension Live {
             defer { stage.stop(); other?.stop(); film?.stop() }
             if let film {
                 film.tell("cover")
-                for _ in 0..<100 where focus().app != front || focus().element == nil { try await Task.sleep(for: .milliseconds(20)) }
+                for _ in 0..<200 where focus().app != front || focus().element == nil {
+                    NSRunningApplication(processIdentifier: front)?.activate() // macOS may refuse an app that asks for itself
+                    try await Task.sleep(for: .milliseconds(25))
+                }
+                try #require(focus().app == front && focus().element != nil)
             }
             let before = focus(), number = kCGWindowOwnerPID as String
             func isShown() -> Bool {
@@ -171,10 +175,10 @@ extension Live {
             AXUIElementSetAttributeValue(window, "AXSize" as CFString, AXValueCreate(.cgSize, &size)!)
             let home = try await stage.show("working").bar.frame
             var times: [Double] = [], answers: [String] = []
-            for i in 0..<20 {
+            for i in 0..<40 {
                 let now = try await stage.windows().bar.frame, p = CGPoint(x: now.midX, y: now.midY)
                 #expect(owner(at: p) == stage.processID)
-                if i < 10 {
+                if i < 20 {
                     let start = ContinuousClock.now
                     stage.tell("cursor \(p.x) \(p.y)")
                     while owner(at: p) == stage.processID, ContinuousClock.now - start < .seconds(1) { usleep(300) }
