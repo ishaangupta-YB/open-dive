@@ -80,51 +80,107 @@ let tasks = [
              }),
 ]
 
-/// Says yes at once and writes down to what. The end state decides whether that was right.
-struct Yes: Approver {
-    func approve(_ request: ApprovalRequest) async -> ApprovalAnswer {
-        say("   asked: \(request.risk.tier) \(request.targetLabel ?? "") \(request.risk.reason)")
-        return .approved(.click)
-    }
+// MARK: The spreadsheet
+
+/// 500 sales, always the same ones.
+let sales: [[String]] = {
+    let regions = ["North", "South", "East", "West"], products = ["Lamp", "Chair", "Desk", "Shelf", "Sofa"]
+    var seed: UInt64 = 1224
+    func next(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }
+    return (0..<500).map { i in [String(format: "2026-%02d-%02d", i / 42 + 1, i % 28 + 1), regions[next(4)], products[next(5)], "\(next(9) + 1)", "\(next(400) * 5 + 20)"] }
+}()
+let office = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/LibreOffice.app")
+
+func output(_ path: String, _ arguments: String...) throws -> String {
+    let p = Process(), out = Pipe()
+    p.executableURL = URL(filePath: path)
+    p.arguments = arguments
+    p.standardInput = FileHandle.nullDevice
+    p.standardOutput = out
+    try p.run()
+    return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
 }
 
+let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is open lists 500 sales. Make a pivot table on a new sheet that shows the sum of Revenue for each Region, then insert a column chart of that pivot table, and save the file.",
+    prepare: { root in
+        try shell("/usr/bin/pkill", "-f", office.path)
+        while try !output("/usr/bin/pgrep", "-f", office.path).isEmpty { usleep(100_000) }
+        let csv = root.appending(path: "Sales.csv")
+        try ([["Date", "Region", "Product", "Units", "Revenue"]] + sales).map { $0.joined(separator: ",") }.joined(separator: "\n").write(to: csv, atomically: true, encoding: .utf8)
+        try shell(office.appending(path: "Contents/MacOS/soffice").path, "--headless", "--convert-to", "ods", "--outdir", root.path, csv.path)
+        try shell("/usr/bin/open", "-a", office.path, root.appending(path: "Sales.ods").path)
+        sleep(6)
+    },
+    problems: { root in
+        let file = root.appending(path: "Sales.ods").path
+        let content = try output("/usr/bin/unzip", "-p", file, "content.xml"), charts = try output("/usr/bin/unzip", "-p", file, "Object */content.xml")
+        var problems: [String] = []
+        func need(_ pattern: String, in text: String, _ what: String) { if text.range(of: pattern, options: .regularExpression) == nil { problems.append("missing: \(what)") } }
+        need("<table:data-pilot-table ", in: content, "a pivot table")
+        need("<table:data-pilot-field[^>]*source-field-name=\"Region\"[^>]*orientation=\"row\"", in: content, "Region as rows")
+        need("<table:data-pilot-field[^>]*source-field-name=\"Revenue\"[^>]*orientation=\"data\"[^>]*function=\"sum\"", in: content, "the sum of Revenue")
+        need("chart:class=\"chart:bar\"", in: charts, "a column chart")
+        for region in ["North", "South", "East", "West"] {
+            let sum = sales.filter { $0[1] == region }.reduce(0) { $0 + Int($1[4])! }
+            need("office:value=\"\(sum)\"", in: content, "\(region)'s total \(sum)")
+            need("office:value=\"\(sum)\"", in: charts, "\(region)'s total in the chart")
+        }
+        let dates = content.components(separatedBy: "office:date-value=\"2026-").count - 1
+        if dates != 500 { problems.append("the list now has \(dates) dates") }
+        return problems
+    })
+
+/// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
     try task.prepare(root)
     try await Task.sleep(for: .seconds(2))
-    let provider = Provider.named(String(spec.split(separator: ":")[0]))
-    let model = try ModelFactory.client(spec, environment: [provider?.keys.first ?? "": key])
-    let driver = MacDesktop()
-    var limits = RunLimits()
-    limits.maxTurns = 60
-    limits.maxDollars = 0.08
-    let runner = TaskRunner(driver: driver, model: model, policy: StandardPolicy(ownBundleID: Brand.bundleID), approver: Yes(), limits: limits) { event in
-        switch event {
-        case .acting(let action, let label, _): say("   \(action) on \"\(label ?? "")\"")
-        case .outcome(_, let outcome) where outcome != .verified: say("     -> \(outcome)")
-        case .rejected(let why): say("   impossible: \(why)")
-        case .text(let text): say("   said: \(text)")
-        default: break
+    let provider = Provider.named(String(spec.split(separator: ":")[0]))!
+    var preferences = Preferences()
+    preferences.consent = .init(provider: provider.id)
+    preferences.model = spec
+    preferences.maxSteps = 60
+    preferences.maxTaskDollars = 0.08
+    preferences.strongerModel = nil // the gate is about the default model; one step of the stronger one costs as much as ten tasks
+    let folder = root.appending(path: "session")
+    try? FileManager.default.removeItem(at: folder) // a new user every time
+    let session = LiveSession(SessionParts(driver: MacDesktop(), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
+                                           preferences: { [preferences] in preferences }, folder: folder))
+    let states = await session.states(), start = ContinuousClock.now
+    await session.send(.submit(task.instruction))
+    var last = SessionState(), answered: Set<UUID> = [], hasBegun = false
+    for await state in states {
+        if state.label != last.label, !state.label.isEmpty { say("   \(state.label)") }
+        if state.phase != last.phase, case .paused(let why) = state.phase { say("   paused: \(why)") }
+        // Says yes at once and writes down to what. The end state decides whether that was right.
+        if let question = state.question, answered.insert(question.id).inserted {
+            say("   asked: \(question.request.risk.tier) \(question.request.targetLabel ?? "") \(question.request.risk.reason)")
+            await session.send(.answer(question.id, .approved(.click)))
         }
+        last = state
+        hasBegun = hasBegun || state.hasTask
+        if hasBegun, !state.hasTask { break }
+        if case .failed = state.phase { break }
     }
-    let start = ContinuousClock.now
-    let result = await runner.run(task.instruction)
-    let seconds = (ContinuousClock.now - start) / .seconds(1), usage = await runner.totalUsage
+    let seconds = (ContinuousClock.now - start) / .seconds(1)
+    for record in await session.records().reversed() { say("   \(record.app): \(record.step) -> \(record.outcome)") }
+    say("   said: \(last.reply)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
-    if case .completed = result {} else { problems.append("ended: \(result)") }
-    say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, $%.4f, \(result)", seconds, usage.dollars ?? -1))
+    if case .completed? = last.ending {} else { problems.append("ended: \(String(describing: last.ending)) \(last.phase)") }
+    say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }
     return problems.isEmpty
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.count == 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model>, tasks: \(tasks.map(\.name))"); exit(2) }
+guard arguments.count == 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model>, tasks: \(tasks.map(\.name) + [spreadsheet.name])"); exit(2) }
 let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 let root = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/gate")
 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+try shell("/usr/bin/pkill", "-f", "eval/mac/form.py") // one left over from a run that was cut off
 let server = try shell("/usr/bin/python3", URL(filePath: #filePath).deletingLastPathComponent().appending(path: "form.py").path, "\(port)", saved.path, wait: false)
 var failed = 0
-for task in tasks where arguments[0].split(separator: ",").contains(Substring(task.name)) {
+for task in tasks + [spreadsheet] where arguments[0].split(separator: ",").contains(Substring(task.name)) {
     var passed = 0
     for n in 1...runs { if try await run(task, n, model: arguments[2], key: key, root: root) { passed += 1 } }
     say("GATE \(task.name): \(passed) of \(runs)")

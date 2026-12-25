@@ -213,6 +213,21 @@ final class Scene {
     }()
 
     /// All that stands in the same row: the name of a file and what kind it is.
+    /// Whether both are entries of one list of files. The sidebar, with AirDrop, servers and tags, is another one.
+    func isSameListing(_ a: UIElement, _ b: UIElement) -> Bool {
+        func listing(_ e: UIElement) -> Int? {
+            var parent = e.parent
+            for _ in 0..<12 {
+                guard let i = parent, snapshot.elements.indices.contains(i) else { break }
+                if ["Outline", "Table", "List", "Grid", "Browser"].contains(snapshot.elements[i].role) { return i }
+                parent = snapshot.elements[i].parent
+            }
+            return e.parent
+        }
+        guard let mine = listing(a) else { return false }
+        return a.id != b.id && mine == listing(b)
+    }
+
     func row(of e: UIElement) -> [UIElement] {
         guard let row = ([e] + ancestors(of: e)).first(where: { $0.role == "Row" }) else { return [e] + snapshot.neighbours(of: e) }
         return [row] + parts(of: row)
