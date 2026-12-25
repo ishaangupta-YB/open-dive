@@ -1,0 +1,14 @@
+# tests: anAccessibilityPressOnlyAsksForProof
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalView.swift b/Sources/OpenDiveApp/Bar/ApprovalView.swift
+index 60af729..48ab062 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalView.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalView.swift
+@@ -232,7 +232,7 @@ struct PressArea: NSViewRepresentable {
+         nonisolated override func accessibilityPerformPress() -> Bool {
+             Task { @MainActor in
+                 guard let area else { return }
+-                if case .approved(_, let remember) = area.reply { area.model.askForProof(remember: remember) } else { area.model.answer(.denied) }
++                if case .approved(_, let remember) = area.reply { area.model.answer(.approved(.click, remember: remember)) } else { area.model.answer(.denied) }
+             }
+             return true
+         }

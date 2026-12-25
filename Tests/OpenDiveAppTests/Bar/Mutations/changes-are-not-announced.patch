@@ -1,0 +1,14 @@
+# tests: voiceOverHearsEveryState
+diff --git a/Sources/OpenDiveApp/Bar/BarPart.swift b/Sources/OpenDiveApp/Bar/BarPart.swift
+index 4200492..67b3e16 100644
+--- a/Sources/OpenDiveApp/Bar/BarPart.swift
++++ b/Sources/OpenDiveApp/Bar/BarPart.swift
+@@ -97,7 +97,7 @@ final class BarPart: AppPart {
+             approval.ask(state.question)
+         }
+         avoid(state.phase == .working ? state.cursor?.at : nil)
+-        if Face(old).name != Face(state).name || state.ending != nil && old.ending != state.ending { announce(state) }
++        if Face(old).name != Face(state).name || state.ending != nil && old.ending != state.ending {}
+     }
+ 
+     /// VoiceOver says it when the state changes, wherever the person is.

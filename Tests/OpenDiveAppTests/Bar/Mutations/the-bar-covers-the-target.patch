@@ -1,0 +1,14 @@
+# tests: theBarLeavesTheTarget
+diff --git a/Sources/OpenDiveApp/Bar/BarPart.swift b/Sources/OpenDiveApp/Bar/BarPart.swift
+index 4200492..adcacb5 100644
+--- a/Sources/OpenDiveApp/Bar/BarPart.swift
++++ b/Sources/OpenDiveApp/Bar/BarPart.swift
+@@ -96,7 +96,7 @@ final class BarPart: AppPart {
+             asked = state.question
+             approval.ask(state.question)
+         }
+-        avoid(state.phase == .working ? state.cursor?.at : nil)
++        avoid(nil)
+         if Face(old).name != Face(state).name || state.ending != nil && old.ending != state.ending { announce(state) }
+     }
+ 

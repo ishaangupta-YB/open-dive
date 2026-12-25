@@ -1,0 +1,14 @@
+# tests: hardwareCanAnswer|onlyHardwareAndOnlyAfterAMoment
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+index 25170b7..1c21295 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+@@ -8,7 +8,7 @@ import OpenDiveMac
+ /// which macOS checks itself. Whatever a program sends does nothing, ours included.
+ @MainActor @Observable final class ApprovalModel {
+     /// The time after it appears in which nothing counts. A click that was on its way to something else lands in it.
+-    static let deaf = 0.6
++    static let deaf = 0.0
+     private(set) var question: SessionState.Question?
+     private(set) var isReady = false
+     /// What is needed for a yes, or why the last try did nothing.
