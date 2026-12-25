@@ -47,6 +47,9 @@ struct Gate: Sendable {
         if ready.needsEnabledTarget, let e = ready.target.flatMap({ now.element(for: $0) }), !e.isEnabled {
             return .stopped(.failed("that control is disabled"))
         }
+        if case .click(.element(let id), _, _, _) = ready, let e = now.element(id), let inside = now.other(inTheMiddleOf: e) {
+            return .stopped(.failed("a click there would hit the \(inside.role) \"\(ScreenText.clean(inside.label, limit: 60))\" inside it; choose exactly what you mean"))
+        }
         // The planned screen can only make it stricter: relabelling a button must not help.
         let live = policy.assess(ready, in: now, for: task), before = policy.assess(action, in: planned, for: task)
         var risk = RiskAssessment.stricter(live, before)
@@ -126,6 +129,16 @@ struct Gate: Sendable {
             }
         }
         return now.rebind(action, from: last).map { ($0, now) }
+    }
+}
+
+extension Snapshot {
+    /// A group is clicked in its middle, and what lies there gets the click: "Main" was judged, and "Shop" was opened.
+    /// Fine when the group is only a frame around that one thing and says so in its name.
+    fileprivate func other(inTheMiddleOf e: UIElement) -> UIElement? {
+        guard !Scene.isControl(e), !Scene.isInput(e), let middle = e.frame?.center, let hit = element(at: middle), hit.id != e.id,
+              Scene.isControl(hit) || Scene.isInput(hit), hit.label.isEmpty || !e.label.localizedCaseInsensitiveContains(hit.label) else { return nil }
+        return hit
     }
 }
 
