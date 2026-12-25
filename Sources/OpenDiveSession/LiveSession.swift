@@ -2,45 +2,647 @@ import Foundation
 import OpenDiveCore
 import OpenDiveModels
 
-/// What a session is made of. The app, the evaluation, the command line and MCP all fill in this one list, so none
-/// of them can forget the policy, the watcher or a limit.
-public struct SessionParts: Sendable {
-    public var driver: any DesktopDriver
-    public var watcher: any PersonWatcher
-    public var keys: KeyStore
-    /// Asked at the start of every task, so a change counts from the next one on.
-    public var preferences: @Sendable () async -> Preferences
-    /// Makes the model for `provider:model`, told the person's custom instructions.
-    public var model: @Sendable (_ spec: String, _ keys: KeyStore, _ instructions: String) throws -> any ModelClient
-    public var ownBundleID: String
-    /// Where the session may keep its memory and log. Only the owner can read it.
-    public var folder: URL
+/// The session behind the windows: takes the person's commands, runs one task at a time through `TaskRunner`, and
+/// says what is going on.
+///
+/// Two things may never wait for anything: a stop, and the person's hand on the mouse. So nothing here blocks the actor,
+/// and after every `await` it is asked again whether the task is still the one it was.
+public actor LiveSession: SessionEngine, ActionHistory {
+    private let parts: SessionParts, timing: SessionTiming
+    private let folder: PrivateFolder, log: ActionLog
+    private let grantStore = GrantStore()
+    /// Sees every state in order, for tests. A viewer may skip some.
+    private let onChange: @Sendable (SessionState) -> Void
 
-    public init(driver: any DesktopDriver, watcher: any PersonWatcher, keys: KeyStore, preferences: @escaping @Sendable () async -> Preferences,
-                model: @escaping @Sendable (String, KeyStore, String) throws -> any ModelClient = { try ModelFactory.client($0, keys: $1, instructions: $2) },
-                ownBundleID: String = Brand.bundleID, folder: URL) {
-        self.driver = driver
-        self.watcher = watcher
-        self.keys = keys
-        self.preferences = preferences
-        self.model = model
-        self.ownBundleID = ownBundleID
-        self.folder = folder
+    private var state = SessionState()
+    private var viewers: [Int: AsyncStream<SessionState>.Continuation] = [:], nextViewer = 0
+    private var job: Job?
+    /// The last task that was stopped, until nothing of it can be posted any more. The next one waits for it.
+    private var stopping: Task<Void, Never>?
+    /// What the finished tasks have cost. Nil when one of them had no known price.
+    private var settled: Double? = 0
+    private var lock: SessionLock?
+    private var memory = Memory()
+    private var tracker = MarkTracker(), lookout: Task<Void, Never>?
+    private var ignoresHandUntil = ContinuousClock.now
+    private var nextRequest = 0
+
+    public init(_ parts: SessionParts) { self.init(parts, timing: SessionTiming()) }
+
+    init(_ parts: SessionParts, timing: SessionTiming, onChange: @escaping @Sendable (SessionState) -> Void = { _ in }) {
+        self.parts = parts
+        self.timing = timing
+        self.onChange = onChange
+        folder = PrivateFolder(url: parts.folder)
+        log = ActionLog(folder: folder)
     }
-}
 
-/// The session behind the windows. P2-D builds it; until then it says that it cannot do anything.
-public actor LiveSession: SessionEngine {
-    private let parts: SessionParts
-    public init(_ parts: SessionParts) { self.parts = parts }
+    deinit { for viewer in viewers.values { viewer.finish() } }
+
+    // MARK: State
 
     public func states() async -> AsyncStream<SessionState> {
-        AsyncStream { out in
-            var state = SessionState()
-            state.phase = .failed("The session is not built yet.")
-            out.yield(state)
+        await open()
+        let (stream, out) = AsyncStream.makeStream(of: SessionState.self, bufferingPolicy: .bufferingNewest(1))
+        nextViewer += 1
+        let id = nextViewer
+        viewers[id] = out
+        out.yield(state)
+        out.onTermination = { [weak self] _ in Task { await self?.leave(id) } }
+        return stream
+    }
+
+    private func leave(_ id: Int) { viewers[id] = nil }
+
+    /// All that belongs together changes together, so nobody ever sees a question without `review`.
+    private func change(_ change: (inout SessionState) -> Void) {
+        let old = state
+        change(&state)
+        guard state != old else { return }
+        onChange(state)
+        for viewer in viewers.values { viewer.yield(state) }
+    }
+
+    /// Finds out what an earlier launch left behind.
+    private func open() async {
+        do { try takeControl() } catch { if job == nil { change { $0.phase = .failed(Words.sentence("\(error)")) } } }
+        let preferences = await parts.preferences()
+        guard lock != nil else { return }
+        try? log.deleteOld(keeping: preferences.logDays)
+        if job == nil { change { $0.isRecording = preferences.recordsForDebugging } }
+    }
+
+    private func takeControl() throws {
+        guard lock == nil else { return }
+        lock = try SessionLock(in: folder)
+        memory = Memory(from: folder)
+    }
+
+    private func current(_ id: UUID) -> Job? { job?.id == id ? job : nil }
+
+    // MARK: Commands
+
+    public func send(_ command: SessionCommand) async {
+        switch command {
+        case .submit(let text): await submit(text)
+        case .showMe(let text): await say(text, showsOnly: true)
+        case .enqueue(let text):
+            guard let text = Self.instruction(text) else { return }
+            change { $0.queue.append(.init(text: text)) }
+            if job == nil { nextInQueue() }
+        case .dequeue(let id): change { $0.queue.removeAll { $0.id == id } }
+        case .stop: await stop()
+        case .pause: await hold(.asked)
+        case .resume: await resume()
+        case .answer(let id, let answer): await self.answer(id, answer)
+        case .use(let input): change { $0.input = input }
+        case .erase(let id):
+            tracker.erase(id)
+            showMarks()
+        case .forget:
+            memory.forget()
+            job?.isForgotten = true
+            // Gone from the disk too, and not only empty.
+            if lock != nil { try? folder.remove(Memory.file) }
+        case .dismiss:
+            guard job == nil else { return }
+            change {
+                $0.phase = .idle
+                $0.ending = nil
+                $0.reply = ""
+            }
         }
     }
 
-    public func send(_ command: SessionCommand) async {}
+    private static func instruction(_ text: String) -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    private func submit(_ text: String) async {
+        // "Pause" with nothing to pause may be about music.
+        switch InstantCommand.control(text) {
+        case .stop?: await stop()
+        case .pause? where job != nil: await hold(.asked)
+        case .resume? where job?.hold != nil || job == nil && !state.queue.isEmpty: await resume()
+        default: await say(text, showsOnly: false)
+        }
+    }
+
+    private func say(_ text: String, showsOnly: Bool) async {
+        guard let text = Self.instruction(text) else { return }
+        if let job { await correct(job, text, showsOnly: showsOnly) } else { start(text, showsOnly: showsOnly) }
+    }
+
+    private func start(_ text: String, showsOnly: Bool = false) {
+        let job = Job(text, showsOnly: showsOnly, ownBundleID: parts.ownBundleID)
+        self.job = job
+        tracker.startTask()
+        change {
+            $0.phase = .working
+            $0.label = "Getting ready"
+            $0.instruction = text
+            $0.reply = ""
+            $0.ending = nil
+            $0.question = nil
+            $0.cursor = nil
+            $0.marks = []
+            $0.color = tracker.color
+            $0.steps = 0
+            $0.spent = TokenUsage()
+            $0.sendingTo = nil
+        }
+        Task { [id = job.id] in await carryOut(id) }
+    }
+
+    /// Goes on with what was learned so far (F-09). Ends a pause and takes back a question.
+    private func correct(_ job: Job, _ text: String, showsOnly: Bool) async {
+        job.said.append(text)
+        change { $0.instruction = text }
+        leaveHandAlone()
+        parts.watcher.begin()
+        // Whatever was decided under the old rule is gone before the new one counts, if that allows more.
+        if showsOnly { job.policy.showsOnly.withLock { $0 = true } }
+        let notes = showsOnly ? [SessionPolicy.showNote] : []
+        if let runner = job.runner {
+            await job.approver?.personSpoke()
+            if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
+        } else { job.corrections.append((text, notes)) }
+        guard self.job === job else { return }
+        if !showsOnly { job.policy.showsOnly.withLock { $0 = false } }
+        withdraw(job)
+        job.hold = nil
+        await align(job)
+    }
+
+    private func stop() async {
+        if let job { await end(job, .stopped) } else { await stopping?.value }
+    }
+
+    /// Nothing is posted after this returns, whatever hangs.
+    private func end(_ job: Job, _ result: TaskResult) async {
+        self.job = nil // from here on nothing of this task is listened to
+        parts.watcher.stop()
+        let barrier = Task { [before = stopping] in
+            await before?.value
+            guard let runner = job.runner else { return }
+            await runner.stop()
+            withdraw(job)
+            count(await runner.totalUsage, of: job)
+        }
+        stopping = barrier
+        await barrier.value
+        finish(job, result)
+    }
+
+    private func finish(_ job: Job, _ result: TaskResult) {
+        remember(job, ending: Words.ending(result))
+        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / ")), for: job)
+        guard self.job == nil else { return } // the next one has begun, and the state is about that
+        change {
+            $0.phase = .idle
+            $0.label = ""
+            $0.instruction = nil
+            $0.ending = result
+            $0.question = nil
+            $0.cursor = nil
+            $0.sendingTo = nil
+            switch result {
+            case .completed(let text) where !text.isEmpty && !$0.reply.contains(text): $0.reply = Self.joined($0.reply, text)
+            default: break
+            }
+        }
+    }
+
+    /// Only after a task that went well: after a stop or a failure the person decides whether to go on.
+    private func nextInQueue() {
+        guard job == nil, let next = state.queue.first else { return }
+        change { $0.queue.removeFirst() }
+        start(next.text)
+    }
+
+    // MARK: Pausing
+
+    private func hold(_ why: SessionState.Pause) async {
+        guard let job else { return }
+        // What the person asked for is not undone by their moving the mouse.
+        if job.hold == nil || why != .takeover { job.hold = why }
+        await align(job)
+        if why == .takeover, self.job === job, job.preferences.resume == .automatic { goOnWhenQuiet(job) }
+    }
+
+    private func resume() async {
+        guard let job else { return nextInQueue() }
+        guard job.hold != nil else { return }
+        if job.runner != nil, !parts.watcher.isWatching, !watch(job) {
+            job.hold = .interrupted
+            return await align(job)
+        }
+        parts.watcher.begin()
+        leaveHandAlone()
+        job.hold = nil
+        await align(job)
+    }
+
+    /// Brings the runner to where it should be. The state says "paused" only once nothing can be posted, and "working"
+    /// before anything is. Orders to the runner go one after the other, or an early one could overtake a late one.
+    private func align(_ job: Job) async {
+        guard !job.isAligning else { return }
+        job.isAligning = true
+        defer { job.isAligning = false }
+        while self.job === job, (job.hold != nil) != job.isHeld {
+            if job.hold != nil {
+                await job.runner?.pause()
+                guard self.job === job else { return }
+                job.isHeld = true
+                job.requests = []
+                withdraw(job)
+            } else {
+                job.isHeld = false
+                showPhase(job)
+                await job.runner?.resume()
+            }
+        }
+        if self.job === job { showPhase(job) }
+    }
+
+    private func showPhase(_ job: Job) {
+        change {
+            if job.question == nil { $0.question = nil }
+            $0.phase = if job.question != nil { .review } else if job.isHeld, let why = job.hold { .paused(why) } else { .working }
+            if job.isHeld { $0.sendingTo = nil }
+        }
+    }
+
+    /// F-11: goes on by itself when the person has let go, is still in the same app, and the last step was harmless.
+    private func goOnWhenQuiet(_ job: Job) {
+        Task { [weak self, id = job.id, pause = timing.quietCheck, tier = job.lastTier] in
+            while true {
+                try? await Task.sleep(for: pause)
+                guard let self, await self.isTakenOver(id) else { return }
+                guard parts.watcher.mayResume(after: tier, sameApp: true) else { continue }
+                guard let app = try? await parts.driver.observe(.elements).app.bundleID else { continue }
+                if await self.goOn(id, after: tier, in: app) { return }
+            }
+        }
+    }
+
+    private func isTakenOver(_ id: UUID) -> Bool { current(id)?.hold == .takeover }
+
+    private func goOn(_ id: UUID, after tier: RiskTier, in app: String) async -> Bool {
+        guard let job = current(id), job.hold == .takeover, parts.watcher.mayResume(after: tier, sameApp: job.appID == nil || job.appID == app) else { return false }
+        await resume()
+        return true
+    }
+
+    // MARK: The person's hand
+
+    private func leaveHandAlone() { ignoresHandUntil = .now + timing.handLeaves }
+
+    /// False when their input cannot be seen, and then no task may run.
+    private func watch(_ job: Job) -> Bool {
+        parts.watcher.start { [weak self, id = job.id] signal in Task(priority: .high) { await self?.received(signal, id) } } && parts.watcher.isWatching
+    }
+
+    private func received(_ signal: TakeoverDetector.Signal, _ id: UUID) async {
+        guard let job = current(id) else { return }
+        switch signal {
+        case .stop: await stop()
+        // While a question is open nothing happens on the desktop, and to answer it they have to move the mouse.
+        case .pause where job.question != nil: return
+        case .pause:
+            let sees = parts.watcher.isWatching
+            if sees, ContinuousClock.now < ignoresHandUntil { return }
+            await hold(sees ? .takeover : .interrupted)
+        }
+    }
+
+    // MARK: Questions
+
+    private struct Person: Approver {
+        let session: LiveSession, id: UUID
+        func approve(_ request: ApprovalRequest) async -> ApprovalAnswer { await session.ask(request, id) }
+    }
+
+    /// What the runner asks. Grants answer first, and whoever keeps saying no is not asked again.
+    private struct Asker: Approver {
+        let session: LiveSession, id: UUID
+        func approve(_ request: ApprovalRequest) async -> ApprovalAnswer { await session.decide(request, id) }
+    }
+
+    private func decide(_ request: ApprovalRequest, _ id: UUID) async -> ApprovalAnswer {
+        guard let job = current(id), let approver = job.approver else { return .denied }
+        job.asked = request
+        let answer = await approver.approve(request)
+        if await approver.hasGivenUp, current(id) != nil {
+            let question = "You said no three times. What would you like me to do instead?"
+            change { $0.reply = Self.joined($0.reply, question) }
+            await end(job, .stalled("you said no three times"))
+        }
+        return answer
+    }
+
+    private func ask(_ request: ApprovalRequest, _ id: UUID) async -> ApprovalAnswer {
+        // A pause on its way will cancel this. Showing the question for that instant would only confuse.
+        while current(id)?.hold != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(2)) }
+        guard let job = current(id), !Task.isCancelled else { return .denied }
+        let question = SessionState.Question(request: request, mayRemember: Grant.Scope(request, trust: job.trust) != nil)
+        let clock = Task { [weak self, wait = timing.question] in
+            try await Task.sleep(for: wait)
+            await self?.answer(question.id, .denied)
+        }
+        defer { clock.cancel() }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { answer in
+                guard !Task.isCancelled else { return answer.resume(returning: .denied) }
+                job.question = (question.id, answer)
+                change {
+                    $0.phase = .review
+                    $0.question = question
+                }
+            }
+        } onCancel: { Task { await self.withdraw(id, question.id) } }
+    }
+
+    private func answer(_ id: UUID, _ answer: ApprovalAnswer) async {
+        // Not when a pause is already on its way.
+        guard let job, let question = job.question, question.id == id, job.hold == nil else { return }
+        leaveHandAlone()
+        // Nobody could stop what follows.
+        guard parts.watcher.isWatching else { return await hold(.interrupted) }
+        withdraw(job, answer)
+    }
+
+    private func withdraw(_ id: UUID, _ question: UUID) {
+        if let job = current(id), job.question?.id == question { withdraw(job) }
+    }
+
+    private func withdraw(_ job: Job, _ answer: ApprovalAnswer = .denied) {
+        guard let question = job.question else { return }
+        job.question = nil
+        if self.job === job { showPhase(job) }
+        question.answer.resume(returning: answer)
+    }
+
+    // MARK: A task
+
+    private struct Begun: Sendable { var runner: TaskRunner, events: AsyncStream<RunnerEvent>, out: AsyncStream<RunnerEvent>.Continuation, notes: [String] }
+
+    private func carryOut(_ id: UUID) async {
+        do {
+            // An earlier task may still be letting go of the mouse.
+            await stopping?.value
+            guard let begun = try await prepare(id), let job = current(id) else { return }
+            let work = Task { [text = job.said[0]] in
+                let result = await begun.runner.run(text, notes: begun.notes)
+                begun.out.finish()
+                return result
+            }
+            for await event in begun.events { if let job = current(id) { await handle(event, job) } }
+            let result = await work.value, failure = await begun.runner.failure
+            guard let job = current(id) else { return }
+            self.job = nil
+            parts.watcher.stop()
+            settle(job)
+            if let problem = failure.flatMap(Self.needsPerson) { return fail(job, problem) }
+            finish(job, result)
+            // Said when it had just ended. Otherwise the queue goes on, but only after a task that went well: after a
+            // stop or a failure the person decides.
+            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if case .completed = result { nextInQueue() }
+        } catch {
+            guard let job = current(id) else { return }
+            self.job = nil
+            parts.watcher.stop()
+            fail(job, error as? Problem ?? Problem("\(error)"))
+        }
+    }
+
+    /// Everything that must be true before anything is looked at or sent. Nil when the task was stopped meanwhile.
+    private func prepare(_ id: UUID) async throws -> Begun? {
+        do { try takeControl() } catch { throw Problem("\(error)") }
+        let preferences = await parts.preferences()
+        guard let job = current(id) else { return nil }
+        job.preferences = preferences
+        try? log.deleteOld(keeping: preferences.logDays)
+        change { $0.isRecording = preferences.recordsForDebugging }
+
+        let provider = try Self.provider(of: preferences.model)
+        guard preferences.allows(provider: provider.id) else {
+            throw Problem("nothing on your screen is read until you agree that \(provider.isLocal ? "\(provider.name) on this Mac" : provider.name) may see it. You can do that in Settings")
+        }
+        if let cap = preferences.maxSessionDollars {
+            guard let settled else { throw Problem("the spending limit cannot be kept, because the price of an earlier task is unknown. Start \(Brand.name) again, or remove the limit in Settings") }
+            guard settled < cap else { throw Problem("this session has reached its spending limit of $\(String(format: "%.2f", cap)). Raise it in Settings to go on") }
+        }
+        let model: any ModelClient
+        do { model = try parts.model(preferences.model, parts.keys, preferences.instructions) } catch { throw Problem("\(error)") }
+        job.trust = model.profile.trust
+        job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: job.trust)
+
+        await parts.driver.apply(preferences)
+        guard current(id) != nil else { return nil }
+        guard watch(job) else {
+            throw Problem("your mouse and keyboard cannot be seen at the moment, so you could not stop a task. Check that the Mac is unlocked, that no password field is active, and the permissions in Settings")
+        }
+        parts.watcher.begin()
+        leaveHandAlone()
+
+        var limits = RunLimits()
+        (limits.settle, limits.settlePoll, limits.rest) = (timing.settle, timing.settlePoll, timing.rest)
+        (limits.maxTurns, limits.maxActions) = (max(1, preferences.maxSteps), max(1, preferences.maxSteps))
+        limits.maxDuration = .seconds(60 * max(1, preferences.maxMinutes))
+        limits.maxDollars = [preferences.maxTaskDollars, preferences.maxSessionDollars.map { $0 - (settled ?? 0) }].compactMap(\.self).min()
+
+        let showsOnly = job.policy.showsOnly.withLock { $0 }
+        let watched = self.watched(model, from: provider, id)
+        let command = showsOnly || !job.corrections.isEmpty ? nil : InstantCommand(job.said[0])
+        let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
+        let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
+                                approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
+                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) })
+        let notes = [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : [])
+        remember(job, ending: nil)
+        job.runner = runner
+        // What came in while there was no runner yet.
+        for correction in job.corrections { await runner.steer(correction.text, notes: correction.notes) }
+        if job.isHeld {
+            job.isHeld = false
+            await align(job)
+        }
+        return current(id) == nil ? nil : Begun(runner: runner, events: events, out: out, notes: notes)
+    }
+
+    private static func provider(of spec: String) throws -> Provider {
+        let name = String(spec.prefix { $0 != ":" })
+        guard let provider = Provider.named(name) else { throw Problem("\(ModelError.unknownProvider(name))") }
+        return provider
+    }
+
+    private func watched(_ model: any ModelClient, from provider: Provider, _ id: UUID) -> WatchedModel {
+        WatchedModel(model: model, opens: { [weak self] in await self?.opens($0, to: provider, id) }, closes: { [weak self] in await self?.closes($0, id) })
+    }
+
+    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) -> Int? {
+        guard let job = current(id), job.hold == nil else { return nil }
+        if case .observation(let screen)? = history.last(where: { if case .observation = $0 { true } else { false } }) {
+            job.appID = screen.app.bundleID
+            tracker.look(screen)
+            showMarks()
+        }
+        if job.preferences.recordsForDebugging {
+            job.turn += 1
+            try? log.record(history, task: job.id, began: job.began, turn: job.turn)
+        }
+        nextRequest += 1
+        job.requests.insert(nextRequest)
+        change {
+            $0.sendingTo = provider.isLocal ? nil : provider.name
+            if $0.label == Self.looking { $0.label = "Thinking" }
+        }
+        return nextRequest
+    }
+
+    private func closes(_ request: Int, _ id: UUID) {
+        guard let job = current(id) else { return }
+        job.requests.remove(request)
+        if job.requests.isEmpty { change { $0.sendingTo = nil } }
+    }
+
+    /// The model that goes on when the first is stuck (F-48). It gets the same screen, so it needs the same consent.
+    private func relieve(_ id: UUID) -> (any ModelClient)? {
+        guard let job = current(id), let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
+        do {
+            let provider = try Self.provider(of: spec)
+            guard job.preferences.allows(provider: provider.id) else { throw Problem("you have not agreed that \(provider.name) may see your screen") }
+            let model = try parts.model(spec, parts.keys, job.preferences.instructions)
+            if model.profile.trust == .strict, job.trust != .strict {
+                // "Always allow" was given to a model that is harder to fool.
+                job.trust = .strict
+                job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: .strict)
+            }
+            change { $0.label = "Trying a stronger model" }
+            return watched(model, from: provider, id)
+        } catch {
+            change { $0.reply = Self.joined($0.reply, "This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
+            return nil
+        }
+    }
+
+    // MARK: What happens
+
+    private static let looking = "Looking at the screen"
+    private static func joined(_ a: String, _ b: String) -> String { a.isEmpty ? b : a.hasSuffix("\n") ? a + b : a + "\n" + b }
+
+    private func handle(_ event: RunnerEvent, _ job: Job) async {
+        switch event {
+        case .observing:
+            // The watcher says so itself, and four times a second. This is for one that could not.
+            if job.hold == nil, job.question == nil, !parts.watcher.isWatching { return await hold(.interrupted) }
+            change {
+                if job.step == nil, job.did.isEmpty { $0.label = Self.looking }
+                if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
+            }
+        case .text(let text): change { $0.reply += text }
+        case .acting(let step):
+            job.step = step
+            job.lastTier = step.tier
+            job.appID = step.app.bundleID
+            change {
+                $0.steps += 1
+                $0.label = Words.now(step)
+                if let cursor = step.cursor($0.steps) { $0.cursor = cursor }
+            }
+        case .outcome(let action, let outcome):
+            // Without a step it was turned down before it began, perhaps after a question.
+            let label = job.step?.label ?? job.asked?.targetLabel, app = job.step?.app.name ?? job.asked?.app.name ?? ""
+            let words = Words.done(action, on: label)
+            if outcome == .verified { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
+            note(ActionRecord(app: app, step: words, outcome: Words.outcome(outcome) + (job.asked != nil && job.step != nil ? ", after you agreed" : ""),
+                              instruction: job.said.joined(separator: " / ")), for: job)
+            (job.step, job.asked) = (nil, nil)
+        case .show(let drawing, let screen):
+            if !tracker.draw(drawing, on: screen) { await job.runner?.tell("Your drawing is not shown, because there is nothing at that place any more. Use the newest screen.") }
+            showMarks()
+        case .usage(let usage): count(usage, of: job)
+        case .rejected, .paused, .resumed, .ended: break
+        }
+    }
+
+    private func count(_ usage: TokenUsage, of job: Job) {
+        job.usage = usage
+        if self.job === job { change { $0.spent = usage; $0.sessionDollars = settled.flatMap { a in usage.dollars.map { a + $0 } } } }
+        else { settle(job) }
+    }
+
+    private func settle(_ job: Job) {
+        settled = settled.flatMap { a in job.usage.dollars.map { a + $0 } }
+        change { $0.sessionDollars = settled }
+    }
+
+    /// The person has to do something first. The reasons a model or driver gives are in words for them.
+    private static func needsPerson(_ error: any Error) -> Problem? {
+        switch error {
+        case let error as ModelError:
+            switch error {
+            case .missingKey, .badKey, .noCredit, .modelNotFound, .regionBlocked, .unknownProvider, .insecureAddress, .unreachable(_, isLocal: true): Problem("\(error)")
+            default: nil
+            }
+        case DriverError.permissionLost: Problem("\(error)")
+        default: nil
+        }
+    }
+
+    private func fail(_ job: Job, _ problem: Problem) {
+        if job.runner != nil { remember(job, ending: "Failed: \(problem.text)") }
+        change {
+            $0.phase = .failed(problem.text)
+            $0.label = ""
+            $0.instruction = nil
+            $0.question = nil
+            $0.cursor = nil
+            $0.sendingTo = nil
+        }
+    }
+
+    // MARK: Memory and log
+
+    /// Written when a task begins and when it ends, so that one the app did not survive is remembered as cut off.
+    private func remember(_ job: Job, ending: String?) {
+        guard !job.isForgotten else { return }
+        memory.keep(.init(id: job.id, date: job.began, said: job.said, did: job.did, ending: ending))
+        try? memory.save(to: folder)
+    }
+
+    private func note(_ record: ActionRecord, for job: Job) {
+        if job.preferences.logDays > 0 { try? log.add(record) }
+    }
+
+    public func records() -> [ActionRecord] { log.records() }
+    public func clear() throws { try log.clear() }
+    public func grants() async -> [Grant] { await grantStore.grants }
+    public func revoke(_ id: Grant.ID) async { await grantStore.revoke(id) }
+
+    // MARK: Marks
+
+    private func showMarks() {
+        change { ($0.marks, $0.color) = (tracker.marks, tracker.color) }
+        guard lookout == nil, tracker.nextExpiry != nil else { return }
+        lookout = Task { [weak self, pause = timing.markCheck] in
+            while await self?.followMarks() ?? false { try? await Task.sleep(for: pause) }
+        }
+    }
+
+    /// Looks where the marked things are now, also when no task runs. False when there is nothing left to follow.
+    private func followMarks() async -> Bool {
+        if tracker.needsLooks {
+            let preferences = await parts.preferences()
+            if (try? Self.provider(of: preferences.model)).map({ preferences.allows(provider: $0.id) }) ?? false {
+                if let screen = try? await parts.driver.observe(.elements) { tracker.look(screen) }
+            } else { tracker.erase(nil) }
+        }
+        tracker.expire()
+        change { ($0.marks, $0.color) = (tracker.marks, tracker.color) }
+        if tracker.nextExpiry == nil { lookout = nil }
+        return lookout != nil
+    }
 }

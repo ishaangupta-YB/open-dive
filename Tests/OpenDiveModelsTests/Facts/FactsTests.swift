@@ -1,0 +1,113 @@
+import Foundation
+import OpenDiveCore
+import Testing
+@testable import OpenDiveModels
+
+@Suite struct FactsTests {
+    @Test func everyProviderHasFactsWithASourceAndADate() throws {
+        #expect(Provider.all.allSatisfy { p in ProviderFacts.all.filter { $0.providers.contains(p.id) }.count == 1 })
+        #expect(Set(ProviderFacts.all.flatMap(\.providers)) == Set(Provider.all.map(\.id)))
+        let day = Date.ISO8601FormatStyle().year().month().day()
+        for facts in ProviderFacts.all {
+            #expect(try day.parse(facts.checked) > day.parse("2026-12-01"))
+            for fact in [facts.retention, facts.training, facts.region] {
+                #expect(fact.source.scheme == "https" && !fact.text.isEmpty && fact.text.hasSuffix("."))
+                #expect(fact.isKnown != fact.text.hasPrefix("Unknown"), "\(fact.text)")
+            }
+        }
+    }
+
+    @Test func whoTrainsOnTheScreenIsMarked() {
+        #expect(Provider.named("gemini")!.warning(model: "gemini-helium")?.contains("With a free key, people at Google may read") == true)
+        #expect(Provider.named("deepseek")!.warning(model: "deepseek-flash")?.contains("may train on what you send") == true)
+        #expect(Provider.named("openrouter")!.warning(model: "deepseek/deepseek-v4.1-flash:free") != nil)
+        #expect(Provider.named("openrouter")!.warning(model: "anthropic/claude-haiku-5.5") == nil)
+    }
+
+    @Test func aLocalServerIsNotAlwaysLocal() {
+        let ollama = Provider.named("ollama")!
+        #expect(ollama.isOnThisMac(model: "qwen3-vl:8b") && ollama.warning(model: "qwen3-vl:8b") == nil)
+        #expect(!ollama.isOnThisMac(model: "qwen3-coder:480b-cloud") && ollama.warning(model: "qwen3-coder:480b-cloud") != nil)
+        #expect(!Provider.named("openai")!.isOnThisMac(model: "gpt-6-luna"))
+    }
+
+    /// Board #29: these were never called directly.
+    @Test func whatNobodyHasTriedIsNotCalledVerified() {
+        for id in ["openai", "anthropic", "gemini", "deepseek", "groq", "ollama", "lmstudio", "llamacpp"] { #expect(!Provider.named(id)!.isVerifiedByUs, "\(id)") }
+        #expect(Set(Provider.all.map(\.fullName)).count == Provider.all.count, "two providers look the same")
+    }
+
+    @Test func offeredModelsAreKnownAndHaveAPrice() {
+        for provider in Provider.all {
+            #expect(provider.choices.isEmpty == provider.isLocal && (provider.keyPage == nil) == provider.isLocal)
+            for choice in provider.choices { #expect(choice.speed != nil && choice.name != choice.id, "\(provider.id) \(choice.id)") }
+            #expect(provider.choices.isEmpty || provider.choices[0].speed == .fastest)
+        }
+        let standard = Preferences(), spec = ModelSpec(standard.model)
+        #expect(Provider.named(spec.provider)?.choices.first?.id == spec.model)
+        #expect(standard.strongerModel == Provider.named(spec.provider)?.strongestChoice.map { "\(ModelSpec(provider: spec.provider, model: $0.id))" })
+    }
+
+    @Test func aSpecKeepsColonsInTheModel() {
+        #expect(ModelSpec("ollama:qwen3-vl:8b") == ModelSpec(provider: "ollama", model: "qwen3-vl:8b") && "\(ModelSpec("ollama:qwen3-vl:8b"))" == "ollama:qwen3-vl:8b")
+        #expect(ModelSpec("ollama").model == "")
+    }
+
+    // MARK: Pane names
+
+    @Test(arguments: [(15, 0, "Accessibility"), (15, 7, "Accessibility"), (26, 6, "Accessibility"), (27, 0, "Device Control and Data Access"), (27, 2, "Device Control and Data Access"),
+                      (27, 3, "System & App Protection Override"), (27, 4, "System & App Protection Override"), (28, 0, "System & App Protection Override"), (14, 0, "Accessibility")])
+    func theControlPaneIsNamedAsOnThatMac(major: Int, minor: Int, name: String) {
+        let version = MacPrivacy.Version(major, minor), pane = MacPrivacy.pane(MacPrivacy.control, on: version)
+        #expect(pane.name == name && pane.isPerApp == (version >= .init(27, 3)))
+        #expect(MacPrivacy.pane(MacPrivacy.screen, on: version).name == "Screen & System Audio Recording")
+    }
+
+    /// Someone who may choose single apps has to hear of it, and what the wide choice means (S-17).
+    @Test func perAppAccessIsExplained() {
+        let pane = MacPrivacy.pane(MacPrivacy.control, on: .init(27, 3))
+        #expect(pane.steps.contains { $0.contains("Choose Apps") } && !pane.steps.contains { $0.contains("Bypass") })
+        #expect(pane.note?.contains("full control of your Mac") == true)
+    }
+
+    @Test func rowsAreInOrderHaveSourcesAndOnlyWhatWasSeenSaysSo() {
+        for panes in [MacPrivacy.control, MacPrivacy.screen] {
+            #expect(panes.map(\.from) == panes.map(\.from).sorted(by: >) && panes.allSatisfy { !$0.sources.isEmpty && !$0.steps.isEmpty })
+            #expect(panes.filter(\.isSeenByUs).map(\.from) == [.init(26, 0)])
+        }
+    }
+}
+
+@Suite struct KeyCheckTests {
+    private func check(_ dialect: Dialect, _ replies: [MiniServer.Reply]) async throws -> (KeyCheck, MiniServer) {
+        let server = try MiniServer(replies)
+        return (try await KeyCheck.run("test:model") { dialect.client(port: server.port) }, server)
+    }
+
+    @Test(arguments: Dialect.all) func oneRequestWithoutAnythingFromTheScreen(_ dialect: Dialect) async throws {
+        let (result, server) = try await check(dialect, [.stream(dialect.reply([.text("Done.")]))])
+        #expect(result.passed && result.seconds != nil, "\(result)")
+        #expect(server.requests.count == 1)
+        let body = String(decoding: server.requests[0].body, as: UTF8.self)
+        #expect(body.contains("only tests the connection"))
+    }
+
+    @Test func aRefusedKeyIsSaidPlainlyAndNeverShown() async throws {
+        let (result, _) = try await check(Dialect(format: .chat), [.error(401, #"{"error":{"message":"Incorrect API key provided: secret-key","code":"invalid_api_key"}}"#)])
+        #expect(!result.passed && result.seconds == nil)
+        #expect(result.problem?.contains("did not accept the API key") == true && result.problem?.contains("secret") == false, "\(result)")
+        #expect(result.problem?.first?.isUppercase == true && result.problem?.hasSuffix(".") == true)
+    }
+
+    @Test func aServerThatIsNotThereAndAnEmptyReplyAreNotSuccess() async throws {
+        let missing = try await KeyCheck.run("ollama:x") { throw ModelError.unreachable(provider: "Ollama", isLocal: true) }
+        #expect(missing.problem == "Ollama is not running on this Mac.")
+        let silent = try await KeyCheck.run("ollama:x") { Silent() }
+        #expect(!silent.passed)
+    }
+
+    private struct Silent: ModelClient {
+        let profile = ModelProfile(id: "x", trust: .strict)
+        func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> { AsyncThrowingStream { $0.finish() } }
+    }
+}

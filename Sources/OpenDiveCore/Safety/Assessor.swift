@@ -307,6 +307,10 @@ struct Assessor {
                 return .stricter(.init(.runUndoable, "moving something within the page", kind: .edit), ends)
             }
         }
+        // Finder itself takes a move back with ⌘Z, and asks before it replaces anything.
+        if !scene.isStrict, scene.apps.contains(.finder), let a = start.first, let b = end.first, scene.isSameListing(a, b), !scene.row(of: b).contains(where: isProgram) {
+            return .stricter(.init(.runUndoable, "moving files between folders", kind: .edit), ends)
+        }
         return .init(.confirm, "dragging can move or upload items", kind: scene.takesFiles ? .upload : .edit)
     }
 

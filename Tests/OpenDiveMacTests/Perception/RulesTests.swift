@@ -1,0 +1,244 @@
+import AppKit
+import ApplicationServices
+import Network
+import OpenDiveCore
+@testable import OpenDiveMac
+import OpenDiveTestKit
+import Synchronization
+import Testing
+
+@Suite struct ViewingRulesTests {
+    private func rules(_ sites: String...) -> ViewingRules {
+        var preferences = Preferences(), rules = ViewingRules()
+        preferences.excludedSites = Set(sites)
+        rules.take(preferences)
+        return rules
+    }
+
+    @Test func aSiteCountsWithItsSubdomainsAndInEveryDisguise() {
+        for typed in ["bank.example", "https://bank.example/login", "*.Bank.Example", " bank.example. "] {
+            let rules = rules(typed)
+            for page in ["https://bank.example", "https://bank.example/a?b", "http://www.bank.example:8080/", "HTTPS://BANK.EXAMPLE", "view-source:https://bank.example/", "blob:https://bank.example/1-2", "https://bank.example./x"] {
+                #expect(rules.hides(page: page), "\(typed) \(page)")
+            }
+            for page in ["https://notbank.example", "https://bank.example.evil.test", "https://shop.test/?back=https://bank.example", "about:blank", "", "file:///bank.example"] { #expect(!rules.hides(page: page), "\(typed) \(page)") }
+        }
+        #expect(rules("münchen.de").hides(page: "https://www.xn--mnchen-3ya.de/"))
+        #expect(!rules("", "  ").hides(page: "https://bank.example"))
+    }
+
+    @Test(arguments: [("com.apple.Safari", "Start Page, Private Browsing"), ("com.apple.Safari", "Seite, „Privates Surfen“"), ("com.apple.Safari", "ページ、プライベートブラウズ"), ("com.apple.SafariTechnologyPreview", "Page, Private Browsing"),
+                      ("com.google.Chrome", "Plain page - Google Chrome (Incognito)"), ("com.google.Chrome.beta", "Seite - Google Chrome (anonym)"), ("com.google.Chrome", "ページ - Google Chrome（シークレット モード）"), ("com.brave.Browser", "Page - Brave (Private)"),
+                      ("com.microsoft.edgemac", "Page - Microsoft Edge (InPrivate)"), ("org.mozilla.firefox", "Page — Private Browsing"), ("org.mozilla.firefox", "Mozilla Firefox — Private Browsing"), ("org.mozilla.firefox", "Seite – Privater Modus")])
+    func aPrivateWindowIsKnownByTheEndOfItsTitle(app: String, title: String) throws { #expect(try #require(Browser(app)).isPrivate(title: title)) }
+
+    @Test(arguments: [("com.apple.Safari", "How to use private browsing"), ("com.apple.Safari", "Start Page"), ("com.google.Chrome", "Incognito (Private Browsing) - Google Chrome"), ("com.google.Chrome", "Budget (2026)"), ("org.mozilla.firefox", "Private Browsing - Wikipedia")])
+    func aPageAboutItIsNot(app: String, title: String) throws { #expect(try !#require(Browser(app)).isPrivate(title: title)) }
+
+    /// A browser that does not say what it shows is hidden, but only while there is something to hide.
+    @Test func whatCannotBeJudgedIsHidden() {
+        var silent = WindowFacts()
+        silent.hasAnswered = false
+        var rules = rules("bank.example")
+        rules.hidesPrivateBrowsing = false
+        #expect(rules.whyHidden(.chrome, WindowFacts()) == nil && rules.whyHidden(.chrome, WindowFacts(), tree: .init()) != nil)
+        #expect(rules.whyHidden(nil, WindowFacts(), tree: .init()) == nil)
+        let start = UIElement(id: ElementID(generation: 1, index: 0), role: "TextField", label: "", hints: ["WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"])
+        #expect(rules.whyHidden(.safari, WindowFacts(), tree: .init(elements: [start])) == nil, "an empty start page has nothing to hide")
+        rules.sites = []
+        #expect(rules.whyHidden(.chrome, silent, tree: .init()) == nil)
+        rules.hidesPrivateBrowsing = true
+        #expect(rules.whyHidden(.chrome, silent) != nil && rules.whyHidden(nil, silent) == nil)
+    }
+}
+
+/// Serves one page to every address of this Mac: a magenta one, so that a leak shows.
+final class PageServer: Sendable {
+    private let listener: NWListener
+    let port: UInt16
+
+    init(_ body: String) async throws {
+        let listener = try NWListener(using: .tcp, on: .any), ready = AsyncStream<UInt16>.makeStream()
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.continuation.yield(listener.port?.rawValue ?? 0) } }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                let head = "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: \(body.utf8.count)\r\nconnection: close\r\n\r\n"
+                connection.send(content: Data((head + body).utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: .global())
+        self.listener = listener
+        port = try await ready.stream.first { _ in true } ?? 0
+    }
+    deinit { listener.cancel() }
+
+    static let magenta = "<!doctype html><title>Secret page</title><body style='background:#ff00ff;height:100vh;margin:0'><button>Pay now</button></body>"
+}
+
+extension Live { @Suite struct RuleTests {
+    /// Presses an item of a menu of an app, which a test may do.
+    private func press(_ item: String, in menu: String, of pid: pid_t) {
+        func kids(_ e: AXUIElement) -> [AXUIElement] { AXTree.copy(e, "AXChildren") as? [AXUIElement] ?? [] }
+        for bar in kids(AXTree.element(AXUIElementCreateApplication(pid), "AXMenuBar")!) where AXTree.copy(bar, "AXTitle") as? String == menu {
+            for found in kids(bar).flatMap(kids) where (AXTree.copy(found, "AXTitle") as? String)?.hasPrefix(item) == true { AXUIElementPerformAction(found, "AXPress" as CFString); return }
+        }
+    }
+
+    private func browser(_ name: String, _ address: String, isPrivate: Bool = false) async throws -> (pid: pid_t, stop: () -> Void) {
+        if name == "Chrome" {
+            let app = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+            let process = try TestApp(FileManager.default.fileExists(atPath: app) ? app : NSHomeDirectory() + app, [
+                "--user-data-dir=\(NSTemporaryDirectory())chrome-\(UUID().uuidString)", isPrivate ? "--incognito" : "--guest", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",
+                "--disable-component-update", "--window-size=1000,650", "--window-position=200,60", address,
+            ])
+            return (process.processID, { process.stop() })
+        }
+        try await waitUntilGone("Safari")
+        let open = try TestApp("/usr/bin/open", ["-a", "Safari"] + (isPrivate ? [] : [address]))
+        let pid = try await eventually("Safari", within: .seconds(20)) { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first { $0.isFinishedLaunching }?.processIdentifier }
+        open.stop()
+        if isPrivate {
+            _ = try await eventually("a window") { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 } ? true : nil }
+            press("New Private Window", in: "File", of: pid)
+        }
+        return (pid, { quit("com.apple.Safari") })
+    }
+
+    /// What is on the screen of a browser must be in nobody's hands: not in front, and not beside a window in front.
+    private func expectHidden(_ perception: Perception, _ pid: pid_t, isOnScreen: Bool = true) async throws {
+        let front = try await eventually("the page in front", within: .seconds(20)) { () async throws -> Snapshot? in
+            let s = try await perception.observe(.full())
+            return s.app.processID == pid && s.notes.contains { $0.contains("cannot be read, shown or used") } ? s : nil
+        }
+        #expect(front.elements.isEmpty && front.screenshot == nil && front.app.windowTitle.isEmpty && front.app.url == nil, "\(front.outline())")
+        #expect(perception.isOffLimits(front.app))
+        #expect(!front.outline().contains("Secret") && !front.outline().contains("Pay"))
+        if isOnScreen { #expect(try await leakIsOnScreen(), "the page was never on screen") }
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
+        try await Task.sleep(for: .milliseconds(300))
+        let beside = try await perception.pictured()
+        #expect(beside.app.processID == fixture.processID)
+        if let picture = Pixels(beside.screenshot) { #expect(picture.leak() == nil) } else { Issue.record("no picture: \(beside.notes)") }
+    }
+
+    @Test(arguments: ["Chrome", "Safari"]) func anExcludedSiteIsHiddenAndOthersAreNot(name: String) async throws {
+        let server = try await PageServer(PageServer.magenta), perception = Perception(excluded: [])
+        let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
+        defer { stop() }
+        var preferences = Preferences()
+        preferences.excludedSites = ["bank.example"]
+        perception.apply(preferences)
+        let open = try await eventually("the page", within: .seconds(30)) { () async throws -> Snapshot? in
+            let s = try await perception.observe(.full())
+            return s.app.processID == pid && s.elements.contains { $0.label == "Pay now" } && s.screenshot != nil ? s : nil
+        }
+        #expect(open.app.url?.contains("localhost") == true && Pixels(open.screenshot)?.leak() != nil && !perception.isOffLimits(open.app))
+        // From here on it is on the list, while everything keeps running.
+        preferences.excludedSites = ["localhost"]
+        perception.apply(preferences)
+        #expect(perception.isOffLimits(open.app), "an action that was planned before")
+        try await expectHidden(perception, pid)
+    }
+
+    @Test(arguments: ["Chrome", "Safari"]) func aPrivateWindowIsHidden(name: String) async throws {
+        let server = try await PageServer(PageServer.magenta), perception = Perception(excluded: [])
+        let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/", isPrivate: true)
+        defer { stop() }
+        #expect(Preferences().hidesPrivateBrowsing)
+        perception.apply(Preferences())
+        try await expectHidden(perception, pid, isOnScreen: name == "Chrome")
+    }
+
+    /// Banners and widgets are drawn by the same process. The widgets on this desktop are always there to look for.
+    @Test func whatNotificationCentreDrawsIsInNoPicture() async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
+        let notifier = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first?.processIdentifier)
+        let drawn = WindowServer.windows().filter { $0.processID == notifier }, widget = try #require(drawn.first { $0.frame.size.width < 500 }, "nothing of it is on the screen: \\(drawn)").frame
+        let s = try await Perception(excluded: []).pictured(), ours = try #require(Pixels(s.screenshot), "\(s.notes)"), open = try await unprotectedPicture()
+        var different = 0, shades = Set<Int>()
+        let shot = s.screenshot!.viewport
+        for i in 1..<30 {
+            for j in 1..<30 {
+                let p = Point<ScreenSpace>(x: widget.minX + widget.size.width * Double(i) / 30, y: widget.minY + widget.size.height * Double(j) / 30), q = shot.toImage(p)
+                let a = open.color(Int(p.x), Int(p.y)), b = ours.color(Int(q.x), Int(q.y)), distance: Int = abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b)
+                if distance > 40 { different += 1 }
+                shades.insert((b.r + b.g + b.b) / 24)
+            }
+        }
+        print("METRIC notification_layer different=\(different)/841 shades_in_ours=\(shades.count) windows=\(drawn.count)")
+        #expect(different > 200, "it still shows, or there was nothing to see")
+        #expect(shades.count < 12, "something is left of it")
+    }
+
+    @Test func theChosenDisplayIsShownAndAMissingOneIsNot() async throws {
+        var other = VirtualDisplay(width: 1280, height: 800, retina: false, serial: 7)
+        let id = try #require(other?.id)
+        other?.move(x: 1280, y: 0)
+        try await Task.sleep(for: .milliseconds(700))
+        let names = await MainActor.run { Screens.displays }, name = try #require(DisplayNames.shared[id])
+        #expect(names.count == 2 && Set(names).count == 2, "\(names)")
+        let perception = Perception(excluded: []), fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("patch", ["100", "120", "200", "100"], in: MacDesktop())
+        var preferences = Preferences()
+        preferences.display = name
+        perception.apply(preferences)
+        let there = try await perception.pictured()
+        #expect(there.screenshot?.viewport.screen == Rect(CGDisplayBounds(id)) && there.notes.contains { $0.contains("another display") }, "\(there.notes)")
+        preferences.display = "A display that is not connected"
+        perception.apply(preferences)
+        let here = try await perception.pictured()
+        #expect(here.screenshot?.viewport.screen == Rect(CGDisplayBounds(CGMainDisplayID())) && !here.notes.contains { $0.contains("another display") })
+        fixture.stop()
+        other = nil
+        _ = try? await eventually("the display is gone", within: .seconds(2)) { WindowServer.displays().count == 1 ? true : nil }
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
+    // MARK: Where a list goes on
+
+    private func edges(_ s: Snapshot) -> (above: [String], below: [String]) {
+        func labels(_ set: Set<Int>) -> [String] { s.elements.filter { set.contains($0.id.index) }.map(\.label) }
+        return (labels(s.moreAbove), labels(s.moreBelow))
+    }
+
+    @Test func aLongTableSaysWhereItGoesOn() async throws {
+        let desktop = MacDesktop(), fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("table", in: desktop)
+        let top = try await desktop.observe(.elements)
+        #expect(edges(top).above.isEmpty && edges(top).below.count == 1 && edges(top).below.first?.hasPrefix("Item ") == true, "\(edges(top))\n\(top.outline())")
+        let item = try #require(top.elements.first { $0.label == "Item 5" }?.id)
+        try await desktop.perform(.scroll(.element(item), dx: 0, dy: 400), in: top)
+        let middle = try await eventually("scrolled") { let s = try await desktop.observe(.elements); return s.elements.contains { $0.label == "Item 5" } ? nil : s }
+        #expect(edges(middle).above.count == 1 && edges(middle).below.count == 1, "\(edges(middle))")
+        try await desktop.perform(.scroll(.element(try #require(middle.elements.first { $0.label.hasPrefix("Item ") }?.id)), dx: 0, dy: 100_000), in: middle)
+        let end = try await eventually("the end") { let s = try await desktop.observe(.elements); return s.elements.contains { $0.label == "Item 1999" } ? s : nil }
+        #expect(edges(end).above.count == 1 && edges(end).below.isEmpty, "\(edges(end))")
+    }
+
+    /// With something parked above the page, as many sites do for keyboards and screen readers.
+    @Test(arguments: ["Chrome", "Safari"]) func aLongPageSaysWhereItGoesOn(name: String) async throws {
+        let rows = (0..<120).map { "<p><a href='#\($0)'>Entry \($0)</a></p>" }.joined()
+        let server = try await PageServer("<!doctype html><title>Long page</title><a href='#x' style='position:absolute;top:-80px'>Skip to content</a>" + rows), desktop = MacDesktop()
+        let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
+        defer { stop() }
+        func look(_ what: String, _ isRight: @escaping (Snapshot) -> Bool) async throws -> Snapshot {
+            try await eventually(what, within: .seconds(20)) { let s = try await desktop.observe(.elements); return s.app.processID == pid && isRight(s) ? s : nil }
+        }
+        let top = try await look("the page") { $0.elements.contains { $0.label == "Entry 0" } }
+        #expect(edges(top).above.isEmpty && edges(top).below.count == 1 && edges(top).below.first?.hasPrefix("Entry") == true, "\(edges(top))")
+        let entry = try #require(top.elements.first { $0.label == "Entry 4" }?.id)
+        try await desktop.perform(.scroll(.element(entry), dx: 0, dy: 600), in: top)
+        let middle = try await look("scrolled") { s in !s.elements.contains { $0.label == "Entry 0" } && s.elements.contains { $0.label.hasPrefix("Entry") } }
+        #expect(edges(middle).above.count == 1 && edges(middle).below.count == 1, "\(edges(middle))")
+        try await desktop.perform(.scroll(.element(try #require(middle.elements.first { $0.label.hasPrefix("Entry") }?.id)), dx: 0, dy: 100_000), in: middle)
+        let end = try await look("the end") { $0.elements.contains { $0.label == "Entry 119" } }
+        #expect(edges(end).above.count == 1 && edges(end).below.isEmpty, "\(edges(end))")
+    }
+} }
