@@ -19,6 +19,7 @@ final class SessionPolicy: ActionPolicy {
         return base.assess(action, in: snapshot, for: task)
     }
 
+    static let doNote = "Now the user wants it done, and no longer only shown."
     static let showNote = "The user wants to be shown, not to have it done. Change nothing: no clicks, no typing, no scrolling, no opening. Point things out with the draw tool on what is on the screen now, explain in a few words, and finish."
 }
 
@@ -61,6 +62,10 @@ final class Job {
     let policy: SessionPolicy
     var preferences = Preferences()
     var usage = TokenUsage()
+    /// What was used before the request that is open, or was last. The difference is what a turn takes.
+    var usageBefore = TokenUsage()
+    /// The most this task may cost.
+    var cap: Double?
 
     /// Nil while the task is being put together. What the person says until then waits in `corrections`.
     var runner: TaskRunner?
@@ -70,7 +75,7 @@ final class Job {
 
     /// Why it should be paused, and whether it is. The runner needs a moment to follow, and may be told something else meanwhile.
     var hold: SessionState.Pause?
-    var isHeld = false, isAligning = false
+    var isHeld = false, isAligning = false, waitsForQuiet = false
     var question: (id: UUID, answer: CheckedContinuation<ApprovalAnswer, Never>)?
 
     /// The step between its beginning and its outcome, and what was asked about it.
@@ -79,7 +84,7 @@ final class Job {
     var lastTier = RiskTier.run
     /// The app the agent was working in.
     var appID: String?
-    var requests: Set<Int> = [], turn = 0
+    var requests: Set<Int> = [], hasAsked = false, turn = 0
     /// Said when the task had just ended: the next one.
     var followUp: (text: String, showsOnly: Bool)?
     var isForgotten = false
