@@ -67,6 +67,8 @@ actor Perception {
     // MARK: Looking
 
     func observe(_ detail: ObservationDetail) async throws -> Snapshot {
+        // Between two apps nothing is in front for a moment.
+        for _ in 0..<15 where Self.frontProcess().flatMap(NSRunningApplication.init) == nil { try await Task.sleep(for: .milliseconds(20)) }
         var scene = try look(forPicture: detail != .elements)
         var shot: Screenshot?
         if case .full(let limits) = detail, !scene.isPrivate {

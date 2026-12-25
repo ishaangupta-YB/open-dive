@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import OpenDiveCore
 @testable import OpenDiveMac
 import OpenDiveTestKit
@@ -53,6 +54,32 @@ extension Live { @Suite struct DisplayTests {
         let hit = AXTree.live(at: Point(x: 110, y: 210)), miss = AXTree.live(at: Point(x: 110, y: 230))
         #expect(hit?.processID == fixture.processID)
         #expect(miss?.processID != fixture.processID)
-        #expect(WindowServer.windows().contains { $0.processID == fixture.processID && $0.frame == Rect(x: 100, y: 120, width: 200, height: 100) })
+        // The list of windows can be a refresh or two behind accessibility.
+        _ = try await eventually("the window is listed there", within: .seconds(1)) {
+            WindowServer.windows().contains { $0.processID == fixture.processID && $0.frame == Rect(x: 100, y: 120, width: 200, height: 100) } ? true : nil
+        }
+    }
+
+    private func leak(in frame: Frame) -> CGRect? {
+        let image = CIImage(cvPixelBuffer: frame.pixels)
+        return CIContext().createCGImage(image, from: image.extent).flatMap { Pixels($0).leak() }
+    }
+
+    /// The picture that replaces a stream gone silent once failed every time, and nothing noticed.
+    @Test func theSinglePictureIsAsExactAsTheStream() async throws {
+        let fixture = FixtureApp(), display = try #require(WindowServer.displays().first)
+        defer { fixture.stop() }
+        try await fixture.start("patch", ["100", "120", "200", "100"], in: MacDesktop())
+        let stream = try await ScreenStream.start(.init(display: display.id, area: display.frame, limits: .standard, apps: [], windows: []))
+        defer { stream.stop() }
+        for _ in 0..<5 {
+            let frame = try await stream.snapshot(), box = try #require(leak(in: frame))
+            #expect(frame.viewport.screen == display.frame)
+            let seen = frame.viewport.toScreen(box)
+            #expect(abs(seen.minX - 100) <= 1 && abs(seen.minY - 120) <= 1 && abs(seen.maxX - 300) <= 1 && abs(seen.maxY - 220) <= 1, "\(seen)")
+        }
+        let without = try await ScreenStream.start(.init(display: display.id, area: display.frame, limits: .standard, apps: [fixture.processID], windows: []))
+        defer { without.stop() }
+        #expect(leak(in: try await without.snapshot()) == nil, "a private app shows in it")
     }
 } }
