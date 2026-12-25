@@ -163,9 +163,15 @@ public struct MarkTracker: Sendable {
                 return item
             }
         }
-        // What an incomplete reading does not list may well be there.
-        if !(screen.isPartial && screen.app.isSameWindow(as: anchor.screen.app)) { item.missingSince = item.missingSince ?? now }
+        // What an incomplete reading does not list may well be there, unless something else is.
+        if !(screen.isPartial && screen.app.isSameWindow(as: anchor.screen.app) && !isTaken(item, on: screen)) { item.missingSince = item.missingSince ?? now }
         return item
+    }
+
+    /// Whether the smallest thing at the mark is one that was not around its target before.
+    private static func isTaken(_ item: Item, on screen: Snapshot) -> Bool {
+        guard let anchor = item.anchor, let place = item.mark.frame?.center, let now = screen.element(at: place) else { return false }
+        return !anchor.screen.elements.contains { .element($0.id) != anchor.target && $0.frame?.contains(place) == true && Look($0).isLike(Look(now)) }
     }
 }
 

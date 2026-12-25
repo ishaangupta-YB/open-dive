@@ -27,7 +27,7 @@ final class BarPart: AppPart {
         model.moved = { [weak self] in self?.settle() }
         bar.contentView = FirstClickView(rootView: BarView(model: model))
         approval.resized = { [weak self] in self?.question.setSize($0); self?.placeQuestion() }
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didChangeOcclusionStateNotification, ClearPanel.didChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(tellDriver), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(settle), name: NSApplication.didChangeScreenParametersNotification, object: nil)

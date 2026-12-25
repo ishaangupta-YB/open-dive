@@ -675,13 +675,18 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func showMarks() {
         change { ($0.marks, $0.color) = (tracker.marks, tracker.color) }
         guard lookout == nil, tracker.nextExpiry != nil else { return }
-        lookout = Task { [weak self, pause = timing.markCheck] in
-            while await self?.followMarks() ?? false { try? await Task.sleep(for: pause) }
+        lookout = Task { [weak self, timing] in
+            var still = 0, last: [Mark] = []
+            while let marks = await self?.followMarks() {
+                still = marks == last ? still + 1 : 0
+                last = marks
+                try? await Task.sleep(for: still < timing.markChecks ? timing.markCheck : timing.markCheckAtRest)
+            }
         }
     }
 
-    /// Looks where the marked things are now, also when no task runs. False when there is nothing left to follow.
-    private func followMarks() async -> Bool {
+    /// Looks where the marked things are now, also when no task runs. Nil when there is nothing left to follow.
+    private func followMarks() async -> [Mark]? {
         if tracker.needsLooks {
             let preferences = await parts.preferences()
             if (try? Self.provider(of: preferences.model)).map({ preferences.allows(provider: $0.id) }) ?? false {
@@ -692,6 +697,6 @@ public actor LiveSession: SessionEngine, ActionHistory {
         tracker.expire()
         change { ($0.marks, $0.color) = (tracker.marks, tracker.color) }
         if tracker.nextExpiry == nil { lookout = nil }
-        return lookout != nil
+        return lookout == nil ? nil : tracker.marks
     }
 }
