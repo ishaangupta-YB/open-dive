@@ -203,9 +203,9 @@ class Browser:
         boxes = self.bus.calls([(p, COMPONENT, "GetExtents", "u", b"\0\0\0\0") for p in asked])
         for (parent, edge), hidden, near in zip(found, boxes[::2], boxes[1::2]):
             if not hidden or not near: continue
-            (_, y, w, h), (_, top, _, tall) = struct.unpack("<iiii", hidden), struct.unpack("<iiii", near)
+            (_, y, w, h), (_, top, wide, tall) = struct.unpack("<iiii", hidden), struct.unpack("<iiii", near)
             # Something without a size, or beside its neighbour, is hidden for another reason.
-            if w > 0 and h > 0 and (y + h <= top + 1 if edge == "above" else y >= top + tall - 1): yield parent, edge
+            if min(w, h, wide, tall) > 0 and (y + h <= top + 1 if edge == "above" else y >= top + tall - 1): yield parent, edge
 
     @staticmethod
     def _mark(cut, children, elements):

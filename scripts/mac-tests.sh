@@ -14,9 +14,7 @@ export OPENDIVE_LIVE_DESKTOP=1 STOP_RUNS="${STOP_RUNS:-1000}" CONTROL_FULL=""
 if wants full; then CONTROL_FULL=1; fi
 
 swift build --build-tests || exit 1
-# One mouse, so runs take turns. shlock notices when the process that holds the lock is gone.
-until shlock -p $$ -f /tmp/open-dive-screen.lock; do echo "waiting for the screen, in use by process $(cat /tmp/open-dive-screen.lock)"; sleep 5; done
-trap 'rm -f /tmp/open-dive-screen.lock' EXIT
+. ./scripts/with-screen.sh
 # Past the limit something hangs: say where, and give up.
 limit="${HANG_AFTER:-$(wants full && echo 1500 || echo 420)}"
 (sleep "$limit"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
