@@ -11,13 +11,13 @@
 | Approval bound to content (S-19) | `BindingTests`, `ApprovalTests`: every field, box, row and price, and with money or a recipient all that can be read in the same dialog or form. Equality is the default. Only a timer that ran for as long as really passed, a film that played on and a bracketed counter in a window title are no change |
 | Keys are no milder than clicks | `KeyTests`: 4,000 random screens; Space and Return at least as strict as the click they stand for, unknown focus asks |
 | Review findings | `FindingsTests`, `KeyTests`, `BindingTests`, through the real runner with nobody saying yes |
-| Under 1 ms for 400 elements | **Met only at full machine speed.** Release, later looks: medians 0.35 to 1.0 ms, but 0.4 to 1.65 ms when the machine is throttled (it halves its speed here at times). Return and confirming a purchase are the slowest. First look at a new page: 1.0 to 2.7 ms. Word lists: 10 to 20 ms once |
+| Under 1 ms for 400 elements | **Not shown on the final code.** Release, later looks, machine throttled to about half speed throughout: medians 0.9 ms for a link, 1.3 to 1.5 for confirming a purchase, 1.7 for Return, 1.8 to 2.1 for a page never seen. `SpeedTests` fails there in a release build. At full speed about half of that is expected (word lists 10 ms instead of 19), measured on the round before: 0.35 to 1.0 ms |
 | Deep pages | 5,000 nested boxes with a 512 KB stack, as on macOS threads. Nothing in `Safety/` recurses over the tree |
 | Needless questions | `opendive-eval solutions`: 63 of 63 pass, 12 questions |
 
 Real labels: 2,531 risky and 3,099 harmless. Of the risky ones 5.1% ask nothing and 0.5% ask a tier too low; 0.7% of the harmless ones ask. **Labels nobody had looked at: 12.5% missed, 3.2% false alarms on the first try.** Expect that in the wild; the address, prices, dialogs and fields are what must catch the rest.
 
-Mutations: 53 tried over three rounds, 45 caught at once. Seven led to new tests, one removed a redundant line.
+Mutations: 64 tried over four rounds, 54 caught at once. Nine led to new tests, one removed a redundant line.
 
 **Not proven**
 - S-05 on macOS 15, 26 and 27.3: bundle IDs come from macOS 26 itself, but nothing was tried against real prompts.
