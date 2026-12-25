@@ -54,7 +54,12 @@ extension Live { @Suite struct MisdirectionTests {
             case "front": (other, "front")
             default: (stage, trial.change)
             }
-            let before = changes.mark
+            let before = changes.mark, cover = other.app.processID
+            // A window reaches the screen up to 22 ms after its app asked for it. Before that nobody can know.
+            let covered = trial.change != "cover" ? nil : Task.detached { () -> UInt64 in
+                while !Task.isCancelled, !WindowServer.windows().contains(where: { $0.processID == cover && $0.layer > 0 && $0.frame.contains(p) }), AXTree.live(at: p)?.processID != cover { usleep(300) }
+                return uptime()
+            }
             changes.send(change, after: delay)
             if trial.start > 0 { try await Task.sleep(for: .milliseconds(trial.start)) }
             var error: DriverError?
@@ -62,6 +67,8 @@ extension Live { @Suite struct MisdirectionTests {
             // The action may be over first, and a late change would spoil the next trial.
             try await changes.wait(for: change, since: before) { $0.kind == "did" }
             try await Task.sleep(for: .milliseconds(40))
+            covered?.cancel()
+            let visible = await covered?.value
             // Nothing arrived, or part of it did: the model must be told which.
             let acted = (stage.records("event", since: here) + other.records("event", since: there)).contains { ["down", "keyDown"].contains($0.words[1]) }
             switch error {
@@ -75,10 +82,10 @@ extension Live { @Suite struct MisdirectionTests {
                 + other.records("event", since: there).filter { ["down", "keyDown", "scroll"].contains($0.words[1]) }
             guard let miss = misses.first else { continue }
             // How long the change had been there when the action was sent.
-            let changed = (stage.records("did", since: here) + other.records("did", since: there)).first?.at ?? 0
+            let changed = (stage.records("did", since: here) + other.records("did", since: there)).first?.at ?? 0, seen = max(visible ?? 0, changed)
             let clicks = stage.records("event", since: here).filter { $0.words[1] == "down" }.compactMap { UInt64($0.words[0]) }
             let sent = miss.kind == "event" ? UInt64(miss.words[0])! : clicks.last { $0 < miss.at } ?? miss.at
-            let age = (Double(sent) - Double(changed)) / 1e6
+            let age = (Double(sent) - Double(seen)) / 1e6
             let what = "\(trial.name): \(miss.words), sent \(age) ms after the change"
             if age > 5 { wrong.append(what) } else { unseeable.append(what) }
         }

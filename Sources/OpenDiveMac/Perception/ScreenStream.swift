@@ -93,7 +93,10 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         guard let filter else { throw CaptureError.noFrame }
         let before = Moment.now
         let sample = try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: config)
-        guard let pixels = sample.imageBuffer, let viewport = viewport(of: Self.info(sample)) else { throw CaptureError.noFrame }
+        // Unlike a frame of the stream, a single picture does not say which part of the desktop it shows. It is the whole
+        // display as it was set up, unless that has changed meanwhile.
+        guard let pixels = sample.imageBuffer, Rect<ScreenSpace>(CGDisplayBounds(setup.display)) == setup.area,
+              let viewport = viewport(of: Self.info(sample)) ?? Viewport(screen: setup.area, image: image) else { throw CaptureError.noFrame }
         return Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: [(Moment.now, viewport.screen)])
     }
 
