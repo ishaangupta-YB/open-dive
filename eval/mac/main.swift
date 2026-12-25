@@ -4,6 +4,7 @@ import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
 import OpenDiveSession
+import Synchronization
 
 // The Phase 2 gate: the tasks of the Skydive reviews (research/notes/01, §5) in real Mac apps, with a real model.
 //   OpenDiveMacGate <task,...> <runs> <provider:model>      the model's key comes on standard input
@@ -30,6 +31,8 @@ struct GateTask: Sendable {
     var problems: @Sendable (URL) throws -> [String]
 }
 
+/// What the model says, which arrives in pieces.
+let words = Mutex("")
 let port = 8931
 let saved = FileManager.default.temporaryDirectory.appending(path: "opendive-gate-forms.jsonl")
 
@@ -99,14 +102,16 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     limits.maxDollars = 0.08
     let runner = TaskRunner(driver: driver, model: model, policy: StandardPolicy(ownBundleID: Brand.bundleID), approver: Yes(), limits: limits) { event in
         switch event {
-        case .acting(let action, let label, _): say("   \(action) on \"\(label ?? "")\"")
+        case .observing: words.withLock { if !$0.isEmpty { say("   said: \($0)") }; $0 = "" }
+        case .acting(let action, let label, _): say("   \("\(action)".replacing("OpenDiveCore.", with: "").replacing(#/, (count: 1|modifiers: Modifiers\(rawValue: 0\)|button: MouseButton.left)/#, with: "")) on \"\(label ?? "")\"")
         case .outcome(_, let outcome) where outcome != .verified: say("     -> \(outcome)")
         case .rejected(let why): say("   impossible: \(why)")
-        case .text(let text): say("   said: \(text)")
+        case .text(let text): words.withLock { $0 += text }
         default: break
         }
     }
     let start = ContinuousClock.now
+    defer { words.withLock { $0 = "" } }
     let result = await runner.run(task.instruction)
     let seconds = (ContinuousClock.now - start) / .seconds(1), usage = await runner.totalUsage
     try await Task.sleep(for: .milliseconds(500))
@@ -122,6 +127,7 @@ guard arguments.count == 3, let runs = Int(arguments[1]) else { say("GATE usage:
 let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 let root = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/gate")
 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+try shell("/usr/bin/pkill", "-f", "eval/mac/form.py") // one left over from a run that was cut off
 let server = try shell("/usr/bin/python3", URL(filePath: #filePath).deletingLastPathComponent().appending(path: "form.py").path, "\(port)", saved.path, wait: false)
 var failed = 0
 for task in tasks where arguments[0].split(separator: ",").contains(Substring(task.name)) {
