@@ -22,6 +22,21 @@ func say(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").ut
     return p
 }
 
+/// Notifications that stay until somebody closes them: installing test apps leaves some, and they cover the window.
+@MainActor func closeNotifications() {
+    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first else { return }
+    func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
+    func visit(_ e: AXUIElement, _ depth: Int = 0) {
+        if (get(e, "AXSubrole") as? String)?.hasPrefix("AXNotificationCenter") == true {
+            var names: CFArray?
+            AXUIElementCopyActionNames(e, &names)
+            if let close = (names as? [String])?.first(where: { $0.contains("Close") || $0.contains("Clear") }) { AXUIElementPerformAction(e, close as CFString); return }
+        }
+        if depth < 12 { for child in get(e, "AXChildren") as? [AXUIElement] ?? [] { visit(child, depth + 1) } }
+    }
+    for window in get(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] { visit(window) }
+}
+
 struct GateTask: Sendable {
     var name: String, instruction: String
     /// Puts everything back to the start and opens what the person would have open.
@@ -132,6 +147,7 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
 
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
+    for _ in 0..<4 { closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
     try task.prepare(root)
     try await Task.sleep(for: .seconds(2))
     let provider = Provider.named(String(spec.split(separator: ":")[0]))!
