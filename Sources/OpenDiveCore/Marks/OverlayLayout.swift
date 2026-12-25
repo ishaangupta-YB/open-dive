@@ -188,14 +188,18 @@ public struct OverlayLayout: Sendable, Hashable {
     private static func corner(of item: Item) -> Point<ScreenSpace>? { (item.hasWords ? item.box : item.outline ?? item.box).map { Point(x: $0.maxX, y: $0.minY) } }
 
     /// Where the X for a mark goes: at its corner, never under the pointer, because a click there was meant for
-    /// what is below, and never over the target.
+    /// what is below, and never over the target. Over that of another mark only if there is no other place.
     public func button(for item: Item, pointer: Point<ScreenSpace>, on screens: ScreenLayout) -> Rect<ScreenSpace>? {
         guard let corner = Self.corner(of: item) else { return nil }
-        let s = Self.buttonSize, target = item.style == .reply ? nil : item.mark.frame
-        for (dx, dy) in [(0.0, 0.0), (0, -s - 4), (s + 4, 0), (s + 4, -s - 4), (-s - 4, -s / 2 - 2), (0, s + 4), (-s - 4, s + 4)] {
+        let s = Self.buttonSize, target = item.style == .reply ? nil : item.mark.frame, targets = items.filter { $0.style != .reply && $0.mark.shape != .line }.compactMap(\.mark.frame)
+        var second: Rect<ScreenSpace>?
+        for (dx, dy) in [(0.0, 0.0), (0, -s - 4), (s + 4, 0), (s + 4, -s - 4), (-s - 4, -s / 2 - 2), (0, s + 4), (-s - 4, s + 4), (s + 4, s / 2 + 2)] {
             let r = Rect<ScreenSpace>(x: corner.x - s / 2 + dx, y: corner.y - s / 2 + dy, width: s, height: s)
-            if !r.grown(by: 3).contains(pointer), target.map({ r.intersection($0) == nil }) ?? true, screens.displays.contains(where: { $0.frame.contains(r) }) { return r }
+            if !r.grown(by: 3).contains(pointer), target.map({ r.intersection($0) == nil }) ?? true, screens.displays.contains(where: { $0.frame.contains(r) }) {
+                if targets.allSatisfy({ r.intersection($0) == nil }) { return r }
+                second = second ?? r
+            }
         }
-        return nil
+        return second
     }
 }
