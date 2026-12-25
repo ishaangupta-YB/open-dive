@@ -2,6 +2,7 @@ import AppKit
 import OpenDiveCore
 @testable import OpenDiveMac
 import OpenDiveTestKit
+import Synchronization
 import Testing
 
 extension Live { @Suite struct PerceptionTests {
@@ -219,6 +220,35 @@ extension Live { @Suite struct PerceptionTests {
             }
             #expect(await late.value == false, "a cancelled look started the capture again")
         }
+    }
+
+    /// While macOS asks whether the screen may be seen, starting does not return. Every new start added a box.
+    @Test func aSlowStartIsNeverRepeated() async throws {
+        let display = try #require(WindowServer.displays().first), starts = Mutex(0)
+        let slow = ScreenCapture { setup in
+            starts.withLock { $0 += 1 }
+            try? await Task.sleep(for: .seconds(4))
+            return try await ScreenStream.start(setup)
+        }
+        func look(_ limits: ImageLimits) async throws -> Frame { try await slow.frame(of: display.id, area: display.frame, limits: limits, hiding: [], windows: [], after: .now) }
+        let begun = uptime()
+        for i in 0..<12 {
+            // Another size as well, which needs another stream.
+            await #expect(throws: CaptureError.waiting) { _ = try await look(i % 3 == 2 ? ImageLimits(maxLongEdge: 900, maxPixels: 1e6) : .standard) }
+        }
+        #expect(milliseconds(since: begun) < 3_500, "only the first look waits long")
+        #expect(starts.withLock { $0 } == 1)
+        // Once it is there, it is used.
+        _ = try await eventually("the late capture is used") { try await look(.standard) }
+        #expect(starts.withLock { $0 } == 1)
+        // Stopped while starting: nothing may be left running.
+        await slow.stop()
+        let late = Task { try? await look(.standard) }
+        try await Task.sleep(for: .milliseconds(300))
+        await slow.stop()
+        _ = await late.value
+        try await Task.sleep(for: .seconds(5))
+        #expect(await !slow.isRunning && starts.withLock { $0 } == 2)
     }
 
     @Test func aDifferenceIsFoundWhereItIs() throws {

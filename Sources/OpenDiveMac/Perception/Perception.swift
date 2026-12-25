@@ -76,6 +76,9 @@ actor Perception {
                 unseen = taken.invisible
                 shot = taken.screenshot
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
+            } catch CaptureError.waiting {
+                let isAsking = scene.windows.contains { $0.layer > 0 && NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier == "com.apple.UserNotificationCenter" }
+                scene.notes.append(isAsking ? "There is no screenshot: macOS is asking the user whether the screen may be recorded. Only they can answer." : "There is no screenshot yet: macOS is still starting the capture.")
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
         }
         if !unseen.isEmpty {

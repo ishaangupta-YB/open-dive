@@ -23,7 +23,11 @@ struct Frame: @unchecked Sendable { // the pixels are never written after Screen
     func changes(since t: Moment) -> [Rect<ScreenSpace>] { changes.filter { $0.at > t }.map(\.area) }
 }
 
-enum CaptureError: Error { case timedOut, backingOff, cannotHide, noFrame }
+enum CaptureError: Error {
+    case timedOut, backingOff, cannotHide, noFrame
+    /// macOS has not started the capture yet. It may be asking the person.
+    case waiting
+}
 
 /// A running capture of one display. It reports every refresh, also the ones where nothing changed, which
 /// is what makes it possible to say that an old picture is still true.
@@ -179,10 +183,20 @@ actor ScreenCapture {
     /// Longer than most models think between two looks. A restart costs about a tenth of a second.
     private static let idle: UInt64 = 3_000
     private var stream: ScreenStream?
-    private var starting: (setup: ScreenStream.Setup, task: Task<ScreenStream, any Error>)?
+    /// Never more than one. While macOS asks the person whether the screen may be seen, starting does not return,
+    /// and every further start puts another box with the same question on the screen.
+    private var starting: Start?
+    private struct Start {
+        var setup: ScreenStream.Setup, task: Task<ScreenStream, any Error>, id: Int, since = Moment.now
+        var isLate = false, isWanted = true
+    }
+    private var starts = 0
+    private let start: @Sendable (ScreenStream.Setup) async throws -> ScreenStream
     private var lastUse = Moment.now
     private var failures = 0
     private var retryAt = Moment(nanoseconds: 0)
+
+    init(start: @escaping @Sendable (ScreenStream.Setup) async throws -> ScreenStream = { try await ScreenStream.start($0) }) { self.start = start }
 
     var isRunning: Bool { stream.map { !$0.isStopped } ?? false }
 
@@ -192,7 +206,7 @@ actor ScreenCapture {
     func frame(of display: CGDirectDisplayID, area: Rect<ScreenSpace>, limits: ImageLimits?, hiding apps: Set<pid_t>, windows: Set<UInt32>, after: Moment) async throws -> Frame {
         do { return try await oneFrame(of: display, area: area, limits: limits, hiding: apps, windows: windows, after: after) } catch let error as CaptureError {
             let now = Moment.now
-            guard limits != nil, retryAt < now + 300 else { throw error }
+            guard limits != nil, error != .waiting, retryAt < now + 300 else { throw error }
             if retryAt > now { try await Task.sleep(for: .nanoseconds(Int64(retryAt.nanoseconds - now.nanoseconds))) }
             return try await oneFrame(of: display, area: area, limits: limits, hiding: apps, windows: windows, after: after)
         }
@@ -215,8 +229,9 @@ actor ScreenCapture {
     }
 
     func stop() {
+        // It cannot be recalled. When it arrives it is stopped at once.
         starting?.task.cancel()
-        starting = nil
+        starting?.isWanted = false
         stream?.stop()
         stream = nil
     }
@@ -225,25 +240,59 @@ actor ScreenCapture {
         // Hiding more than asked is fine. Hiding less is not.
         if let stream, !stream.isStopped, stream.setup.display == setup.display, stream.setup.area == setup.area, stream.setup.limits == setup.limits,
            stream.setup.apps.isSuperset(of: setup.apps), stream.setup.windows == setup.windows { return stream }
-        if let starting, starting.setup == setup { return try await starting.task.value }
-        // Asking ScreenCaptureKit without the permission makes macOS show its prompt, every time.
-        guard Permissions.screenRecording else { throw DriverError.permissionLost("Screen Recording") }
-        guard Moment.now >= retryAt else { throw CaptureError.backingOff }
-        stop()
-        let task = Task { try await bounded(.seconds(2)) { try await ScreenStream.start(setup) } }
-        starting = (setup, task)
+        // One that hangs for good must not end all looking.
+        if let starting, Moment.now > starting.since + 60_000 { end(starting.id, .failure(CaptureError.timedOut)) }
+        if let other = starting, other.setup != setup || !other.isWanted {
+            _ = try? await arrival(of: other)
+            guard starting == nil else { throw CaptureError.waiting }
+            return try await running(setup)
+        }
+        if starting == nil {
+            // Asking ScreenCaptureKit without the permission makes macOS show its prompt, every time.
+            guard Permissions.screenRecording else { throw DriverError.permissionLost("Screen Recording") }
+            guard Moment.now >= retryAt else { throw CaptureError.backingOff }
+            stream?.stop()
+            stream = nil
+            starts += 1
+            let id = starts, task = Task { [start] in try await start(setup) }
+            starting = Start(setup: setup, task: task, id: id)
+            // Whoever asked may have given up by the time it arrives.
+            Task { [weak self] in let result = await task.result; await self?.end(id, result) }
+        }
+        guard let mine = starting else { throw CaptureError.noFrame }
+        do { _ = try await arrival(of: mine) } catch CaptureError.timedOut { throw CaptureError.waiting } catch {
+            // `end` has counted it. Being stopped is not a failure, and no reason to start again.
+            if (error as? SCStreamError)?.code == .userDeclined { throw DriverError.permissionLost("Screen Recording") }
+            throw error is CancellationError ? CaptureError.waiting : .noFrame
+        }
+        guard let stream, stream.setup == setup, !stream.isStopped else { throw CaptureError.waiting } // stopped or replaced meanwhile
+        return stream
+    }
+
+    /// Two seconds for the first who waits, and hardly any for the next ones.
+    private func arrival(of start: Start) async throws -> ScreenStream {
         do {
-            let new = try await task.value
-            guard starting?.setup == setup, !task.isCancelled else { new.stop(); throw CancellationError() } // stopped or replaced meanwhile
-            starting = nil
+            let new = try await bounded(start.isLate ? .milliseconds(50) : .seconds(2)) { try await start.task.value }
+            end(start.id, .success(new))
+            return new
+        } catch {
+            if case CaptureError.timedOut = error { if starting?.id == start.id { starting?.isLate = true } } else if !Task.isCancelled { end(start.id, .failure(error)) }
+            throw error
+        }
+    }
+
+    /// Called by everyone who waited, so only the first call counts.
+    private func end(_ id: Int, _ result: Result<ScreenStream, any Error>) {
+        guard let done = starting, done.id == id else { return }
+        starting = nil
+        switch result {
+        case .success(let new):
+            guard done.isWanted, Moment.now < lastUse + Self.idle else { return new.stop() }
             stream = new
             failures = 0
             Task { [weak self] in while await self?.stopIfIdle() == false { try? await Task.sleep(for: .milliseconds(500)) } }
-            return new
-        } catch {
-            if starting?.setup == setup { starting = nil }
-            // Being stopped is not a failure.
-            throw error is CancellationError ? CaptureError.noFrame : failed(error)
+        case .failure(let error):
+            if done.isWanted, !(error is CancellationError) { _ = failed(error) }
         }
     }
 
