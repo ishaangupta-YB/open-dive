@@ -49,7 +49,7 @@ struct ViewingRules: Sendable, Hashable {
         let pages = [window.page].compactMap { $0 } + (tree?.pages ?? [])
         if pages.contains(where: hides(page:)) { return "This page is on the user's list of hidden sites. It cannot be read, shown or used." }
         // Nobody knows what a browser shows until it names its page, except when its address field is empty.
-        if let tree, browser != nil, pages.isEmpty, !tree.elements.contains(where: { $0.hints.contains("WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD") && $0.value?.isEmpty ?? true }) {
+        if let tree, browser != nil, window.exists, pages.isEmpty, !tree.elements.contains(where: { $0.hints.contains("WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD") && $0.value?.isEmpty ?? true }) {
             return "The address of this page is not known yet, so it is not shown. Wait and look again."
         }
         return nil
@@ -62,10 +62,13 @@ struct WindowFacts: Sendable {
     /// Chromium names the page here at once, long before its elements can be read. Safari does not.
     var page: String?
     var hasAnswered = true
+    /// A browser without a window has nothing to hide, and its menu is how to get one.
+    var exists = false
 
     init() {}
 
     init(_ window: AXUIElement, needsPage: Bool) {
+        exists = true
         var value: CFTypeRef?
         hasAnswered = AXUIElementCopyAttributeValue(window, "AXTitle" as CFString, &value) != .cannotComplete
         title = value as? String
