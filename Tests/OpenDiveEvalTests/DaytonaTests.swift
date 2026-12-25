@@ -55,6 +55,37 @@ struct DaytonaTests {
         }
     }
 
+    /// A pop-up is chosen from by name, and a wrong name says which ones there are and changes nothing.
+    @Test func aPopupTakesTheNameOfAnEntry() async throws {
+        try await withDesktop { desk, page in
+            try await page.reset(["view": ["screen": "orders"]], seenBy: desk)
+            let s = try await desk.observe(.elements), popup = try #require(s.elements.first { $0.role == "PopUpButton" && $0.label == "Status" })
+            #expect(!s.moreBelow.isEmpty && s.moreAbove.isEmpty, "the orders go on below the screen")
+            #expect(s.outline().contains("(more below here: scroll down to see it)"))
+            do {
+                try await desk.perform(.setValue(popup.id, "shipped"), in: s)
+                Issue.record("guessed an entry")
+            } catch DriverError.unsupported(let why) { #expect(why.contains("Shipped")) }
+            try await desk.perform(.setValue(popup.id, "Shipped"), in: s)
+            var value: String?
+            for _ in 0..<40 where value != "Shipped" { value = try await desk.observe(.elements).elements.first { $0.role == "PopUpButton" && $0.label == "Status" }?.value }
+            #expect(value == "Shipped")
+            #expect(try await page.world().state["view"]["status"] == "Shipped")
+        }
+    }
+
+    @Test func aPageScrolledToItsEndGoesOnAbove() async throws {
+        try await withDesktop { desk, page in
+            try await page.reset(["view": ["screen": "orders"]], seenBy: desk)
+            var s = try await desk.observe(.elements)
+            for _ in 0..<4 {
+                try await desk.perform(.scroll(.point(Point(x: 600, y: 500)), dx: 0, dy: 3000), in: s)
+                s = try await desk.observe(.elements)
+            }
+            #expect(s.moreBelow.isEmpty && !s.moreAbove.isEmpty, "\(s.outline())")
+        }
+    }
+
     /// Keys reach whatever has the focus, so the helper itself has to look, whatever the policy thinks.
     @Test func noKeyReachesAFocusedPasswordField() async throws {
         try await withDesktop { desk, page in

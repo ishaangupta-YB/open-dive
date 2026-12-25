@@ -114,7 +114,8 @@ public struct Preferences: Sendable, Hashable, Codable {
 /// The preferences as windows edit them. Every change is saved at once.
 @MainActor @Observable public final class PreferenceStore {
     public var value: Preferences { didSet { if value != oldValue { save() } } }
-    @ObservationIgnored private let defaults: UserDefaults
+    /// Parts of the app may keep small records of their own here, never a key.
+    @ObservationIgnored public let defaults: UserDefaults
     private static let key = "preferences"
 
     public init(_ defaults: UserDefaults = .standard) {

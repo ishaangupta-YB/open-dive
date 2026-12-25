@@ -19,9 +19,14 @@ public protocol DesktopDriver: Sendable {
     /// A coarse picture of the window in front, for noticing effects that accessibility does not
     /// report. Nil when unavailable, including whenever a screenshot would be withheld.
     func fingerprint() async throws -> Fingerprint?
+
+    /// Takes what concerns it from the person's choices: what must stay hidden, which display, how fast to move.
+    /// Called before each task and whenever they change. Until the first call nothing extra is hidden.
+    func apply(_ preferences: Preferences) async
 }
 
 extension DesktopDriver {
+    public func apply(_ preferences: Preferences) async {}
     public func fingerprint() async throws -> Fingerprint? { nil }
 }
 
