@@ -41,7 +41,7 @@ struct Ledger: Sendable {
     }
 
     private static let denials: Set<String> = [
-        "not", "no", "nothing", "none", "never", "cannot", "unable", "failed", "fails", "without", "refused", "declined", "denied", "cancelled", "canceled", "stopped", "unsuccessful",
+        "not", "no", "nothing", "none", "never", "cannot", "unable", "failed", "fails", "without", "refused", "declined", "denied", "cancelled", "canceled", "stop", "stopping", "stopped", "stuck", "unsuccessful", "unfortunately", "error",
         "nicht", "nichts", "kein", "keine", "keinen", "abgelehnt", "pas", "rien", "aucun", "aucune", "jamais", "nada", "ningún", "ninguna", "non", "niente", "nessun", "nessuna", "não", "niet", "niets", "geen",
     ]
 }

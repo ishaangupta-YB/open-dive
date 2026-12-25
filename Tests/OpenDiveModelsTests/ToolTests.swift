@@ -21,6 +21,7 @@ import Testing
         #expect(decode("click_at", ["x": 400, "y": 250]) == [.action(.click(at(900, 700)))])
         #expect(decode("hover_at", ["x": 0, "y": 0]) == [.action(.hover(at(100, 200)))])
         #expect(decode("drag", ["from_x": 0, "from_y": 0, "to_x": 400, "to_y": 250]) == [.action(.drag(from: at(100, 200), to: at(900, 700)))])
+        #expect(decode("drag_element", ["id": "e2", "to": "e1"]) == [.action(.drag(from: e2, to: .element(ElementID(generation: 3, index: 1))))])
         #expect(decode("scroll_element", ["id": "e2", "direction": "down"]) == [.action(.scroll(e2, dx: 0, dy: 400))])
         #expect(decode("scroll_at", ["x": 0, "y": 0, "direction": "left", "pixels": 50]) == [.action(.scroll(at(100, 200), dx: -50, dy: 0))])
         #expect(decode("type_into", ["text": "hi"]) == [.action(.type("hi"))])

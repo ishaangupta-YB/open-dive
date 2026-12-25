@@ -26,6 +26,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var tracker = MarkTracker(), lookout: Task<Void, Never>?
     private var ignoresHandUntil = ContinuousClock.now
     private var nextRequest = 0
+    /// What the driver was last told to hide.
+    private var applied: Preferences?
 
     public init(_ parts: SessionParts) { self.init(parts, timing: SessionTiming()) }
 
@@ -159,11 +161,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func correct(_ job: Job, _ text: String, showsOnly: Bool) async {
         job.said.append(text)
         change { $0.instruction = text }
-        leaveHandAlone()
-        parts.watcher.begin()
         // Whatever was decided under the old rule is gone before the new one counts, if that allows more.
-        if showsOnly { job.policy.showsOnly.withLock { $0 = true } }
-        let notes = showsOnly ? [SessionPolicy.showNote] : []
+        let onlyShowed = job.policy.showsOnly.withLock { rule in defer { if showsOnly { rule = true } }; return rule }
+        let notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
         if let runner = job.runner {
             await job.approver?.personSpoke()
             if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
@@ -171,8 +171,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard self.job === job else { return }
         if !showsOnly { job.policy.showsOnly.withLock { $0 = false } }
         withdraw(job)
-        job.hold = nil
-        await align(job)
+        await letGo(job)
     }
 
     private func stop() async {
@@ -182,17 +181,19 @@ public actor LiveSession: SessionEngine, ActionHistory {
     /// Nothing is posted after this returns, whatever hangs.
     private func end(_ job: Job, _ result: TaskResult) async {
         self.job = nil // from here on nothing of this task is listened to
+        change { $0.label = "Stopping" }
         parts.watcher.stop()
         let barrier = Task { [before = stopping] in
             await before?.value
-            guard let runner = job.runner else { return }
-            await runner.stop()
-            withdraw(job)
-            count(await runner.totalUsage, of: job)
+            if let runner = job.runner {
+                await runner.stop()
+                withdraw(job)
+                count(await runner.totalUsage, of: job)
+            }
+            finish(job, result)
         }
         stopping = barrier
         await barrier.value
-        finish(job, result)
     }
 
     private func finish(_ job: Job, _ result: TaskResult) {
@@ -234,6 +235,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func resume() async {
         guard let job else { return nextInQueue() }
         guard job.hold != nil else { return }
+        await letGo(job)
+    }
+
+    /// Ends a pause, but never into a task that nobody could stop.
+    private func letGo(_ job: Job) async {
         if job.runner != nil, !parts.watcher.isWatching, !watch(job) {
             job.hold = .interrupted
             return await align(job)
@@ -276,22 +282,19 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// F-11: goes on by itself when the person has let go, is still in the same app, and the last step was harmless.
     private func goOnWhenQuiet(_ job: Job) {
-        Task { [weak self, id = job.id, pause = timing.quietCheck, tier = job.lastTier] in
-            while true {
-                try? await Task.sleep(for: pause)
-                guard let self, await self.isTakenOver(id) else { return }
-                guard parts.watcher.mayResume(after: tier, sameApp: true) else { continue }
-                guard let app = try? await parts.driver.observe(.elements).app.bundleID else { continue }
-                if await self.goOn(id, after: tier, in: app) { return }
-            }
+        guard !job.waitsForQuiet else { return }
+        job.waitsForQuiet = true
+        Task { [weak self, id = job.id, pause = timing.quietCheck] in
+            repeat { try? await Task.sleep(for: pause) } while await self?.isStillTakenOver(id) ?? false
         }
     }
 
-    private func isTakenOver(_ id: UUID) -> Bool { current(id)?.hold == .takeover }
-
-    private func goOn(_ id: UUID, after tier: RiskTier, in app: String) async -> Bool {
-        guard let job = current(id), job.hold == .takeover, parts.watcher.mayResume(after: tier, sameApp: job.appID == nil || job.appID == app) else { return false }
-        await resume()
+    private func isStillTakenOver(_ id: UUID) async -> Bool {
+        guard let job = current(id) else { return false }
+        // Looks only once the hand is gone, because it is their screen now.
+        if job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
+           current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await resume() }
+        guard current(id) != nil, job.hold == .takeover else { job.waitsForQuiet = false; return false }
         return true
     }
 
@@ -439,7 +442,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.trust = model.profile.trust
         job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: job.trust)
 
-        await parts.driver.apply(preferences)
+        await apply(preferences)
         guard current(id) != nil else { return nil }
         guard watch(job) else {
             throw Problem("your mouse and keyboard cannot be seen at the moment, so you could not stop a task. Check that the Mac is unlocked, that no password field is active, and the permissions in Settings")
@@ -450,8 +453,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
         var limits = RunLimits()
         (limits.settle, limits.settlePoll, limits.rest) = (timing.settle, timing.settlePoll, timing.rest)
         (limits.maxTurns, limits.maxActions) = (max(1, preferences.maxSteps), max(1, preferences.maxSteps))
-        limits.maxDuration = .seconds(60 * max(1, preferences.maxMinutes))
+        limits.maxDuration = timing.minute * max(1, preferences.maxMinutes)
         limits.maxDollars = [preferences.maxTaskDollars, preferences.maxSessionDollars.map { $0 - (settled ?? 0) }].compactMap(\.self).min()
+
+        job.cap = limits.maxDollars
 
         let showsOnly = job.policy.showsOnly.withLock { $0 }
         let watched = self.watched(model, from: provider, id)
@@ -472,6 +477,12 @@ public actor LiveSession: SessionEngine, ActionHistory {
         return current(id) == nil ? nil : Begun(runner: runner, events: events, out: out, notes: notes)
     }
 
+    private func apply(_ preferences: Preferences) async {
+        guard preferences != applied else { return }
+        applied = preferences
+        await parts.driver.apply(preferences)
+    }
+
     private static func provider(of spec: String) throws -> Provider {
         let name = String(spec.prefix { $0 != ":" })
         guard let provider = Provider.named(name) else { throw Problem("\(ModelError.unknownProvider(name))") }
@@ -482,8 +493,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
         WatchedModel(model: model, opens: { [weak self] in await self?.opens($0, to: provider, id) }, closes: { [weak self] in await self?.closes($0, id) })
     }
 
-    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) -> Int? {
-        guard let job = current(id), job.hold == nil else { return nil }
+    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) async -> Int? {
+        let preferences = await parts.preferences()
+        await apply(preferences)
+        guard let job = current(id), job.hold == nil, !Task.isCancelled else { return nil }
+        guard preferences.allows(provider: provider.id) else { // taken back while it worked
+            await end(job, .failed("you no longer allow \(provider.name) to see your screen"))
+            return nil
+        }
         if case .observation(let screen)? = history.last(where: { if case .observation = $0 { true } else { false } }) {
             job.appID = screen.app.bundleID
             tracker.look(screen)
@@ -497,8 +514,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.requests.insert(nextRequest)
         change {
             $0.sendingTo = provider.isLocal ? nil : provider.name
-            if $0.label == Self.looking { $0.label = "Thinking" }
+            if !job.hasAsked { $0.label = "Thinking" }
         }
+        job.hasAsked = true
+        job.usageBefore = job.usage
         return nextRequest
     }
 
@@ -508,12 +527,20 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if job.requests.isEmpty { change { $0.sendingTo = nil } }
     }
 
+    private static let turnsWorthwhile = 4.0
+
     /// The model that goes on when the first is stuck (F-48). It gets the same screen, so it needs the same consent.
     private func relieve(_ id: UUID) -> (any ModelClient)? {
         guard let job = current(id), let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
         do {
             let provider = try Self.provider(of: spec)
             guard job.preferences.allows(provider: provider.id) else { throw Problem("you have not agreed that \(provider.name) may see your screen") }
+            if let cap = job.cap, let spent = job.usage.dollars {
+                // A model that can only look around before the money is gone helps nobody.
+                let turn = TokenUsage(input: max(2000, job.usage.input - job.usageBefore.input), output: 300)
+                guard let price = ModelCatalogue.dollars(turn, spec: spec) else { throw Problem("its price is unknown, and this task has a spending limit") }
+                guard spent + Self.turnsWorthwhile * price < cap else { throw Problem("what is left of the spending limit is not enough for it") }
+            }
             let model = try parts.model(spec, parts.keys, job.preferences.instructions)
             if model.profile.trust == .strict, job.trust != .strict {
                 // "Always allow" was given to a model that is harder to fool.
@@ -539,7 +566,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             // The watcher says so itself, and four times a second. This is for one that could not.
             if job.hold == nil, job.question == nil, !parts.watcher.isWatching { return await hold(.interrupted) }
             change {
-                if job.step == nil, job.did.isEmpty { $0.label = Self.looking }
+                // This may arrive after the model was already asked.
+                if !job.hasAsked { $0.label = Self.looking }
                 if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
             }
         case .text(let text): change { $0.reply += text }
@@ -561,7 +589,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
                               instruction: job.said.joined(separator: " / ")), for: job)
             (job.step, job.asked) = (nil, nil)
         case .show(let drawing, let screen):
-            if !tracker.draw(drawing, on: screen) { await job.runner?.tell("Your drawing is not shown, because there is nothing at that place any more. Use the newest screen.") }
+            tracker.draw(drawing, on: screen)
             showMarks()
         case .usage(let usage): count(usage, of: job)
         case .rejected, .paused, .resumed, .ended: break
@@ -617,7 +645,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if job.preferences.logDays > 0 { try? log.add(record) }
     }
 
-    public func records() -> [ActionRecord] { log.records() }
+    public func records() async -> [ActionRecord] {
+        // An app that is open for weeks without a task gets here too.
+        try? log.deleteOld(keeping: await parts.preferences().logDays)
+        return log.records()
+    }
     public func clear() throws { try log.clear() }
     public func grants() async -> [Grant] { await grantStore.grants }
     public func revoke(_ id: Grant.ID) async { await grantStore.revoke(id) }
@@ -637,6 +669,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if tracker.needsLooks {
             let preferences = await parts.preferences()
             if (try? Self.provider(of: preferences.model)).map({ preferences.allows(provider: $0.id) }) ?? false {
+                await apply(preferences)
                 if let screen = try? await parts.driver.observe(.elements) { tracker.look(screen) }
             } else { tracker.erase(nil) }
         }

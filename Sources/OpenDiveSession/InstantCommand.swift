@@ -71,7 +71,9 @@ enum InstantCommand: Sendable, Hashable {
         "first", "second", "third", "last", "next", "previous", "file", "files", "folder", "document", "window", "tab", "page", "website", "site", "link", "menu", "email", "attachment",
     ]
     private static func mayBeName(_ word: String) -> Bool {
-        !notInNames.contains(word.lowercased()) && word.contains { $0.isLetter || $0.isNumber } && word.allSatisfy { $0.isLetter || $0.isNumber || ".&+-'’".contains($0) }
+        // "report.pdf" is a file, "Notes.app" an app.
+        guard !word.dropFirst().contains(".") || word.lowercased().hasSuffix(".app") else { return false }
+        return !notInNames.contains(word.lowercased()) && word.contains { $0.isLetter || $0.isNumber } && word.allSatisfy { $0.isLetter || $0.isNumber || ".&+-'’".contains($0) }
     }
 
     /// Only with an ending that is no kind of file: "open report.md" means a file, although .md is a country.
