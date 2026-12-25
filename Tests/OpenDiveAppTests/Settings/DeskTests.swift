@@ -56,6 +56,21 @@ import Testing
         #expect(one.standing == .untested && !one.isReady && !one.hasConsent)
     }
 
+    /// The same with another key: the test of the first one ends, and says nothing about the second.
+    @Test func aNewKeyIsTestedForItself() async throws {
+        let app = context(), one = desk(app, delay: .milliseconds(300))
+        one.agree()
+        one.save(key: "sk-1")
+        one.test()
+        try await Task.sleep(for: .milliseconds(20))
+        one.save(key: "sk-2")
+        #expect(one.standing == .untested)
+        one.test()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(one.standing == .checking)
+        try await soon("tested") { one.isReady }
+    }
+
     @Test func withdrawingStopsEverythingAtOnce() async throws {
         let app = context(), calls = Mutex(0), one = desk(app) { calls.withLock { $0 += 1 } }
         one.agree()

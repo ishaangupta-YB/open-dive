@@ -23,11 +23,15 @@ final class MemoryVault: KeyVault {
 struct OneWordModel: ModelClient {
     let profile = ModelProfile(id: "one word")
     var error: ModelError?
+    var delay = Duration.zero
     var asked: @Sendable () -> Void = {}
     func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> {
         asked()
         return AsyncThrowingStream { out in
-            if let error { out.finish(throwing: error) } else { out.yield(.text("Done.")); out.finish() }
+            Task {
+                try? await Task.sleep(for: delay)
+                if let error { out.finish(throwing: error) } else { out.yield(.text("Done.")); out.finish() }
+            }
         }
     }
 }
@@ -61,8 +65,8 @@ struct OneWordModel: ModelClient {
     return AppContext(session: Session(engine), preferences: store, keys: KeyStore(environment: environment, vault: MemoryVault()), history: history)
 }
 
-@MainActor func desk(_ app: AppContext, error: ModelError? = nil, asked: @escaping @Sendable () -> Void = {}) -> ModelDesk {
-    ModelDesk(preferences: app.preferences, keys: app.keys) { _, _ in OneWordModel(error: error, asked: asked) }
+@MainActor func desk(_ app: AppContext, error: ModelError? = nil, delay: Duration = .zero, asked: @escaping @Sendable () -> Void = {}) -> ModelDesk {
+    ModelDesk(preferences: app.preferences, keys: app.keys) { _, _ in OneWordModel(error: error, delay: delay, asked: asked) }
 }
 
 @MainActor func soon(_ what: String, _ isSo: () -> Bool) async throws {
