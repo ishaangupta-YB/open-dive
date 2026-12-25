@@ -1,6 +1,8 @@
 import Foundation
+@testable import OpenDiveApp
 import OpenDiveCore
 import OpenDiveMac
+import OpenDiveModels
 import OpenDiveTestKit
 
 // Lines about the overlay:
@@ -8,6 +10,7 @@ import OpenDiveTestKit
 //   reply <words>                       what it says
 //   mark <shape> <color> <x> <y> <width> <height> <words>
 //   draw <drawing as JSON>              on what is in front now, and from then on it is followed
+//   alone                               from now on these lines go to an overlay with nothing else beside it
 //   nothing                             an empty session again
 // While following it says "at <x> <y>" whenever a mark is somewhere else.
 
@@ -15,9 +18,17 @@ import OpenDiveTestKit
 @MainActor private var following: Task<Void, Never>?
 @MainActor private let desktop = MacDesktop()
 
-@MainActor func obeyOverlay(_ line: String, _ engine: ScriptedSession) -> Bool {
+@MainActor private var alone: (engine: ScriptedSession, app: AppContext)?
+
+@MainActor func obeyOverlay(_ line: String, _ whole: ScriptedSession) -> Bool {
+    let engine = alone?.engine ?? whole
     let words = line.split(separator: " ").map(String.init), numbers = words.compactMap(Double.init)
     switch words.first {
+    case "alone":
+        let own = ScriptedSession { command, _ in say("command \(command)") }
+        let app = AppContext(session: Session(own), preferences: PreferenceStore(UserDefaults(suiteName: "stage-overlay")!), keys: KeyStore())
+        app.launch([OverlayPart.self])
+        alone = (own, app)
     case "cursor" where numbers.count == 2:
         guard let gesture = words.last.flatMap(SessionState.Cursor.Gesture.init) else { return false }
         engine.change { $0.phase = .working; $0.cursor = .init(at: Point(x: numbers[0], y: numbers[1]), gesture: gesture, step: ($0.cursor?.step ?? 0) + 1) }
