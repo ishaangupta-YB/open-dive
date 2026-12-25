@@ -80,16 +80,15 @@ final class OnboardingPart: AppPart {
     }
 }
 
-/// Calls `change` whenever what `value` reads becomes something else. For windows' owners; views do this by themselves.
-@MainActor func follow<T: Equatable & Sendable>(_ value: @escaping @MainActor () -> T, _ change: @escaping @MainActor (T) -> Void) {
-    func next(after old: T) {
-        withObservationTracking { _ = value() } onChange: {
-            Task { @MainActor in
-                let new = value()
-                if new != old { change(new) }
-                next(after: new)
-            }
+/// Calls `change` whenever what `value` reads becomes something else. For the owners of windows; views do this by themselves.
+@MainActor func follow<T: Equatable & Sendable>(_ value: @escaping @MainActor () -> T, _ change: @escaping @MainActor (T) -> Void) { follow(value, change, after: value()) }
+
+@MainActor private func follow<T: Equatable & Sendable>(_ value: @escaping @MainActor () -> T, _ change: @escaping @MainActor (T) -> Void, after old: T) {
+    withObservationTracking { _ = value() } onChange: {
+        Task { @MainActor in
+            let new = value()
+            if new != old { change(new) }
+            follow(value, change, after: new)
         }
     }
-    next(after: value())
 }
