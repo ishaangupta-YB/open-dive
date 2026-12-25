@@ -120,7 +120,12 @@ extension Live {
             let folder = FileManager.default.temporaryDirectory.path
             try shoot(folder + "/theirs.png")
             #expect(try purple(folder + "/theirs.png") == 0, "screencapture")
-            let looked = try await stage.ask("look \(folder)/ours.png", "looked")
+            // A fresh capture needs a moment before it has its first picture.
+            var looked = try await stage.ask("look \(folder)/ours.png", "looked")
+            for _ in 0..<10 where looked.contains("no picture") {
+                try await Task.sleep(for: .milliseconds(300))
+                looked = try await stage.ask("look \(folder)/ours.png", "looked")
+            }
             #expect(looked == "looked \(other.processID) picture ours false")
             #expect(try purple(folder + "/ours.png") == 0, "our own driver")
             let answer = try await stage.ask("try \(question.maxX - 60) \(question.maxY - 60)", "tried")
