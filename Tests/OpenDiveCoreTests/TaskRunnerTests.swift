@@ -47,6 +47,18 @@ import Testing
         #expect(await desk.performed.isEmpty)
     }
 
+    /// Found by the gate: the model clicked the navigation bar as a whole, and that opened the page in its middle.
+    @Test func aGroupIsNotClickedForWhatLiesInItsMiddle() async {
+        func click(_ label: String, around inner: String) async -> Int {
+            let desk = FakeDesktop(items: [.init("Group", label, frame: Rect(x: 0, y: 0, width: 100, height: 300)), .init("Link", inner, frame: Rect(x: 0, y: 130, width: 100, height: 40))])
+            let model = ScriptedModel([{ h in [.action(.click(h.find(label)))] }, { _ in [.finished(summary: "")] }])
+            _ = await Self.runner(desk, model).run("go")
+            return await desk.performed.count
+        }
+        #expect(await click("Main", around: "Shop") == 0)
+        #expect(await click("Dana Fox: Parking permit", around: "Parking permit") == 1)
+    }
+
     @Test func dialogAppearingAfterPlanningBlocksTheClick() async {
         let spot = Rect<ScreenSpace>(x: 0, y: 0, width: 100, height: 30)
         let desk = FakeDesktop(items: [.init("Button", "Next", frame: spot)])

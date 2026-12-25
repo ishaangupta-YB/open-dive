@@ -1,0 +1,258 @@
+import AppKit
+import OpenDiveCore
+
+/// One panel for each display, all showing the same picture, each its own part of it. Nothing runs while nothing
+/// changes: movement is left to Core Animation, and the pointer is only watched while there is something to clear.
+@MainActor final class Overlay {
+    private(set) var panels: [UInt32: OverlayPanel] = [:]
+    private(set) var layout = OverlayLayout()
+    private var screens: ScreenLayout?, content = OverlayContent()
+    private let sharing: NSWindow.SharingType, reducesMotion: @MainActor () -> Bool
+    let onClear: @MainActor (Mark.ID) -> Void
+    private let clearing: Clearing
+    nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+
+    /// `sharing` is only different in tests that take pictures of the overlay.
+    init(sharing: NSWindow.SharingType = .none, reducesMotion: @escaping @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
+         onClear: @escaping @MainActor (Mark.ID) -> Void) {
+        self.sharing = sharing
+        self.reducesMotion = reducesMotion
+        self.onClear = onClear
+        clearing = Clearing(sharing: sharing, onClear: onClear)
+        observer = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaysChanged() }
+        }
+        displaysChanged()
+    }
+
+    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+
+    func show(_ new: OverlayContent) {
+        guard new != content else { return }
+        content = new
+        draw()
+    }
+
+    private func displaysChanged() {
+        let old = panels
+        screens = ScreenLayout(NSScreen.screens.compactMap { s in s.displayID.map { ($0, Rect(window: s.frame), Rect(window: s.visibleFrame)) } })
+        panels = [:]
+        for display in screens?.displays ?? [] {
+            let panel = old[display.id] ?? OverlayPanel(sharing: sharing)
+            panel.cover(display, in: screens!)
+            panels[display.id] = panel
+        }
+        for (id, panel) in old where panels[id] == nil { panel.close() }
+        draw()
+    }
+
+    private func draw() {
+        guard let screens else { return }
+        let ours = NSApp?.windows.filter { $0.isVisible && !($0 is OverlayPanel) && !($0 is ClearPanel) }.map { screens.screen(Rect(window: $0.frame)) } ?? []
+        layout = OverlayLayout(marks: content.marks, reply: content.reply, cursor: content.cursor?.at, on: screens, keepClear: ours, after: layout, measure: Words.size)
+        let isStill = reducesMotion()
+        for panel in panels.values { panel.scene.show(layout, content.cursor, isWaiting: content.isWaiting, isStill: isStill) }
+        if content.isEmpty {
+            // Once everything has faded.
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard let self, content.isEmpty else { return }
+                for panel in panels.values { panel.orderOut(nil) }
+            }
+        } else {
+            for panel in panels.values where !panel.isVisible { panel.orderFrontRegardless() }
+        }
+        clearing.update(layout, screens)
+    }
+}
+
+/// Lies over everything and is there for nobody but the eye.
+final class OverlayPanel: NSPanel {
+    /// Above open menus, so that a mark can point at an item. Our bar and its questions are above this.
+    static let aboveMenus = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
+
+    let scene = OverlayScene()
+
+    init(sharing: NSWindow.SharingType) {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        setUp(sharing)
+        ignoresMouseEvents = true
+        setAccessibilityElement(false)
+        setAccessibilityHidden(true)
+        let view = Flipped()
+        view.layer = scene.root // before wantsLayer, so that the layers are ours
+        view.wantsLayer = true
+        contentView = view
+    }
+
+    func cover(_ display: ScreenLayout.Display, in screens: ScreenLayout) {
+        setFrame(NSRect(screens.window(display.frame)), display: true)
+        scene.place(display.frame, scale: backingScaleFactor)
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    /// AppKit turns the layer's y axis the way the view's goes, whatever the layer says itself.
+    private final class Flipped: NSView { override var isFlipped: Bool { true } }
+    /// AppKit would keep it below the menu bar.
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
+}
+
+extension NSPanel {
+    /// What every window of the overlay has in common.
+    fileprivate func setUp(_ sharing: NSWindow.SharingType) {
+        level = OverlayPanel.aboveMenus
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        sharingType = sharing
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        isExcludedFromWindowsMenu = true
+    }
+}
+
+/// The X that clears one mark. The overlay lets every click through, so this small panel takes the click instead. It is
+/// there only while the pointer rests at a mark, beside the pointer and never under it.
+@MainActor final class Clearing {
+    /// How long the pointer has to rest, and how long after that a click still goes to whatever is below: someone
+    /// about to click there has not seen the X yet.
+    static let rest = Duration.milliseconds(250), lead = Duration.milliseconds(300)
+
+    let panel: ClearPanel
+    private(set) var shown: Mark.ID?
+    private let onClear: @MainActor (Mark.ID) -> Void
+    private var layout = OverlayLayout(), screens: ScreenLayout?
+    private var monitors: [Any] = [], waiting: Task<Void, Never>?, at = Point<ScreenSpace>(x: 0, y: 0)
+
+    init(sharing: NSWindow.SharingType, onClear: @escaping @MainActor (Mark.ID) -> Void) {
+        self.onClear = onClear
+        panel = ClearPanel(sharing: sharing)
+        panel.onPress = { [weak self] in
+            guard let self, let id = shown else { return }
+            hide()
+            self.onClear(id)
+        }
+    }
+
+    func update(_ new: OverlayLayout, _ screens: ScreenLayout) {
+        self.screens = screens
+        if let shown, new.items.first(where: { $0.id == shown })?.box != layout.items.first(where: { $0.id == shown })?.box || !new.items.contains(where: { $0.id == shown }) { hide() }
+        layout = new
+        if layout.items.isEmpty { stop() } else if monitors.isEmpty { start() }
+    }
+
+    private func start() {
+        // The first sees the pointer over other apps, the second over our own windows. Neither can change anything.
+        monitors = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] e in self?.moved(e) },
+                    NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in self?.moved(e); return e }].compactMap { $0 }
+    }
+
+    private func stop() {
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
+        monitors = []
+        hide()
+    }
+
+    private func moved(_ event: NSEvent) {
+        // The agent's own movements say nothing about what the person wants. Programs mark theirs, a mouse does not.
+        guard let screens, event.cgEvent?.getIntegerValueField(.eventSourceUserData) ?? 0 == 0 else { return }
+        at = screens.screen(Point(x: NSEvent.mouseLocation.x, y: NSEvent.mouseLocation.y))
+        let item = layout.item(at: at)
+        if let shown {
+            if item?.id == shown || screens.screen(Rect(window: panel.frame)).contains(at, margin: 8) { return }
+            hide()
+        }
+        waiting?.cancel()
+        guard let item else { return }
+        waiting = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.rest)) != nil else { return }
+            self?.offer(item.id)
+        }
+    }
+
+    private func offer(_ id: Mark.ID) {
+        guard let screens, let item = layout.items.first(where: { $0.id == id }), layout.item(at: at)?.id == id, let place = layout.button(for: item, pointer: at, on: screens) else { return }
+        shown = id
+        panel.ignoresMouseEvents = true
+        panel.setFrame(NSRect(screens.window(place)), display: true)
+        panel.orderFrontRegardless()
+        waiting = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.lead)) != nil else { return }
+            self?.panel.ignoresMouseEvents = false
+        }
+    }
+
+    private func hide() {
+        waiting?.cancel()
+        shown = nil
+        panel.ignoresMouseEvents = true
+        panel.orderOut(nil)
+    }
+}
+
+final class ClearPanel: NSPanel {
+    var onPress: @MainActor () -> Void = {}
+
+    init(sharing: NSWindow.SharingType) {
+        let size = OverlayLayout.buttonSize
+        super.init(contentRect: NSRect(x: 0, y: 0, width: size, height: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        setUp(sharing)
+        acceptsMouseMovedEvents = true
+        contentView = Cross { [weak self] in self?.onPress() }
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
+
+    private final class Cross: NSView {
+        private let press: @MainActor () -> Void
+        init(_ press: @escaping @MainActor () -> Void) {
+            self.press = press
+            super.init(frame: .zero)
+            setAccessibilityElement(true)
+            setAccessibilityRole(.button)
+            setAccessibilityLabel("Clear this mark")
+        }
+        required init?(coder: NSCoder) { nil }
+
+        override func draw(_ dirtyRect: NSRect) {
+            let disc = NSBezierPath(ovalIn: bounds.insetBy(dx: 1.5, dy: 1.5)), cross = NSBezierPath()
+            NSColor(Paint.dark).setFill()
+            NSColor(Paint.light).setStroke()
+            disc.lineWidth = 1.5
+            disc.fill()
+            disc.stroke()
+            let arm = bounds.insetBy(dx: 7.5, dy: 7.5)
+            for (a, b) in [(NSPoint(x: arm.minX, y: arm.minY), NSPoint(x: arm.maxX, y: arm.maxY)), (NSPoint(x: arm.minX, y: arm.maxY), NSPoint(x: arm.maxX, y: arm.minY))] { cross.move(to: a); cross.line(to: b) }
+            cross.lineWidth = 2
+            cross.lineCapStyle = .round
+            cross.stroke()
+        }
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { press() } }
+        /// macOS may ask from another thread. Role and label are set above for that reason: an override would trap there.
+        nonisolated override func accessibilityPerformPress() -> Bool { Task { @MainActor in press() }; return true }
+    }
+}
+
+extension NSScreen {
+    var displayID: UInt32? { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
+}
+
+extension Rect where Space == WindowSpace {
+    init(window r: NSRect) { self.init(x: r.minX, y: r.minY, width: r.width, height: r.height) }
+}
+
+extension Rect where Space == ScreenSpace {
+    fileprivate func contains(_ p: Point<ScreenSpace>, margin: Double) -> Bool { Rect(x: minX - margin, y: minY - margin, width: size.width + 2 * margin, height: size.height + 2 * margin).contains(p) }
+}
+
+extension NSRect {
+    init(_ r: Rect<WindowSpace>) { self.init(x: r.minX, y: r.minY, width: r.size.width, height: r.size.height) }
+}

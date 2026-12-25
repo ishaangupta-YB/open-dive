@@ -123,7 +123,7 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
         let csv = root.appending(path: "Sales.csv")
         try ([["Date", "Region", "Product", "Units", "Revenue"]] + sales).map { $0.joined(separator: ",") }.joined(separator: "\n").write(to: csv, atomically: true, encoding: .utf8)
         try shell(office.appending(path: "Contents/MacOS/soffice").path, "--headless", "--convert-to", "ods", "--outdir", root.path, csv.path)
-        try shell("/usr/bin/open", "-a", office.path, root.appending(path: "Sales.ods").path)
+        try shell("/usr/bin/open", "-a", office.path, root.appending(path: "Sales.ods").path, "--args", "--norestore", "--nologo")
         sleep(6)
     },
     problems: { root in

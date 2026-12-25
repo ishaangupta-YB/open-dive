@@ -33,7 +33,7 @@ extension Tool {
                                    may("count", "integer", "2 for a double click. Default 1"),
                                    may("modifiers", "string", "Keys to hold, such as cmd or cmd+shift")]
     private static let scrolling = [need("direction", "string", "Where to look", ["up", "down", "left", "right"]),
-                                    may("pixels", "integer", "Default 400")]
+                                    may("pixels", "integer", "Default 400. More than the list is high skips what lies between")]
     private static let point = [need("x", "number", "In the newest screenshot"), need("y", "number", "In the newest screenshot")]
 
     static let elements: [Tool] = [
@@ -161,8 +161,7 @@ struct ToolDecoder {
     /// Only an element of this very screen. Ids of older screens mean something else by now.
     func element(_ args: JSON, _ name: String = "id") throws -> Target {
         let raw = args[name]?.string ?? args[name]?.int.map(String.init) ?? ""
-        guard let screen, let index = Int(raw.hasPrefix("e") ? String(raw.dropFirst()) : raw),
-              let e = screen.element(ElementID(generation: screen.generation, index: index)) else {
+        guard let screen, let number = Int(raw.hasPrefix("e") ? String(raw.dropFirst()) : raw), let e = screen.element(numbered: number) else {
             throw Problem("there is no element \"\(ScreenText.clean(raw, limit: 20))\" on the newest screen")
         }
         return .element(e.id)

@@ -1,0 +1,14 @@
+# tests: clicksAndAccessibilityGoToTheAppBelow
+diff --git a/Sources/OpenDiveApp/Overlay/Overlay.swift b/Sources/OpenDiveApp/Overlay/Overlay.swift
+index ba2354a..06326a1 100644
+--- a/Sources/OpenDiveApp/Overlay/Overlay.swift
++++ b/Sources/OpenDiveApp/Overlay/Overlay.swift
+@@ -76,7 +76,7 @@ final class OverlayPanel: NSPanel {
+     init(sharing: NSWindow.SharingType) {
+         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+         setUp(sharing)
+-        ignoresMouseEvents = true
++        ignoresMouseEvents = false
+         setAccessibilityElement(false)
+         setAccessibilityHidden(true)
+         let view = Flipped()
