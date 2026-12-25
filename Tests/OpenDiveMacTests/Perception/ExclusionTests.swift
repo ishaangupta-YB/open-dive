@@ -34,6 +34,17 @@ extension Live { @Suite struct ExclusionTests {
         // Now behind a small window of another app, beside which it still shows.
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
         try await Task.sleep(for: .milliseconds(300))
+        // Windows that others left open can come forward, and what they cover is rightly not gray.
+        func isCovered() -> Bool {
+            let all = WindowServer.windows(), place = all.first { $0.id == secret.id }?.frame ?? secret.frame
+            return all.prefix { $0.id != secret.id }.contains { $0.hidesWhatIsBehind && $0.frame.intersection(place) != nil }
+        }
+        for _ in 0..<5 where isCovered() {
+            app.activate()
+            try await Task.sleep(for: .milliseconds(300))
+            NSRunningApplication(processIdentifier: fixture.processID)?.activate()
+            try await Task.sleep(for: .milliseconds(300))
+        }
         // On a busy Mac a window is still growing then, and the gray is as large as it was at that moment.
         var size: Rect<ScreenSpace>?
         _ = try await eventually("the window at rest") { () -> Bool? in
@@ -48,7 +59,6 @@ extension Live { @Suite struct ExclusionTests {
         let grown = try #require(WindowServer.windows().first { $0.id == secret.id })
         let above = WindowServer.windows().prefix { $0.id != grown.id }.filter { $0.frame.intersection(grown.frame) != nil }.map { "\(NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier ?? "?") \($0.layer) \($0.frame)" }
         #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y))) at \(grown.frame), in front: \(above)")
-        try shot.data.write(to: URL(filePath: "excluded-\(app.bundleIdentifier ?? "").jpg"))
         print("METRIC excluded_\(app.bundleIdentifier ?? "?") front=\(front.app.bundleID) window=\(secret.frame.size)")
     }
 
