@@ -29,6 +29,8 @@ import OpenDiveCore
 
     func show(_ new: OverlayContent) {
         guard new != content else { return }
+        // The agent goes on, and its next click may be meant for what is under the X.
+        if !new.isWaiting, content.isWaiting || new.cursor != content.cursor { clearing.hide() }
         content = new
         draw()
     }
@@ -185,7 +187,7 @@ extension NSPanel {
         }
     }
 
-    private func hide() {
+    func hide() {
         waiting?.cancel()
         shown = nil
         panel.ignoresMouseEvents = true
@@ -203,6 +205,10 @@ final class ClearPanel: NSPanel {
         acceptsMouseMovedEvents = true
         contentView = Cross { [weak self] in self?.onPress() }
     }
+
+    /// Posted when the X begins or ends to take clicks, which AppKit tells nobody.
+    static let didChange = Notification.Name("ClearPanel.didChange")
+    override var ignoresMouseEvents: Bool { didSet { if ignoresMouseEvents != oldValue { NotificationCenter.default.post(name: Self.didChange, object: self) } } }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
