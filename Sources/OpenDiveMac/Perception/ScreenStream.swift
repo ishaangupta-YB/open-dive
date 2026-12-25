@@ -93,8 +93,8 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         return nil
     }
 
-    /// A single picture through another route, for when the stream is silent, as on a virtual Mac whenever nothing
-    /// moves. What differs from the picture before is what has changed.
+    /// A single picture through another route, for when the stream is silent. What differs from the picture before is
+    /// what has changed. It can be half a second old, and says so.
     func snapshot() async throws -> Frame {
         guard let filter else { throw CaptureError.noFrame }
         let before = Moment.now
@@ -103,13 +103,15 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         // display as it was set up, unless that has changed meanwhile.
         guard let pixels = sample.imageBuffer, Rect<ScreenSpace>(CGDisplayBounds(setup.display)) == setup.area,
               let viewport = viewport(of: Self.info(sample)) ?? Viewport(screen: setup.area, image: image) else { throw CaptureError.noFrame }
+        let time = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))
+        let shownAt = time.isFinite && time > 0 ? min(before, Moment(nanoseconds: UInt64(time * 1e9))) : before
         let now = Moment.now, last = state.withLock { ($0.frame, $0.single) }
         var changes = [(at: now, area: viewport.screen)]
         // The later of the two is `single`: it is forgotten when the stream has something new.
         if let old = last.1 ?? last.0, old.viewport == viewport, let areas = Self.difference(old.pixels, pixels) {
             changes = Frame.log(old.changes, adding: areas.map { (now, viewport.toScreen($0)) }, on: viewport.screen)
         }
-        let frame = Frame(pixels: pixels, viewport: viewport, shownAt: before, changes: changes)
+        let frame = Frame(pixels: pixels, viewport: viewport, shownAt: shownAt, changes: changes)
         state.withLock { if !$0.isStopped, $0.frame?.pixels === last.0?.pixels { $0.single = frame } }
         return frame
     }
@@ -171,7 +173,10 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
                 s.single = nil
                 s.frame?.changes = Frame.log(old, adding: new.changes, on: viewport.screen)
             }
-        case .idle: state.withLock { $0.frame?.shownAt = shownAt }
+        case .idle:
+            // "Nothing has changed", as of the time it gives and no later. A virtual Mac on 26.6 gives the time of the
+            // last change, and there one change in ten was never shown while such reports kept coming.
+            state.withLock { $0.frame?.shownAt = shownAt }
         case .blank, .suspended, .stopped: state.withLock { $0.frame = nil; $0.single = nil }
         @unknown default: break
         }
@@ -193,6 +198,8 @@ actor ScreenCapture {
     private var starts = 0
     private let start: @Sendable (ScreenStream.Setup) async throws -> ScreenStream
     private var lastUse = Moment.now
+    /// Where the pictures came from. Mostly single ones means that this Mac's stream does not vouch for the present.
+    private(set) var served = (stream: 0, single: 0)
     private var failures = 0
     private var retryAt = Moment(nanoseconds: 0)
 
@@ -218,11 +225,22 @@ actor ScreenCapture {
         lastUse = .now
         let setup = ScreenStream.Setup(display: display, area: area, limits: limits ?? stream?.setup.limits ?? .standard, apps: apps, windows: windows)
         let stream = try await running(setup)
-        // Frames come within two or three refreshes, or not at all. Never ask for the single picture sooner: what
-        // accessibility already says can take 22 ms to reach the screen, and a single picture does not tell its age.
-        if let frame = try await stream.frame(after: after, within: 60) { return frame }
+        // Frames come within two or three refreshes, or not at all.
+        if let frame = try await stream.frame(after: after, within: 60) {
+            served.stream += 1
+            return frame
+        }
+        served.single += 1
         if stream.isStopped { throw CaptureError.noFrame }
-        do { return try await bounded(.milliseconds(500)) { try await stream.snapshot() } } catch {
+        do {
+            return try await bounded(.milliseconds(500)) {
+                while true {
+                    let frame = try await stream.snapshot()
+                    if frame.shownAt >= after { return frame }
+                    try Task.checkCancellation()
+                }
+            }
+        } catch {
             stop()
             throw failed(error)
         }

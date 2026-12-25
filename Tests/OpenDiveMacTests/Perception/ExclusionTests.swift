@@ -54,7 +54,7 @@ extension Live { @Suite struct ExclusionTests {
         }
         defer { fixture.stop(); Task { @MainActor in panel.orderOut(nil) } }
         try await fixture.start("hidden", in: MacDesktop())
-        #expect(try await unprotectedPicture().leak() != nil, "our window was never on screen")
+        #expect(try await leakIsOnScreen(), "our window was never on screen")
         let s = try await perception.observe(.full())
         #expect(try #require(Pixels(s.screenshot)).leak() == nil)
 
@@ -129,7 +129,7 @@ extension Live { @Suite struct ExclusionTests {
         let secret = try await window(of: hung.processID)
         try await front.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
         isStopped = kill(hung.processID, SIGSTOP) == 0
-        #expect(try await unprotectedPicture().leak() != nil, "the window was never on screen")
+        #expect(try await leakIsOnScreen(), "the window was never on screen")
         let s = try await perception.observe(.full()), shot = try #require(s.screenshot, "\(s.notes)")
         #expect(try #require(Pixels(shot)).leak() == nil)
         #expect(try isBlotted(secret, in: shot))
