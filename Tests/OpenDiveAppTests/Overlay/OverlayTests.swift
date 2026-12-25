@@ -88,6 +88,7 @@ extension Live {
             let changed = AXUIElementSetAttributeValue(try #require(window) as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean)
             #expect(changed == .success)
             let screen = CGDisplayBounds(CGMainDisplayID())
+            defer { print("METRIC full_screen windows=\(windowsOnScreen().filter { $0.processID == app.processID }) target=\(app.frame(of: "Target") as Any)") }
             try await eventually("a full screen") { app.frame(of: "Target").flatMap { _ in windowsOnScreen().contains { $0.processID == app.processID && $0.frame.width == screen.width && $0.frame.height > screen.height - 60 } ? true : nil } }
             overlay.show(Self.content())
             overlay.paintMagenta()
@@ -100,19 +101,22 @@ extension Live {
             defer { overlay.close() }
             overlay.show(Self.content())
             #expect(overlay.panels.count == 1)
-            do {
-                let second = try #require(VirtualDisplay(width: 1024, height: 768, retina: true))
-                second.move(x: -1024, y: -200)
-                let panel = try await eventually("a panel there") { overlay.panels[second.id].flatMap { p in windowsOnScreen().first { $0.id == CGWindowID(p.windowNumber) && $0.frame == CGDisplayBounds(second.id) }.map { _ in p.windowNumber } } }
-                #expect(CGDisplayBounds(second.id).origin == CGPoint(x: -1024, y: -200) && panel > 0)
-                // A mark at a negative place is drawn there, and only there.
-                overlay.show(Self.content([Mark(id: 2, shape: .box, frame: Rect(x: -900, y: -100, width: 300, height: 200), color: .red)]))
-                overlay.paintMagenta()
-                let layer = try #require(overlay.panels[second.id]?.scene.layer(of: 2)), place = layer.convert(CGPoint.zero, to: overlay.panels[second.id]!.scene.root)
-                #expect(place == CGPoint(x: 124, y: 100))
-                try await eventually("the picture of the second display") { try await picture(of: second.id).magenta > 0.9 ? true : nil }
-            }
+            try await onASecondDisplay(overlay)
             try await eventually("the panel gone") { overlay.panels.count == 1 ? true : nil }
+        }
+
+        /// A function of its own, so that the display is let go at the end.
+        private func onASecondDisplay(_ overlay: Overlay) async throws {
+            let second = try #require(VirtualDisplay(width: 1024, height: 768, retina: true))
+            second.move(x: -1024, y: -200)
+            let panel = try await eventually("a panel there") { overlay.panels[second.id].flatMap { p in windowsOnScreen().first { $0.id == CGWindowID(p.windowNumber) && $0.frame == CGDisplayBounds(second.id) }.map { _ in p.windowNumber } } }
+            #expect(CGDisplayBounds(second.id).origin == CGPoint(x: -1024, y: -200) && panel > 0)
+            // A mark at a negative place is drawn there, and only there.
+            overlay.show(Self.content([Mark(id: 2, shape: .box, frame: Rect(x: -900, y: -100, width: 300, height: 200), color: .red)]))
+            overlay.paintMagenta()
+            let layer = try #require(overlay.panels[second.id]?.scene.layer(of: 2)), place = layer.convert(CGPoint.zero, to: overlay.panels[second.id]!.scene.root)
+            #expect(place == CGPoint(x: 124, y: 100))
+            try await eventually("the picture of the second display") { try await picture(of: second.id).magenta > 0.9 ? true : nil }
         }
 
         /// Once nothing is shown there is not even a window.
@@ -194,7 +198,7 @@ extension Live {
                 delays.append(Double((clock.now - start).components.attoseconds) / 1e15 + Double((clock.now - start).components.seconds) * 1_000)
             }
             let sorted = delays.sorted()
-            print("METRIC follow_ms median=\(Int(sorted[10])) worst=\(Int(sorted[19])) looks_every=250 glide=\(OverlayScene.glide)")
+            print("METRIC follow_ms median=\(Int(sorted[10])) worst=\(Int(sorted[19])) all=\(delays.map { Int($0) }) looks_every=250 glide=\(OverlayScene.glide)")
             #expect(sorted[19] < 700)
             app.send("swap")
             try await eventually("the mark to go with its button") {
