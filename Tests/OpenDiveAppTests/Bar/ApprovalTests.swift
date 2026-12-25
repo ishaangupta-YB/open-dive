@@ -9,16 +9,9 @@ import Testing
 extension Live {
     /// S-18 on the real window: nothing a program sends answers it.
     @Suite struct ApprovalTests {
-        private func center(_ stage: StageApp, _ button: String) throws -> CGPoint {
-            let e = try #require(stage.elements.first { $0.role == "AXButton" && $0.label == button }, "\(button)")
-            var p = CGPoint.zero, size = CGSize.zero
-            AXValueGetValue(copy(e.ref, "AXPosition") as! AXValue, .cgPoint, &p)
-            AXValueGetValue(copy(e.ref, "AXSize") as! AXValue, .cgSize, &size)
-            return CGPoint(x: p.x + size.width / 2, y: p.y + size.height / 2)
-        }
-
         @Test func noProgramCanAnswer() async throws {
-            let stage = try await StageApp("review"), other = try await OtherApp()
+            let keyboard = await Keyboard(), stage = try await StageApp("review"), other = try await OtherApp()
+            defer { Task { await keyboard.restore() } }
             defer { stage.stop(); other.stop() }
             let keys: [(Int, CGEventFlags)] = [(kVK_Return, []), (kVK_Return, .maskCommand), (kVK_Escape, []), (kVK_Space, [])]
             for example in ["review", "review, a payment"] {
@@ -27,7 +20,7 @@ extension Live {
                 #expect(focus().app == other.processID && keyboardOwner() == other.processID, "it takes nothing from the person")
                 try await Task.sleep(for: .milliseconds(700))
                 for button in ["Allow Once", "Don’t Allow"] + (example == "review" ? ["Always Allow"] : []) {
-                    let p = try center(stage, button)
+                    let p = try stage.center(button)
                     #expect(owner(at: p) == stage.processID, "the click does reach the window")
                     Program.click(p)
                     Program.click(p, tag: 0x0D17E)
@@ -83,6 +76,7 @@ extension Live {
                                             ("review, a payment", "hardware click Allow Once", "ApprovalMethod.click, remember: false)")] {
                 let stage = try await StageApp(example)
                 defer { stage.stop() }
+                while try await !stage.windows().question.isShown { try await Task.sleep(for: .milliseconds(5)) }
                 _ = try await stage.ask(line, "pressed")
                 try await Task.sleep(for: .milliseconds(50))
                 #expect(stage.commands == [], "\(line): too early, it may have been meant for something else")

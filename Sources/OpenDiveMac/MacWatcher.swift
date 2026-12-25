@@ -22,8 +22,11 @@ public final class MacWatcher: PersonWatcher {
     public var isWatching: Bool { monitor.withLock { $0?.isWatching ?? false } }
 }
 
-/// Those of our windows that steer the agent: the bar and the question before a risky step. The app says which they
-/// are; the monitor asks on its own thread. The overlay is not among them, because clicks go through it.
+/// Those of our windows that take clicks. The app says which they are; the monitor and the driver ask on their own
+/// threads. The overlay is not among them, because clicks go through it.
+///
+/// The driver has to ask before it looks for what is at a point: macOS answers a question about our own window inside
+/// our process, on the thread that asked, and accessibility off the main thread ends the app.
 public final class OwnWindows: Sendable {
     public static let shared = OwnWindows()
     private let state = Mutex((windows: Set<UInt32>(), keyboard: false))
@@ -33,7 +36,7 @@ public final class OwnWindows: Sendable {
     var haveKeyboard: Bool { state.withLock { $0.keyboard } }
 
     /// Whether a click there reaches one of them, and not something above it.
-    func contain(_ p: CGPoint) -> Bool {
+    public func contain(_ p: CGPoint) -> Bool {
         let ours = state.withLock { $0.windows }, p = Point<ScreenSpace>(x: p.x, y: p.y)
         guard !ours.isEmpty else { return false }
         return WindowServer.windows().first { $0.frame.contains(p) && ($0.processID != getpid() || ours.contains($0.id)) }.map { ours.contains($0.id) } ?? false

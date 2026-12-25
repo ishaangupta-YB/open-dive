@@ -27,8 +27,8 @@ final class BarPart: AppPart {
         model.moved = { [weak self] in self?.settle() }
         bar.contentView = FirstClickView(rootView: BarView(model: model))
         approval.resized = { [weak self] in self?.question.setSize($0); self?.placeQuestion() }
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
-            for window in [bar, question] { NotificationCenter.default.addObserver(self, selector: #selector(tellWatcher), name: name, object: window) }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(tellDriver), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(settle), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         // Everything is laid out before the first time it is needed, so opening is only showing.
@@ -109,13 +109,15 @@ final class BarPart: AppPart {
             question.orderFrontRegardless()
             approval.appeared()
         }
-        tellWatcher()
+        tellDriver()
     }
 
-    @objc private func tellWatcher() {
-        let ours = [bar, question].filter(\.isVisible)
-        model.hasKeyboard = bar.isKeyWindow
-        OwnWindows.shared.set(Set(ours.map { UInt32($0.windowNumber) }), haveKeyboard: ours.contains(where: \.isKeyWindow))
+    /// Every window of the app that takes clicks, those of other parts too: a click there is no takeover, and the driver
+    /// must not even look at what is there.
+    @objc private func tellDriver() {
+        if model.hasKeyboard != bar.isKeyWindow { model.hasKeyboard = bar.isKeyWindow }
+        let ours = NSApp.windows.filter { $0.isVisible && !$0.ignoresMouseEvents && $0.windowNumber > 0 }
+        OwnWindows.shared.set(Set(ours.map { UInt32($0.windowNumber) }), haveKeyboard: bar.isKeyWindow || question.isKeyWindow)
     }
 
     private var position: BarPosition? { (bar.isVisible ? bar.screen : NSScreen.main).map(BarPosition.init) }
@@ -159,7 +161,7 @@ final class BarPanel: FloatingPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard let model, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command else { return super.performKeyEquivalent(with: event) }
         if [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)) { model.send(afterThis: true) }
-        else if event.charactersIgnoringModifiers == "d" { model.switchInput() }
+        else if event.keyCode == KeyboardLayout.stroke(for: .character("d"), modifiers: .command)?.code { model.switchInput() }
         else { return super.performKeyEquivalent(with: event) }
         return true
     }

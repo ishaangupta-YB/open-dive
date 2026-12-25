@@ -11,7 +11,8 @@ extension Live {
     @Suite struct BarTests {
         /// From the key to the window on the screen, as the window server sees it. ⌃Space, over an ordinary and over a full screen app.
         @Test(arguments: [false, true]) func opensAtOnceAndLeavesTheAppInFront(fullScreen: Bool) async throws {
-            let stage = try await StageApp("idle"), other = try await OtherApp(fullScreen: fullScreen)
+            let keyboard = await Keyboard(), stage = try await StageApp("idle"), other = try await OtherApp(fullScreen: fullScreen)
+            defer { Task { await keyboard.restore() } }
             defer { stage.stop(); other.stop() }
             #expect(other.isFullScreen == fullScreen)
             let before = focus(), number = kCGWindowOwnerPID as String
@@ -49,17 +50,10 @@ extension Live {
             #expect(bar.isShown && !bar.hasKeyboard)
             untouched("it appeared by itself", keyboard: other.processID)
             // A press on a button leaves the keyboard alone. The first press counts.
-            func click(_ name: String) throws {
-                let e = try #require(stage.elements.first { $0.role == "AXButton" && $0.label == name })
-                var p = CGPoint.zero, size = CGSize.zero
-                AXValueGetValue(copy(e.ref, "AXPosition") as! AXValue, .cgPoint, &p)
-                AXValueGetValue(copy(e.ref, "AXSize") as! AXValue, .cgSize, &size)
-                Program.click(CGPoint(x: p.x + size.width / 2, y: p.y + size.height / 2))
-            }
-            try click("Pause")
+            Program.click(try stage.center("Pause"))
             try await stage.waitForCommand("pause")
             untouched("after a click on Pause", keyboard: other.processID)
-            try click("Stop")
+            Program.click(try stage.center("Stop"))
             try await stage.waitForCommand("stop")
             untouched("after a click on Stop", keyboard: other.processID)
             // Opened by a click: it takes the keyboard, and only that.
