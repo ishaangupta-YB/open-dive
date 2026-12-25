@@ -32,6 +32,21 @@ import Testing
         #expect(result == .stalled("no progress after 4 attempts"))
     }
 
+    /// Pointing something out goes to the overlay, touches nothing and is no reason to call the task stalled.
+    @Test func showingReachesTheOverlayAndNotTheDesktop() async {
+        let desk = FakeDesktop(items: [.init("Button", "Export", frame: Rect(x: 10, y: 10, width: 80, height: 20))])
+        let show: ScriptedModel.Turn = { h in [.show(.mark(.arrow, at: h.find("Export"), text: "here"))] }
+        let model = ScriptedModel([show, show, show, show, { _ in [.finished(summary: "It is at the top.")] }])
+        let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
+        let runner = TaskRunner(driver: desk, model: model, policy: StandardPolicy(ownBundleID: "dev.own"), approver: FakeApprover { _ in false }) { out.yield($0) }
+        #expect(await runner.run("where can I export?") == .completed("It is at the top."))
+        out.finish()
+        var labels: [String?] = []
+        for await event in events { if case .show(.mark(_, let target?, _, _), let screen) = event { labels.append(screen.element(for: target)?.label) } }
+        #expect(labels == ["Export", "Export", "Export", "Export"])
+        #expect(await desk.performed.isEmpty)
+    }
+
     @Test func dialogAppearingAfterPlanningBlocksTheClick() async {
         let spot = Rect<ScreenSpace>(x: 0, y: 0, width: 100, height: 30)
         let desk = FakeDesktop(items: [.init("Button", "Next", frame: spot)])

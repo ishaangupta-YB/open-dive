@@ -120,11 +120,12 @@ struct Answers {
 
     mutating func answer(_ decisions: [Decision]) -> Answer {
         let steps = decisions.count { if case .action = $0 { true } else { false } }
-        var done = 0
+        var done = 0, hasShown = false
         var before: String { done > 0 ? "\(done) of \(steps) steps were done, then: " : "" }
         for decision in decisions {
             switch decision {
             case .look: continue
+            case .show: hasShown = true
             case .finish: return Answer(text: "Not finished yet. See the newest screen.")
             case .reject(let why):
                 wentWrong = true
@@ -137,7 +138,7 @@ struct Answers {
                 return Answer(text: before + Prompt.result(of: result.outcome), isError: !wasSent, wasApproved: wasSent)
             }
         }
-        if steps == 0 { return Answer(text: "The newest screen follows.") }
+        if steps == 0 { return Answer(text: hasShown ? "Shown to the user." : "The newest screen follows.") }
         if done == steps { return Answer(text: Prompt.result(of: .verified), wasApproved: true) }
         if done > 0 { return Answer(text: "Only \(done) of \(steps) steps were done. The turn was cut short.", isError: true) }
         return Answer(text: wentWrong ? Prompt.skipped : Prompt.cutShort, isError: true)

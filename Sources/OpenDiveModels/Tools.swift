@@ -47,7 +47,15 @@ extension Tool {
         Tool(name: "open_url", about: "Open a web page in the default browser.", parameters: [need("url", "string", "Full address")]),
         Tool(name: "finish", about: "End the task: when it is done and you can see that, or when you need the user.",
              parameters: [need("summary", "string", "One or two sentences to the user: what was done, or what you need")]),
+        draw,
     ]
+
+    /// For showing instead of doing. Changes nothing on the desktop.
+    static let draw = Tool(name: "draw", about: "Draw on the user's screen to explain or point something out. Only when they ask to be shown or told something about what is on it. It never clicks anything.",
+                           parameters: [need("shape", "string", "step is a number for instructions in order, bubble is text beside something, badge a standing label, clear removes everything", Mark.Shape.allCases.map(\.rawValue) + ["clear"]),
+                                        may("id", "string", "The element it belongs to"), may("text", "string", "Short words to show with it"), may("number", "integer", "For step"),
+                                        may("points", "string", "For line only: x,y pairs in the newest screenshot, separated by spaces"),
+                                        may("color", "string", "For everything drawn. Only if the user wants another one", Mark.Color.allCases.map(\.rawValue))])
 
     /// Not offered where we can avoid it. Every turn brings a new screen anyway, and Claude Haiku spent a
     /// turn on this after every step without a visible effect (5 of 5 runs with it, 0 of 5 without).
@@ -69,7 +77,7 @@ extension Tool {
 
 /// What one tool call means.
 enum Decision: Hashable, Sendable {
-    case action(Action), look, finish(String), reject(String)
+    case action(Action), look, show(Drawing), finish(String), reject(String)
 }
 
 /// Turns tool calls into decisions about one screen. Has no memory, so the same call always decodes
@@ -109,9 +117,35 @@ struct ToolDecoder {
             return [.action(.openURL(url))]
         case "wait": return [try wait(seconds: args["seconds"]?.number ?? 1)]
         case "look": return [.look]
+        case "draw": return try drawing(args)
         case "finish": return [.finish(try text(args, "summary"))]
         default: return nil
         }
+    }
+
+    private func drawing(_ args: JSON) throws -> [Decision] {
+        let color = args["color"]?.string.flatMap { $0.isEmpty ? nil : $0 }, name = try text(args, "shape")
+        if name == "clear" { return [.show(.erase)] }
+        guard let shape = Mark.Shape(rawValue: name) else { throw Problem("unknown shape") }
+        var out: [Decision] = []
+        if let color {
+            guard let color = Mark.Color(rawValue: color) else { throw Problem("unknown color") }
+            out.append(.show(.color(color)))
+        }
+        let words = ScreenText.clean(args["text"]?.string ?? "", limit: 400)
+        if shape == .line {
+            let points = try (args["points"]?.string ?? "").split(separator: " ").prefix(200).map { pair in
+                let xy = pair.split(separator: ",").map { Double($0) }
+                guard xy.count == 2, let x = xy[0], let y = xy[1], case .point(let p) = try point(.double(x), .double(y)) else { throw Problem("points must be pairs such as 10,20 30,40") }
+                return p
+            }
+            guard points.count > 1 else { throw Problem("a line needs at least two points") }
+            return out + [.show(.line(points))]
+        }
+        let isAnchored = args["id"].map { $0 != .null && $0 != "" } ?? false
+        guard isAnchored || shape == .bubble || shape == .badge else { throw Problem("\(name) needs the id of an element") }
+        guard !words.isEmpty || shape != .bubble && shape != .badge else { throw Problem("\(name) needs text") }
+        return out + [.show(.mark(shape, at: isAnchored ? try element(args) : nil, text: words, number: args["number"]?.int))]
     }
 
     // MARK: Parts, shared with the providers' own tools

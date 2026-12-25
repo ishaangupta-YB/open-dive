@@ -26,15 +26,15 @@ One **lead** and up to five **task agents** per phase. A cited study of agents e
 - Two failed attempts at the same problem: stop and write down what you tried.
 
 ## Sharing the phase branch
-- To publish: commit, `git pull --rebase origin <phase branch>`, `swift test`, `git push origin HEAD:<phase branch>`. Files never overlap, so a conflict means somebody edited a file they do not own.
-- macOS code compiles only on a Mac. Commit, then `scripts/mac.py <sandbox id> run <filter> [full] [mutate] [package]` sends the commit to a Daytona Mac, runs the tests there and saves the log in `dist/`. One run at a time: there is one mouse. The lead asks the user for a Mac and names it to the agents.
+- To publish: commit, `git pull --rebase origin <phase branch>`, `scripts/test.sh`, `git push origin HEAD:<phase branch>`. Files never overlap, so a conflict means somebody edited a file they do not own.
+- macOS code compiles only on a Mac. Commit, then `scripts/mac.py <sandbox id> build` compiles it on a Daytona Mac, and `run <filter> [full] [mutate] [package]` also runs the tests there and saves the log in `dist/`. Every branch has a folder of its own there, so builds go side by side. Runs take turns by themselves: there is one mouse. The lead asks the user for a Mac and names it to the agents.
 - GitHub's macOS minutes cost the user money. Never put `[mac]` in a commit message unless the user asks for it. CI runs only on `main`, on Linux; add `[skip ci]` where even that proves nothing.
 - When a Mac test is refused with "covered by UserNotificationCenter", macOS is asking something: look with `scripts/mac.py <id> screen shot.png` before looking for a bug.
 - If the macOS build is broken by your file, repairing it comes before everything else.
 - Live desktop tests go in `extension Live { @Suite struct ... }`, which keeps them from fighting over the mouse.
 
 ## Finishing
-1. `swift test` passes, and the macOS tests pass on your commit.
+1. `scripts/test.sh` passes, and the macOS tests pass on your commit.
 2. Break your own code on purpose and see the test fail. This has already exposed one test here that passed for the wrong reason.
 3. Write the handoff, close messages addressed to you, and set the status to `review`.
 4. A **different** agent reviews against the acceptance list. It reproduces the results and does not take the handoff's word.

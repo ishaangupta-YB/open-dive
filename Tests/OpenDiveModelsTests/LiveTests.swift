@@ -63,7 +63,7 @@ private let environment = ProcessInfo.processInfo.environment
                 case .usage(let u): usage[usage.count - 1] = usage[usage.count - 1] + u
                 case .finished(let s): summary = s
                 case .rejected(let why): Issue.record("turn \(turn): \(why)"); break events
-                case .look: break
+                case .look, .show: break
                 }
             }
         }

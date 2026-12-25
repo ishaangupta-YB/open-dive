@@ -114,7 +114,7 @@ extension ModelEvent {
     fileprivate var isDecision: Bool {
         switch self {
         case .usage, .turn: false
-        case .text, .action, .look, .rejected, .finished: true
+        case .text, .action, .look, .show, .rejected, .finished: true
         }
     }
 }

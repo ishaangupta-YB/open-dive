@@ -4,10 +4,13 @@
   pip install daytona                               once; DAYTONA_API_KEY has to be set
   scripts/mac.py <sandbox id> setup                 once per Mac: installs the test app and asks for its permissions
   scripts/mac.py <sandbox id> screen shot.png       what the Mac shows, for instance a question nobody answered
+  scripts/mac.py <sandbox id> build                 compiles the current commit, tests included
   scripts/mac.py <sandbox id> run <filter> [full] [mutate] [package]     see scripts/mac-tests.sh
+  scripts/mac.py <sandbox id> get <file> <to>       copies a file, such as a screenshot, out of this branch's folder there
 
-Use only a Mac the user has named: the account holds machines of other projects. Everything stays in ~/od there.
-The tests take over the screen for as long as they run.
+Use only a Mac the user has named: the account holds machines of other projects. Everything stays in ~/od there,
+in a folder for each branch, so agents can compile at the same time. The tests take over the screen for as long as
+they run, so they take turns: a run waits until the one before it is over.
 
 macOS gives permissions to the app that starts a process, and nobody can grant them from a script while System
 Integrity Protection is on. So a small app of our own starts the tests, and is allowed once, by hand or through
@@ -72,31 +75,53 @@ class Mac:
         image = self.box.computer_use.screen.screenshot().screenshot
         pathlib.Path(path).write_bytes(base64.b64decode(image) if isinstance(image, str) else image)
 
-    def run(self, filter, *wanted):
+    def get(self, name, to):
+        pathlib.Path(to).write_bytes(self.box.fs.read_bytes(f"{self.home}/{self.folder().removeprefix('~/')}/{name}"))
+
+    def folder(self):
+        branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        return "~/od/open-dive" if branch in ("main", "HEAD") else "~/od/" + "".join(c if c.isalnum() else "-" for c in branch)
+
+    def build(self):
+        self.copy()
+        self.follow(f"cd {self.folder()} && swift build --build-tests && echo built")
+
+    def copy(self):
         if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout: sys.exit("commit first: the Mac gets the current commit")
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        folder = self.folder()
         source = subprocess.run(["git", "archive", "--format=tar.gz", "HEAD"], cwd=ROOT, capture_output=True, check=True).stdout
-        self.put(source, "~/od/source.tgz")
+        self.sh("mkdir -p " + folder)
+        self.put(source, folder + ".tgz")
         # Keeps .build, so only what changed is compiled again. mutate.sh applies its patches with git.
-        self.sh("rm -rf ~/od/new && mkdir -p ~/od/new ~/od/open-dive && cd ~/od && tar xzf source.tgz -C new && rsync -rlpc --delete --exclude .build --exclude .git --exclude dist new/ open-dive/"
-                " && cd open-dive && ([ -d .git ] || git init -q)")
-        log = "~/od/run.log"
-        self.as_app(f"cd ~/od/open-dive && rm -f test.log stacks.txt app.png; ./scripts/mac-tests.sh '{filter}' {' '.join(wanted)}; echo mac-tests: exit $?", log)
+        self.sh(f"rm -rf {folder}.new && mkdir -p {folder}.new && tar xzf {folder}.tgz -C {folder}.new && rsync -rlpc --delete --exclude .build --exclude .git --exclude dist {folder}.new/ {folder}/"
+                f" && rm -rf {folder}.new {folder}.tgz && cd {folder} && ([ -d .git ] || git init -q)")
+        return commit
+
+    def run(self, filter, *wanted):
+        commit, folder = self.copy(), self.folder()
+        self.follow(f"cd {folder} && rm -f test.log stacks.txt app.png; ./scripts/mac-tests.sh '{filter}' {' '.join(wanted)}", commit)
+
+    def follow(self, command, commit="build"):
+        """Runs it there as the test app and shows what matters while it runs. Exits like the command."""
+        folder = self.folder()
+        log = folder + ".log"
+        self.as_app(f"({command}); echo mac-tests: exit $?", log)
         done = 0
         while "mac-tests: exit" not in (text := self.sh(f"cat {log}")):
             for line in text[done:].splitlines():
-                if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "Test run with")): print(line[:300], flush=True)
+                if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
-            time.sleep(10)
+            time.sleep(3)
         print(text[done:][-1500:])
         out = ROOT / "dist" / f"mac-{commit}"
         out.mkdir(parents=True, exist_ok=True)
         (out / "run.log").write_text(text)
         for name in ("stacks.txt", "app.png"):
-            if "yes" in self.sh(f"[ -f ~/od/open-dive/{name} ] && echo yes || true"): (out / name).write_bytes(self.box.fs.read_bytes(f"{self.home}/od/open-dive/{name}"))
+            if "yes" in self.sh(f"[ -f {folder}/{name} ] && echo yes || true"): (out / name).write_bytes(self.box.fs.read_bytes(f"{self.home}/{folder.removeprefix('~/')}/{name}"))
         print(f"log: {out}/run.log")
         sys.exit(0 if text.rstrip().endswith("exit 0") else 1)
 
 
-if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "run"): sys.exit(__doc__)
+if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "get"): sys.exit(__doc__)
 getattr(Mac(sys.argv[1]), sys.argv[2])(*sys.argv[3:])

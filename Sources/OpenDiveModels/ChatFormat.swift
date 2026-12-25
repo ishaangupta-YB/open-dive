@@ -31,7 +31,7 @@ struct ChatFormat: WireFormat {
     }
 
     private func messages(for exchanges: [Exchange]) -> [JSON] {
-        var messages: [JSON] = [["role": "system", "content": .string(Prompt.system(desktop: settings.desktop, hasPoints: settings.points != nil))]]
+        var messages: [JSON] = [["role": "system", "content": .string(Prompt.system(settings: settings, hasPoints: settings.points != nil))]]
         for round in Round.list(exchanges, settings: settings) {
             var screen = [round.screen]
             if let previous = round.previous {

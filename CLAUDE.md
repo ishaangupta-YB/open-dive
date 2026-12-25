@@ -3,7 +3,7 @@
 Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scripts/plan-check.py <task>` prints your brief.
 
 ## Commands
-- `swift test`: core tests, under a second on Linux after the first build
+- `scripts/test.sh [filter]`: all tests that run on Linux, about 20 seconds after the first build. The suites run side by side; the one that measures stops runs alone
 - `scripts/plan-check.py`: checks the plan, also run in CI
 - macOS code does not compile on Linux. `scripts/mac.py` runs it on a Daytona Mac that the user has named. GitHub's macOS minutes cost the user money: do not use them.
 - First thing in a new clone: `scripts/identity.sh`. Every commit is the user's, without `Co-Authored-By` or session lines.

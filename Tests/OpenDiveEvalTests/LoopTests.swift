@@ -67,7 +67,7 @@ import Testing
     @Test func timeIsSplitIntoStages() {
         let log = RunLog(Record(task: "t", run: 1))
         log.note(.observing)
-        log.note(.acting(.wait(milliseconds: 1), label: "x"))
+        log.note(.acting(.wait(milliseconds: 1), label: "x", at: nil))
         log.performed(at: .now)
         log.note(.outcome(.wait(milliseconds: 1), .verified))
         log.note(.observing) // decides nothing, so it is no step

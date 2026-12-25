@@ -1,0 +1,72 @@
+import Foundation
+import OpenDiveCore
+import OpenDiveTestKit
+import Testing
+
+@MainActor @Suite struct SessionTests {
+    private func wait(_ what: String, until done: () -> Bool) async throws {
+        for _ in 0..<400 { if done() { return }; try await Task.sleep(for: .milliseconds(5)) }
+        Issue.record("never happened: \(what)")
+    }
+
+    @Test func windowsSeeEveryStateAndCommandsArriveInOrder() async throws {
+        let engine = ScriptedSession { command, state in if case .submit(let text) = command { state.phase = .working; state.instruction = text } }
+        let session = Session(engine)
+        session.send(.submit("one"))
+        session.send(.enqueue("two"))
+        session.send(.pause)
+        try await wait("three commands") { engine.commands.count == 3 }
+        #expect(engine.commands == [.submit("one"), .enqueue("two"), .pause])
+        try await wait("the new state") { session.state.instruction == "one" }
+        for (name, state) in SessionState.examples {
+            engine.show(state)
+            try await wait(name) { session.state == state }
+        }
+    }
+
+    /// An engine that is stuck in a command must still hear a stop.
+    @Test func stopOvertakesACommandThatHangs() async throws {
+        actor Stuck: SessionEngine {
+            private(set) var isStopped = false
+            func states() async -> AsyncStream<SessionState> { AsyncStream { _ in } }
+            func send(_ command: SessionCommand) async { if command == .stop { isStopped = true } else { try? await Task.sleep(for: .seconds(60)) } }
+        }
+        let engine = Stuck(), session = Session(engine)
+        session.send(.submit("hang"))
+        try await Task.sleep(for: .milliseconds(20))
+        session.send(.stop)
+        for _ in 0..<200 where await !engine.isStopped { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await engine.isStopped)
+    }
+
+    @Test func examplesCoverEveryPhaseOnce() {
+        let examples = SessionState.examples
+        #expect(Set(examples.map(\.name)).count == examples.count)
+        for state in examples.map(\.state) {
+            #expect((state.phase == .review) == (state.question != nil))
+            #expect(state.hasTask || state.instruction == nil)
+        }
+    }
+
+    @Test func preferencesSurviveAnUpdateAndOnlyConsentOpensTheScreen() throws {
+        var p = Preferences()
+        #expect(!p.allows(provider: "openrouter"))
+        p.consent = .init(provider: "openrouter", date: Date(timeIntervalSince1970: 1))
+        #expect(p.allows(provider: "openrouter") && !p.allows(provider: "openai"))
+        p.strongerModel = nil
+        p.maxTaskDollars = nil
+        p.shortcut = .init(key: .character("j"), modifiers: [.command, .shift])
+        let data = try JSONEncoder().encode(p)
+        #expect(try JSONDecoder().decode(Preferences.self, from: data) == p, "nil must stay nil, not turn back into the default")
+        // An older version wrote less, and a newer one writes things we do not know.
+        let other = try JSONDecoder().decode(Preferences.self, from: Data(#"{"pace":"warp","instructions":"be brief","unknown":1}"#.utf8))
+        #expect(other.instructions == "be brief" && other.pace == .balanced && other.maxTaskDollars == Preferences().maxTaskDollars && other.consent == nil)
+    }
+
+    @Test func theStoreKeepsWhatWasChosen() {
+        let name = "opendive-tests-\(UUID().uuidString)", defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        PreferenceStore(defaults).value.pace = .fast
+        #expect(PreferenceStore(defaults).value.pace == .fast)
+    }
+}

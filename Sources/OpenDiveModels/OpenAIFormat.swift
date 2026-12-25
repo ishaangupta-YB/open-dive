@@ -9,7 +9,7 @@ struct OpenAIFormat: WireFormat {
     func body(for exchanges: [Exchange]) -> JSON {
         var body: JSON = [
             "model": .string(settings.model), "stream": true, "store": false, "include": ["reasoning.encrypted_content"], "max_output_tokens": .int(settings.maxTokens),
-            "instructions": .string(Prompt.system(desktop: settings.desktop, hasPoints: true)),
+            "instructions": .string(Prompt.system(settings: settings, hasPoints: true)),
             // Strict mode would make every optional argument required.
             "tools": .array([["type": "computer"]] + (Tool.elements + [.look]).map {
                 ["type": "function", "name": .string($0.name), "description": .string($0.about), "parameters": $0.schema, "strict": false]

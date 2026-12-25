@@ -16,6 +16,8 @@ struct ModelSettings: Sendable, Hashable {
     /// Nil hides every tool that needs a point.
     var points: CoordinateConvention?
     var desktop: ModelFactory.Desktop = .mac
+    /// The person's custom instructions (F-36).
+    var instructions = ""
     var maxTokens = 8192
 
     /// Marks stored replies. Signed reasoning is only valid for the model and account that wrote it.
@@ -80,6 +82,7 @@ struct ReplyState {
             switch decision {
             case .action(let action): events.append(.action(action, warning: warning))
             case .look: events.append(.look)
+            case .show(let drawing): events.append(.show(drawing))
             case .finish(let summary): events.append(.finished(summary: summary))
             case .reject(let why):
                 isClosed = true
