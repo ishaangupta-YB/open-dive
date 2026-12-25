@@ -202,7 +202,13 @@ struct PressArea: NSViewRepresentable {
     let name: String, hint: String, model: ApprovalModel, reply: ApprovalAnswer
     @Binding var isPressed: Bool
 
-    func makeNSView(context: Context) -> Area { Area() }
+    /// Set, not overridden: macOS may ask for these on any thread, and an override that belongs to the main one ends the app.
+    func makeNSView(context: Context) -> Area {
+        let view = Area()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.button)
+        return view
+    }
     func updateNSView(_ view: Area, context: Context) {
         view.area = self
         view.setAccessibilityLabel(name)
@@ -223,11 +229,11 @@ struct PressArea: NSViewRepresentable {
         }
         private func set(_ down: Bool) { isDown = down; area?.isPressed = down }
 
-        override func isAccessibilityElement() -> Bool { true }
-        override func accessibilityRole() -> NSAccessibility.Role? { .button }
-        override func accessibilityPerformPress() -> Bool {
-            guard let area else { return false }
-            if case .approved(_, let remember) = area.reply { area.model.askForProof(remember: remember) } else { area.model.answer(.denied) }
+        nonisolated override func accessibilityPerformPress() -> Bool {
+            Task { @MainActor in
+                guard let area else { return }
+                if case .approved(_, let remember) = area.reply { area.model.askForProof(remember: remember) } else { area.model.answer(.denied) }
+            }
             return true
         }
     }
