@@ -188,7 +188,42 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     return problems.isEmpty
 }
 
+/// The other half of the gate: opens the app as a double click does and writes down when each step of setup is on show. Somebody
+/// else does the clicking, a person at best. Only watches, through accessibility.
+func watchFirstRun(of app: URL, key: String, seconds: Double) async throws -> Bool {
+    let configuration = NSWorkspace.OpenConfiguration()
+    if !key.isEmpty { configuration.environment = ["OPENROUTER_API_KEY": key] }
+    let start = ContinuousClock.now
+    var running = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+    func note(_ line: String) { say(String(format: "RUN first %.1f s: ", (ContinuousClock.now - start) / .seconds(1)) + line) }
+    func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
+    func texts(_ e: AXUIElement, _ depth: Int = 0) -> [String] {
+        let mine = get(e, "AXRole") as? String == "AXStaticText" ? [get(e, "AXValue") as? String ?? ""] : []
+        return depth > 14 ? mine : mine + (get(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { texts($0, depth + 1) }
+    }
+    let headings = ["sees your screen, and sends it", "Your key for", "use your apps", "see your screen", "One picture", "Try it", "That was your first task"]
+    var last = "", isRelaunched = false
+    note("opened")
+    while (ContinuousClock.now - start) / .seconds(1) < seconds {
+        if running.isTerminated { // macOS offers "Quit & Reopen" for the screen
+            if !isRelaunched { note("the app has quit"); isRelaunched = true }
+            if let again = NSRunningApplication.runningApplications(withBundleIdentifier: Brand.bundleID).first { running = again; isRelaunched = false; note("it is back") }
+        }
+        let all = (get(AXUIElementCreateApplication(running.processIdentifier), "AXWindows") as? [AXUIElement] ?? []).flatMap { texts($0) }
+        if let now = all.first(where: { text in headings.contains { text.contains($0) } }), now != last { note(now); last = now }
+        if last.contains("That was your first task") { return true }
+        try await Task.sleep(for: .milliseconds(200))
+    }
+    return false
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.first == "firstrun", arguments.count == 3, let seconds = Double(arguments[2]) {
+    let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
+    let isDone = try await watchFirstRun(of: URL(filePath: arguments[1]), key: key, seconds: seconds)
+    say("GATE first run: \(isDone ? "finished" : "NOT finished")")
+    exit(isDone ? 0 : 1)
+}
 guard arguments.count == 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model>, tasks: \(tasks.map(\.name) + [spreadsheet.name])"); exit(2) }
 let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 let root = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/gate")
