@@ -13,6 +13,26 @@ extension Live {
             windowsOnScreen().first { $0.processID == stage.processID && $0.frame.size == CGSize(width: 22, height: 22) && $0.layer == 102 }?.frame
         }
 
+        /// A bubble beside a permission box could say "click Allow", with our name on it.
+        @Test func nothingIsDrawnWhileMacOSAsks() async throws {
+            var isAsking = false
+            let overlay = Overlay(isMacAsking: { isAsking }) { _ in }
+            var content = OverlayContent()
+            content.marks = [Mark(id: 1, shape: .badge, text: "Click Allow")]
+            content.cursor = .init(at: Point(x: 100, y: 100))
+            overlay.show(content)
+            #expect(overlay.layout.items.count == 1)
+            isAsking = true
+            _ = try await eventually("silence") { overlay.isSilent ? true : nil }
+            #expect(overlay.layout.items.isEmpty)
+            content.marks.append(Mark(id: 2, shape: .bubble, text: "It is safe"))
+            overlay.show(content)
+            #expect(overlay.layout.items.isEmpty, "not for new ones either")
+            isAsking = false
+            _ = try await eventually("the marks again") { overlay.layout.items.count == 2 ? true : nil }
+            overlay.show(OverlayContent())
+        }
+
         /// The person cleared nothing and left the pointer at a mark. The X beside it lies over the button the agent needs.
         @Test func theXIsNeverInTheAgentsWay() async throws {
             let app = try await ControlsApp(), stage = try await StageApp("idle")
