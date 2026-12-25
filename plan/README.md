@@ -60,10 +60,24 @@ P5-A attacks · P5-B soak and faults · P5-C command line and MCP · P5-D releas
 
 | What | Needed for |
 |---|---|
-| A provider key (OpenAI, Anthropic or DeepSeek) | The Phase 1 gate. Everything before it can use recordings |
-| A physical Mac, ideally on 27.3 | Phase 2 onboarding, Phase 3 voice |
+| A Daytona Mac as below, for a day or two | The end of Phase 2 and every later phase |
+| A physical Mac on 27.3 | Per-app access in Phase 2, voice in Phase 3. A virtual Mac has no real microphone, notch or Touch ID |
+| Your own OpenAI, Anthropic, Google or DeepSeek key, or a Mac with Ollama | To test direct calls, which so far ran only through gateways (board #29) |
 | A new product name | Before the first public build |
 | Apple Developer ID, $99 a year | Phase 5 |
-| Approval for a Daytona Mac, about $32 a day | Phase 5 soak, if no physical Mac is free |
+
+### The Daytona Mac to ask for
+
+| Setting | Value |
+|---|---|
+| Type, image | macOS, `base-macos` (macOS 26.6 with Xcode 26.6). Once there is one with macOS 27.3, that as well |
+| Size | M4 or better, 10 cores, 24 GiB memory, 100 GiB disk or more |
+| Persistent | yes |
+| When the time runs out | stop, not delete |
+| Lifetime | the maximum, 24 hours; the reservation for as long as the phase needs |
+| Network | open |
+| Label | `project=open-dive` |
+
+Then give the agent its sandbox id. `scripts/mac.py <id> setup` does the rest; keep the Mac between phases and the permissions stay granted.
 
 The gate numbers are targets we chose, not results.

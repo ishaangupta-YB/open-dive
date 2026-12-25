@@ -1,6 +1,7 @@
 import AppKit
 import OpenDiveCore
 import OpenDiveMac
+import Synchronization
 import Testing
 
 /// Stops at random moments. The driver is never cancelled, so it has to hold the line by itself. What
@@ -33,8 +34,12 @@ extension Live { @Suite struct StopTests {
             let s = try await desktop.observe(.elements), action = try Self.action(i, s), mark = stage.mark
             tap.clear()
             if freezing { stage.send("freeze 400", after: .random(in: 0.1...40)) }
-            let work = Task { try await desktop.perform(action, in: s) }
-            try await Task.sleep(for: .microseconds(Int.random(in: 0...130_000)))
+            // The barrier is for what has begun. An action that begins later is stopped by being cancelled, which
+            // the runner does first, so the stop must not get in before this one.
+            let begun = Atomic(false)
+            let work = Task { begun.store(true, ordering: .relaxed); try await desktop.perform(action, in: s) }
+            while !begun.load(ordering: .relaxed) { try await Task.sleep(for: .microseconds(100)) }
+            try await Task.sleep(for: .microseconds(Int.random(in: 500...130_000)))
             let start = uptime()
             await desktop.releaseAll()
             let end = uptime()

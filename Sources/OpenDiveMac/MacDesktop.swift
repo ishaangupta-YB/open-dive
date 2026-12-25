@@ -239,11 +239,17 @@ public actor MacDesktop: DesktopDriver {
     private func keepQuotes(_ text: String, _ check: TargetCheck) async throws {
         guard text.contains(where: { $0 == "\"" || $0 == "'" }), let field = check.element else { return }
         func plain(_ s: String) -> String { String(s.map { "“”„".contains($0) ? "\"" : "‘’‚".contains($0) ? "'" : $0 }) }
-        var calm = 0
+        var calm = 0, strange = 0
         for _ in 0..<60 {
             try await Task.sleep(for: .milliseconds(25))
-            // Gone, or changed in another way, as by a page that formats numbers: not ours to undo.
-            guard let now = AXTree.copy(field, "AXValue") as? String, plain(now) == plain(text) else { return }
+            guard let now = AXTree.copy(field, "AXValue") as? String, plain(now) == plain(text) else {
+                // Gone, or changed in another way, as by a page that formats numbers: not ours to undo. But a page
+                // that is busy can answer oddly once, so it has to say so a few times.
+                (calm, strange) = (0, strange + 1)
+                if strange == 4 { return }
+                continue
+            }
+            strange = 0
             calm = now == text ? calm + 1 : 0
             if calm == 12 { return }
             if now != text { try enter(text, as: "AXValue", check) }
@@ -325,7 +331,7 @@ public actor MacDesktop: DesktopDriver {
             }
             if case .insertion = Self.entry(for: field), let field = field.element {
                 try select(from: 0, length: AXTree.copy(field, "AXNumberOfCharacters") as? Int ?? 0, in: field)
-            } else { try await press(.character("a"), .command, check: field, access) }
+            } else { try await selectAll(in: field, access) }
             guard !text.isEmpty else { return try await press(.delete, [], check: field, access) }
             return try await type(text, into: .element(id), in: snapshot, access)
         }
@@ -335,6 +341,25 @@ public actor MacDesktop: DesktopDriver {
         guard error != .success, error != .cannotComplete else { return }
         try TargetCheck.refuse(error, check.app)
         throw DriverError.unsupported("this field cannot be set directly")
+    }
+
+    /// ⌘A goes from the app to its page and back before it selects anything, and a key sent meanwhile overtakes
+    /// it. So wait until the selection is there: Delete would take one character instead of all.
+    private func selectAll(in check: TargetCheck, _ access: ControlAccess) async throws {
+        func selected() -> Int? {
+            guard let field = check.element, let range = AXTree.copy(field, "AXSelectedTextRange"), CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
+            var found = CFRange(location: 0, length: 0)
+            AXValueGetValue(range as! AXValue, .cfRange, &found)
+            return found.length
+        }
+        let old = check.element.flatMap { AXTree.copy($0, "AXValue") as? NSString }
+        try await press(.character("a"), .command, check: check, access)
+        guard let old, old.length > 0, selected() != nil else { return try await Task.sleep(for: .milliseconds(100)) }
+        // A rich editor counts differently from its own value, so there any selection has to do.
+        let isPlain = check.role == "TextField"
+        guard try await wait({ (selected() ?? 0) >= (isPlain ? old.length : 1) ? true : nil }) != nil || !isPlain else {
+            throw DriverError.partlyDone("the old text could not be selected, so nothing was replaced")
+        }
     }
 
     // MARK: Scrolling without the mouse

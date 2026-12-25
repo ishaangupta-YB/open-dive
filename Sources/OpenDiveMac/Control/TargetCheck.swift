@@ -115,14 +115,17 @@ struct TargetCheck {
         try uncovered(sameWindow: true)
     }
 
-    /// Keys go to whatever has the focus, so that must still be this element.
+    /// Keys go to whatever has the focus, so that must still be this element. A web page can name another for a
+    /// moment while it works, so ask again for a little before giving up. Nothing is sent until the answer is right.
     func readyToType() throws {
-        try inFront()
-        guard let element else { return }
-        guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), CFEqual(focused, element) else {
-            throw DriverError.targetChanged("the focus moved")
+        for wait in [0, 5, 10, 15, 20] as [UInt32] {
+            usleep(wait * 1000)
+            try inFront()
+            guard let element else { return }
+            guard let focused = AXTree.element(AXUIElementCreateApplication(app.processID), "AXFocusedUIElement"), CFEqual(focused, element) else { continue }
+            return try unchanged()
         }
-        try unchanged()
+        throw DriverError.targetChanged("the focus moved")
     }
 
     /// In scoped mode every question to an app that was not chosen fails the same way.

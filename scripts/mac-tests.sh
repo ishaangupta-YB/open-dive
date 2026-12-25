@@ -23,7 +23,7 @@ pkill -P "$guard"; kill "$guard" 2>/dev/null
 ./scripts/check-test-log.sh test.log || failed=1
 
 # Also after a failed test: the two answer different questions.
-if wants mutate; then ./scripts/mutate.sh Tests/OpenDiveMacTests/Mutations || failed=1; fi
+if wants mutate; then CONTROL_FULL="" ./scripts/mutate.sh Tests/OpenDiveMacTests/Mutations || failed=1; fi
 
 if wants package; then
   if ./scripts/make-app.sh && open "dist/$(sed -n 's/.*static let name = "\(.*\)"/\1/p' Sources/OpenDiveCore/Brand.swift).app" && sleep 4 && pgrep -x OpenDive; then
