@@ -5,7 +5,7 @@
 - `Sources/OpenDiveApp/Overlay/`: `OverlayPart` watches the session, `Overlay` keeps one click-through panel for each display, `OverlayScene` and `AgentCursor` are Core Animation layers, `Words` sets the text, `Clearing` is the small X panel.
 - `Fixtures/App/Overlay.swift`: lines for the stage (`cursor`, `reply`, `mark`, `draw`, `alone`, `nothing`). Pictures: `docs/screens/overlay.png`.
 
-**Proven** on macOS 26.6.2, 1280x800 at 1x, no real GPU ("Apple Paravirtual device"). `scripts/mac.py <id> run OverlayTests full`: 11 of 11. Linux: `scripts/test.sh`.
+**Proven** on macOS 26.6.2, 1280x800 at 1x, no real GPU ("Apple Paravirtual device"). `scripts/mac.py <id> run OverlayTests full`: 12 of 12. Linux: `scripts/test.sh`.
 
 | Acceptance | Result |
 |---|---|
