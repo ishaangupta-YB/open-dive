@@ -72,6 +72,34 @@ extension Live { @Suite struct WatchTests {
         _ = stage
     }
 
+    /// The panel stands in for the bar again. A click on it steers the agent; one beside it is the person at work.
+    @Test func clicksOnOurOwnWindowsAreNotATakeover() async throws {
+        let signals = Signals(), ours = OwnWindows(), monitor = TakeoverMonitor(look: { .now() }, ours: ours, onSignal: signals.add)
+        try #require(monitor.start())
+        defer { monitor.stop() }
+        let stage = try await Stage("other", in: MacDesktop())
+        try await stage.run("bar")
+        let panel = try #require(WindowServer.windows().first { $0.processID == stage.app.processID && $0.frame.size.width == 300 })
+        func click(_ p: Point<ScreenSpace>) {
+            for type in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: p.x, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap) }
+        }
+        _ = try await signals.next(after: 300)
+        click(panel.frame.center)
+        #expect(try await signals.next() == [.pause], "it was not named as ours")
+        ours.set([panel.id], haveKeyboard: true)
+        click(panel.frame.center)
+        Hardware.move(to: CGPoint(x: panel.frame.center.x + 200, y: panel.frame.center.y + 200))
+        Hardware.key(kVK_Return)
+        #expect(try await signals.next() == [])
+        Hardware.key(kVK_ANSI_A)
+        #expect(try await signals.next().first == .pause, "typing in the bar")
+        click(Point(x: panel.frame.maxX + 5, y: panel.frame.maxY + 5))
+        #expect(try await signals.next() == [.pause])
+        ours.set([panel.id], haveKeyboard: false)
+        Hardware.key(kVK_Return)
+        #expect(try await signals.next() == [.pause], "this Return was for the app")
+    }
+
     /// Without a tap. The key is asked for, which a hosted machine can show for ordinary access only.
     @Test func scopedModeStillWatches() async throws {
         let signals = Signals(), world = World()
@@ -136,6 +164,24 @@ extension Live { @Suite struct WatchTests {
         #expect(try await signals.next(after: 600) == [.pause])
     }
 }
+}
+
+@Suite struct PersonInputTests {
+    /// Only an event that no process posted counts. Built here, because hardware cannot be had on a hosted Mac.
+    @Test func onlyHardwareIsThePerson() throws {
+        func event(pid: Int64, state: CGEventSourceStateID, tag: Int64 = 0) throws -> CGEvent {
+            let e = try #require(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left))
+            e.setIntegerValueField(.eventSourceUnixProcessID, value: pid)
+            e.setIntegerValueField(.eventSourceStateID, value: Int64(state.rawValue))
+            e.setIntegerValueField(.eventSourceUserData, value: tag)
+            return e
+        }
+        #expect(PersonInput.isHardware(try event(pid: 0, state: .hidSystemState)))
+        #expect(!PersonInput.isHardware(try event(pid: 624, state: .hidSystemState)))
+        #expect(!PersonInput.isHardware(try event(pid: 0, state: .combinedSessionState)))
+        #expect(!PersonInput.isHardware(try event(pid: 0, state: .privateState)))
+        #expect(!PersonInput.isHardware(try event(pid: 0, state: .hidSystemState, tag: InputPoster.tag)))
+    }
 }
 
 @Suite struct SurroundingsTests {

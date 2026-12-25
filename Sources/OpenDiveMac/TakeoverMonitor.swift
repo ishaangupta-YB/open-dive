@@ -11,6 +11,10 @@ import Synchronization
 /// With scoped access there is no tap: it could slow the whole Mac down. The agent then works behind the
 /// person's back, so their mouse and keys are no reason to pause, but Escape twice still stops it. That is
 /// seen by asking for the state of the key, thirty times a second.
+///
+/// What it says about our own windows (`OwnWindows`): a click or scroll on them and the Return that sends a text say
+/// nothing, and neither does the hand leaving them within a second. Other keys typed there pause, Escape pauses, and
+/// Escape twice stops, as everywhere.
 public final class TakeoverMonitor: Sendable {
     private struct State: @unchecked Sendable {
         var detector = TakeoverDetector()
@@ -23,6 +27,7 @@ public final class TakeoverMonitor: Sendable {
     }
     private let state = Mutex(State())
     private let look: @Sendable () -> Surroundings
+    private let ours: OwnWindows
     private let onSignal: @Sendable (TakeoverDetector.Signal) -> Void
 
     /// `onSignal` runs on the event thread and must return at once.
@@ -30,8 +35,9 @@ public final class TakeoverMonitor: Sendable {
         self.init(look: { .now() }, onSignal: onSignal)
     }
 
-    init(look: @escaping @Sendable () -> Surroundings, onSignal: @escaping @Sendable (TakeoverDetector.Signal) -> Void) {
+    init(look: @escaping @Sendable () -> Surroundings, ours: OwnWindows = .shared, onSignal: @escaping @Sendable (TakeoverDetector.Signal) -> Void) {
         self.look = look
+        self.ours = ours
         self.onSignal = onSignal
     }
 
@@ -117,7 +123,12 @@ public final class TakeoverMonitor: Sendable {
         default: input = .button
         }
         let isOwn = event.getIntegerValueField(.eventSourceUserData) == InputPoster.tag
-        if let signal = state.withLock({ $0.detector.handle(input, at: Self.now, isOwn: isOwn) }) { onSignal(signal) }
+        let isForUs = switch input {
+        case .button, .scroll: !isOwn && ours.contain(event.location)
+        case .key: !isOwn && ours.haveKeyboard && [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.getIntegerValueField(.keyboardEventKeycode)))
+        default: false
+        }
+        if let signal = state.withLock({ $0.detector.handle(input, at: Self.now, isOwn: isOwn, isForUs: isForUs) }) { onSignal(signal) }
     }
 
     private func tick() {

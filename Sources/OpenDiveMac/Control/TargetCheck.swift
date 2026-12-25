@@ -57,6 +57,7 @@ struct TargetCheck {
     /// `sameWindow` accepts anything in the window the element is in, for a press that needs no coordinate.
     func uncovered(sameWindow: Bool = false) throws {
         guard mustBeInFront, let point else { return }
+        guard !OwnWindows.shared.contain(CGPoint(x: point.x, y: point.y)) else { throw DriverError.targetChanged("it is covered by a window of \(Brand.name)") }
         var hit: AXUIElement?
         let error = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
         guard error == .success, let hit else {
