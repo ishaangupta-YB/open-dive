@@ -179,7 +179,19 @@ public struct Snapshot: Sendable, Hashable {
         var lines = ["app: \(ScreenText.clean(app.name, limit: maxTextLength)) | window: \(ScreenText.clean(app.windowTitle, limit: maxTextLength))"]
         lines += notes.map { "note: \($0)" }
         if let url = app.url { lines.append("url: \(ScreenText.clean(url, limit: 300))") }
-        for e in elements.prefix(maxElements) {
+        // A sheet has hundreds of empty cells, and what comes after them, such as every button, would fall off the end.
+        var spare = elements.count - maxElements, empty: Set<Int> = []
+        if spare > 0 {
+            for i in elements.indices.reversed() where spare > 0 {
+                let e = elements[i]
+                guard ["TextField", "Cell", "StaticText"].contains(e.role), e.value?.isEmpty ?? true, !e.isFocused, !e.isSelected, !e.isSecure, !moreAbove.contains(i), !moreBelow.contains(i),
+                      let parent = e.parent, elements.indices.contains(parent), ["Table", "Outline", "Grid", "Row"].contains(elements[parent].role) else { continue }
+                empty.insert(i)
+                spare -= 1
+            }
+        }
+        let listed = elements.indices.filter { !empty.contains($0) }.prefix(maxElements)
+        for e in listed.map({ elements[$0] }) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
             var line = "e\(number(of: e)) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
             if e.isSecure { line += " (hidden value)" }
@@ -190,7 +202,8 @@ public struct Snapshot: Sendable, Hashable {
             lines.append(line)
             if moreBelow.contains(e.id.index) { lines.append("(more below here: scroll down to see it)") }
         }
-        if elements.count > maxElements { lines.append("(\(elements.count - maxElements) more elements not listed)") }
+        if !empty.isEmpty { lines.append("(\(empty.count) empty cells not listed)") }
+        if listed.count + empty.count < elements.count { lines.append("(\(elements.count - listed.count - empty.count) more elements not listed)") }
         return lines.joined(separator: "\n")
     }
 }

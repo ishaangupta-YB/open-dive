@@ -1,7 +1,7 @@
 # tests: keysDoNotFollowTheFocus
 --- a/Sources/OpenDiveMac/Control/TargetCheck.swift
 +++ b/Sources/OpenDiveMac/Control/TargetCheck.swift
-@@ -158,7 +158,7 @@
+@@ -167,7 +167,7 @@
      static func isSame(_ a: AXUIElement, _ b: AXUIElement) -> Bool {
          if CFEqual(a, b) { return true }
          guard let x = AXTree.live(a), let y = AXTree.live(b), let place = x.frame, !place.size.isEmpty else { return false }

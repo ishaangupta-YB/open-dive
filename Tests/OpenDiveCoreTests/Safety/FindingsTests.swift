@@ -318,6 +318,17 @@ import Testing
         #expect(drop(on: 3, trust: .strict) >= .confirm)
     }
 
+    /// In a spreadsheet the Name Box and every button came after 400 cells and were cut off.
+    @Test func emptyCellsMakeRoomForButtons() {
+        let cells = (0..<500).map { Thing("TextField", "C\($0)", value: $0 % 5 == 0 ? "\($0)" : "", in: 0) }
+        let s = Snapshot([Thing("Table", "Sheet")] + cells + [Thing("Button", "Save"), Thing("ComboBox", "Name Box", value: "A1")])
+        let lines = s.outline().split(separator: "\n").map(String.init)
+        #expect(lines.contains { $0.contains("\"Save\"") } && lines.contains { $0.contains("\"Name Box\"") })
+        #expect(lines.count { $0.contains("\" = \"") } == 101, "every cell that holds something, and the box")
+        #expect(lines.last == "(103 empty cells not listed)")
+        #expect(Snapshot(Array(repeating: Thing("Button", "x"), count: 402)).outline().hasSuffix("(2 more elements not listed)"))
+    }
+
     @Test func theOutlineSaysThatAListGoesOn() {
         var s = Snapshot([Thing("StaticText", "Row 1"), Thing("StaticText", "Row 2"), Thing("Button", "Next")])
         #expect(!s.outline().contains("more "))

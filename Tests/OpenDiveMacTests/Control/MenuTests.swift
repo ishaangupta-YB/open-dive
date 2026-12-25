@@ -39,6 +39,18 @@ extension Live { @Suite struct MenuTests {
         #expect(try await desktop.attempt { _ in .key(.escape) } == nil)
     }
 
+    /// "C7" became "C7A1:B5" in a spreadsheet: a field inside a combo box got the focus twice, and lost its selection.
+    @Test func aComboBoxIsSetAndNotAddedTo() async throws {
+        let desktop = MacDesktop(), stage = try await Stage("controls", in: desktop)
+        for text in ["A1:B5", "C7", "long text with spaces"] {
+            #expect(try await desktop.attempt { .setValue(try $0.id("Cell"), text) } == nil)
+            var value: String?
+            for _ in 0..<50 where value != text { value = try await desktop.observe(.elements).elements.first { $0.label == "Cell" }?.value; try await Task.sleep(for: .milliseconds(10)) }
+            #expect(value == text)
+        }
+        _ = stage
+    }
+
     @Test func soDoesOneOnAWebPage() async throws {
         let desktop = MacDesktop(), stage = try await Stage("web", in: desktop)
         for name in ["Large", "Medium"] {

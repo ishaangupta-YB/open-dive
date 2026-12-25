@@ -50,6 +50,18 @@ import Testing
         #expect(Set(s[2].numbers).isDisjoint(with: s[0].numbers))
     }
 
+    /// The box that names the chosen cell of a sheet is called what it holds.
+    @Test func aBoxNamedAfterItsContentIsStillThatBox() async {
+        let spot = Rect<ScreenSpace>(x: 0, y: 0, width: 80, height: 20)
+        let desk = FakeDesktop(items: [.init("ComboBox", "C7", value: "C7", frame: spot)])
+        await desk.before(observation: 3) { $0.items = [.init("ComboBox", "A1:B5", value: "A1:B5", frame: spot)] }
+        let model = ScriptedModel([{ h in
+            guard case .element(let id) = h.find("C7") else { return [] }
+            return [.action(.setValue(id, "A1:B5")), .finished(summary: "ok")]
+        }])
+        #expect(await TaskRunnerTests.runner(desk, model).run("choose A1 to B5") == .completed("ok"))
+    }
+
     @Test func aScrollThatSkipsRowsIsSaid() async throws {
         func screen(_ first: Int) -> [FakeDesktop.Item] {
             [.init("StaticText", "Orders", frame: Rect(x: 0, y: -40, width: 80, height: 20))] + rows((first..<first + 5).map { "order \($0)" })
