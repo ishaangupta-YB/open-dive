@@ -1,0 +1,74 @@
+import AppKit
+import Observation
+import OpenDiveCore
+import OpenDiveMac
+import OpenDiveModels
+import OpenDiveSession
+
+@MainActor @Observable final class SettingsModel {
+    @ObservationIgnored let app: AppContext
+    let desk: ModelDesk
+    var page = SettingsPage.general
+    /// Single windows that are hidden (F-31), until they close. No preference, because a window has no lasting name.
+    private(set) var hiddenWindows: [Screens.Window] = []
+    private(set) var records: [ActionRecord] = []
+    private(set) var grants: [Grant] = []
+    private(set) var historyProblem: String?
+
+    init(_ app: AppContext, desk: ModelDesk? = nil) {
+        self.app = app
+        self.desk = desk ?? ModelDesk(preferences: app.preferences, keys: app.keys)
+    }
+
+    var preferences: Preferences {
+        get { app.preferences.value }
+        set { app.preferences.value = newValue }
+    }
+
+    // MARK: Hidden things
+
+    /// False when what was typed is no site.
+    func hide(site typed: String) -> Bool {
+        guard let site = Screens.site(typed) else { return false }
+        preferences.excludedSites.insert(site)
+        return true
+    }
+
+    func hide(app url: URL) { if let id = Bundle(url: url)?.bundleIdentifier { preferences.excludedApps.insert(id) } }
+
+    func hide(_ window: Screens.Window) { hiddenWindows.append(window); tellAboutWindows() }
+    func show(_ window: Screens.Window) { hiddenWindows.removeAll { $0 == window }; tellAboutWindows() }
+
+    private func tellAboutWindows() {
+        let ids = Set(hiddenWindows.map(\.id))
+        Task { [desktop = app.desktop] in await desktop?.exclude(windows: ids) }
+    }
+
+    // MARK: What was done
+
+    func loadHistory() async {
+        guard let history = app.history else { return }
+        let found = await (history.records(), history.grants())
+        (records, grants) = found
+    }
+
+    func clearHistory() async {
+        do { try await app.history?.clear(); historyProblem = nil } catch { historyProblem = "The history could not be deleted: \(error.localizedDescription)" }
+        await loadHistory()
+    }
+
+    func revoke(_ grant: Grant) async {
+        await app.history?.revoke(grant.id)
+        await loadHistory()
+    }
+}
+
+/// An installed app by its bundle ID, as a person knows it.
+@MainActor struct InstalledApp {
+    let name: String, icon: NSImage?
+    init(_ bundleID: String) {
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? bundleID
+        icon = url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+    }
+}

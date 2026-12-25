@@ -1,0 +1,58 @@
+import AppKit
+import OpenDiveCore
+import SwiftUI
+
+/// Shows the shortcut and records another one. `ShortcutCheck` decides which can be used.
+struct ShortcutRow: View {
+    let store: PreferenceStore
+    @State private var recorder = ShortcutRecorder()
+
+    var body: some View {
+        let now = store.value.shortcut
+        LabeledContent {
+            Button(recorder.isRecording ? "Press the new keys…" : ShortcutCheck.text(now)) { recorder.isRecording ? recorder.stop() : recorder.start(store) }
+                .accessibilityLabel(recorder.isRecording ? "Press the new shortcut, or Escape to keep the old one" : "Shortcut, \(ShortcutCheck.text(now)). Press to change")
+        } label: { Explained("Shortcut", recorder.isRecording ? "Esc keeps the one you have." : "Opens the bar from any app.") }
+        .onDisappear { recorder.stop() }
+        if let problem = recorder.problem {
+            Notice(problem.text, .warning)
+            if let other = ShortcutCheck.suggestion { Button("Use \(ShortcutCheck.text(other))") { recorder.take(other, store) } }
+        }
+    }
+}
+
+@MainActor @Observable final class ShortcutRecorder {
+    private(set) var isRecording = false
+    private(set) var problem: ShortcutCheck.Problem?
+    @ObservationIgnored private var monitor: Any?
+
+    func start(_ store: PreferenceStore) {
+        stop()
+        (isRecording, problem) = (true, nil)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // AppKit calls this on the main thread.
+            nonisolated(unsafe) let event = event
+            return MainActor.assumeIsolated { self?.hear(event, store) ?? false } ? nil : event
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        (monitor, isRecording) = (nil, false)
+    }
+
+    /// True when the key was for us.
+    func hear(_ event: NSEvent, _ store: PreferenceStore) -> Bool {
+        guard isRecording else { return false }
+        guard let new = ShortcutCheck.read(event) else { return true }
+        if new == .init(key: .escape, modifiers: []) { stop() } else { take(new, store) }
+        return true
+    }
+
+    func take(_ new: Preferences.Shortcut, _ store: PreferenceStore) {
+        problem = ShortcutCheck.problem(with: new, current: store.value.shortcut)
+        guard problem == nil else { return }
+        store.value.shortcut = new
+        stop()
+    }
+}

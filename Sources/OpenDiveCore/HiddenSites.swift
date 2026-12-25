@@ -6,8 +6,8 @@ public enum HiddenSites {
     public static func host(_ text: String) -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "*.", with: "")
         guard !text.isEmpty else { return nil }
-        // URL turns names in other alphabets into the form in which pages report them.
-        let host = URL(string: text.contains("://") ? text : "https://" + text)?.host()?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        // Names in other alphabets become what pages report: "xn--mnchen-3ya.de".
+        let host = URLComponents(string: text.contains("://") ? text : "https://" + text)?.encodedHost?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         return host.flatMap { $0.isEmpty ? nil : $0 }
     }
 

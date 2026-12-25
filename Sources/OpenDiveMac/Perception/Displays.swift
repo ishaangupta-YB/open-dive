@@ -15,6 +15,8 @@ final class DisplayNames: Sendable {
 
     subscript(id: CGDirectDisplayID) -> String? { names.withLock { $0[id] } }
 
+    func add(_ id: CGDirectDisplayID, _ name: String) { names.withLock { $0[id] = name } }
+
     @MainActor func update() -> [String] {
         let all = NSScreen.screens.compactMap { screen in (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { ($0, screen.localizedName) } }
         names.withLock { $0 = Dictionary(all) { a, _ in a } }
@@ -26,6 +28,9 @@ final class DisplayNames: Sendable {
 public enum Screens {
     /// The displays that are connected, by name.
     @MainActor public static var displays: [String] { DisplayNames.shared.update() }
+
+    /// The host that a typed site stands for, or nil when it is none.
+    public static func site(_ typed: String) -> String? { HiddenSites.host(typed).flatMap { $0.contains(".") || $0 == "localhost" ? $0 : nil } }
 
     public struct Window: Sendable, Hashable, Identifiable {
         public var id: UInt32, app: String, title: String

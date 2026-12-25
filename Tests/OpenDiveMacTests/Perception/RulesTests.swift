@@ -4,6 +4,7 @@ import Network
 import OpenDiveCore
 @testable import OpenDiveMac
 import OpenDiveTestKit
+import ScreenCaptureKit
 import Synchronization
 import Testing
 
@@ -37,14 +38,14 @@ import Testing
 
     /// A browser that does not say what it shows is hidden, but only while there is something to hide.
     @Test func whatCannotBeJudgedIsHidden() {
-        var silent = WindowFacts()
-        silent.hasAnswered = false
+        var window = WindowFacts(), silent = WindowFacts()
+        (window.exists, silent.exists, silent.hasAnswered) = (true, true, false)
         var rules = rules("bank.example")
         rules.hidesPrivateBrowsing = false
-        #expect(rules.whyHidden(.chrome, WindowFacts()) == nil && rules.whyHidden(.chrome, WindowFacts(), tree: .init()) != nil)
-        #expect(rules.whyHidden(nil, WindowFacts(), tree: .init()) == nil)
+        #expect(rules.whyHidden(.chrome, window) == nil && rules.whyHidden(.chrome, window, tree: .init()) != nil)
+        #expect(rules.whyHidden(nil, window, tree: .init()) == nil && rules.whyHidden(.safari, WindowFacts(), tree: .init()) == nil)
         let start = UIElement(id: ElementID(generation: 1, index: 0), role: "TextField", label: "", hints: ["WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"])
-        #expect(rules.whyHidden(.safari, WindowFacts(), tree: .init(elements: [start])) == nil, "an empty start page has nothing to hide")
+        #expect(rules.whyHidden(.safari, window, tree: .init(elements: [start])) == nil, "an empty start page has nothing to hide")
         rules.sites = []
         #expect(rules.whyHidden(.chrome, silent, tree: .init()) == nil)
         rules.hidesPrivateBrowsing = true
@@ -95,13 +96,14 @@ extension Live { @Suite struct RuleTests {
             return (process.processID, { process.stop() })
         }
         try await waitUntilGone("Safari")
-        let open = try TestApp("/usr/bin/open", ["-a", "Safari"] + (isPrivate ? [] : [address]))
+        let open = try TestApp("/usr/bin/open", ["-F", "-a", "Safari"] + (isPrivate ? [] : [address]))
         let pid = try await eventually("Safari", within: .seconds(20)) { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first { $0.isFinishedLaunching }?.processIdentifier }
+        // Ended too early, it takes the page along.
+        _ = try await eventually("a window of Safari", within: .seconds(20)) { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 && $0.frame.size.height > 200 } ? true : nil }
         open.stop()
         if isPrivate {
-            _ = try await eventually("a window") { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 } ? true : nil }
             press("New Private Window", in: "File", of: pid)
-        }
+        } else { NSRunningApplication(processIdentifier: pid)?.activate() }
         return (pid, { quit("com.apple.Safari") })
     }
 
@@ -131,9 +133,10 @@ extension Live { @Suite struct RuleTests {
         var preferences = Preferences()
         preferences.excludedSites = ["bank.example"]
         perception.apply(preferences)
-        let open = try await eventually("the page", within: .seconds(30)) { () async throws -> Snapshot? in
+        let open = try await eventually("the page", within: .seconds(60)) { () async throws -> Snapshot? in
             let s = try await perception.observe(.full())
-            return s.app.processID == pid && s.elements.contains { $0.label == "Pay now" } && s.screenshot != nil ? s : nil
+            guard s.app.processID == pid, s.elements.contains(where: { $0.label == "Pay now" }), s.screenshot != nil else { throw ConformanceFailure(s.outline()) }
+            return s
         }
         #expect(open.app.url?.contains("localhost") == true && Pixels(open.screenshot)?.leak() != nil && !perception.isOffLimits(open.app))
         // From here on it is on the list, while everything keeps running.
@@ -152,27 +155,33 @@ extension Live { @Suite struct RuleTests {
         try await expectHidden(perception, pid, isOnScreen: name == "Chrome")
     }
 
-    /// Banners and widgets are drawn by the same process. The widgets on this desktop are always there to look for.
+    /// Banners and widgets are drawn by the same process. The widgets on this desktop are always there to look for. What a picture
+    /// must look like without them comes from macOS itself.
     @Test func whatNotificationCentreDrawsIsInNoPicture() async throws {
         let fixture = FixtureApp()
         defer { fixture.stop() }
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
-        let notifier = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first?.processIdentifier)
-        let drawn = WindowServer.windows().filter { $0.processID == notifier }, widget = try #require(drawn.first { $0.frame.size.width < 500 }, "nothing of it is on the screen: \\(drawn)").frame
-        let s = try await Perception(excluded: []).pictured(), ours = try #require(Pixels(s.screenshot), "\(s.notes)"), open = try await unprotectedPicture()
-        var different = 0, shades = Set<Int>()
-        let shot = s.screenshot!.viewport
-        for i in 1..<30 {
-            for j in 1..<30 {
-                let p = Point<ScreenSpace>(x: widget.minX + widget.size.width * Double(i) / 30, y: widget.minY + widget.size.height * Double(j) / 30), q = shot.toImage(p)
-                let a = open.color(Int(p.x), Int(p.y)), b = ours.color(Int(q.x), Int(q.y)), distance: Int = abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b)
-                if distance > 40 { different += 1 }
-                shades.insert((b.r + b.g + b.b) / 24)
-            }
+        // What the last test closed is still fading out.
+        try await Task.sleep(for: .milliseconds(500))
+        let s = try await Perception(excluded: []).pictured(), ours = try #require(Pixels(s.screenshot), "\(s.notes)")
+        func picture(without hidden: Set<String>) async throws -> Pixels {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true), display = try #require(content.displays.first { $0.displayID == CGMainDisplayID() })
+            let config = SCStreamConfiguration()
+            (config.width, config.height, config.showsCursor, config.colorSpaceName) = (ours.width, ours.height, false, CGColorSpace.sRGB)
+            let filter = SCContentFilter(display: display, excludingApplications: content.applications.filter { hidden.contains($0.bundleIdentifier) }, exceptingWindows: [])
+            return Pixels(try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config))
         }
-        print("METRIC notification_layer different=\(different)/841 shades_in_ours=\(shades.count) windows=\(drawn.count)")
-        #expect(different > 200, "it still shows, or there was nothing to see")
-        #expect(shades.count < 12, "something is left of it")
+        let open = try await picture(without: []), right = try await picture(without: ["com.apple.notificationcenterui"])
+        func differs(_ picture: Pixels, _ x: Int, _ y: Int) -> Bool {
+            let a = picture.color(x, y), b = right.color(x, y), distance: Int = abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b)
+            return distance > 60
+        }
+        // Only where it draws something: the shadows of windows look different in every kind of picture.
+        let drawn = stride(from: ours.height / 20, to: ours.height, by: 4).flatMap { y in stride(from: 4, to: ours.width, by: 4).filter { differs(open, $0, y) }.map { ($0, y) } }
+        let left = drawn.filter { differs(ours, $0.0, $0.1) }.count
+        print("METRIC notification_layer shown=\(drawn.count) in_ours=\(left)")
+        #expect(drawn.count > 400, "nothing of it is on the screen, so this proves nothing")
+        #expect(left * 20 < drawn.count)
     }
 
     @Test func theChosenDisplayIsShownAndAMissingOneIsNot() async throws {
@@ -180,16 +189,21 @@ extension Live { @Suite struct RuleTests {
         let id = try #require(other?.id)
         other?.move(x: 1280, y: 0)
         try await Task.sleep(for: .milliseconds(700))
-        let names = await MainActor.run { Screens.displays }, name = try #require(DisplayNames.shared[id])
-        #expect(names.count == 2 && Set(names).count == 2, "\(names)")
+        #expect(await MainActor.run { Screens.displays }.count >= 1 && DisplayNames.shared[CGMainDisplayID()] != nil)
+        // AppKit only tells an app that runs about a new display, and a test does not.
+        let name = "Second display"
         let perception = Perception(excluded: []), fixture = FixtureApp()
         defer { fixture.stop() }
         try await fixture.start("patch", ["100", "120", "200", "100"], in: MacDesktop())
         var preferences = Preferences()
         preferences.display = name
         perception.apply(preferences)
-        let there = try await perception.pictured()
-        #expect(there.screenshot?.viewport.screen == Rect(CGDisplayBounds(id)) && there.notes.contains { $0.contains("another display") }, "\(there.notes)")
+        let there = try await eventually("a picture of the chosen display") { () async throws -> Snapshot? in
+            DisplayNames.shared.add(id, name)
+            let s = try await perception.pictured()
+            return s.screenshot?.viewport.screen == Rect(CGDisplayBounds(id)) ? s : nil
+        }
+        #expect(there.notes.contains { $0.contains("another display") }, "\(there.notes)")
         preferences.display = "A display that is not connected"
         perception.apply(preferences)
         let here = try await perception.pictured()

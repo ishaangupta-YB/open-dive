@@ -49,6 +49,8 @@ extension Live { @Suite struct ExclusionTests {
             _ = NSApplication.shared
             let panel = NSPanel(contentRect: NSRect(x: 600, y: 300, width: 200, height: 150), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.backgroundColor = NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
+            // Above the scene, which on a small display is as large as this place is.
+            panel.level = .floating
             panel.orderFrontRegardless()
             return panel
         }
