@@ -36,5 +36,19 @@ extension Live {
             stage.tell("try \(target.midX) \(target.midY)")
             try await eventually("the press") { app.pressed("Target") == 1 ? true : nil }
         }
+
+        @Test func theXLeavesWithAMarkWithoutWords() async throws {
+            let app = try await ControlsApp(), stage = try await StageApp("idle")
+            defer { app.stop(); stage.stop() }
+            let target = try #require(app.frame(of: "Target"))
+            Hand.move(to: CGPoint(x: 5, y: 500))
+            stage.tell("draw " + String(decoding: try JSONEncoder().encode(Drawing.mark(.box, at: .point(Point(x: target.midX, y: target.midY)), text: "")), as: UTF8.self))
+            try await stage.wait(for: "drawn true")
+            try await Task.sleep(for: .milliseconds(500))
+            Hand.rest(at: CGPoint(x: target.maxX + 5, y: target.minY - 5))
+            try await eventually("the X") { x(of: stage) }
+            app.send("move 150 -90")
+            try await eventually("no X at the old place", within: .seconds(4)) { x(of: stage) == nil ? true : nil }
+        }
     }
 }
