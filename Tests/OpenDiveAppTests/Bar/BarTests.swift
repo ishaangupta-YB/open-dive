@@ -21,7 +21,7 @@ extension Live {
             }
             let before = focus(), number = kCGWindowOwnerPID as String
             func isShown() -> Bool {
-                (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).contains { $0[number] as? pid_t == stage.processID && $0[kCGWindowLayer as String] as? Int == NSWindow.Level.statusBar.rawValue }
+                (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).contains { $0[number] as? pid_t == stage.processID && $0[kCGWindowLayer as String] as? Int == FloatingPanel.level.rawValue }
             }
             var times: [Double] = []
             for _ in 0..<30 {

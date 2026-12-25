@@ -86,7 +86,7 @@ final class ApprovalPanel: FloatingPanel {
     init(_ model: ApprovalModel) {
         self.model = model
         super.init("\(Brand.name) needs your OK")
-        level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 1)
+        level = NSWindow.Level(Self.level.rawValue + 1)
         // Other programs get no picture of it. Ours leaves out all our windows.
         sharingType = .none
         contentView = FirstClickView(rootView: ApprovalView(model: model))

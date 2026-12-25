@@ -79,10 +79,8 @@ import OpenDiveMac
     }
 
     /// What went wrong is mostly a missing step of the first run, or a key.
-    func fix() {
-        let isReady = app.preferences.value.consent != nil && Permissions.accessibility != .none && Permissions.screenRecording
-        app.show(isReady ? .settings(.model) : .setup)
-    }
+    var isSetUp: Bool { app.preferences.value.consent != nil && Permissions.accessibility != .none && Permissions.screenRecording }
+    func fix() { app.show(isSetUp ? .settings(.model) : .setup) }
 
     // MARK: Asking
 

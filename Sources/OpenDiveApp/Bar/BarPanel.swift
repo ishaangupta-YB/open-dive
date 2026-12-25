@@ -7,7 +7,8 @@ class FloatingPanel: NSPanel {
     init(_ name: String) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 100, height: 50), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         title = name // for VoiceOver; it has no title bar
-        level = .statusBar
+        // Above everything a model may draw: the overlay is one above menus.
+        level = Self.level
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         (isOpaque, backgroundColor, hasShadow) = (false, .clear, true)
         (isReleasedWhenClosed, hidesOnDeactivate) = (false, false)
@@ -16,6 +17,7 @@ class FloatingPanel: NSPanel {
         animationBehavior = .none
     }
 
+    static let level = NSWindow.Level(NSWindow.Level.popUpMenu.rawValue + 2)
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
