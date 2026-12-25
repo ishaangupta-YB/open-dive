@@ -43,7 +43,7 @@ extension Tool {
         Tool(name: "set_value", about: "Replace everything in a text field, choose an entry of a popup by its exact name, or move a slider. Not for menus or checkboxes: click those.",
              parameters: [element, need("text", "string", "The new value, or the name of the entry")]),
         Tool(name: "scroll_element", about: "Scroll a listed element.", parameters: [element] + scrolling),
-        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Selected files travel together.",
+        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Selected files travel together. Not for selecting cells, rows or text: click the first, then the last with modifiers shift.",
              parameters: [element, need("to", "string", "Id of the element to drop it on")]),
         Tool(name: "open_app", about: "Open an installed application or bring it to the front. Not for a section, tab or page inside one.", parameters: [need("name", "string", "Its name, such as Notes")]),
         Tool(name: "open_url", about: "Open a web page in the default browser.", parameters: [need("url", "string", "Full address")]),

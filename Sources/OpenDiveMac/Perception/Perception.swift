@@ -23,6 +23,7 @@ actor Perception {
     private var accessUntil = Moment(nanoseconds: 0)
     /// Accessibility handles for the last few snapshots, so an ID can be turned back into an element.
     private var handles: [Int: [AXHandle]] = [:]
+    private var focuses: [Int: AXHandle] = [:]
     private var last: Scene?
     private var apps: [pid_t: (bundleID: String, isSecret: Bool)] = [:]
     /// Password fields seen lately, for when one is no longer marked as such.
@@ -38,6 +39,9 @@ actor Perception {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
         stopCaptureWhenTheScreenGoesAway()
     }
+
+    /// What had the keyboard focus in that snapshot, also when it is something that is not listed, such as a chart in a sheet.
+    func focus(of generation: Int) -> AXHandle? { focuses[generation] }
 
     /// The live element behind an ID, for acting on it.
     func handle(_ id: ElementID) throws(DriverError) -> AXHandle {
@@ -107,7 +111,8 @@ actor Perception {
         }
         last = scene
         handles[scene.generation] = scene.tree.handles
-        for old in handles.keys.sorted().dropLast(4) { handles[old] = nil }
+        focuses[scene.generation] = scene.focus
+        for old in handles.keys.sorted().dropLast(4) { (handles[old], focuses[old]) = (nil, nil) }
         if scene.tree.hasHidden { scene.notes.append("Elements that are scrolled out of view, covered or invisible are not listed.") }
         var snapshot = Snapshot(generation: scene.generation, app: scene.app, elements: scene.tree.elements, screenshot: shot,
                                 isSecureInputActive: IsSecureEventInputEnabled(), isPartial: scene.isPartial, notes: scene.notes)
@@ -141,6 +146,7 @@ actor Perception {
     /// One reading of the app in front, and of what lies around its window.
     private struct Scene {
         var generation: Int, app: AppInfo, tree = AXTree.Tree(), window: Rect<ScreenSpace>? = nil
+        var focus: AXHandle?
         var windows: [ScreenWindow] = []
         /// Private apps with something on screen.
         var hidden: Set<pid_t> = []
@@ -209,6 +215,7 @@ actor Perception {
         } as AXUIElement?
         // Without a window, whatever the app has: the desktop, for one.
         let roots = [window ?? app, loose, AXTree.element(app, "AXMenuBar")].compactMap { $0 }
+        scene.focus = focused.map(AXHandle.init)
         scene.tree = try AXTree.read(roots, focused: focused, for: .elements(generation: generation, forPicture: forPicture),
                                      windows: scene.windows, displays: WindowServer.displays().map(\.frame),
                                      secrets: knownSecrets(in: scene.app.windowID, titled: scene.app.windowTitle))
