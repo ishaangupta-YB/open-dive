@@ -11,7 +11,10 @@ extension Live { @Suite struct FinderTests {
         try refuseBehindADialog()
         #expect(NSWorkspace.shared.open(folder))
         for _ in 0..<200 {
-            if let s = try? await desktop.observe(.elements), s.app.bundleID == "com.apple.finder", s.app.windowTitle == folder.lastPathComponent { return }
+            if let s = try? await desktop.observe(.elements), s.app.bundleID == "com.apple.finder", s.app.windowTitle == folder.lastPathComponent {
+                try await Task.sleep(for: .milliseconds(700)) // the list takes the focus a moment later
+                return
+            }
             try await Task.sleep(for: .milliseconds(25))
         }
         throw ConformanceFailure("Finder never showed the folder")
