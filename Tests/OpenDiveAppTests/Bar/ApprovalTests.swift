@@ -129,7 +129,8 @@ extension Live {
             #expect(looked == "looked \(other.processID) picture ours false")
             #expect(try purple(folder + "/ours.png") == 0, "our own driver")
             let answer = try await stage.ask("try \(question.maxX - 60) \(question.maxY - 60)", "tried")
-            #expect(answer.contains("covered by"), "\(answer)")
+            // In these words only when the driver knew it without asking macOS, which can end the app (`OwnWindows`).
+            #expect(answer.contains("covered by a window of \(Brand.name)"), "\(answer)")
             // That the check above can see the question at all.
             try await stage.show("photo")
             try shoot(folder + "/shown.png")
