@@ -210,7 +210,13 @@ final class ClearPanel: NSPanel {
 
     private final class Cross: NSView {
         private let press: @MainActor () -> Void
-        init(_ press: @escaping @MainActor () -> Void) { self.press = press; super.init(frame: .zero) }
+        init(_ press: @escaping @MainActor () -> Void) {
+            self.press = press
+            super.init(frame: .zero)
+            setAccessibilityElement(true)
+            setAccessibilityRole(.button)
+            setAccessibilityLabel("Clear this mark")
+        }
         required init?(coder: NSCoder) { nil }
 
         override func draw(_ dirtyRect: NSRect) {
@@ -230,10 +236,8 @@ final class ClearPanel: NSPanel {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {}
         override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { press() } }
-        override func isAccessibilityElement() -> Bool { true }
-        override func accessibilityRole() -> NSAccessibility.Role? { .button }
-        override func accessibilityLabel() -> String? { "Clear this mark" }
-        override func accessibilityPerformPress() -> Bool { press(); return true }
+        /// macOS may ask from another thread. Role and label are set above for that reason: an override would trap there.
+        nonisolated override func accessibilityPerformPress() -> Bool { Task { @MainActor in press() }; return true }
     }
 }
 
