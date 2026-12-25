@@ -73,13 +73,13 @@ func unprotectedPicture() async throws -> Pixels {
 }
 
 extension Perception {
-    /// A full look, repeated while macOS is still starting the capture, which can take nine seconds on a virtual Mac.
+    /// A full look, repeated while macOS has not started the capture or fails to, which can take nine seconds on a virtual Mac.
     /// A picture that is missing for any other reason is returned as it is.
     nonisolated func pictured(_ limits: ImageLimits = .standard) async throws -> Snapshot {
         let limit = ContinuousClock.now + .seconds(20)
         while true {
             let s = try await observe(.full(limits))
-            if s.screenshot != nil || ContinuousClock.now > limit || !s.notes.contains(where: { $0.contains("no screenshot yet") }) { return s }
+            if s.screenshot != nil || ContinuousClock.now > limit || !s.notes.contains(where: { $0.contains("no screenshot yet") || $0.contains("could not be captured") }) { return s }
             try await Task.sleep(for: .milliseconds(100))
         }
     }

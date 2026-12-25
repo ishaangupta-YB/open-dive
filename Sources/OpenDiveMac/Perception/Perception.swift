@@ -274,11 +274,7 @@ actor Perception {
             let isLate = Moment.now > first.start + (hasSecrets ? 600 : 300)
             if covers(next.windows), next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {
                 if !isSame { next.notes.append("The window keeps changing. Its elements and the screenshot may not show the same moment.") }
-                // A field that swung out and back is at the same place in both readings, and was not in between. But
-                // whatever moves is redrawn, so it can only have been where something was redrawn.
-                let fields = try masks + Self.sweep(scene.tree.secure, next.tree.secure), near = fields.map { $0.union($0, margin: 8) }
-                let redrawn = changed.filter { area in near.contains { $0.intersection(area) != nil } }.map { $0.union($0, margin: 2) }
-                let areas = fields + (redrawn.isEmpty ? [] : near + redrawn)
+                let areas = Self.cover(try masks + Self.sweep(scene.tree.secure, next.tree.secure), redrawn: changed)
                 // Only `later` lies between the two readings.
                 return try develop(next, paint(later, masks: areas, unread: behind.unread, windows: next.windows, hidden: scene.hidden))
             }
@@ -320,6 +316,14 @@ actor Perception {
             guard let was = old[field.handle] ?? nil else { return now }
             return now.union(was, margin: max(abs(now.minX - was.minX), abs(now.minY - was.minY)))
         }
+    }
+
+    /// What to cover when something was redrawn around password fields. A field that swung out and back is at the same
+    /// place in both readings, and was not in between. But whatever moves is redrawn, so it can only have been there.
+    static func cover(_ fields: [Rect<ScreenSpace>], redrawn: [Rect<ScreenSpace>]) -> [Rect<ScreenSpace>] {
+        let near = fields.map { $0.union($0, margin: 8) }
+        let touching = redrawn.filter { area in near.contains { $0.intersection(area) != nil } }
+        return fields + (touching.isEmpty ? [] : near + touching.map { $0.union($0, margin: 2) })
     }
 
     private struct Behind: Sendable { var fields: [(field: AXTree.SecureField, window: ScreenWindow)] = [], unread: Set<UInt32> = [] }
