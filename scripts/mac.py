@@ -58,8 +58,8 @@ class Mac:
 
     def put(self, data, path): self.box.fs.write_bytes(path.replace("~", self.home), data)
 
-    def as_app(self, command, log, stdin=None):
-        self.sh(f"rm -f {log}; open -n {f'--stdin {stdin} ' if stdin else ''}--stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
+    def as_app(self, command, log):
+        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
 
     def setup(self):
         # Built once: a new build is a new app to macOS, and would have to be allowed again.
@@ -109,17 +109,17 @@ class Mac:
         name = model.split(":")[0].upper() + "_API_KEY"
         if not os.environ.get(name): sys.exit(f"{name} is not set")
         pipe = f"{folder}.key"
-        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model}", commit, stdin=pipe,
+        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
 
-    def follow(self, command, commit="build", stdin=None, feed=None):
+    def follow(self, command, commit="build", pipe=None, feed=None):
         """Runs it there as the test app and shows what matters while it runs. Exits like the command."""
         folder = self.folder()
         log = folder + ".log"
-        if stdin: self.sh(f"rm -f {stdin}; mkfifo -m 600 {stdin}")
-        # First the writer: opening a pipe waits for its other end.
+        # Read by our own script only: `open --stdin` with a pipe hangs LaunchServices, and with it every other app.
+        if pipe: self.sh(f"rm -f {pipe}; mkfifo -m 600 {pipe}")
         if feed: threading.Thread(target=feed, daemon=True).start()
-        self.as_app(f"({command}); echo mac-tests: exit $?", log, stdin)
+        self.as_app(f"({command}); echo mac-tests: exit $?", log)
         done = 0
         while "mac-tests: exit" not in (text := self.sh(f"cat {log}")):
             for line in text[done:].splitlines():
