@@ -92,6 +92,8 @@ enum AXTree {
         var item: Item, handle: AXHandle, children: [Int] = [], isListed: Bool, isDefault = false
         /// For a scroll area: the one around it, and whether something was left out above or below.
         var area: Int? = nil, isCutAbove = false, isCutBelow = false
+        /// Many pages keep a link or two above their top, for keyboards. Nobody can scroll to those.
+        var hasOnlyLinksAbove = true
     }
 
     /// Reads everything visible below `roots`, a level at a time. `windows` is the front to back list.
@@ -130,7 +132,7 @@ enum AXTree {
                     let isGone = { (part: Rect<ScreenSpace>) in part.size.height < least || part.size.width < 2 || covers.contains { $0.contains(part) } }
                     guard !parts.allSatisfy(isGone) else {
                         tree.hasHidden = true
-                        if let area = visit.area { cut(&nodes, at: area, by: frame) }
+                        if let area = visit.area { cut(&nodes, at: area, by: item.role, frame) }
                         continue
                     }
                     isVisible = true
@@ -162,7 +164,7 @@ enum AXTree {
                 if clipping.contains(item.role), let frame = item.frame, !frame.size.isEmpty { clip = clip?.intersection(frame) ?? frame }
                 let area = item.role == "ScrollArea" ? me : floating.contains(item.role) ? nil : visit.area
                 if let area {
-                    if item.goesOnAbove { nodes[area].isCutAbove = true }
+                    if item.goesOnAbove { (nodes[area].isCutAbove, nodes[area].hasOnlyLinksAbove) = (true, false) }
                     if item.goesOnBelow { nodes[area].isCutBelow = true }
                 }
                 // Trees can contain themselves. A password field's children may spell out its contents.
@@ -188,8 +190,11 @@ enum AXTree {
             nodes[hit].isDefault = true
         }
         for i in nodes.indices where nodes[i].isCutAbove || nodes[i].isCutBelow {
-            // Pages park things outside their edge that nobody can scroll to. The scroll bar knows better.
-            guard let bar = element(nodes[i].handle.ref, "AXVerticalScrollBar"), let place = copy(bar, "AXValue") as? Double else { continue }
+            // The scroll bar knows best. Chromium's pages have none.
+            guard let bar = element(nodes[i].handle.ref, "AXVerticalScrollBar"), let place = copy(bar, "AXValue") as? Double else {
+                if nodes[i].hasOnlyLinksAbove { nodes[i].isCutAbove = false }
+                continue
+            }
             if place <= 0.001 { nodes[i].isCutAbove = false }
             if place >= 0.999 { nodes[i].isCutBelow = false }
         }
@@ -198,11 +203,15 @@ enum AXTree {
     }
 
     /// Notes on which side of the scroll area something was left out. Browsers squeeze what is outside into a sliver at the edge.
-    private static func cut(_ nodes: inout [Node], at area: Int, by frame: Rect<ScreenSpace>) {
+    private static func cut(_ nodes: inout [Node], at area: Int, by role: String, _ frame: Rect<ScreenSpace>) {
         var next: Int? = area
         while let i = next {
             if let view = nodes[i].item.frame, !view.size.isEmpty {
-                if frame.maxY <= view.minY + 3 { nodes[i].isCutAbove = true; return }
+                if frame.maxY <= view.minY + 3 {
+                    nodes[i].isCutAbove = true
+                    if role != "Link" { nodes[i].hasOnlyLinksAbove = false }
+                    return
+                }
                 if frame.minY >= view.maxY - 3 { nodes[i].isCutBelow = true; return }
             }
             next = nodes[i].area
@@ -250,7 +259,8 @@ enum AXTree {
         for i in nodes.indices where nodes[i].isCutAbove || nodes[i].isCutBelow {
             var inside: [Int] = [], open = nodes[i].children
             while let child = open.popLast() {
-                if let number = numbers[child] { inside.append(number) }
+                // The page around it, and the head of a table, stay where they are.
+                if let number = numbers[child], nodes[child].item.role != "WebArea", nodes[child].item.subrole != "SortButton" { inside.append(number) }
                 open += nodes[child].children
             }
             if nodes[i].isCutAbove, let first = inside.min() { tree.moreAbove.insert(first) }

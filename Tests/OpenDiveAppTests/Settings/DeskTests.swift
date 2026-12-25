@@ -1,0 +1,114 @@
+import AppKit
+import OpenDiveCore
+import OpenDiveMac
+import OpenDiveModels
+import OpenDiveTestKit
+import Synchronization
+import Testing
+@testable import OpenDiveApp
+
+@MainActor @Suite struct DeskTests {
+    /// Board #29: a provider nobody has tried must not look as if it worked.
+    @Test func aProviderCountsAsWorkingOnlyAfterThePersonsOwnTest() async throws {
+        let app = context(), good = desk(app)
+        #expect(good.standing == .untested)
+        good.choose(provider: "openai")
+        good.agree()
+        #expect(good.standing == .unverified)
+        good.test()
+        #expect(good.standing == .unverified, "without a key there is nothing to test")
+        good.save(key: " sk-secret\n")
+        #expect(good.origin == .vault && good.standing == .unverified && !good.isReady)
+        good.test()
+        #expect(good.standing == .checking)
+        try await soon("tested") { good.isReady }
+        guard case .works(let check) = good.standing else { Issue.record("\(good.standing)"); return }
+        #expect(check.spec == "openai:gpt-6-luna")
+        // Another model is another question, and another key even more so.
+        good.choose(model: "gpt-6.2-sol")
+        #expect(good.standing == .keyWorks(check))
+        good.save(key: "sk-other")
+        #expect(good.standing == .unverified)
+        good.deleteKey()
+        #expect(!good.hasKey)
+    }
+
+    @Test func aRefusedKeyIsSaidAndTheResultIsKeptWithoutTheKey() async throws {
+        let app = context(), bad = desk(app, error: .badKey(provider: "OpenRouter"))
+        bad.agree()
+        bad.save(key: "sk-very-secret")
+        bad.test()
+        try await soon("tested") { bad.standing != .checking }
+        #expect(bad.standing == .failed("OpenRouter did not accept the API key. Check that it is complete and still active.") && !bad.isReady)
+        #expect(ModelDesk(preferences: app.preferences, keys: app.keys).standing == bad.standing, "forgotten after a relaunch")
+        let stored = app.preferences.defaults.dictionaryRepresentation().values.map { ($0 as? Data).map { String(decoding: $0, as: UTF8.self) } ?? "\($0)" }.joined()
+        #expect(stored.contains("OpenRouter did not accept") && !stored.contains("sk-very-secret"))
+    }
+
+    /// Choosing another provider while one is asked: its late answer must not count for the new one.
+    @Test func aLateAnswerBelongsToTheProviderThatWasAsked() async throws {
+        let app = context(), one = desk(app)
+        one.agree()
+        one.save(key: "sk-1")
+        one.test()
+        one.choose(provider: "vercel")
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(one.standing == .untested && !one.isReady && !one.hasConsent)
+    }
+
+    /// The same with another key: the test of the first one ends, and says nothing about the second.
+    @Test func aNewKeyIsTestedForItself() async throws {
+        let app = context(), one = desk(app, delay: .milliseconds(300))
+        one.agree()
+        one.save(key: "sk-1")
+        one.test()
+        try await Task.sleep(for: .milliseconds(20))
+        one.save(key: "sk-2")
+        #expect(one.standing == .untested)
+        one.test()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(one.standing == .checking)
+        try await soon("tested") { one.isReady }
+    }
+
+    @Test func withdrawingStopsEverythingAtOnce() async throws {
+        let app = context(), calls = Mutex(0), one = desk(app) { calls.withLock { $0 += 1 } }
+        one.agree()
+        one.save(key: "sk-1")
+        one.withdraw()
+        one.test()
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(!one.hasConsent && app.preferences.value.consent == nil && calls.withLock { $0 } == 0)
+    }
+
+    @Test func aSiteIsUnderstoodAsAPersonWritesIt() {
+        let model = SettingsModel(context())
+        for typed in ["https://www.Bank.example/login?x=1", "clinic.example", "*.shop.example"] { #expect(model.hide(site: typed)) }
+        for typed in ["", "bank", "not a site", "https://"] { #expect(!model.hide(site: typed), "\(typed)") }
+        #expect(model.preferences.excludedSites == ["www.bank.example", "clinic.example", "shop.example"])
+    }
+
+    @Test func anAppIsHiddenByItsIdentifier() {
+        let model = SettingsModel(context())
+        model.hide(app: URL(filePath: "/System/Applications/Calculator.app"))
+        #expect(model.preferences.excludedApps == ["com.apple.calculator"] && InstalledApp("com.apple.calculator").name.contains("Calculator"))
+        #expect(InstalledApp("com.example.gone").name == "com.example.gone")
+    }
+}
+
+/// macOS only gives out shortcuts where somebody is logged in.
+extension Live { @MainActor @Suite struct ShortcutTests {
+    @Test func aShortcutIsRecordedAndABadOneIsNot() throws {
+        let store = context().preferences, recorder = ShortcutRecorder(), old = store.value.shortcut
+        func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+        }
+        #expect(try !recorder.hear(press("k", 40, [.control, .option]), store), "nobody asked for it")
+        recorder.start(store)
+        #expect(try recorder.hear(press("k", 40, []), store) && recorder.problem == .needsModifier && recorder.isRecording && store.value.shortcut == old)
+        #expect(try recorder.hear(press("\u{1b}", 53, []), store) && !recorder.isRecording && store.value.shortcut == old)
+        recorder.start(store)
+        #expect(try recorder.hear(press("k", 40, [.control, .option, .shift]), store) && !recorder.isRecording && recorder.problem == nil)
+        #expect(store.value.shortcut == .init(key: .character("k"), modifiers: [.control, .option, .shift]))
+    }
+} }
