@@ -197,7 +197,8 @@ public actor TaskRunner {
         defer { alarm.cancel() }
         for _ in 0..<limits.maxTurns {
             if isStopped { return .stopped }
-            if isPaused {
+            // Again after waking: the hand may be back before this has had its turn.
+            while isPaused, !isStopped {
                 deadline.hold()
                 await withCheckedContinuation { resumeSignal = $0 }
                 deadline.goOn()
