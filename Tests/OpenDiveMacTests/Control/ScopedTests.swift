@@ -46,6 +46,7 @@ extension Live { @Suite struct ScopedTests {
             #expect(try await scoped.attempt { .type("123", into: .element(try $0.id("Masked"))) } == nil)
             #expect(try await scoped.attempt { _ in .key(.character("a"), modifiers: .command) } == nil)
             #expect(try await scoped.attempt { _ in .key(.delete) } == nil)
+            // At once, and in another field: it must not overtake the keys.
             #expect(try await scoped.attempt { .setValue(try $0.id("Plain"), "set") } == nil)
             let masked = try await stage.settled("Masked", at: "")
             #expect(masked == "", "\(masked)")
