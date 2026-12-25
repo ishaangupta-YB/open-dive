@@ -12,7 +12,7 @@ public struct MarkTracker: Sendable {
     static let life = Duration.seconds(300)
     /// For shapes on a spot, where nobody can tell whether the picture below has changed.
     static let shortLife = Duration.seconds(20)
-    static let most = 40, mostPoints = 500
+    static let most = 24, mostPoints = 500
 
     private struct Item: Sendable {
         var mark: Mark, until: ContinuousClock.Instant
@@ -98,8 +98,15 @@ public struct MarkTracker: Sendable {
         guard latest.map({ $0.takenAt <= screen.takenAt }) ?? true else { return }
         var screen = screen
         screen.screenshot = nil // large, and not needed
+        // Most looks find nothing new, and then nothing has to be searched for.
+        let same = latest.flatMap { $0.looksSame(as: screen) ? $0.generation : nil }
         latest = screen
-        for i in items.indices { items[i] = Self.follow(items[i], on: screen, now) }
+        for i in items.indices {
+            if let same, items[i].anchor?.screen.generation == same, items[i].missingSince == nil {
+                if case .element(let id)? = items[i].anchor?.target { items[i].anchor?.target = .element(ElementID(generation: screen.generation, index: id.index)) }
+                items[i].anchor?.screen = screen
+            } else { items[i] = Self.follow(items[i], on: screen, now) }
+        }
         expire(at: now)
     }
 

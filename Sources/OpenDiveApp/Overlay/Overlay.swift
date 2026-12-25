@@ -8,7 +8,8 @@ import OpenDiveCore
     private(set) var layout = OverlayLayout()
     private var screens: ScreenLayout?, content = OverlayContent()
     private let sharing: NSWindow.SharingType, reducesMotion: @MainActor () -> Bool
-    private var clearing: Clearing!
+    let onClear: @MainActor (Mark.ID) -> Void
+    private let clearing: Clearing
     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
 
     /// `sharing` is only different in tests that take pictures of the overlay.
@@ -16,6 +17,7 @@ import OpenDiveCore
          onClear: @escaping @MainActor (Mark.ID) -> Void) {
         self.sharing = sharing
         self.reducesMotion = reducesMotion
+        self.onClear = onClear
         clearing = Clearing(sharing: sharing, onClear: onClear)
         observer = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.displaysChanged() }
