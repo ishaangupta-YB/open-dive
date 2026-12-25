@@ -25,6 +25,9 @@ F-18, F-21, F-22, F-24 (X and `.erase`), F-25, F-26: built, in the pictures and 
 - 2x text and real refresh rates above 60: no such display. How it looks was judged on pictures at 1x.
 - The overlay beside the working bar: the bar costs about 2% of a processor while a task runs (measured in the stage, P2-A's), the overlay nothing.
 
+- One of the first 20 window moves ever measured took 2.2 s. It has not come back in 200 since, and why is not known. (A second run showed 3 s for every fifth move, and there the reason is known: a system box covered the button, so the mark was rightly hidden.)
+- The last merge of the phase branch was compiled on the Mac, and tested on Linux. The live tests ran on the commit before it.
+
 **Surprises**
 - `sharingType = .none` is respected by ScreenCaptureKit on 26.6.2, although it is said to be ignored since 15.4. The driver does not depend on it.
 - AppKit overrides `isGeometryFlipped` of a hosted layer with the view's `isFlipped`. Everything was upside down, and only a picture showed it.
