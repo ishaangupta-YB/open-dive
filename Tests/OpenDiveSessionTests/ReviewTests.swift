@@ -62,4 +62,14 @@ import Testing
         let note = try #require(memory.note)
         #expect(note.contains("the second") && note.count < 5000)
     }
+
+    /// The log must not claim a yes that nobody gave.
+    @Test func aQuestionTakenBackIsNoAgreement() async {
+        let bench = Bench([Self.send, { h in [.action(.type("a", into: h.find("Body")))] }, finish("ok")], items: Self.page)
+        await bench.session.send(.submit("send it"))
+        await bench.until { $0.phase == .review }
+        await bench.session.send(.submit("no, write something"))
+        await bench.until { !$0.hasTask }
+        #expect(await bench.session.records().map(\.outcome) == ["Done: ok", "Done"])
+    }
 }
