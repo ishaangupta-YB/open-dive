@@ -13,7 +13,7 @@ extension Live { @Suite struct WindowPictures {
     /// One setup window in each state, by name.
     @MainActor private func setup() async throws -> [(String, SetupModel)] {
         var all: [(String, SetupModel)] = []
-        func add(_ name: String, _ step: SetupStep, provider: String = "openrouter", key: Bool = true, error: ModelError? = nil, test: Bool = false, mac change: (PretendMac) -> Void = { _ in }, _ then: (SetupModel) async throws -> Void = { _ in }) async throws {
+        func add(_ name: String, _ step: SetupStep, provider: String = "openrouter", key: Bool = true, error: ModelError? = nil, test: Bool = false, mac change: (PretendMac) -> Void = { _ in }, then: (SetupModel) async throws -> Void = { _ in }) async throws {
             let mac = PretendMac(), app = context()
             change(mac)
             let desk = desk(app, error: error)
@@ -35,13 +35,13 @@ extension Live { @Suite struct WindowPictures {
         try await add("setup-2-model-works", .model, test: true)
         try await add("setup-2-model-ollama", .model, provider: "ollama")
         try await add("setup-3-control", .control)
-        try await add("setup-3-control-asked", .control) { $0.ask(for: .control) }
+        try await add("setup-3-control-asked", .control, then: { $0.ask(for: .control) })
         try await add("setup-3-control-27.0", .control, mac: { $0.version = .init(27, 0) })
-        try await add("setup-3-control-27.3", .control, mac: { $0.version = .init(27, 3) }) { $0.ask(for: .control) }
+        try await add("setup-3-control-27.3", .control, mac: { $0.version = .init(27, 3) }, then: { $0.ask(for: .control) })
         try await add("setup-4-screen", .screen, mac: { $0.control = .full })
-        try await add("setup-4-screen-asked", .screen, mac: { $0.control = .full }) { $0.ask(for: .screen) }
+        try await add("setup-4-screen-asked", .screen, mac: { $0.control = .full }, then: { $0.ask(for: .screen) })
         try await add("setup-5-picture", .picture, mac: { ($0.control, $0.screen) = (.full, true) })
-        try await add("setup-5-picture-waiting", .picture, mac: { ($0.control, $0.screen) = (.full, true); $0.answer.withLock { $0 = nil } }) { $0.takePicture() }
+        try await add("setup-5-picture-waiting", .picture, mac: { ($0.control, $0.screen) = (.full, true); $0.answer.withLock { $0 = nil } }, then: { $0.takePicture() })
         func trial(_ name: String, _ state: @escaping (inout SessionState) -> Void) async throws {
             let mac = PretendMac(), engine = ScriptedSession { command, now in if case .submit(let text) = command { now.instruction = text; now.phase = .working; now.label = "Opening Calculator" } }, app = context(engine)
             (mac.control, mac.screen) = (.full, true)
@@ -119,7 +119,7 @@ final class PretendHistory: ActionHistory {
     func clear() async throws {}
     func grants() async -> [Grant] {
         let risk = RiskAssessment(.confirm, "sends a message", kind: .send, details: [.init(name: "To", value: "ann@example.com", origin: .screen)], consequence: "")
-        let request = ApprovalRequest(action: .key(.enter, []), risk: risk, app: AppInfo(bundleID: "com.apple.mail", name: "Mail"), targetLabel: "Send", warning: nil)
+        let request = ApprovalRequest(action: .key(.enter, modifiers: []), risk: risk, app: AppInfo(bundleID: "com.apple.mail", name: "Mail"), targetLabel: "Send", warning: nil)
         let store = GrantStore()
         guard let scope = Grant.Scope(request, trust: .standard) else { return [] }
         await store.add(scope, appName: "Mail")
