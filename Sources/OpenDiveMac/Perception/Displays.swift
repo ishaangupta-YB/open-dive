@@ -9,13 +9,13 @@ final class DisplayNames: Sendable {
     private let names = Mutex<[CGDirectDisplayID: String]>([:])
 
     private init() {
-        DispatchQueue.main.async { self.update() }
-        _ = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { self.update() } }
+        DispatchQueue.main.async { _ = self.update() }
+        _ = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { _ = self.update() } }
     }
 
     subscript(id: CGDirectDisplayID) -> String? { names.withLock { $0[id] } }
 
-    @MainActor @discardableResult func update() -> [String] {
+    @MainActor func update() -> [String] {
         let all = NSScreen.screens.compactMap { screen in (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { ($0, screen.localizedName) } }
         names.withLock { $0 = Dictionary(all) { a, _ in a } }
         return all.map(\.1)

@@ -88,6 +88,9 @@ actor Perception {
                 scene = taken.scene
                 unseen = taken.invisible
                 shot = taken.screenshot
+                if let shot, let window = scene.window, window.intersection(shot.viewport.screen) == nil {
+                    scene.notes.append("The window in front is on another display than the one the user chose to work on. The screenshot shows the chosen one.")
+                }
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
             } catch CaptureError.waiting {
                 let isAsking = scene.windows.contains { $0.layer > 0 && NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier == "com.apple.UserNotificationCenter" }
@@ -283,9 +286,6 @@ actor Perception {
     private func photograph(_ first: Scene, limits: ImageLimits) async throws -> Photograph {
         guard let display = display(for: first.window) else { throw CaptureError.noFrame }
         var scene = first
-        if let window = first.window, window.intersection(display.frame) == nil {
-            scene.notes.append("The window in front is on another display than the one the user chose. The screenshot shows the chosen display.")
-        }
         for _ in 0..<40 {
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
             let current = scene
