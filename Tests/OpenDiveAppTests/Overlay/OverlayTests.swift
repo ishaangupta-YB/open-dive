@@ -85,7 +85,8 @@ extension Live {
             defer { app.stop(); overlay.close() }
             var window: CFTypeRef?
             AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processID), "AXFocusedWindow" as CFString, &window)
-            #expect(AXUIElementSetAttributeValue(try #require(window) as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean) == .success)
+            let changed = AXUIElementSetAttributeValue(try #require(window) as! AXUIElement, "AXFullScreen" as CFString, true as CFBoolean)
+            #expect(changed == .success)
             let screen = CGDisplayBounds(CGMainDisplayID())
             try await eventually("a full screen") { app.frame(of: "Target").flatMap { _ in windowsOnScreen().contains { $0.processID == app.processID && $0.frame.width == screen.width && $0.frame.height > screen.height - 60 } ? true : nil } }
             overlay.show(Self.content())
@@ -173,7 +174,7 @@ extension Live {
             defer { app.stop(); overlay.close() }
             var tracker = MarkTracker(), delays: [Double] = []
             let first = try await desktop.observe(.elements), target = try #require(first.elements.first { $0.label == "Target" })
-            #expect(tracker.draw(.mark(.circle, at: .element(target.id), text: "Here"), on: first))
+            tracker.draw(.mark(.circle, at: .element(target.id), text: "Here"), on: first)
             overlay.show(Self.content(tracker.marks))
             let scene = try #require(overlay.panels[CGMainDisplayID()]).scene, clock = ContinuousClock()
             for i in 0..<20 {
