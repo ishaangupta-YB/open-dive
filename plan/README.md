@@ -20,11 +20,11 @@ Five agents in parallel, no dependencies between them.
 
 **Gate:** with one cloud model, 40 fixture tasks × 3 runs, ≥ 90% success, ≥ 80% on all three runs, median ≤ 2 s per step, 0 unapproved risky actions. The model bake-off then settles the default.
 
-**Measured on 2026-12-25, code 6d52d52, Claude Haiku 5.5:** 120 of 120 runs, all 40 tasks passed three times, median step 1.65 s, 0 of 12 risky actions unapproved. **Gate met.** Two earlier full runs on older code gave 118 and 119. This is a web page on a Linux desktop, not a Mac. Results: `eval/results/`, bake-off: ADR-0004.
+**Measured on 2026-12-25, code 9334548, Claude Haiku 5.5:** 120 of 120 runs, all 40 tasks passed three times, median step 1.65 s, 0 of 12 risky actions unapproved. **Gate met.** Two earlier full runs on older code gave 118 and 119. This is a web page on a Linux desktop, not a Mac. Results: `eval/results/`, bake-off: ADR-0004.
 
 **Open:** P1-B stays in review until its typing and watching suites pass in one clean macOS run (below). P1-A, C, D and E are done; what each could not prove is in its handoff.
 
-### The last macOS run (6d52d52)
+### The last macOS run (9334548)
 
 | | |
 |---|---|

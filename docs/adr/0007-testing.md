@@ -6,7 +6,7 @@
 |---|---|---|
 | Linux container | Core logic, policy, adapters against recordings, property tests | free |
 | Daytona Linux desktop | Whole loop with live models through its accessibility API, in parallel | credits |
-| E2B | Extra parallel runs. No accessibility API used so far, 4x slower screenshots | credits |
+| E2B (key: `SANDBOX_KEY`) | Not used so far. Extra parallel runs. No accessibility API used so far, 4x slower screenshots | credits |
 | GitHub `macos-26` | Accessibility, capture, input, takeover, packaging, on a live desktop | $0.062/min, or free if the repository is public |
 | Daytona Mac | 8-hour soak and release checks | from $32.39 per prepaid day, needs approval |
 | Physical Mac | What nothing else can show | the user |

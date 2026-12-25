@@ -1,6 +1,6 @@
 # openrouter:openai/gpt-6-luna
 
-40 tasks × 3 runs, 2026-12-24, code a26ec9a, seed 1224. Every end state was checked by code.
+40 tasks × 3 runs, 2026-12-24, code 7dfc695, seed 1224. Every end state was checked by code.
 
 | Gate | Measured | |
 |---|---|---|

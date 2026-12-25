@@ -1,10 +1,12 @@
 name: ci
+# Minutes cost money on a private repository, so nothing runs for work branches. The Mac tests run on a
+# Daytona Mac with scripts/mac.sh; the macos job here is only for a commit that asks for it.
 on:
   push:
-  pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
-# Several agents push to one phase branch, so a push must not cancel somebody else's run.
 concurrency:
   group: ci-${{ github.sha }}
 jobs:
@@ -31,14 +33,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/plan-check.py
-      # macOS minutes cost ten times more than Linux ones on a private repository, so a commit on a work
-      # branch asks for them: "[mac]" runs everything, "[mac:ControlTests]" only tests matching the name.
+      # macOS minutes cost ten times more than Linux ones on a private repository, so a commit has to
+      # ask for them: "[mac]" runs everything, "[mac:ControlTests]" only tests matching the name.
       - id: f
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           filter="$(grep -oE '\[mac(:[A-Za-z0-9_|]+)?\]' <<<"$MESSAGE" | head -1 | tr -d '[]')"
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then filter=mac; fi
           case "$filter" in
             "") echo "filter=" ;;
             mac) echo "filter=." ;;
