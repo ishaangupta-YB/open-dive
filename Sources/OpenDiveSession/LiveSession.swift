@@ -26,6 +26,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var tracker = MarkTracker(), lookout: Task<Void, Never>?
     private var ignoresHandUntil = ContinuousClock.now
     private var nextRequest = 0
+    /// How often the person said "forget". A task from before it leaves nothing in the memory, however late it ends.
+    private var forgets = 0
     /// What the driver was last told to hide.
     private var applied: Preferences?
 
@@ -103,7 +105,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             showMarks()
         case .forget:
             memory.forget()
-            job?.isForgotten = true
+            forgets += 1
             // Gone from the disk too, and not only empty.
             if lock != nil { try? folder.remove(Memory.file) }
         case .dismiss:
@@ -136,8 +138,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if let job { await correct(job, text, showsOnly: showsOnly) } else { start(text, showsOnly: showsOnly) }
     }
 
-    private func start(_ text: String, showsOnly: Bool = false) {
+    private func start(_ text: String, showsOnly: Bool = false, byPerson: Bool = true) {
         let job = Job(text, showsOnly: showsOnly, ownBundleID: parts.ownBundleID)
+        (job.forgets, job.isByPerson) = (forgets, byPerson)
         self.job = job
         tracker.startTask()
         change {
@@ -165,8 +168,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let onlyShowed = job.policy.showsOnly.withLock { rule in defer { if showsOnly { rule = true } }; return rule }
         let notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
         if let runner = job.runner {
+            job.hearing += 1
             await job.approver?.personSpoke()
             if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
+            job.hearing -= 1
         } else { job.corrections.append((text, notes)) }
         guard self.job === job else { return }
         if !showsOnly { job.policy.showsOnly.withLock { $0 = false } }
@@ -216,10 +221,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     /// Only after a task that went well: after a stop or a failure the person decides whether to go on.
-    private func nextInQueue() {
+    private func nextInQueue(byPerson: Bool = true) {
         guard job == nil, let next = state.queue.first else { return }
         change { $0.queue.removeFirst() }
-        start(next.text)
+        start(next.text, byPerson: byPerson)
     }
 
     // MARK: Pausing
@@ -239,13 +244,13 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     /// Ends a pause, but never into a task that nobody could stop.
-    private func letGo(_ job: Job) async {
+    private func letGo(_ job: Job, byPerson: Bool = true) async {
         if job.runner != nil, !parts.watcher.isWatching, !watch(job) {
             job.hold = .interrupted
             return await align(job)
         }
         parts.watcher.begin()
-        leaveHandAlone()
+        if byPerson { leaveHandAlone() }
         job.hold = nil
         await align(job)
     }
@@ -289,11 +294,18 @@ public actor LiveSession: SessionEngine, ActionHistory {
         }
     }
 
+    private func mayLook(for job: Job) async -> Bool {
+        let preferences = await parts.preferences()
+        guard let provider = try? Self.provider(of: job.preferences.model), preferences.allows(provider: provider.id) else { return false }
+        await apply(preferences)
+        return true
+    }
+
     private func isStillTakenOver(_ id: UUID) async -> Bool {
         guard let job = current(id) else { return false }
-        // Looks only once the hand is gone, because it is their screen now.
-        if job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
-           current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await resume() }
+        // Looks only once the hand is gone, because it is their screen now, and only while they still allow it.
+        if job.hold == .takeover, await mayLook(for: job), job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
+           current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await letGo(job, byPerson: false) }
         guard current(id) != nil, job.hold == .takeover else { job.waitsForQuiet = false; return false }
         return true
     }
@@ -403,6 +415,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             }
             for await event in begun.events { if let job = current(id) { await handle(event, job) } }
             let result = await work.value, failure = await begun.runner.failure
+            // Somebody may be saying something to it at this moment, and hears only now that it is over.
+            while current(id)?.isHearing ?? false { try? await Task.sleep(for: .milliseconds(1)) }
             guard let job = current(id) else { return }
             self.job = nil
             parts.watcher.stop()
@@ -411,7 +425,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             finish(job, result)
             // Said when it had just ended. Otherwise the queue goes on, but only after a task that went well: after a
             // stop or a failure the person decides.
-            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if case .completed = result { nextInQueue() }
+            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if case .completed = result { nextInQueue(byPerson: false) }
         } catch {
             guard let job = current(id) else { return }
             self.job = nil
@@ -448,7 +462,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             throw Problem("your mouse and keyboard cannot be seen at the moment, so you could not stop a task. Check that the Mac is unlocked, that no password field is active, and the permissions in Settings")
         }
         parts.watcher.begin()
-        leaveHandAlone()
+        if job.isByPerson { leaveHandAlone() }
 
         var limits = RunLimits()
         (limits.settle, limits.settlePoll, limits.rest) = (timing.settle, timing.settlePoll, timing.rest)
@@ -563,6 +577,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func handle(_ event: RunnerEvent, _ job: Job) async {
         switch event {
         case .observing:
+            (job.step, job.asked) = (nil, nil) // what a correction cut off has no outcome
             // The watcher says so itself, and four times a second. This is for one that could not.
             if job.hold == nil, job.question == nil, !parts.watcher.isWatching { return await hold(.interrupted) }
             change {
@@ -636,7 +651,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// Written when a task begins and when it ends, so that one the app did not survive is remembered as cut off.
     private func remember(_ job: Job, ending: String?) {
-        guard !job.isForgotten else { return }
+        guard job.forgets == forgets else { return }
         memory.keep(.init(id: job.id, date: job.began, said: job.said, did: job.did, ending: ending))
         try? memory.save(to: folder)
     }

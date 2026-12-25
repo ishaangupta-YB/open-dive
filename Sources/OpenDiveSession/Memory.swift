@@ -55,7 +55,8 @@ struct Memory: Sendable, Codable, Hashable {
         for entry in entries.suffix(Self.told).reversed() {
             let asked = entry.said.map { "\"\($0)\"" }.joined(separator: ", then ")
             let line = "- Asked: \(asked)." + (entry.did.isEmpty ? "" : " Steps: \(entry.did.joined(separator: "; ")).") + " " + (entry.ending ?? "Cut off when the app quit; some of it may be done.")
-            guard line.count <= left else { break }
+            // The newest always, or a long dictation would leave no memory at all.
+            guard line.count <= left || lines.isEmpty else { break }
             left -= line.count
             lines.insert(line, at: 0)
         }
