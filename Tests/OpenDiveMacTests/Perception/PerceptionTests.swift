@@ -206,6 +206,7 @@ extension Live { @Suite struct PerceptionTests {
             #expect(labels(s).isSuperset(of: ["plain text", "scrolled in"]))
             #expect(labels(s).isDisjoint(with: ["clear text", "pale text", "sizeless text", "outside text", "buried text", "covered text", "scrolled out"]), "\(s.outline())")
             #expect(s.notes.contains { $0.contains("not listed") })
+            #expect(s.elements.isNumberedByPlace, "leaving out must leave no holes: the policy finds parents by place")
         }
     }
 

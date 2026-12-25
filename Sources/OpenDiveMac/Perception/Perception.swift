@@ -102,11 +102,12 @@ actor Perception {
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
         }
         if !unseen.isEmpty {
-            let visible = scene.tree.elements.filter { $0.role != "StaticText" || !unseen.contains(text($0, in: scene)) }
+            let (visible, kept) = scene.tree.elements.leavingOut { $0.role == "StaticText" && unseen.contains(text($0, in: scene)) }
             if visible.count < scene.tree.elements.count { scene.tree.hasHidden = true }
             // A mark on something that is left out moves to its neighbour.
-            scene.tree.moreAbove = Set(scene.tree.moreAbove.compactMap { edge in visible.first { $0.id.index >= edge }?.id.index })
-            scene.tree.moreBelow = Set(scene.tree.moreBelow.compactMap { edge in visible.last { $0.id.index <= edge }?.id.index })
+            scene.tree.moreAbove = Set(scene.tree.moreAbove.compactMap { edge in kept.firstIndex { $0 >= edge } })
+            scene.tree.moreBelow = Set(scene.tree.moreBelow.compactMap { edge in kept.lastIndex { $0 <= edge } })
+            scene.tree.handles = kept.map { scene.tree.handles[$0] }
             scene.tree.elements = visible
         }
         last = scene

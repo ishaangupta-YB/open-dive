@@ -32,7 +32,11 @@ public struct ConformanceWorld: Sendable {
         self.reset = reset
     }
 
-    func look(_ detail: ObservationDetail = .elements) async throws -> Snapshot { try await driver.observe(detail) }
+    func look(_ detail: ObservationDetail = .elements) async throws -> Snapshot {
+        let s = try await driver.observe(detail)
+        try require(s.elements.isNumberedByPlace, "an element's index is not its place, or its parent is not there")
+        return s
+    }
 
     /// Waits for something to become true, because real apps answer late.
     @discardableResult
