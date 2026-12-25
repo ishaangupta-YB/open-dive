@@ -20,6 +20,7 @@ extension Live {
         @Test func noProgramCanAnswer() async throws {
             let stage = try await StageApp("review"), other = try await OtherApp()
             defer { stage.stop(); other.stop() }
+            let keys: [(Int, CGEventFlags)] = [(kVK_Return, []), (kVK_Return, .maskCommand), (kVK_Escape, []), (kVK_Space, [])]
             for example in ["review", "review, a payment"] {
                 let question = try await stage.show("idle", example).question
                 #expect(question.isShown && !question.hasKeyboard)
@@ -31,12 +32,12 @@ extension Live {
                     Program.click(p)
                     Program.click(p, tag: 0x0D17E)
                 }
-                for (code, flags) in [(kVK_Return, []), (kVK_Return, .maskCommand), (kVK_Escape, []), (kVK_Space, [])] as [(Int, CGEventFlags)] { Program.key(code, flags, to: stage.processID) }
+                for (code, flags) in keys { Program.key(code, flags, to: stage.processID) }
                 // With the keyboard, which only the shortcut gives it.
                 Program.key(kVK_Space, .maskControl)
                 try await Task.sleep(for: .milliseconds(200))
                 #expect(try await stage.windows().question.hasKeyboard)
-                for (code, flags) in [(kVK_Return, []), (kVK_Return, .maskCommand), (kVK_Space, []), (kVK_Escape, [])] as [(Int, CGEventFlags)] { Program.key(code, flags) }
+                for (code, flags) in keys { Program.key(code, flags) }
                 try await Task.sleep(for: .milliseconds(200))
                 #expect(stage.commands.filter { $0.hasPrefix("answer") } == [], "\(example)")
                 #expect(try await stage.windows().question.isShown)
