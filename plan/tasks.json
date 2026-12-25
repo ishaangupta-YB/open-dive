@@ -36,7 +36,7 @@
    "id": "P1-B",
    "phase": 1,
    "title": "Control: full and scoped modes, exact-once input, effect checks, takeover",
-   "status": "review",
+   "status": "done",
    "depends": [],
    "owns": [
     "Sources/OpenDiveMac/InputPoster.swift",

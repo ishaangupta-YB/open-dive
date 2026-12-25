@@ -2,23 +2,30 @@
 
 **Built** (`Sources/OpenDiveMac/`): `MacDesktop` (decides how to act), `InputPoster` (the only file that posts; barrier for stops), `TakeoverMonitor`, `Permissions`; in `Control/`: `TargetCheck` (proof before every event), `KeyboardLayout`, `AppLauncher`, `Surroundings`. Pure logic in `OpenDiveCore/Takeover.swift` and `Control.swift`. Fixtures: `Fixtures/Mac/Control`, scenes that change on command and log what really happened to them.
 
-**State:** two last runs. 5336f0b, everything short: 56 of 57 tests; one stopped drag in six had dropped its load on the way. 78ea3b1, stops, mouse, launches and watching after the fix: 20 of 21. **Still red there: `aStoppedLaunchStaysInTheBackground`.** Its waiting loop was wrong, so it stopped 14 s after the launch was over. The loop is corrected but has not run on a Mac, so nothing shows yet that a stopped launch stays in the background.
+**State:** done. Closing run 9b78a26 on a Daytona Mac (macOS 26.6.2, M4): 39 of 39 at full counts, 5 of 5 planted faults caught, the app builds and starts. Older numbers are from GitHub's runners.
 
-| Acceptance | Result (macOS 26.7, hosted) |
+| Acceptance | Result in the closing run |
 |---|---|
-| 500 typing runs, 0 lost or doubled characters | **Missed in web fields.** 9d32d21: 496 exact; in 4, all in a WebKit page, the opening quote of the last word came out curled. Native: all exact. Changed since: the value is watched for 300 ms, set again, else reported as `partlyDone`. After that only 35 runs, 5 of them web: 0 wrong. Before setting the value: 13 wrong of 500 (0def11f) |
-| Stop p99 ≤ 50 ms, frozen app; nothing after 1,000 stops | 2d67947: 1,000 stops, all mid-action, 0 late events, nothing held, p99 0.24 ms. Frozen app, 100 stops: p99 0.09 ms. Text through accessibility: p99 21 ms, at most the one piece already sent (25 characters, 8 of 100) |
-| 0 misdirected in 200 | 9d32d21: 0 of 220, all 11 kinds refused. Counted apart: 1 change after our last look, 2.7 ms before the press arrived. Web page: **1 of 40 pressed the swapped button**, gap not recorded; the test now prints it and fails above 15 ms. 0 of 10 since. Earlier full run (0def11f): 0 of 220, plus 2 in the gap (-4.1 and 0.17 ms) |
+| 500 typing runs, 0 lost or doubled characters | 0 lost, doubled, refused or silently wrong. In 11, all in a WebKit page, the page curled a quote and would not take it back; each was reported as `partlyDone` |
+| Stop p99 ≤ 50 ms, frozen app; nothing after 1,000 stops | 1,000 stops, 930 in the middle of an action: 0 late events, nothing held, p99 28 ms. Frozen app, 100 stops: 0 late, p99 27 ms. Both are drags being brought home; everything else stops in 0.2 ms. Text through accessibility: p99 18 ms, at most the one piece already sent (25 characters, 1 of 100) |
+| 0 misdirected in 200 | 0 of 220, all 11 kinds refused, and 0 of 100 on a web page. Counted apart, because nobody could have known: 1 and 2 changes within 6 ms of the action |
 | Scoped: accessibility and per-process keys, no tap, app named | A tap saw 0 events in scoped mode and saw full mode. No tap of ours in the system's list. Error -25211 becomes `appNotAllowed` (unit test) |
 | Cmd+A on US, AZERTY, Dvorak, Dvorak-QWERTY ⌘, Cyrillic | All five, also "?" and "+" |
+
+**Found by the lead on that Mac, and fixed**
+- Clearing a web field could remove one character instead of all: Delete overtook ⌘A.
+- Curled quotes went unnoticed after one odd answer from the page.
+- About one stopped drag in 250 dropped its load on the way: the app had picked it up after our last look, so it got no Escape. Now a stop goes home, waits 16 ms and looks again. Escape was sent in 30 of 30, before that in about half.
+- **The 143 typing refusals of the last GitHub run:** something covered one fixed area. Refusals now name it. Here it was a box of macOS saying "TextEdit is not open anymore", because tests reopened an app that was still quitting. Most likely the same there; that run cannot be asked any more.
+- Three tests blamed the driver for changes that nobody could have seen yet: a window reaches the screen up to 22 ms after its app asks for it.
 
 Also shown: quit or killed target gets no keys into the next app; press, clicks 1-3 with three buttons, hover, drag and drop, slider; scrolling exact for both natural-scroll settings; menus and dialogs opened once; Escape twice from a panel that is not the front app. Typing: about 1,500 characters/s native, 420 in a page that is busy 10 ms per change.
 
 **Setting a value:** in 9d32d21 a web page was never told (it saw "" for both texts). Text fields now get the focus first and the tests ask the app, not the field: passed in 5336f0b, native and web.
 
-**Stopped drags:** 6 of 6 dropped nothing in 78ea3b1, 3 of them called off with Escape, and our watcher did not take that Escape for the person's. The HTML standard names Escape as the way to cancel; for AppKit only our own fixture shows it.
+**Stopped drags:** our watcher does not take the Escape for the person's. The HTML standard names Escape as the way to cancel; for AppKit only our own fixture shows it.
 
-**Faults** (`Tests/OpenDiveMacTests/Mutations`, `[mutate]`): the eight in `proven/` were caught in 5336f0b, one of them P1-A's; *stop-is-no-barrier* in 78ea3b1. *stopped-launch-comes-to-the-front* is **not proven**: its test was red without it.
+**Faults** (`Tests/OpenDiveMacTests/Mutations`): all ten in `proven/` were caught, the last five in the closing run.
 
 **Not proven**
 - macOS 27.3: everything about scoped access except our own choice of route. Look first at `CGPreflightPostEventAccess` right after a grant, `postToPid` keys, the page buttons of scroll bars, and `keyState` for Escape twice without a tap.
@@ -29,7 +36,7 @@ Also shown: quit or killed target gets no keys into the next app; press, clicks 
 - macOS cannot check and act in one step. The gap is one look (0.15-0.22 ms) plus delivery (0.6 ms, p99 2-3.5).
 - A quote that a page curls later than 300 ms is missed. Web text areas and rich editors get key events, so the page may correct them; the runner then sees no exact match.
 - If our own process dies during a drag, the button stays down. Keys and clicks go down and up together, so nothing else can.
-- The drag pasteboard tells a little late that something is being carried. A stop before that sends no Escape: the button goes home, which drops nothing, but a drag that began on a link or button is released where it is and may drop there.
+- The drag pasteboard tells a little late that something is being carried. An app that needs more than 16 ms to notice still gets no Escape; the button then goes home, or on a link or button is released where it is.
 - No image patch is compared before an event (S-11): on a canvas only app, window and covering are checked.
 
 **Surprises**
