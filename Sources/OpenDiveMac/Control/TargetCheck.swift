@@ -19,6 +19,12 @@ struct TargetCheck {
     var role: String { proof?.target.look.role ?? "" }
     var frame: Rect<ScreenSpace>? { proof?.target.look.frame }
 
+    /// The menu an entry of an open menu leads to. The menu bar's own entries are pressed.
+    var submenu: AXUIElement? {
+        guard role == "MenuItem", let element else { return nil }
+        return (AXTree.copy(element, "AXChildren") as? [AXUIElement])?.first { AXTree.copy($0, "AXRole") as? String == "AXMenu" }
+    }
+
     /// Whatever has the keyboard focus in the app now. No element when the app does not say, as on a canvas.
     static func focused(in app: AppInfo, mustBeInFront: Bool) -> TargetCheck {
         var check = TargetCheck(app: app, mustBeInFront: mustBeInFront)
