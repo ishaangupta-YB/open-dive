@@ -19,6 +19,8 @@ public actor MacDesktop: DesktopDriver {
     nonisolated let input = InputPoster()
     private nonisolated let perception: Perception
     private nonisolated let moves = FileMoves()
+    /// Files copied by us, and the clipboard's count then: anything copied since makes them worthless.
+    private var copied: (files: FileDrag, count: Int)?
     private let access: @Sendable () -> ControlAccess
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
@@ -83,13 +85,16 @@ public actor MacDesktop: DesktopDriver {
                 _ = try await wait { (AXTree.frame(of: submenu)?.size.isEmpty ?? true) ? nil : true }
                 return
             }
-            if isPlain, isElement || access != .full, try self.press(check, button) { return }
+            // A press on an icon does nothing that can be relied on.
+            let file = access == .full ? snapshot.file(at: target) : nil
+            if isPlain, file == nil, isElement || access != .full, try self.press(check, button) { return }
             if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
                 _ = try await focus(check, atEnd: isElement)
                 return
             }
             try needFullAccess("a real click")
             try await input.click(at: point(check), button: CGMouseButton(button), count: count, flags: CGEventFlags(modifiers), check: check.readyToClick)
+            if let file, isPlain, button == .left { try await FileDrag.waitUntilAlone(perception.handle(file.id).ref) }
         case .hover(let target):
             try needFullAccess("hovering")
             let check = try await self.check(target, in: snapshot, access)
@@ -111,8 +116,23 @@ public actor MacDesktop: DesktopDriver {
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
         case .key(let key, let modifiers):
+            let isInFinder = snapshot.app.bundleID == Finder.bundleID, pasted = isInFinder && key == .character("v") && modifiers == [.command, .option] ? copied : nil
+            let files = pasted.flatMap { $0.count == NSPasteboard.general.changeCount ? $0.files : nil }
+            var copying: FileDrag?
+            if isInFinder, key == .character("c"), modifiers == .command,
+               let last = snapshot.elements.last(where: { $0.isSelected && $0.role != "Row" && $0.entry != nil && $0.entry != .sidebar }) {
+                // The last one, because the folders on the way to a column are chosen as well.
+                copying = try await FileDrag(copying: perception.handle(last.id).ref)
+            }
+            let count = NSPasteboard.general.changeCount
+            if let files { moves.willMove(files.items) }
             try await press(key, modifiers, check: focused(in: snapshot, access), access)
             try await Task.sleep(for: Self.keysAreRead)
+            if let copying, try await wait({ NSPasteboard.general.changeCount != count ? true : nil }) != nil { copied = (copying, NSPasteboard.general.changeCount) }
+            if let files {
+                copied = nil
+                try await files.arrive { Perception.front().map { $0.processID != snapshot.app.processID || $0.windowID != snapshot.app.windowID } ?? true }
+            }
         case .openApp, .openURL, .wait: break // handled above
         }
     }

@@ -14,6 +14,17 @@ struct FileDrag: Sendable {
     /// Some of what else is in the list, to see when it has closed the gap.
     private let others: [AXHandle]
 
+    /// What is chosen around a file and was just copied: ⌥⌘V moves it into whatever folder is open then. Nil when no file is chosen.
+    init?(copying file: AXUIElement) {
+        let chosen = Self.chosen(around: file)
+        items = chosen.compactMap { url in
+            let isFolder = if case .folder = Finder.entry(url) { true } else { false }
+            return FileMoves.Item(url, name: url.lastPathComponent, isFolder: isFolder)
+        }
+        guard !items.isEmpty else { return nil }
+        (source, self.chosen, destination, others) = (AXHandle(ref: file), chosen, nil, [])
+    }
+
     /// Nil when it is not about files, or the disk does not say enough about them.
     init?(from: Target, to: Target, in snapshot: Snapshot, handle: @Sendable (ElementID) async throws -> AXUIElement) async throws {
         guard snapshot.app.bundleID == Finder.bundleID, let first = snapshot.file(at: from) else { return nil }
@@ -52,6 +63,16 @@ struct FileDrag: Sendable {
             return
         }
         guard now == chosen else { throw DriverError.targetChanged("other items are chosen now") }
+    }
+
+    /// After a click on one of several chosen files Finder waits whether it becomes a double click, and only then lets go of the others.
+    /// Whoever drags before that takes them along.
+    static func waitUntilAlone(_ file: AXUIElement) async throws {
+        guard let url = AXTree.copy(file, "AXURL") as? URL else { return }
+        for _ in 0..<40 {
+            if chosen(around: file) == [url] { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     private static func chosen(around file: AXUIElement) -> Set<URL> {

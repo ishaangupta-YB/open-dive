@@ -23,7 +23,9 @@ import Testing
 
     /// The gate's worst run: Images was still chosen, and went along into Tables.
     @Test func whatIsChosenDoesNotGoAlong() {
-        #expect(decode(["id": "e2", "to": "e4"], chosen: [0, 1, 2]) == [.action(.click(e(2))), .action(.drag(from: e(2), to: e(4)))])
+        guard case .reject(let why)? = decode(["id": "e2", "to": "e4"], chosen: [0, 1, 2]).first else { Issue.record("Images would go along"); return }
+        #expect(why.contains("\"e1\""))
+        #expect(decode(["id": "e2", "to": "e4", "with": "e3"], chosen: [0, 1, 2]) == [.action(.click(e(2))), .action(.click(e(3), modifiers: .command)), .action(.drag(from: e(2), to: e(4)))])
     }
 
     @Test func theNamedOnesAreChosenFirst() {
