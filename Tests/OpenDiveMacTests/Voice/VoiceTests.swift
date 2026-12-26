@@ -72,20 +72,26 @@ import Testing
         #expect(ContinuousClock.now - began < .milliseconds(200))
     }
 
+    /// Plays into the scripted microphone, at the speed of speech, and a quiet room in between.
+    final class Player: Sendable {
+        private let left = Mutex<[Sound]>([]), running = Mutex<Task<Void, Never>?>(nil)
+        var isDone: Bool { left.withLock { $0.isEmpty } }
+        func play(_ sounds: [Sound]) { left.withLock { $0 = sounds } }
+        private func next() -> Sound { left.withLock { $0.isEmpty ? nil : $0.removeFirst() } ?? Sound(samples: (0..<320).map { _ in Float.random(in: -0.0005...0.0005) }) }
+        func start(into microphone: ScriptedVoice) {
+            running.withLock { $0 = Task { while !Task.isCancelled { microphone.sound(self.next()); try? await Task.sleep(for: .milliseconds(19)) } } }
+        }
+        func stop() { running.withLock { $0?.cancel() } }
+    }
+
     /// The whole of listening: quiet, a sentence, quiet, with nobody saying when it ends. And "stop" while a task runs.
     @Test func theListenerHearsARecordingLikeAPerson() async throws {
         let transcriber = try await Self.ready.value, microphone = ScriptedVoice()
         let listener = Listener(VoiceParts(source: microphone, transcriber: transcriber, speaker: microphone))
-        let events = await listener.open(1), seen = Mutex<[VoiceEvent]>([]), playing = Mutex<[Sound]>([])
+        let events = await listener.open(1), seen = Mutex<[VoiceEvent]>([]), player = Player()
         let reader = Task { for await event in events { seen.withLock { $0.append(event) } } }
-        let player = Task {
-            while !Task.isCancelled {
-                let next = playing.withLock { $0.isEmpty ? nil : $0.removeFirst() }
-                microphone.sound(next ?? Sound(samples: (0..<320).map { _ in Float.random(in: -0.0005...0.0005) }))
-                try? await Task.sleep(for: .milliseconds(19))
-            }
-        }
-        defer { reader.cancel(); player.cancel() }
+        player.start(into: microphone)
+        defer { reader.cancel(); player.stop() }
         func until(_ holds: ([VoiceEvent]) -> Bool) async -> Duration? {
             let began = ContinuousClock.now
             while !holds(seen.withLock { $0 }) {
@@ -95,8 +101,8 @@ import Testing
             return ContinuousClock.now - began
         }
         let sentence = try Self.speech("Open Notes and write a shopping list.")
-        playing.withLock { $0 = sentence }
-        _ = await until { _ in playing.withLock { $0.isEmpty } }
+        player.play(sentence)
+        _ = await until { _ in player.isDone }
         let time = await until { $0.contains { if case .said = $0 { true } else { false } } }
         let said = seen.withLock { $0.compactMap { if case .said(let s) = $0 { s } else { nil } } }
         print("METRIC voice: instruction \(time.map { "\($0)" } ?? "never") after the last sound: \(said)")
@@ -104,8 +110,8 @@ import Testing
 
         listener.work(true)
         let stop = try Self.speech("Stop!")
-        playing.withLock { $0 = stop }
-        _ = await until { _ in playing.withLock { $0.isEmpty } }
+        player.play(stop)
+        _ = await until { _ in player.isDone }
         let stopped = await until { $0.contains(.control(.stop)) }
         print("METRIC voice: stop \(stopped.map { "\($0)" } ?? "never") after the last sound")
         await listener.close(upTo: 1)
