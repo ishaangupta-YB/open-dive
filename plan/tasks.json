@@ -329,13 +329,15 @@
    "id": "P3-A",
    "phase": 3,
    "title": "Listening: capture, voice detection, on-device transcription",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P2-D"
    ],
    "owns": [
     "Sources/OpenDiveVoice/Listen/",
-    "Tests/OpenDiveVoiceTests/Listen/"
+    "Tests/OpenDiveVoiceTests/Listen/",
+    "Sources/OpenDiveMac/Voice/",
+    "Tests/OpenDiveMacTests/Voice/"
    ],
    "features": [
     "F-06",
@@ -357,7 +359,7 @@
    "id": "P3-B",
    "phase": 3,
    "title": "Conversation: acting mid-sentence, barge-in, echo",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P2-D"
    ],
