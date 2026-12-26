@@ -902,6 +902,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     private func fail(_ job: Job, _ problem: Problem) {
+        // They are still speaking. The whole sentence meets the same problem, and says so then.
+        guard !job.isEarly else { return finish(job, .failed(problem.text)) }
         deafen() // nothing can go on until they have done something
         if job.preferences.replies != .off { speak(Words.aloud(problem.text)) }
         if job.runner != nil { remember(job, ending: "Failed: \(problem.text)") }

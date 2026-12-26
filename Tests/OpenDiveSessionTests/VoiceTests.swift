@@ -403,6 +403,23 @@ import Testing
         #expect(end.ending == .completed("done") && room.tasks.last == "Open Mail and write to Ann.")
     }
 
+    /// It happened in the finished app: without a key for the model Notes could not be opened, and that cut the person off.
+    @Test func anEarlyStartThatFailsCutsNobodyOff() async {
+        let room = Room(voice: ScriptedVoice { _ in "Open Mail and write to Ann." })
+        room.bench.shelf.models.withLock { $0 = [:] }
+        await room.session.send(.talk)
+        await room.until { room.voice.sentence == 1 }
+        await room.bench.until { $0.hearing?.isShared == false }
+        await beginning(room)
+        await room.until { room.tasks == ["Open Mail"] }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(room.voice.isOpen && room.bench.last.hearing != nil && room.bench.last.phase == .listening)
+        // The whole sentence says what is missing.
+        await room.session.send(.finishSpeaking)
+        let end = await room.bench.until { if case .failed = $0.phase { true } else { false } }
+        #expect(end.phase == .failed(Self.noKey) && room.tasks.last == "Open Mail and write to Ann.")
+    }
+
     /// Escape while the key is down also ends what had begun.
     @Test func callingItOffEndsTheEarlyStart() async {
         let room = Room(voice: ScriptedVoice { _ in "" })
