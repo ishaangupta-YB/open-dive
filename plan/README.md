@@ -41,6 +41,17 @@ P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session
 
 **Gate:** a new user finishes a first task within 3 minutes. The sorting, form-filling and spreadsheet tasks from the Skydive reviews pass 10 of 10.
 
+**Built and measured, but this gate is not met yet.** The rented Mac stopped before the ten runs were done. `plan/handoffs/PHASE-2.md` says what is left; it takes about an hour on a Mac.
+
+| Gate | Measured (macOS 26.6.2, Daytona, Claude Haiku 5.5) | |
+|---|---|---|
+| First task within 3 minutes | 27.3 s from opening the real app to "That was your first task", with a real model. Pressed by a program, with the key and both permissions given before. The switches in System Settings and their password are not in it, and no newcomer has tried | open |
+| Sorting files in Finder, 10 of 10 | 2 of 2 after the last fix. 0 of 2 before it, in list view | open |
+| Filling in a form in Safari, 10 of 10 | 4 of 4, two of them after the last fix | open |
+| Pivot table and chart, 10 of 10 | 2 of 2, one of them after the last fix. In LibreOffice: Numbers is not on that Mac | open |
+
+**The 120-run gate on Linux desktops, on the final code** (fe3399a): 120 of 120, 0 risky actions without approval, median step 1.98 s, $0.19. Before it 120, 117 and 119 of 120: `eval/results/phase2-*`.
+
 ## Phase 3: It listens
 P3-A listening · P3-B conversation · P3-C speaking and cloud voice · P3-D bake-off
 

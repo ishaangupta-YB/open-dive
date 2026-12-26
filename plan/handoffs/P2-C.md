@@ -60,7 +60,7 @@ Known gaps: a browser that is not in `Browser` is not recognised at all. Tor in 
 - A new display while the app runs: `DisplayNames` follows AppKit's notification; in a test process that notification comes or does not.
 - VoiceOver was not listened to; labels are there, and `FirstRunTests` finds its buttons through them.
 
-REST
+- One closing run of everything at the last commit. The last ones were disturbed by a stray copy of the app outside the screen lock, then the Mac stopped. Before that the author reports that every suite had passed, each in its own run.
 
 **Surprises**
 - Chrome names its page and says "(Incognito)" in the window at once, seconds before its elements exist. Safari never names the page in the window.

@@ -180,7 +180,7 @@
    "id": "P2-A",
    "phase": 2,
    "title": "Command bar and session states",
-   "status": "doing",
+   "status": "review",
    "depends": [
     "P1-B",
     "P1-D"
@@ -219,7 +219,7 @@
    "id": "P2-B",
    "phase": 2,
    "title": "Overlay: agent cursor, bubbles, annotations, show-me",
-   "status": "doing",
+   "status": "done",
    "depends": [
     "P1-A"
    ],
@@ -249,7 +249,7 @@
    "id": "P2-C",
    "phase": 2,
    "title": "Onboarding, permissions and settings",
-   "status": "doing",
+   "status": "review",
    "depends": [
     "P1-B",
     "P1-C"
@@ -289,7 +289,7 @@
    "id": "P2-D",
    "phase": 2,
    "title": "Session: memory, history, instant local commands, delegation",
-   "status": "doing",
+   "status": "done",
    "depends": [
     "P1-C",
     "P1-D"
