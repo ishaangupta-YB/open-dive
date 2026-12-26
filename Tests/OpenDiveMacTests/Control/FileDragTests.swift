@@ -57,7 +57,7 @@ extension Live.FinderTests {
         try await Task.sleep(for: .milliseconds(300))
         s = try await desktop.observe(.elements)
         #expect(Set(s.elements.filter { $0.isSelected && $0.role != "Row" && $0.entry == .file(in: folder.lastPathComponent) }.map(\.label)) == ["a.txt", "a copy.txt"])
-        #expect(!s.elements.contains { $0.isSelected && $0.label.isEmpty }, "something chosen has no name")
+        #expect(!s.outline().contains(#""" selected"#), "something chosen has no name in \(s.outline())")
         #expect(await why(.drag(from: .element(try file("a.txt", s, in: folder).id), to: .element(try file("Documents", s, in: folder).id)), s, desktop) == nil)
         #expect(exists("Documents/a.txt") && exists("Documents/a copy.txt") && exists("b.txt") && exists("c.png") && exists("Images"))
         s = try await desktop.observe(.elements)
@@ -109,8 +109,11 @@ extension Live.FinderTests {
         s = try await desktop.observe(.elements)
         print("METRIC finder question: \(s.outline())")
         #expect(s.moves.isEmpty)
-        _ = try await desktop.attempt { _ in .key(.escape) }
+        // Escape does not close it, and left open it lies over everybody's tests.
+        let stop = try s.id("Stop")
+        #expect(await why(.click(.element(stop)), s, desktop) == nil)
         try await Task.sleep(for: .milliseconds(500))
+        #expect(try await desktop.observe(.elements).app.windowTitle == folder.lastPathComponent)
         #expect(try String(contentsOf: folder.appending(path: "Documents/a.txt"), encoding: .utf8) == "old")
         try await show(.icons, in: desktop)
     }
