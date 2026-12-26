@@ -113,7 +113,7 @@ struct PermissionsPage: View {
                 }
                 .accessibilityLabel("Allow \(name)")
             }
-        } label: { Explained(name, partly ?? (asked.contains(pane) && !isAllowed ? "Turn on \(Brand.name) in the list. \(pane == .screen ? "macOS may want to quit and reopen it." : "It counts at once.")" : why)) }
+        } label: { Explained(name, partly ?? (asked.contains(pane) && !isAllowed ? pane == .screen ? "Turn on \(Brand.name) in the upper list. macOS may want to quit and reopen it." : "Turn on \(Brand.name) in the list. It counts at once." : why)) }
     }
 }
 
