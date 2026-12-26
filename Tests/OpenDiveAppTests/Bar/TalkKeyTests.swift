@@ -109,6 +109,25 @@ import Testing
         #expect(desk.seen == ["down", "up"])
     }
 
+    /// It happened in the finished app: macOS gave out a listener that never heard anything, and the key was dead.
+    @Test func aListenerThatHearsNothingIsNoticed() {
+        let desk = Desk(.globe)
+        desk.key.look([], typed: 7)
+        desk.key.look(.maskSecondaryFn, typed: 7)
+        desk.key.look(.maskSecondaryFn, typed: 7)
+        #expect(desk.seen == ["down"])
+        desk.key.look([], typed: 7)
+        #expect(desk.seen == ["down", "up"])
+        // An arrow has the flag too, and is a key that was typed.
+        desk.key.look(.maskSecondaryFn, typed: 8)
+        desk.key.look([], typed: 8)
+        #expect(desk.seen.count == 2)
+        // fn and then an arrow.
+        desk.key.look(.maskSecondaryFn, typed: 8)
+        desk.key.look(.maskSecondaryFn, typed: 9)
+        #expect(desk.seen.suffix(2) == ["down", "mixed"])
+    }
+
     @Test func whoElseUsesTheKey() {
         #expect(KeyConflict.text(for: .globe, app: nil, globe: nil) == nil)
         #expect(KeyConflict.text(for: .globe, app: nil, globe: KeyConflict.name(2))?.contains("Do Nothing") == true)

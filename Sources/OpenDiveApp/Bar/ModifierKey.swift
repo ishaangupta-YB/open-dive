@@ -27,7 +27,9 @@ import OpenDiveMac
 
     private let pressed: () -> Void, released: () -> Void, mixed: () -> Void
     private(set) var kind: Kind?
-    private var isDown = false, flags: KeyListener?, keys: KeyListener?, poll: Timer?, waiting: Task<Void, Never>?, typed: UInt32 = 0
+    private var isDown = false, flags: KeyListener?, keys: KeyListener?, poll: Timer?, waiting: Task<Void, Never>?, typed: UInt32?
+    /// Whether the last change came from the listener.
+    private var hears = false
 
     /// `mixed`: another key came while it was down, so it was never meant for us.
     init(pressed: @escaping () -> Void, released: @escaping () -> Void, mixed: @escaping () -> Void) { (self.pressed, self.released, self.mixed) = (pressed, released, mixed) }
@@ -58,26 +60,29 @@ import OpenDiveMac
     private func ask(every pause: Double) {
         guard poll?.timeInterval != pause else { return }
         poll?.invalidate()
-        typed = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
-        let timer = Timer(timeInterval: pause, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.ask() } }
+        let timer = Timer(timeInterval: pause, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.look(CGEventSource.flagsState(.combinedSessionState), typed: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)) }
+        }
         timer.tolerance = pause / 3
         RunLoop.main.add(timer, forMode: .common)
         poll = timer
     }
 
     private func heard(_ event: CGEvent) {
+        hears = true
         changed(event.getIntegerValueField(.keyboardEventKeycode), event.flags)
     }
 
-    private func ask() {
+    /// The state of the keyboard, and how many keys were ever typed.
+    func look(_ all: CGEventFlags, typed count: UInt32) {
         guard let kind else { return }
-        let all = CGEventSource.flagsState(.combinedSessionState), count = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
         // An arrow key sets the flag of fn as well, and counts as typed.
-        let hasTyped = count != typed, now = all.rawValue & kind.side != 0
+        let hasTyped = typed.map { $0 != count } ?? false, now = all.rawValue & kind.side != 0
         typed = count
-        if isDown, hasTyped, keys == nil { return mix() }
+        if isDown, hasTyped, !hears { return mix() }
         guard now != isDown, !now || !hasTyped else { return }
         // The listener has not said so. It is deaf, or an event was lost, and then this is the way.
+        hears = false
         ask(every: Self.quick)
         changed(Int64(kind.code), all)
     }
