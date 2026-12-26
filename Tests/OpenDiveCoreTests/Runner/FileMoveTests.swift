@@ -128,16 +128,17 @@ import Testing
 }
 
 extension FileMoveTests {
-    /// The Mac's driver names the row as well as the name in it, and gives the real name of an app that hides its ending.
-    @Test func namedRowsAreJudgedLikeUnnamedOnes() {
+    /// The Mac's driver marks the name in a chosen row as chosen too, and gives the real name of an app that hides its ending.
+    @Test func aChosenNameIsJudgedLikeItsRow() {
         func e(_ i: Int, _ role: String, _ label: String, value: String? = nil, in parent: Int? = nil, _ entry: FileEntry? = nil) -> UIElement {
             UIElement(id: ElementID(generation: 1, index: i), parent: parent, role: role, label: label, value: value, isSelected: role != "StaticText", entry: entry)
         }
         func assess(_ elements: [UIElement], _ action: Action) -> RiskAssessment {
             StandardPolicy(ownBundleID: "own").assess(action, in: Snapshot(generation: 1, app: AppInfo(bundleID: "com.apple.finder", name: "Finder", windowTitle: "x"), elements: elements), for: TaskContext())
         }
-        let file = [e(0, "Row", "1.pdf"), e(1, "TextField", "1.pdf", in: 0, .file(in: "x")), e(2, "StaticText", "PDF document", in: 0)]
+        let file = [e(0, "Row", ""), e(1, "TextField", "1.pdf", in: 0, .file(in: "x")), e(2, "StaticText", "PDF document", in: 0)]
         #expect(assess(file, .key(.delete, modifiers: .command)).tier == .confirm)
+        #expect(Snapshot(generation: 1, app: AppInfo(bundleID: "a", name: "A"), elements: file).outline().hasSuffix("| window: \ne1 TextField \"1.pdf\" selected file\ne2 StaticText \"PDF document\""), "the row says nothing that its name does not")
         #expect(assess(file, .key(.delete, modifiers: .command)).details.map(\.value).filter { $0 == "1.pdf" }.count == 1)
         #expect(assess(file, .key(.character("o"), modifiers: .command)).tier == .runUndoable)
         #expect(assess([e(0, "Image", "Report", value: "Report.app", .file(in: "x"))], .key(.character("o"), modifiers: .command)).tier == .confirmPhysically)

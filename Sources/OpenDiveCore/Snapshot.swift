@@ -249,7 +249,9 @@ public struct Snapshot: Sendable, Hashable {
             case .sidebar, nil: nil
             }
         }), showsPlaces = places.count > 1
-        let listed = elements.indices.filter { !empty.contains($0) }.prefix(maxElements)
+        // Of a chosen file the name says everything. Its row beside it only led models to drag that, or to look for its name.
+        let rows = Set(elements.indices.filter { name(inRow: elements[$0]) != nil && !elements[$0].isFocused })
+        let listed = elements.indices.filter { !empty.contains($0) && !rows.contains($0) }.prefix(maxElements)
         for e in listed.map({ elements[$0] }) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
             var line = "e\(number(of: e)) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
@@ -268,7 +270,7 @@ public struct Snapshot: Sendable, Hashable {
             if moreBelow.contains(e.id.index) { lines.append("(more below here: scroll down to see it)") }
         }
         if !empty.isEmpty { lines.append("(\(empty.count) empty cells not listed)") }
-        if listed.count + empty.count < elements.count { lines.append("(\(elements.count - listed.count - empty.count) more elements not listed)") }
+        if listed.count + empty.count + rows.count < elements.count { lines.append("(\(elements.count - listed.count - empty.count - rows.count) more elements not listed)") }
         return lines.joined(separator: "\n")
     }
 }
@@ -277,9 +279,15 @@ extension Snapshot {
     /// The file or folder a target means, by its name or by its row, which may be listed as well when it is chosen.
     public func file(at target: Target) -> UIElement? {
         guard let e = element(for: target) else { return nil }
-        let name = e.role == "Row" ? elements.first { $0.parent == e.id.index && $0.entry != nil && $0.label == e.label } : e
-        guard let name, let entry = name.entry, entry != .sidebar else { return nil }
+        let name = name(inRow: e) ?? e
+        guard let entry = name.entry, entry != .sidebar else { return nil }
         return name
+    }
+
+    /// The entry that a row without a name of its own stands for. Listed is only a row that is chosen.
+    public func name(inRow e: UIElement) -> UIElement? {
+        guard e.role == "Row", e.label.isEmpty else { return nil }
+        return elements.first { $0.parent == e.id.index && $0.entry != nil && $0.role != "Image" }
     }
 
     /// What was moved, by where it is now.
