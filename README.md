@@ -4,6 +4,8 @@ An open-source Mac agent that sees your screen, takes instructions by voice or t
 
 **Status: Phase 3 of 5, for testing.** There is a command bar, a pointer of the agent's own, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. Voice has begun: speech becomes text on the Mac itself, tried so far with recorded speech and not with a microphone. It is not signed by Apple. See the [build plan](plan/README.md).
 
+![The command bar in light and dark](docs/screens/bar.png)
+
 ## Try it
 
 Core tests run on Linux or macOS with Swift 6.2 or later:
