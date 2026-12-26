@@ -25,6 +25,19 @@ import Testing
         #expect(steps[0].1.tier == .run && steps[1].1.tier == .run)
     }
 
+    /// Google as it was on 2026-12-26: the search field is a text area, and the page has a dozen other things beside it.
+    @Test(.disabled("the rule is being written")) func returnInGooglesOwnFieldAsksNothing() {
+        let page = Self.page("https://www.google.com/search?q=hello", [
+            .init("TextField", "Address and search bar", value: "google.com/search?q=hello"), .init("WebArea", "hello - Google Search"),
+            .init("Link", "Skip to main content", in: 1), .init("Button", "New thread", in: 1), .init("Button", "Settings", in: 1), .init("Button", "Add files, tools and select a model", in: 1),
+            .init("TextArea", "Search", value: "ishaangupta1201", in: 1, focused: true), .init("Button", "Clear", in: 1), .init("Link", "AI Mode", in: 1), .init("Link", "Learn more", in: 1),
+            .init("Button", "Report inappropriate predictions", in: 1), .init("Button", "Share", in: 1), .init("Button", "Google apps", in: 1), .init("Link", "Sign in", in: 1), .init("Button", "Tools", in: 1),
+            .init("TextArea", "Ask anything", in: 1), .init("Button", "Microphone", in: 1),
+        ])
+        let risk = Self.risk(page) { _ in .key(.enter) }
+        #expect(risk.tier < .confirm || !risk.isImportant, "\(risk)")
+    }
+
     /// What the quieter setting must not let through.
     @Test func whatMattersIsStillAsked() {
         func click(_ label: String, app: String = "com.google.Chrome", url: String? = "https://shop.example/") -> RiskAssessment {
