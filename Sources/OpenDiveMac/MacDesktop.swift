@@ -138,11 +138,7 @@ public actor MacDesktop: DesktopDriver {
                 copying = try await FileDrag(copying: perception.handle(last.id).ref)
             }
             let count = NSPasteboard.general.changeCount
-            if let files {
-                moves.willMove(files.items)
-                // A folder that was opened a moment ago shows itself, and does not take this key yet.
-                try await Task.sleep(for: .milliseconds(800))
-            }
+            if let files { moves.willMove(files.items) }
             try await press(key, modifiers, check: focused(in: snapshot, access), access)
             try await Task.sleep(for: Self.keysAreRead)
             if let copying, try await wait({ NSPasteboard.general.changeCount != count ? true : nil }) != nil { copied = (copying, NSPasteboard.general.changeCount) }
