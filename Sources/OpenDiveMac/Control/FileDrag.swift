@@ -11,6 +11,8 @@ struct FileDrag: Sendable {
     /// The folder they are dropped on. Nil for the sidebar and an empty place, where Finder alone knows what that is.
     private let destination: FileID?
     private let source: AXHandle, chosen: Set<URL>
+    /// Some of what else is in the list, to see when it has closed the gap.
+    private let others: [AXHandle]
 
     /// Nil when it is not about files, or the disk does not say enough about them.
     init?(from: Target, to: Target, in snapshot: Snapshot, handle: @Sendable (ElementID) async throws -> AXUIElement) async throws {
@@ -32,6 +34,9 @@ struct FileDrag: Sendable {
         }
         guard seen == live else { throw DriverError.unsupported("\(live.count) items are chosen in this list, more than can be seen; click the items that should move first") }
         self.source = source
+        var others: [AXHandle] = []
+        for file in snapshot.elements.filter({ $0.entry != nil && $0.entry != .sidebar && $0.role != "Row" }).suffix(30) { others.append(AXHandle(ref: try await handle(file.id))) }
+        self.others = others
         chosen = live
         self.items = items
         destination = if let onto { try await (AXTree.copy(handle(onto.id), "AXURL") as? URL).flatMap { FileID($0.path) } } else { nil }
@@ -69,6 +74,17 @@ struct FileDrag: Sendable {
         return nil
     }
 
+    /// Icons glide into the gap that was left, and whoever aims at one meanwhile misses it.
+    private func rest() async throws {
+        var last = others.map { AXTree.frame(of: $0.ref) }, calm = 0
+        for _ in 0..<20 where calm < 4 {
+            try await Task.sleep(for: .milliseconds(60))
+            let now = others.map { AXTree.frame(of: $0.ref) }
+            calm = now == last ? calm + 1 : 0
+            last = now
+        }
+    }
+
     /// Returns when the disk says that every item is in the folder. Throws when not, and says which it was: nothing, or a part.
     /// `isAsking` tells whether something else has come to the front, such as Finder's question whether to replace a file.
     func arrive(isAsking: () -> Bool) async throws {
@@ -76,12 +92,12 @@ struct FileDrag: Sendable {
             items.count { item in item.id.folder.map { now in destination.map { $0 == now } ?? (now != item.from) } ?? false }
         }
         for _ in 0..<60 {
-            if arrived() == items.count { return }
+            if arrived() == items.count { return try await rest() }
             if isAsking() { throw DriverError.partlyDone("Finder is asking something") }
             try await Task.sleep(for: .milliseconds(50))
         }
         let count = arrived(), elsewhere = items.count { $0.id.folder != $0.from } - count
-        if count == items.count { return }
+        if count == items.count { return try await rest() }
         if count == 0, elsewhere == 0, !isAsking() { throw DriverError.unsupported("Finder moved nothing; look whether the folder can be dropped on") }
         throw DriverError.partlyDone("\(count) of \(items.count) items arrived\(elsewhere > 0 ? ", \(elsewhere) went somewhere else" : "")")
     }
