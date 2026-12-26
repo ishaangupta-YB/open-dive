@@ -86,7 +86,11 @@ struct Switch: View {
 
 /// One of several, behind a button that shows which.
 struct Choice<Value: Hashable>: View {
-    struct Part: Identifiable { var id: String { name }; var name = "", items: [(value: Value, name: String)] }
+    struct Part: Identifiable {
+        var id: String { name }
+        var name = ""
+        var items: [(value: Value, name: String)]
+    }
     let title: String
     var hint: String?
     @Binding var selection: Value
@@ -96,7 +100,10 @@ struct Choice<Value: Hashable>: View {
         self.init(title, hint: hint, selection: selection, parts: [Part(items: items.map { (value: $0.0, name: $0.1) })])
     }
     init(_ title: String, hint: String? = nil, selection: Binding<Value>, parts: [Part]) {
-        (self.title, self.hint, _selection, self.parts) = (title, hint, selection, parts)
+        self.title = title
+        self.hint = hint
+        _selection = selection
+        self.parts = parts
     }
 
     private var now: String { parts.lazy.flatMap(\.items).first { $0.value == selection }?.name ?? "" }

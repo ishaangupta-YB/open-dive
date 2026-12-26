@@ -114,8 +114,8 @@ struct SignStyle: ButtonStyle {
         var body: some View {
             let isLit = isOver && isEnabled || configuration.isPressed
             configuration.label
-                .foregroundStyle(isMain ? .theme(.primaryForeground) : ink)
-                .background((isMain ? Color.theme(.primary) : .theme(.accent)).opacity(isMain ? (isLit ? 0.9 : 1) : isLit ? 1 : 0), in: .rect(cornerRadius: Theme.Radius.medium))
+                .foregroundStyle(isMain ? Color.theme(.primaryForeground) : ink)
+                .background(Color.theme(isMain ? .primary : .accent).opacity(isMain ? (isLit ? 0.9 : 1) : isLit ? 1 : 0), in: .rect(cornerRadius: Theme.Radius.medium))
                 .scaleEffect(configuration.isPressed && !isStill ? 0.94 : 1)
                 .opacity(isEnabled ? 1 : 0.4)
                 .animation(.easeOut(duration: 0.12), value: isLit)
@@ -163,13 +163,13 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
         return textFieldStyle(.plain).foregroundStyle(.theme(.foreground)).background(.theme(.background), in: shape)
             .overlay { shape.strokeBorder(.theme(.input), lineWidth: 1).allowsHitTesting(false) }
-            .overlay { shape.inset(by: -1).stroke(.theme(.ring).opacity(isFocused ? 0.45 : 0), lineWidth: 2).allowsHitTesting(false) }
+            .overlay { shape.inset(by: -1).stroke(Color.theme(.ring).opacity(isFocused ? 0.45 : 0), lineWidth: 2).allowsHitTesting(false) }
             .animation(.easeOut(duration: 0.12), value: isFocused)
     }
 }
 
 /// A line between two things.
-struct Line: View { var body: some View { Color.theme(.border).frame(height: 1).allowsHitTesting(false).accessibilityHidden(true) } }
+struct Line: View { var body: some View { Rectangle().fill(.theme(.border)).frame(height: 1).allowsHitTesting(false).accessibilityHidden(true) } }
 
 /// A key as it looks on the keyboard, with what it does.
 struct KeyHint: View {
