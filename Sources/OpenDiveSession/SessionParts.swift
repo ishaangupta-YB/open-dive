@@ -38,6 +38,8 @@ public struct SessionParts: Sendable {
 struct SessionTiming: Sendable {
     /// After an answer or an instruction the hand is still on the mouse, which is no reason to pause.
     var handLeaves: Duration = .seconds(1)
+    /// How long the end of a sentence waits for an app that is being opened because of its beginning.
+    var early: Duration = .seconds(5)
     /// A pause this short before the talk key went down was only the hand reaching for it.
     var reach: Duration = .seconds(1)
     /// A question nobody answers for this long is a no.

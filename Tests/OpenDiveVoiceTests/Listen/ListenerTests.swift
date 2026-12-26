@@ -215,7 +215,8 @@ let step = Duration.milliseconds(100)
         }
         #expect(ears.said.isEmpty)
         ears.voice.othersPlay = false
-        await ears.until { ears.hearings.last?.isShared == false }
+        try? await Task.sleep(for: .milliseconds(300)) // it looks ten times a second
+        #expect(ears.hearings.last?.isShared == true, "this sentence may still be theirs")
         // The sentence during which it ended still counts as theirs. The next one is the person's.
         for round in 51...52 {
             await ears.until { ears.voice.sentence == round }

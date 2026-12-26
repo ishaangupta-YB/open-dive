@@ -36,6 +36,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var keyFoundOpen: Bool?
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
+    private var early = EarlyStart()
+    /// What was begun because of the sentence that is being spoken.
+    private var begunEarly: Job?
     /// What the driver was last told to hide.
     private var applied: Preferences?
 
@@ -121,6 +124,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .use(.typing):
             takenBack += 1
             deafen()
+            if let job, job.isEarly { await end(job, .stopped) }
             await ears?.close(upTo: openings)
         case .finishSpeaking:
             keyFoundOpen = nil
@@ -153,24 +157,27 @@ public actor LiveSession: SessionEngine, ActionHistory {
         return text.isEmpty ? nil : text
     }
 
-    private func submit(_ text: String) async {
+    private func submit(_ text: String, isSpoken: Bool = false, doneEarly: String? = nil) async {
         // "Pause" with nothing to pause may be about music.
         switch InstantCommand.control(text) {
         case .stop?: await stop()
         case .pause? where job != nil: await hold(.asked)
         case .resume? where job?.hold != nil || job == nil && !state.queue.isEmpty: await resume()
-        default: await say(text, showsOnly: false)
+        default: await say(text, showsOnly: false, isSpoken: isSpoken, doneEarly: doneEarly)
         }
     }
 
-    private func say(_ text: String, showsOnly: Bool) async {
+    private func say(_ text: String, showsOnly: Bool, isSpoken: Bool = false, doneEarly: String? = nil) async {
         guard let text = Self.instruction(text) else { return }
-        if let job { await correct(job, text, showsOnly: showsOnly) } else { start(text, showsOnly: showsOnly) }
+        if let job, job.isEarly { await end(job, .stopped) } // typed meanwhile, and that is what counts
+        if let job { await correct(job, text, showsOnly: showsOnly, isSpoken: isSpoken) } else { start(text, showsOnly: showsOnly, isSpoken: isSpoken, doneEarly: doneEarly) }
     }
 
-    private func start(_ text: String, showsOnly: Bool = false, byPerson: Bool = true) {
+    private func start(_ text: String, showsOnly: Bool = false, byPerson: Bool = true, isSpoken: Bool = false, isEarly: Bool = false, doneEarly: String? = nil) {
         let job = Job(text, showsOnly: showsOnly, ownBundleID: parts.ownBundleID)
-        (job.forgets, job.isByPerson) = (forgets, byPerson)
+        job.doneEarly = doneEarly
+        if isEarly { begunEarly = job }
+        (job.forgets, job.isByPerson, job.isSpoken, job.isEarly) = (forgets, byPerson, isSpoken, isEarly)
         self.job = job
         tracker.startTask()
         change {
@@ -191,12 +198,13 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     /// Goes on with what was learned so far (F-09). Ends a pause and takes back a question.
-    private func correct(_ job: Job, _ text: String, showsOnly: Bool) async {
+    private func correct(_ job: Job, _ text: String, showsOnly: Bool, isSpoken: Bool = false) async {
         job.said.append(text)
         change { $0.instruction = text }
         // Whatever was decided under the old rule is gone before the new one counts, if that allows more.
         let onlyShowed = job.policy.showsOnly.withLock { rule in defer { if showsOnly { rule = true } }; return rule }
-        let notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
+        var notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
+        if isSpoken, !job.isSpoken { job.isSpoken = true; notes.append(SpeechNote.spoken) }
         if let runner = job.runner {
             job.hearing += 1
             await job.approver?.personSpoke()
@@ -236,6 +244,12 @@ public actor LiveSession: SessionEngine, ActionHistory {
         remember(job, ending: Words.ending(result))
         note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / ")), for: job)
         guard self.job == nil else { return } // the next one has begun, and the state is about that
+        guard !job.isEarly else {
+            return change {
+                $0.phase = $0.hearing == nil && $0.understanding == nil ? .idle : .listening
+                ($0.label, $0.instruction, $0.question, $0.cursor, $0.sendingTo) = ("", nil, nil, nil, nil)
+            }
+        }
         change {
             $0.phase = .idle
             $0.label = ""
@@ -340,6 +354,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 // How the last task ended stays on show until the person says something new.
                 if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
             }
+            // Not over the sound of another app: that may be what speaks.
+            let command = early.hear(hearing.text)
+            if hearing.text.isEmpty { begunEarly = nil }
+            if let command, job == nil, hearing.mode == .held || !hearing.isShared { start(command, isSpoken: false, isEarly: true) }
         case .understanding(let text):
             change {
                 ($0.hearing, $0.understanding) = (nil, text)
@@ -348,17 +366,30 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .control(.stop): Task(priority: .high) { await stop() }
         case .control(.pause): Task(priority: .high) { await hold(.asked) }
         case .said(let text):
+            let begun = begunEarly
+            begunEarly = nil
             spoken = Task { [before = spoken, takenBack] in
                 await before?.value
-                if takenBack == self.takenBack { await obey(text) }
+                await finishEarly()
+                if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }) }
             }
         case .closed(let problem): deafen(problem)
         }
     }
 
+    /// What was begun before the end is over before the rest begins. It is only an app that opens, so this is short, and nobody
+    /// waits for it when the person has paused it or it hangs.
+    private func finishEarly() async {
+        let end = ContinuousClock.now + timing.early
+        while let job, job.isEarly {
+            if job.hold != nil || ContinuousClock.now > end { return await self.end(job, .stopped) }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
     /// A sentence is an instruction like a typed one, except while a question is open: a no is safe to take from the air,
     /// a yes is not. For that they press the button.
-    private func obey(_ text: String) async {
+    private func obey(_ text: String, doneEarly: String?) async {
         if let question = job?.question {
             switch Words.answer(text) {
             case false?: return await answer(question.id, .denied)
@@ -366,7 +397,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             case nil: break
             }
         }
-        await submit(text)
+        await submit(text, isSpoken: true, doneEarly: doneEarly)
     }
 
     // MARK: Pausing
@@ -498,7 +529,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     private func decide(_ request: ApprovalRequest, _ id: UUID) async -> ApprovalAnswer {
-        guard let job = current(id), let approver = job.approver else { return .denied }
+        guard let job = current(id), !job.isEarly, let approver = job.approver else { return .denied } // nobody is asked before they have finished speaking
         (job.asked, job.wentUnasked) = (request, false)
         // Read anew each time, so that turning it off counts from the next step on. A warning of the AI service is always asked about.
         if request.warning == nil, await parts.preferences().neverAsks { return await goAhead(id) }
@@ -589,7 +620,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             finish(job, result)
             // Said when it had just ended. Otherwise the queue goes on, but only after a task that went well: after a
             // stop or a failure the person decides.
-            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if case .completed = result { nextInQueue(byPerson: false) }
+            if let next = job.followUp { start(next.text, showsOnly: next.showsOnly) } else if !job.isEarly, case .completed = result { nextInQueue(byPerson: false) }
         } catch {
             guard let job = current(id) else { return }
             self.job = nil
@@ -638,13 +669,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.cap = limits.maxDollars
 
         let showsOnly = job.policy.showsOnly.withLock { $0 }
-        let watched = self.watched(model, for: receiver, id)
+        let watched: any ModelClient = job.isEarly ? NoModel(profile: model.profile) : self.watched(model, for: receiver, id)
         let command = showsOnly || !job.corrections.isEmpty ? nil : InstantCommand(job.said[0])
         let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
                                 approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
                                 onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) })
-        let notes = [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
+        let speech = (job.isSpoken ? [SpeechNote.spoken] : []) + (job.doneEarly.map { [SpeechNote.opened($0)] } ?? [])
+        let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)
         job.runner = runner
         // What came in while there was no runner yet.
@@ -733,7 +765,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// The model that goes on when the first is stuck (F-48). It gets the same screen, so it needs the same consent.
     private func relieve(_ id: UUID) -> (any ModelClient)? {
-        guard let job = current(id), let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
+        guard let job = current(id), !job.isEarly, let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
         do {
             let receiver = try Self.receiver(of: spec)
             guard job.preferences.allows(provider: receiver.id) else { throw Problem("you have not agreed that \(receiver.name) may see your screen") }

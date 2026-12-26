@@ -313,6 +313,112 @@ import Testing
         #expect(!room.bench.shelf.states.withLock { $0.contains { $0.ending == .stopped } })
     }
 
+    // MARK: Before the sentence is over (F-08)
+
+    @Test func anAppBeginsToOpenAfterThreeReportsThatAgree() {
+        func begins(_ reports: String...) -> [String] { var early = EarlyStart(); return reports.compactMap { early.hear($0) } }
+        #expect(begins("open", "open notes", "open notes and", "Open Notes and write", "open notes and write a", "open notes and write a list") == ["Open Notes"], "once")
+        #expect(begins("open notes and", "open notes and", "open notes and") == [], "the same report again is no new one")
+        #expect(begins("open notes and", "open nodes and write", "open notes and write a") == [], "they do not agree")
+        #expect(begins("open notes", "open notes from", "open notes from last week", "open notes from last week and") == [])
+        #expect(begins("open notes", "open notes please", "open notes please now") == [], "it may still go on")
+        for other in ["delete all files", "send it", "close the window", "scroll down", "undo", "open example.com", "don't open notes", "type hello", "pay the bill", "buy it"] {
+            #expect(begins(other + " and", other + " and then", other + " and then go", other + " and then go on") == [], "\(other)")
+        }
+        // The next sentence is a new one.
+        #expect(begins("open notes and a", "open notes and a b", "open notes and a b c", "", "open mail and a", "open mail and a b", "open mail and a b c") == ["Open Notes", "Open Mail"])
+    }
+
+    private func beginning(_ room: Room, _ words: String = "open mail and", then: String = " write to Ann now") async {
+        room.voice.understand(words)
+        await room.bench.until { $0.hearing?.text == words }
+        var text = words
+        for word in then.split(separator: " ") {
+            text += " " + word
+            room.voice.understand(text)
+            await room.bench.until { [text] in $0.hearing?.text == text }
+        }
+    }
+
+    /// The app is there before they have finished, no model was asked, and the whole sentence follows as one instruction.
+    @Test(arguments: [true, false]) func theAppOpensWhileTheyStillSpeak(isHeld: Bool) async {
+        let room = Room(voice: ScriptedVoice { _ in "Open Mail and write to Ann." }), model = room.bench.model([finish("Written.")])
+        if isHeld { await room.session.send(.talk); await room.until { room.voice.sentence == 1 } } else { await room.listen() }
+        await room.bench.until { $0.hearing?.isShared == false }
+        await beginning(room)
+        for _ in 0..<2_000 where await room.bench.desk.performed.isEmpty { try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(await room.bench.desk.performed == [.openApp("Mail")])
+        await room.bench.until { $0.phase == .listening && $0.hearing != nil && $0.ending == nil }
+        #expect(model.calls.isEmpty && !room.bench.shelf.states.withLock { $0.contains { $0.sendingTo != nil || $0.ending != nil } })
+        if isHeld { await room.session.send(.finishSpeaking) } else { await room.until(passing: .milliseconds(100)) { room.voice.isOver(1) } }
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.ending == .completed("Written.") && room.tasks == ["Open Mail", "Open Mail and write to Ann."])
+        #expect(model.calls.count == 1 && model.calls[0].userWords == ["Open Mail and write to Ann."])
+        #expect(model.calls[0].notes.contains(SpeechNote.spoken) && model.calls[0].notes.contains(SpeechNote.opened("Open Mail")))
+        #expect(await room.bench.desk.performed == [.openApp("Mail")])
+    }
+
+    /// S-23 before the end of a sentence: the words may be a video's.
+    @Test func nothingBeginsOverAnotherApp() async {
+        let room = Room(voice: ScriptedVoice { _ in "" })
+        room.voice.othersPlay = true
+        await room.listen()
+        await beginning(room)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await room.bench.desk.performed.isEmpty)
+        #expect(room.tasks.isEmpty)
+    }
+
+    /// The gate is the same, nobody is asked anything meanwhile, and a hanging app does not keep the sentence waiting.
+    @Test func anEarlyStartObeysTheRulesAndNeverBlocks() async {
+        let secret = Room(voice: ScriptedVoice { _ in "" })
+        await secret.listen()
+        await secret.bench.until { $0.hearing?.isShared == false }
+        await beginning(secret, "open 1Password and")
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await secret.bench.desk.performed.isEmpty)
+        #expect(!secret.bench.shelf.states.withLock { $0.contains { $0.question != nil } })
+
+        // They took the mouse while it began: that one is over, and the sentence still counts.
+        let room = Room([finish("done")], voice: ScriptedVoice { _ in "Open Mail and write to Ann." })
+        await room.bench.desk.configure { $0.hangs = true }
+        await room.listen()
+        await room.bench.until { $0.hearing?.isShared == false }
+        await beginning(room)
+        await room.bench.until { $0.phase == .working }
+        room.bench.watcher.signal(.pause)
+        await room.bench.until { $0.phase == .paused(.takeover) }
+        await room.until(passing: .milliseconds(100)) { room.voice.isOver(1) }
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.ending == .completed("done") && room.tasks.last == "Open Mail and write to Ann.")
+    }
+
+    /// Escape while the key is down also ends what had begun.
+    @Test func callingItOffEndsTheEarlyStart() async {
+        let room = Room(voice: ScriptedVoice { _ in "" })
+        await room.bench.desk.configure { $0.hangs = true }
+        await room.session.send(.talk)
+        await room.until { room.voice.sentence == 1 }
+        await beginning(room)
+        await room.bench.until { $0.phase == .working }
+        await room.session.send(.use(.typing))
+        #expect(!room.bench.last.hasTask && room.bench.last.phase == .idle && room.bench.last.ending == nil && room.bench.last.input == .typing)
+    }
+
+    /// F-35: a sentence that is said goes to the model as speech, once.
+    @Test func theModelIsToldThatItWasSpoken() async {
+        let room = Room(), model = room.bench.model([{ _ in try await hang() }, finish("done")])
+        await room.listen()
+        await room.say("write delete the file")
+        await room.bench.until { $0.sendingTo != nil }
+        await room.say("no, the other one")
+        await room.bench.until { $0.ending != nil }
+        #expect(model.calls.last!.notes.count { $0 == SpeechNote.spoken } == 1)
+        let typed = Bench(), other = typed.model([finish("done")])
+        _ = await typed.run("write delete the file")
+        #expect(!other.calls[0].notes.contains(SpeechNote.spoken))
+    }
+
     /// S-24: it does not stay open for good.
     @Test func itClosesByItselfWhenNobodySpeaks() async {
         let isDone = Atomic(false)

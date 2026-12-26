@@ -70,8 +70,8 @@ public struct Turn: Sendable {
 
     public init(_ timing: Timing = Timing()) { self.timing = timing }
 
-    /// Whether what is heard may be another app. It still stops and pauses, because that only holds the agent back.
-    public var isShared: Bool { othersPlay ?? true }
+    /// Whether this sentence may be another app's. It still stops and pauses, because that only holds the agent back.
+    public var isShared: Bool { isMixed || othersPlay ?? true }
 
     /// Whether sound may reach the transcriber at all.
     public var takesSound: Bool { isOpen && !isSpeaking && deafUntil == nil }
@@ -219,7 +219,7 @@ public struct Turn: Sendable {
         case .pause: !SpokenControl.isAlone(text)
         case nil: SpokenControl(text) != .stop || !SpokenControl.isAlone(text)
         }
-        let isTheirs = mode != .held && (isMixed || othersPlay == nil)
+        let isTheirs = mode != .held && isShared
         if !text.isEmpty, isMeant, !isTheirs { effects.append(.instruct(text)) }
         // A transcriber that gives up at once every time would be started forever.
         failures = text.isEmpty && finishing == nil && now - began < .seconds(1) ? failures + 1 : 0
