@@ -51,7 +51,11 @@ import OpenDiveSession
         let box = NSWorkspace.shared.frontmostApplication
         let end = ContinuousClock.now + .seconds(1)
         while box != .current, NSWorkspace.shared.frontmostApplication == box, .now < end { try? await Task.sleep(for: .milliseconds(30)) }
-        app.show(.settings(.limits))
+        // That app brings up its window a little after it has become the one in front, Finder later than Safari.
+        for pause in [0, 150, 250, 400] {
+            try? await Task.sleep(for: .milliseconds(pause))
+            app.show(.settings(.limits))
+        }
     }
     /// Counts from the next step on, also in the middle of a task.
     func askAgain() { preferences.neverAsks = false }
