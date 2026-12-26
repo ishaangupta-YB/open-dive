@@ -14,7 +14,7 @@ import OpenDiveVoice
     private var isQuitting = false
 
     override init() {
-        let preferences = PreferenceStore(), keys = KeyStore(environment: ProcessInfo.processInfo.environment, vault: Keychain())
+        let preferences = PreferenceStore(), keys = KeyStore(environment: ProcessInfo.processInfo.environment, vault: KeyGuard(Keychain()))
         let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let gateway = Provider.named(Gateway.provider)!
@@ -26,6 +26,14 @@ import OpenDiveVoice
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainMenu.install(app)
         menuBar = MenuBar(app)
+        Task { [app] in
+            let gateway = Provider.named(Gateway.provider), p = app.preferences.value, spec = ModelSpec(p.model)
+            await KeyQuestion.settle(app.keys, [Provider.named(spec.provider), p.cloudVoice == nil ? nil : gateway].compactMap { $0 })
+            start()
+        }
+    }
+
+    private func start() {
         app.launch()
         // Whoever starts an app wants to see that it runs. Setup is there by itself while something is missing.
         if !hasWindow { app.show(.settings(.home)) }
@@ -40,13 +48,13 @@ import OpenDiveVoice
 
     /// The icon in the Dock was clicked, or the app was opened again in Finder.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasWindow { app.show(.settings(.home)) }
+        if !hasWindow, !app.parts.isEmpty { app.show(.settings(.home)) }
         return true
     }
 
     /// ⌘Tab brings an app forward without a word to it. When another app quits, macOS brings us forward too, and then nothing opens.
     func applicationDidBecomeActive(_ notification: Notification) {
-        guard menuBar != nil, !hasWindow, CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .flagsChanged) < 0.5 else { return }
+        guard !app.parts.isEmpty, !hasWindow, CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .flagsChanged) < 0.5 else { return }
         app.show(.settings(.home))
     }
 
