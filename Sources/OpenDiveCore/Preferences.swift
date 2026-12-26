@@ -23,6 +23,10 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     public var consent: Consent?
+    /// When they agreed that the microphone may be used. The first yes was about the screen and did not cover sound.
+    public var voiceConsent: Date?
+    /// Says how a task ended aloud, while listening is on.
+    public var speaksReplies = false
     /// `provider:model`, as `ModelFactory` reads it.
     public var model = "openrouter:anthropic/claude-haiku-5.5"
     /// Takes over when the first one fails twice. Nil means never.
@@ -64,6 +68,8 @@ public struct Preferences: Sendable, Hashable, Codable {
             if (try? c.decodeNil(forKey: key)) == true { value = nil } else if let found = try? c.decode(T.self, forKey: key) { value = found }
         }
         readOptional(.consent, into: &consent)
+        readOptional(.voiceConsent, into: &voiceConsent)
+        read(.speaksReplies, into: &speaksReplies)
         read(.model, into: &model)
         readOptional(.strongerModel, into: &strongerModel)
         read(.instructions, into: &instructions)
@@ -86,6 +92,8 @@ public struct Preferences: Sendable, Hashable, Codable {
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(consent, forKey: .consent)
+        try c.encode(voiceConsent, forKey: .voiceConsent)
+        try c.encode(speaksReplies, forKey: .speaksReplies)
         try c.encode(model, forKey: .model)
         try c.encode(strongerModel, forKey: .strongerModel)
         try c.encode(instructions, forKey: .instructions)
@@ -106,7 +114,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, model, strongerModel, instructions, pace, resume, shortcut, barPlace, excludedApps, excludedSites, hidesPrivateBrowsing, display
+        case consent, voiceConsent, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, excludedApps, excludedSites, hidesPrivateBrowsing, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

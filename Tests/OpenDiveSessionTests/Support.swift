@@ -2,6 +2,7 @@ import Foundation
 import OpenDiveCore
 import OpenDiveModels
 import OpenDiveTestKit
+import OpenDiveVoice
 import Synchronization
 import Testing
 @testable import OpenDiveSession
@@ -36,9 +37,14 @@ final class Bench: Sendable {
     let session: LiveSession
 
     static let quick = SessionTiming(handLeaves: .zero, question: .seconds(30), quietCheck: .milliseconds(5), markCheck: .milliseconds(5),
-                                     settle: .milliseconds(20), settlePoll: .milliseconds(2), rest: .milliseconds(10))
+                                     voice: voiceTiming, settle: .milliseconds(20), settlePoll: .milliseconds(2), rest: .milliseconds(10))
+    static var voiceTiming: Turn.Timing {
+        var t = Turn.Timing()
+        (t.pause, t.unfinished, t.settled, t.noisy, t.final, t.echo) = (.milliseconds(100), .milliseconds(200), .milliseconds(60), .milliseconds(400), .milliseconds(200), .milliseconds(100))
+        return t
+    }
 
-    init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], driver: (any DesktopDriver)? = nil, folder: URL? = nil, timing: SessionTiming = quick,
+    init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], driver: (any DesktopDriver)? = nil, folder: URL? = nil, timing: SessionTiming = quick, voice: VoiceParts? = nil,
          _ change: (inout Preferences) -> Void = { _ in }, onChange: (@Sendable (SessionState) -> Void)? = nil) {
         desk = FakeDesktop(items: items)
         ownsFolder = folder == nil
@@ -51,7 +57,7 @@ final class Bench: Sendable {
             shelf.asked.withLock { $0.append(spec) }
             guard let model = shelf.models.withLock({ $0[spec] }) else { throw ModelError.missingKey(provider: "OpenRouter", variable: "OPENROUTER_API_KEY") }
             return model
-        }, ownBundleID: "dev.own", folder: self.folder)
+        }, ownBundleID: "dev.own", folder: self.folder, voice: voice)
         session = LiveSession(parts, timing: timing) { [shelf] state in
             shelf.states.withLock { $0.append(state) }
             onChange?(state)

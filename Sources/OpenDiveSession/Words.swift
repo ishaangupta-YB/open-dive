@@ -65,6 +65,23 @@ enum Words {
     private static func name(_ text: String) -> String { ScreenText.clean(text, limit: 30) }
     private static func quoted(_ label: String?) -> String? { label.map(name).flatMap { $0.isEmpty ? nil : "“\($0)”" } }
     private static func characters(_ text: String) -> String { text.count == 1 ? "1 character" : "\(text.count) characters" }
+
+    /// A spoken answer to a question, when it is nothing but a yes or a no. "OK, no" is a no.
+    static func answer(_ sentence: String) -> Bool? {
+        let words = ScreenText.clean(sentence, limit: 60).replacingOccurrences(of: "’", with: "'").lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)
+        let no: Set = ["no", "nope", "don't", "not"], yes: Set = ["yes", "yeah", "yep", "sure", "ok", "okay", "allow", "approve", "approved", "ahead", "do"]
+        let others: Set = ["please", "thanks", "thank", "you", "it", "that", "this", "go", "always"]
+        guard words.allSatisfy({ no.contains($0) || yes.contains($0) || others.contains($0) }) else { return nil }
+        return words.contains(where: no.contains) ? false : words.contains(where: yes.contains) ? true : nil
+    }
+
+    /// Short enough to listen to.
+    static func aloud(_ text: String) -> String {
+        let text = ScreenText.clean(text)
+        guard text.count > 240 else { return text }
+        let start = text.prefix(240)
+        return start.lastIndex(where: ".!?".contains).map { String(start[...$0]) } ?? start + "…"
+    }
 }
 
 extension Key {

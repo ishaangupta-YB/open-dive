@@ -45,6 +45,8 @@ import Testing
         for state in examples.map(\.state) {
             #expect((state.phase == .review) == (state.question != nil))
             #expect(state.hasTask || state.instruction == nil)
+            #expect(state.phase != .listening || state.hearing != nil)
+            #expect(state.hearing == nil || state.input == .voice)
         }
     }
 
@@ -61,6 +63,19 @@ import Testing
         // An older version wrote less, and a newer one writes things we do not know.
         let other = try JSONDecoder().decode(Preferences.self, from: Data(#"{"pace":"warp","instructions":"be brief","unknown":1}"#.utf8))
         #expect(other.instructions == "be brief" && other.pace == .balanced && other.maxTaskDollars == Preferences().maxTaskDollars && other.consent == nil)
+    }
+
+    /// Whoever agreed before there was voice has not agreed to it.
+    @Test func voiceNeedsAYesOfItsOwn() throws {
+        var p = Preferences()
+        p.consent = .init(provider: "openrouter")
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        object["voiceConsent"] = nil
+        object["speaksReplies"] = nil
+        let old = try JSONDecoder().decode(Preferences.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.allows(provider: "openrouter") && old.voiceConsent == nil && !old.speaksReplies)
+        (p.voiceConsent, p.speaksReplies) = (Date(timeIntervalSince1970: 5), true)
+        #expect(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)) == p)
     }
 
     @Test func theStoreKeepsWhatWasChosen() {

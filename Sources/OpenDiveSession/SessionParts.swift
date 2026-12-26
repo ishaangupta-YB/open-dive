@@ -1,6 +1,7 @@
 import Foundation
 import OpenDiveCore
 import OpenDiveModels
+import OpenDiveVoice
 
 /// What a session is made of. The app, the command line and MCP all fill in this one list, so none of them can
 /// forget the policy, the watcher or a limit.
@@ -16,10 +17,12 @@ public struct SessionParts: Sendable {
     /// Where the session may keep its memory and log. Only the owner can read it. Whoever uses the same folder is
     /// the same session, so everything of ours on one Mac has to be given the same.
     public var folder: URL
+    /// Nil where there is no voice, as on the command line.
+    public var voice: VoiceParts?
 
     public init(driver: any DesktopDriver, watcher: any PersonWatcher, keys: KeyStore, preferences: @escaping @Sendable () async -> Preferences,
                 model: @escaping @Sendable (String, KeyStore, String) throws -> any ModelClient = { try ModelFactory.client($0, keys: $1, instructions: $2) },
-                ownBundleID: String = Brand.bundleID, folder: URL) {
+                ownBundleID: String = Brand.bundleID, folder: URL, voice: VoiceParts? = nil) {
         self.driver = driver
         self.watcher = watcher
         self.keys = keys
@@ -27,6 +30,7 @@ public struct SessionParts: Sendable {
         self.model = model
         self.ownBundleID = ownBundleID
         self.folder = folder
+        self.voice = voice
     }
 }
 
@@ -43,5 +47,6 @@ struct SessionTiming: Sendable {
     /// And how often once it has kept still for `markChecks` looks: a look costs the other app some work too.
     var markCheckAtRest: Duration = .seconds(1), markChecks = 12
     var minute: Duration = .seconds(60)
+    var voice = Turn.Timing()
     var settle: Duration = RunLimits().settle, settlePoll = RunLimits().settlePoll, rest = RunLimits().rest
 }
