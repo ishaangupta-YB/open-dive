@@ -197,7 +197,7 @@ public struct Turn: Sendable {
             return isOpen ? begin(now) : []
         }
         guard isOpen else { return [] }
-        if let at = othersAt, now - at > timing.others { (othersPlay, othersAt, isMixed) = (nil, nil, true) }
+        if let at = othersAt, now - at > timing.others { (othersPlay, othersAt) = (nil, nil) }
         if !isLast, now - sound >= timing.silent { close(); return [.close(.silent)] }
         if mode == .held, !isLast, now - opened >= timing.held { close(); return [.close(.tooLong)] }
         guard takesSound else { return [] }
