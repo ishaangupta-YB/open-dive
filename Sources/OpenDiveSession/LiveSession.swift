@@ -1,6 +1,7 @@
 import Foundation
 import OpenDiveCore
 import OpenDiveModels
+import OpenDiveVoice
 
 /// The session behind the windows: takes the person's commands, runs one task at a time through `TaskRunner`, and
 /// says what is going on.
@@ -28,6 +29,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var nextRequest = 0
     /// How often the person said "forget". A task from before it leaves nothing in the memory, however late it ends.
     private var forgets = 0
+    private let ears: Listener?
+    /// The opening of the microphone that counts, from the moment it was asked for. Nil when nothing may be heard.
+    private var listening: Int?, openings = 0
+    /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
+    private var spoken: Task<Void, Never>?, takenBack = 0
     /// What the driver was last told to hide.
     private var applied: Preferences?
 
@@ -39,9 +45,13 @@ public actor LiveSession: SessionEngine, ActionHistory {
         self.onChange = onChange
         folder = PrivateFolder(url: parts.folder)
         log = ActionLog(folder: folder)
+        ears = parts.voice.map { Listener($0, timing: timing.voice) }
     }
 
-    deinit { for viewer in viewers.values { viewer.finish() } }
+    deinit {
+        for viewer in viewers.values { viewer.finish() }
+        if let ears { Task { [openings] in await ears.close(upTo: openings) } }
+    }
 
     // MARK: State
 
@@ -63,6 +73,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let old = state
         change(&state)
         guard state != old else { return }
+        if state.hasTask != old.hasTask { ears?.work(state.hasTask) }
         onChange(state)
         for viewer in viewers.values { viewer.yield(state) }
     }
@@ -95,11 +106,18 @@ public actor LiveSession: SessionEngine, ActionHistory {
             change { $0.queue.append(.init(text: text)) }
             if job == nil { nextInQueue() }
         case .dequeue(let id): change { $0.queue.removeAll { $0.id == id } }
-        case .stop: await stop()
+        case .stop:
+            deafen()
+            await stop()
         case .pause: await hold(.asked)
         case .resume: await resume()
         case .answer(let id, let answer): await self.answer(id, answer)
-        case .use(let input): change { $0.input = input }
+        case .use(.voice): await listen()
+        case .use(.typing):
+            takenBack += 1
+            deafen()
+            await ears?.close(upTo: openings)
+        case .finishSpeaking: if let listening { await ears?.finish(listening) }
         case .erase(let id):
             tracker.erase(id)
             showMarks()
@@ -110,11 +128,15 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if lock != nil { try? folder.remove(Memory.file) }
         case .dismiss:
             guard job == nil else { return }
-            change {
-                $0.phase = .idle
-                $0.ending = nil
-                $0.reply = ""
-            }
+            wipe()
+        }
+    }
+
+    private func wipe() {
+        change {
+            $0.phase = $0.hearing == nil ? .idle : .listening
+            $0.ending = nil
+            $0.reply = ""
         }
     }
 
@@ -180,6 +202,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     private func stop() async {
+        takenBack += 1
         if let job { await end(job, .stopped) } else { await stopping?.value }
     }
 
@@ -218,6 +241,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             default: break
             }
         }
+        if case .completed(let text) = result, listening != nil, job.preferences.speaksReplies, let ears { Task { await ears.speak(Words.aloud(text)) } }
     }
 
     /// Only after a task that went well: after a stop or a failure the person decides whether to go on.
@@ -225,6 +249,80 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard job == nil, let next = state.queue.first else { return }
         change { $0.queue.removeFirst() }
         start(next.text, byPerson: byPerson)
+    }
+
+    // MARK: Voice
+
+    /// Opens the microphone. What went before is off the bar, so that it can say that it listens.
+    private func listen() async {
+        guard listening == nil else { return }
+        openings += 1
+        let mine = openings
+        listening = mine
+        if job == nil { wipe() }
+        change { ($0.input, $0.voiceProblem) = (.voice, nil) }
+        guard let ears else { return deafen(.failed("this version has no voice")) }
+        let preferences = await parts.preferences()
+        guard listening == mine else { return }
+        guard preferences.voiceConsent != nil else { return deafen(.notAgreed) }
+        let events = await ears.open(mine)
+        Task { [weak self] in for await event in events { await self?.heard(event, mine) } }
+        Task { [weak self, pause = timing.quietCheck] in
+            repeat { try? await Task.sleep(for: pause) } while await self?.mayStillHear(mine) ?? false
+        }
+    }
+
+    /// From here on nothing counts that was said. The sound system is told, and may take its time.
+    private func deafen(_ problem: VoiceProblem? = nil) {
+        guard listening != nil else { return }
+        listening = nil
+        change {
+            ($0.input, $0.hearing, $0.voiceProblem) = (.typing, nil, problem)
+            if $0.phase == .listening { $0.phase = .idle }
+        }
+        if let ears { Task(priority: .high) { [openings] in await ears.close(upTo: openings) } }
+    }
+
+    /// They can take their yes back while it is open.
+    private func mayStillHear(_ opening: Int) async -> Bool {
+        let preferences = await parts.preferences()
+        guard listening == opening else { return false }
+        guard preferences.voiceConsent == nil else { return true }
+        deafen(.notAgreed)
+        return false
+    }
+
+    private func heard(_ event: VoiceEvent, _ opening: Int) {
+        guard listening == opening else { return }
+        switch event {
+        case .hearing(let hearing):
+            change {
+                $0.hearing = hearing
+                // How the last task ended stays on show until the person says something new.
+                if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
+            }
+        case .control(.stop): Task(priority: .high) { await stop() }
+        case .control(.pause): Task(priority: .high) { await hold(.asked) }
+        case .said(let text):
+            spoken = Task { [before = spoken, takenBack] in
+                await before?.value
+                if takenBack == self.takenBack { await obey(text) }
+            }
+        case .closed(let problem): deafen(problem)
+        }
+    }
+
+    /// A sentence is an instruction like a typed one, except while a question is open: a no is safe to take from the air,
+    /// a yes is not. For that they press the button.
+    private func obey(_ text: String) async {
+        if let question = job?.question {
+            switch Words.answer(text) {
+            case false?: return await answer(question.id, .denied)
+            case true?: return
+            case nil: break
+            }
+        }
+        await submit(text)
     }
 
     // MARK: Pausing
@@ -328,7 +426,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func received(_ signal: TakeoverDetector.Signal, _ id: UUID) async {
         guard let job = current(id) else { return }
         switch signal {
-        case .stop: await stop()
+        case .stop:
+            deafen()
+            await stop()
         // While a question is open nothing happens on the desktop, and to answer it they have to move the mouse.
         case .pause where job.question != nil: return
         case .pause:
@@ -666,6 +766,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     private func fail(_ job: Job, _ problem: Problem) {
+        deafen() // nothing can go on until they have done something
         if job.runner != nil { remember(job, ending: "Failed: \(problem.text)") }
         change {
             $0.phase = .failed(problem.text)

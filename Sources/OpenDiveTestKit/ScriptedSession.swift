@@ -69,12 +69,15 @@ extension SessionState {
         let shop = AppInfo(bundleID: "com.apple.Safari", name: "Safari", windowTitle: "Checkout", url: "https://shop.example/checkout")
         return [
             ("idle", make { _ in }),
-            ("listening", make { $0.phase = .listening; $0.input = .voice }),
+            ("listening", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(level: 0.1) }),
+            ("listening, with words", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(text: "Reply to Ann that", level: 0.6) }),
+            ("no microphone", make { $0.voiceProblem = .microphoneOff }),
             ("working", working()),
             ("working, long label", working { $0.label = "Comparing the totals of all invoices from the last three quarters with the bank statement" }),
             ("working, local model", working { $0.sendingTo = nil }),
             ("working, recording", working { $0.isRecording = true }),
             ("working, with a queue", working { $0.queue = [Queued(text: "Sort the Downloads folder"), Queued(text: "Book the small room for Friday")] }),
+            ("working, listening", working { $0.input = .voice; $0.hearing = Hearing(text: "no, the second", level: 0.5) }),
             ("paused by the person", working { $0.phase = .paused(.takeover); $0.sendingTo = nil }),
             ("paused on request", working { $0.phase = .paused(.asked); $0.sendingTo = nil }),
             ("paused, locked", working { $0.phase = .paused(.interrupted); $0.sendingTo = nil }),

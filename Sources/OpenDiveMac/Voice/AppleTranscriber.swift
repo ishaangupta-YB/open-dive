@@ -1,0 +1,160 @@
+@preconcurrency import AVFoundation
+import OpenDiveCore
+import OpenDiveVoice
+import Speech
+import Synchronization
+
+/// Speech into text with what macOS has, on this Mac only. From macOS 26 that is SpeechAnalyzer, first with the model for
+/// conversations and, where a Mac cannot run that one, with the model behind dictation. Before, or when neither is there,
+/// SFSpeechRecognizer, which is told not to use Apple's servers and is not used where it could do nothing else.
+public final class AppleTranscriber: Transcriber {
+    public enum Engine: Sendable, Hashable { case conversation(Locale), dictation(Locale), recognizer(Locale) }
+
+    private let language: Locale
+    private let chosen = Mutex<Engine?>(nil)
+    /// The one that `prepare` found.
+    public var engine: Engine? { chosen.withLock { $0 } }
+
+    public init(language: Locale = Locale(identifier: Locale.preferredLanguages.first ?? "en-US")) { self.language = language }
+
+    /// Finds the best engine for the language. The first time macOS may have to load its model from Apple; nothing goes there.
+    public func prepare() async throws {
+        if engine != nil { return }
+        var found: Engine?
+        if #available(macOS 26, *) { found = await Self.analyzer(for: language) }
+        try Task.checkCancellation()
+        if found == nil { found = try await Self.recognizer(for: language) }
+        chosen.withLock { $0 = found }
+    }
+
+    public func transcribe(_ sound: AsyncStream<Sound>) -> AsyncThrowingStream<Transcript, any Error> {
+        AsyncThrowingStream { out in
+            let task = Task { [engine] in
+                do {
+                    switch engine {
+                    case .recognizer(let locale)?: try await Self.recognize(sound, in: locale, out)
+                    case let engine?: if #available(macOS 26, *) { try await Self.analyze(sound, with: engine, out) }
+                    case nil: throw VoiceProblem.failed("speech recognition was not ready")
+                    }
+                    out.finish()
+                } catch is CancellationError { out.finish() } catch let problem as VoiceProblem { out.finish(throwing: problem) } catch {
+                    out.finish(throwing: VoiceProblem.failed("speech cannot be turned into text (\(error.localizedDescription))"))
+                }
+            }
+            out.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    // MARK: SpeechAnalyzer
+
+    @available(macOS 26, *) private static func analyzer(for language: Locale) async -> Engine? {
+        if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language), await install(module(.conversation(locale)).module) { return .conversation(locale) }
+        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: language), await install(module(.dictation(locale)).module) { return .dictation(locale) }
+        return nil
+    }
+
+    @available(macOS 26, *) private static func install(_ module: any SpeechModule) async -> Bool {
+        do {
+            if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) { try await request.downloadAndInstall() }
+            return await AssetInventory.status(forModules: [module]) == .installed
+        } catch { return false }
+    }
+
+    @available(macOS 26, *) private struct Report: Sendable { var text: String, isFinal: Bool }
+
+    @available(macOS 26, *) private static func module(_ engine: Engine) -> (module: any SpeechModule, reports: @Sendable (@Sendable (Report) -> Void) async throws -> Void) {
+        switch engine {
+        case .conversation(let locale):
+            let module = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+            return (module, { report in for try await r in module.results { report(Report(text: String(r.text.characters), isFinal: r.isFinal)) } })
+        case .dictation(let locale), .recognizer(let locale):
+            let module = DictationTranscriber(locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation], reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [])
+            return (module, { report in for try await r in module.results { report(Report(text: String(r.text.characters), isFinal: r.isFinal)) } })
+        }
+    }
+
+    @available(macOS 26, *) private static func analyze(_ sound: AsyncStream<Sound>, with engine: Engine, _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
+        let (module, reports) = module(engine)
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { throw VoiceProblem.failed("the speech model is gone") }
+        // The model stays for a while, so that the next sentence does not wait for it.
+        let analyzer = SpeechAnalyzer(modules: [module], options: .init(priority: .userInitiated, modelRetention: .lingering))
+        let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
+        try await withTaskCancellationHandler {
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    try await analyzer.start(inputSequence: input)
+                    let converter = SoundConverter(to: format)
+                    for await piece in sound { if let buffer = converter.convert(piece) { feed.yield(AnalyzerInput(buffer: buffer)) } }
+                    feed.finish()
+                    try await analyzer.finalizeAndFinishThroughEndOfInput()
+                }
+                group.addTask {
+                    let pieces = Mutex((settled: "", whole: ""))
+                    // What is final comes once and in order. What is not follows it, and is replaced.
+                    try await reports { report in
+                        out.yield(Transcript(pieces.withLock { p in
+                            p.whole = p.settled + report.text
+                            if report.isFinal { p.settled = p.whole }
+                            return p.whole
+                        }))
+                    }
+                    try Task.checkCancellation()
+                    out.yield(Transcript(pieces.withLock { $0.whole }, isFinal: true))
+                }
+                try await group.waitForAll()
+            }
+        } onCancel: {
+            feed.finish()
+            Task { await analyzer.cancelAndFinishNow() }
+        }
+    }
+
+    // MARK: SFSpeechRecognizer
+
+    private static func recognizer(for language: Locale) async throws -> Engine {
+        let name = Locale(identifier: "en").localizedString(forIdentifier: language.identifier) ?? language.identifier
+        guard let recognizer = SFSpeechRecognizer(locale: language), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: name) }
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined { await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() } } }
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw VoiceProblem.speechOff }
+        return .recognizer(language)
+    }
+
+    /// What the recognizer's callbacks share. They come on a queue of its own.
+    private final class Recognition: @unchecked Sendable {
+        let request = SFSpeechAudioBufferRecognitionRequest(), queue = OperationQueue()
+        var recognizer: SFSpeechRecognizer?, task: SFSpeechRecognitionTask?, pieces = Pieces()
+    }
+
+    private static func recognize(_ sound: AsyncStream<Sound>, in locale: Locale, _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
+        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: locale.identifier) }
+        let it = Recognition()
+        it.queue.maxConcurrentOperationCount = 1
+        it.recognizer = recognizer
+        recognizer.queue = it.queue
+        it.request.requiresOnDeviceRecognition = true // never Apple's servers
+        it.request.shouldReportPartialResults = true
+        it.request.addsPunctuation = true
+        let (reports, report) = AsyncThrowingStream.makeStream(of: Transcript.self)
+        it.task = recognizer.recognitionTask(with: it.request) { [weak it] result, error in
+            if let it, let result {
+                let whole = it.pieces.add(result.bestTranscription.formattedString, isSettled: result.speechRecognitionMetadata != nil)
+                report.yield(Transcript(whole, isFinal: result.isFinal))
+                if result.isFinal { report.finish() }
+            }
+            // "No speech detected" is an empty sentence, and the listener tells what was cut off by itself.
+            if let error { let code = (error as NSError).code; report.finish(throwing: [203, 216, 301, 1110].contains(code) ? nil : error) }
+        }
+        try await withTaskCancellationHandler {
+            let feeder = Task {
+                let converter = SoundConverter(to: it.request.nativeAudioFormat)
+                for await piece in sound { if let buffer = converter.convert(piece) { it.request.append(buffer) } }
+                it.request.endAudio()
+            }
+            defer { feeder.cancel() }
+            for try await transcript in reports { out.yield(transcript) }
+        } onCancel: {
+            it.queue.addOperation { it.task?.cancel() }
+            report.finish()
+        }
+    }
+}

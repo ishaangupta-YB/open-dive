@@ -3,6 +3,7 @@ import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
 import OpenDiveSession
+import OpenDiveVoice
 
 /// Puts the app together: one driver, one watcher and one session for the life of the process.
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -16,7 +17,7 @@ import OpenDiveSession
         let preferences = PreferenceStore(), keys = KeyStore(environment: ProcessInfo.processInfo.environment, vault: Keychain())
         let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder))
+        engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder, voice: .mac()))
         app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop, history: engine)
     }
 

@@ -1,0 +1,44 @@
+import OpenDiveCore
+
+/// A moment of sound, one channel.
+public struct Sound: Sendable, Hashable {
+    public var samples: [Float], rate: Double
+    public init(samples: [Float], rate: Double = 16_000) { self.samples = samples; self.rate = rate }
+}
+
+public protocol AudioSource: Sendable {
+    /// The microphone is open exactly as long as somebody reads this. To stop reading closes it at once and waits for
+    /// nothing. Ends with a `VoiceProblem` when there is nothing to hear with.
+    func listen() -> AsyncThrowingStream<Sound, any Error>
+}
+
+/// The whole sentence as far as it was understood. The final one is the last.
+public struct Transcript: Sendable, Hashable {
+    public var text: String, isFinal: Bool
+    public init(_ text: String, isFinal: Bool = false) { self.text = text; self.isFinal = isFinal }
+}
+
+public protocol Transcriber: Sendable {
+    /// One sentence, on this Mac. When the sound ends, the final transcript follows, empty if nothing was said. To stop
+    /// reading gives it up at once.
+    func transcribe(_ sound: AsyncStream<Sound>) -> AsyncThrowingStream<Transcript, any Error>
+}
+
+public protocol Speaker: Sendable {
+    /// Returns when it is silent again. Cancelling silences it at once.
+    func speak(_ text: String) async
+}
+
+/// What listening is made of. The Mac fills it in with Apple's parts, tests with scripted ones.
+public struct VoiceParts: Sendable {
+    /// Asks for what is missing and makes ready what the first sentence needs. May wait for the person, and is cancelled
+    /// when they change their mind. Throws a `VoiceProblem`.
+    public var prepare: @Sendable () async throws -> Void
+    public var source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker
+    public init(prepare: @escaping @Sendable () async throws -> Void = {}, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
+        self.prepare = prepare
+        self.source = source
+        self.transcriber = transcriber
+        self.speaker = speaker
+    }
+}

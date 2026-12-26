@@ -6,11 +6,14 @@ import PackageDescription
 var targets: [Target] = [
     .target(name: "OpenDiveCore"),
     // In-memory desktop, scripted model and the driver conformance suite, shared by every test target.
-    .target(name: "OpenDiveTestKit", dependencies: ["OpenDiveCore"]),
+    .target(name: "OpenDiveTestKit", dependencies: ["OpenDiveCore", "OpenDiveVoice"]),
     .testTarget(name: "OpenDiveCoreTests", dependencies: ["OpenDiveCore", "OpenDiveTestKit"]),
     .target(name: "OpenDiveModels", dependencies: ["OpenDiveCore"]),
+    // Listening and speaking without an engine: the contracts, when a sentence is over, and what is done at once.
+    .target(name: "OpenDiveVoice", dependencies: ["OpenDiveCore"]),
+    .testTarget(name: "OpenDiveVoiceTests", dependencies: ["OpenDiveVoice", "OpenDiveTestKit"]),
     // One session: memory, queue, instant commands and the engine behind the windows. No window code.
-    .target(name: "OpenDiveSession", dependencies: ["OpenDiveCore", "OpenDiveModels"]),
+    .target(name: "OpenDiveSession", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveVoice"]),
     .testTarget(name: "OpenDiveSessionTests", dependencies: ["OpenDiveSession", "OpenDiveTestKit"]),
     .testTarget(name: "OpenDiveModelsTests", dependencies: ["OpenDiveModels", "OpenDiveTestKit"], resources: [.copy("Recordings")]),
     // Drives a remote Linux desktop, so whole tasks can run without a Mac.
@@ -26,8 +29,8 @@ var products: [Product] = [
 
 #if os(macOS)
 targets += [
-    .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore"]),
-    .target(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveMac"]),
+    .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore", "OpenDiveVoice"]),
+    .target(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveVoice", "OpenDiveMac"]),
     // Two lines. Everything is in the library, so that tests and the stage can use it too.
     .executableTarget(name: "OpenDiveLauncher", dependencies: ["OpenDiveApp"]),
     // Shows one window in one state for tests and pictures. Never shipped.
