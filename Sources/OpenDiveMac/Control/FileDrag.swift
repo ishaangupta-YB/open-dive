@@ -134,7 +134,7 @@ struct FileDrag: Sendable {
         }
         let count = arrived(), elsewhere = items.count { $0.id.folder != $0.from } - count
         if count == items.count { return try await rest() }
-        if count == 0, elsewhere == 0, !isAsking() { throw DriverError.unsupported("Finder moved nothing; look whether the folder can be dropped on") }
+        if count == 0, elsewhere == 0, !isAsking() { throw DriverError.unsupported("Finder moved nothing, everything is still where it was") }
         throw DriverError.partlyDone("\(count) of \(items.count) items arrived\(elsewhere > 0 ? ", \(elsewhere) went somewhere else" : "")")
     }
 }
