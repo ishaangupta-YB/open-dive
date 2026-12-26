@@ -42,6 +42,7 @@ import OpenDiveVoice
     let gateway = Provider.named(Gateway.provider)!
     /// Without a key nothing goes there, and this Mac does the work.
     var hasVoiceKey: Bool { ((try? app.keys.key(for: gateway)) ?? nil) != nil }
+    func saveVoiceKey(_ key: String) throws { try app.keys.save(key, for: gateway) }
     /// Why the last sentence was not understood there.
     var voiceProblem: String? { ears == .mac ? nil : app.voice?.problem }
 
