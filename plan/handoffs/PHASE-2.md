@@ -5,7 +5,7 @@
 **The gate of Phase 2 is not met yet.** Code and Linux measurements are complete; the Mac stopped before the last runs. Do these first.
 
 ## First, on a Mac (about an hour)
-1. `scripts/mac.py <id> setup` if it is a new one, then `scripts/mac.py <id> run .` for every Mac test. After the last merges the code was only compiled there. Look above all at `ApprovalTests`, `BarTests` and `WordsTests`: b2640cc changed the approval window and has not run there. `plan/handoffs/P2-A-review.md` says what was red last.
+1. `scripts/mac.py <id> setup` if it is a new one, then `scripts/mac.py <id> build`: 6573439 (a crash when a task is stopped as it begins) has not even been compiled on a Mac. Then `scripts/mac.py <id> run .` for every Mac test. Look above all at `ApprovalTests`, `BarTests` and `WordsTests`: b2640cc changed the approval window and has not run there. `plan/handoffs/P2-A-review.md` says what was red last.
 2. `scripts/mac.py <id> gate sort,form,pivot 10`. About 20 minutes and $0.35. It goes round by round, so a run that is cut short still says something. Not 10 of 10: read what the agent did in the log before changing anything.
 3. `scripts/mac.py <id> firstrun 600`, with a person at the screen who has never seen the app and a Mac that never gave it permissions. With `press` it clicks by itself and leaves out what macOS asks.
 4. A person with a real trackpad: the five steps in `P2-A.md` under "Not proven". No program can show that a real click on Allow is taken.
@@ -25,6 +25,7 @@
 | "Show me" (F-23) with a real model | not shown |
 | Direct calls to OpenAI, Anthropic, Google, DeepSeek, Ollama | not tried (#29). Everything ran through OpenRouter, Vercel and Sandbase |
 | macOS 15, 27.0, 27.3, Intel, Touch ID, a notch, two displays | not seen |
+| A program with an active event tap can approve a question (S-18) | It can blank the sender of its own click. Such a program already needs Accessibility. Decide: accept it, or take only Touch ID or the password for payments while one is running. `P2-A-review.md` has four smaller decisions as well |
 | Signing | ad hoc, so macOS forgets the permissions with every new build. Phase 5 |
 | Signing in with a ChatGPT plan | not built. ADR-0004 allows it only through OpenAI's official way; Claude logins never |
 
