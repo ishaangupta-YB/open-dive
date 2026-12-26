@@ -15,6 +15,7 @@ if wants full; then CONTROL_FULL=1; fi
 
 swift build --build-tests || exit 1
 . ./scripts/with-screen.sh
+xcrun swiftc -o .build/tidy scripts/tidy.swift && .build/tidy
 # Past the limit something hangs: say where, and give up.
 limit="${HANG_AFTER:-$(wants full && echo 1500 || echo 420)}"
 (sleep "$limit"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
