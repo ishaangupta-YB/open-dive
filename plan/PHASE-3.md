@@ -30,5 +30,6 @@ All on `mac-max`, a virtual M4 with macOS 26.6. A sound device that plays into i
 - **Step 3.** "Open Notes and write a shopping list": Notes is opened 312 ms before the sentence is over (median of 12). Corrections and dictation: tests on Linux.
 - **Step 4.** Everything works with the user's free key at Vercel. Numbers in `plan/handoffs/P3-C.md`. F-52 in the spec is a snap of the fingers and not cloud voice; it is not built.
 - **Step 5.** `eval/results/voice-2026-12-26.md`.
-- **The gate:** end of speech to first action 129 ms with the key, 1160 ms after a tap, target 700 at the median. 0 self-triggered actions in 100.
+- **The gate:** end of speech to first action 126 ms with the key, 1166 ms after a tap, target 700 at the median. 0 self-triggered actions in 100, measured twice.
+- **Review:** 14 findings, all repaired (`plan/handoffs/P3-review.md`). 34 planted faults, all caught.
 - On the way: Swift 6.4 kept stale objects when a type inside a type grew, which crashed tests on both machines. `Package.swift` prevents it.

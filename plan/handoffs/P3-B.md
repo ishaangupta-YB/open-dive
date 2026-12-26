@@ -7,11 +7,11 @@
 - **Dictation (F-35).** "Type …" and "dictate …" write where the caret is, without a model. For everything else the model is told that it was spoken, that names may be misspelt and that what follows "write" is text.
 
 **Proven**
-- Through the real microphone code, with the worst echo there can be: 50 orders from another app, 53 sentences understood, **0 carried out**; 50 sentences of our own voice, **0**. With echo cancellation it understood 0 of 15.
-- The gate, `VoiceGateTests`: end of speech to first action **129 ms** at the median with the key (12 rounds, worst 149), 312 ms **before** the end for "Open Notes and write a shopping list", 1160 ms after a tap (0.8 s of it is the pause). The desktop was a pretended one, so opening the app itself is not in it.
+- Through the real microphone code, with the worst echo there can be: 50 orders from another app, 54 sentences understood, **0 carried out**; 50 sentences of our own voice, **0**; both again after the review. With echo cancellation it understood 0 of 15.
+- The gate, `VoiceGateTests`: end of speech to first action **126 ms** at the median with the key (12 rounds, worst 145), 303 ms **before** the end for "Open Notes and write a shopping list", 1166 ms after a tap (0.8 s of it is the pause). The desktop was a pretended one, so opening the app itself is not in it.
 
 **Not proven:** a room, real loudspeakers, a television. An open microphone obeys whoever is near: that is why the key is the default. First action where a model has to decide: the model's own 1 to 2 s come on top.
 
 **Not built:** S-25, a check of who speaks. It is optional, needs a model for voices, and voiceprints are biometric data. A wake word. F-52, a snap: a false one would end a sentence early.
 
-**Next agent:** Bluetooth headphones count as a loudspeaker, because macOS does not say what they are. `kAudioStreamPropertyTerminalType` may help on a real Mac; the virtual one says "spkr".
+**Next agent:** all headphones count as a loudspeaker, because macOS does not say what hangs on a socket. `kAudioStreamPropertyTerminalType` may help on a real Mac; the virtual one says "spkr".
