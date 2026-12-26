@@ -72,20 +72,24 @@ struct SignWord: Equatable {
 struct SignView: View {
     let model: BarModel
     @Environment(\.accessibilityReduceMotion) private var isStill
+    @State private var isLate = false
     private var state: SessionState { model.state }
 
     var body: some View {
-        let sign = SignWord(state)
+        // The microphone opens within a fifth of a second. Until then the sign is there, and no word that changes at once.
+        let isOpening = state.phase == .idle && state.ending == nil && state.voiceProblem == nil && state.hearing == nil && state.understanding == nil && !isLate, sign = SignWord(state)
         HStack(spacing: 9) {
-            SoftSign(face: sign.face, level: sign.level, isBusy: sign.isBusy)
-            Text(verbatim: sign.word).font(.strong).lineLimit(1).fixedSize().contentTransition(.opacity).id(sign.word).transition(.opacity)
+            SoftSign(face: sign.face, level: sign.level, isBusy: sign.isBusy || isOpening)
+            if !isOpening { Text(verbatim: sign.word).font(.strong).lineLimit(1).fixedSize().contentTransition(.opacity).id(sign.word).transition(.opacity) }
             if state.isRecording { Image(systemName: "record.circle").font(.system(size: 12)).foregroundStyle(.theme(.failed)).help("Recording for debugging").accessibilityLabel("Recording for debugging") }
             if state.hasTask, model.app.preferences.value.neverAsks { Image(systemName: "hand.raised.slash.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help("Not asking before risky steps").accessibilityLabel("Not asking before risky steps") }
             if state.hearing?.goesTo ?? state.sendingTo != nil { Image(systemName: "eye.fill").font(.system(size: 10)).foregroundStyle(.theme(.mutedForeground)).help(sends).accessibilityLabel(sends) }
-            button
+            if !isOpening { button }
         }
-        .padding(.leading, 6).padding(.trailing, state.hasTask || state.input == .voice ? 7 : 16).padding(.vertical, 6)
+        .padding(.leading, 6).padding(.trailing, isOpening ? 6 : state.hasTask || state.input == .voice ? 7 : 16).padding(.vertical, 6)
         .animation(isStill ? nil : Look.soft, value: sign.word)
+        .animation(isStill ? nil : Look.soft, value: isOpening)
+        .task { try? await Task.sleep(for: .milliseconds(600)); isLate = !Task.isCancelled }
         .accessibilityElement(children: .contain).accessibilityLabel(sign.word)
         .accessibilityAction(named: "Open the bar") { model.open() }
     }
