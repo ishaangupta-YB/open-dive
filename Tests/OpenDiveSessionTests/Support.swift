@@ -22,6 +22,8 @@ final class FakeWatcher: PersonWatcher {
 /// What a test and the session's closures both hold.
 final class Shelf: Sendable {
     let choices = Mutex(Preferences())
+    /// How long it takes to read them.
+    let reading = Mutex(Duration.zero)
     /// By `provider:model`. One that is missing has no key.
     let models = Mutex<[String: any ModelClient]>([:])
     let asked = Mutex<[String]>([])
@@ -53,7 +55,10 @@ final class Bench: Sendable {
         preferences.consent = .init(provider: "openrouter")
         change(&preferences)
         shelf.choices.withLock { [preferences] in $0 = preferences }
-        let parts = SessionParts(driver: driver ?? desk, watcher: watcher, keys: KeyStore(), preferences: { [shelf] in shelf.choices.withLock { $0 } }, model: { [shelf] spec, _, _ in
+        let parts = SessionParts(driver: driver ?? desk, watcher: watcher, keys: KeyStore(), preferences: { [shelf] in
+            if case let time = shelf.reading.withLock({ $0 }), time > .zero { try? await Task.sleep(for: time) }
+            return shelf.choices.withLock { $0 }
+        }, model: { [shelf] spec, _, _ in
             shelf.asked.withLock { $0.append(spec) }
             guard let model = shelf.models.withLock({ $0[spec] }) else { throw ModelError.missingKey(provider: "OpenRouter", variable: "OPENROUTER_API_KEY") }
             return model
