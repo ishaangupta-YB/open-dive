@@ -19,10 +19,12 @@ struct ModelSettings: Sendable, Hashable {
     /// The person's custom instructions (F-36).
     var instructions = ""
     var maxTokens = 8192
+    /// The provider said that a request was too long: at most so much for the screens.
+    var mostForScreens: Int?
 
     /// Marks stored replies. Signed reasoning is only valid for the model and account that wrote it.
     var id: String { "\(provider.id):\(model)" }
-    var limits: HistoryLimits { HistoryLimits(images: provider.maxImages, tokens: info?.screenTokens) }
+    var limits: HistoryLimits { HistoryLimits(images: provider.maxImages, tokens: [info?.screenTokens, mostForScreens].compactMap(\.self).min()) }
     var billing: Billing { ModelCatalogue.billing(provider, model: model, info: info) }
     /// Vultr gives a name that it does not know to its default model, and only the reply says so.
     func isUnknown(answeredBy name: String) -> Bool {

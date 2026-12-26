@@ -106,6 +106,11 @@ public enum ModelEvent: Sendable, Hashable {
     case turn(ProviderTurn)
 }
 
+/// An error of a model that says whether another one could do better.
+public protocol ModelFailure: Error {
+    var mayWorkElsewhere: Bool { get }
+}
+
 /// A model reply exactly as the provider wrote it, including call IDs and signed reasoning that must be
 /// sent back unchanged. Opaque to everything but the adapter that made it.
 public struct ProviderTurn: Sendable, Hashable, Codable {

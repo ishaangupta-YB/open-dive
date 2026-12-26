@@ -1,5 +1,6 @@
 import Foundation
 import OpenDiveCore
+import Synchronization
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -23,6 +24,30 @@ struct ProviderClient: ModelClient {
     let key: APIKey?
     var patience = Patience()
     var http = HTTPStream.shared
+    /// What a request that was too long has taught us. Kept for the turns after it, or each would fail once first.
+    private let learned: Learned
+    final class Learned: Sendable { let mostForScreens = Mutex<Int?>(nil) }
+
+    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, patience: Patience = Patience(), http: HTTPStream = .shared, learned: Learned = Learned()) {
+        (self.profile, self.format, self.key, self.patience, self.http, self.learned) = (profile, format, key, patience, http, learned)
+    }
+
+    /// The format, with what was learned.
+    private var fitting: any WireFormat {
+        guard let most = learned.mostForScreens.withLock({ $0 }) else { return format }
+        var settings = format.settings
+        settings.mostForScreens = most
+        return settings.provider.format.make(settings)
+    }
+
+    /// Less than was just sent. False when only the newest screen was left already.
+    private func shorten(_ exchanges: [Exchange]) -> Bool {
+        let first = fitting.settings.limits.firstWholeScreen(exchanges)
+        guard first < exchanges.count - 1 else { return false }
+        let sent = exchanges[first...].reduce(0) { $0 + $1.screen.estimatedTokens }
+        learned.mostForScreens.withLock { $0 = sent / 2 }
+        return true
+    }
 
     func next(_ history: [HistoryItem]) -> AsyncThrowingStream<ModelEvent, any Error> {
         AsyncThrowingStream { out in
@@ -38,9 +63,11 @@ struct ProviderClient: ModelClient {
     }
 
     private func reply(to exchanges: [Exchange], emit: (ModelEvent) -> Void, finish: () -> Void) async throws {
-        let request = try request(for: exchanges)
-        var waited = 0.0
-        for attempt in 1... {
+        var request = try request(for: exchanges)
+        var waited = 0.0, tries = 0
+        while true {
+            tries += 1
+            let attempt = tries
             var reader = format.reader(for: exchanges)
             var hasDecided = false
             do {
@@ -53,6 +80,11 @@ struct ProviderClient: ModelClient {
                 }
                 if !reader.isComplete { throw ModelError.dropped(provider: name) }
                 return
+            } catch ModelError.tooLong(let provider) {
+                // Older screens go first. The words, the steps and the newest screen stay.
+                guard !hasDecided, shorten(exchanges) else { throw ModelError.tooLong(provider: provider) }
+                request = try self.request(for: exchanges)
+                tries -= 1
             } catch let error as ModelError where error.isRetryable {
                 // What was decided may already be happening. Asking again could do it twice, so the turn
                 // ends here and the next one starts from a fresh look at the screen.
@@ -76,7 +108,7 @@ struct ProviderClient: ModelClient {
         request.setValue("text/event-stream", forHTTPHeaderField: "accept")
         if format.settings.provider.format == .anthropic { request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version") }
         try key?.attach(to: &request)
-        request.httpBody = format.body(for: exchanges).data
+        request.httpBody = fitting.body(for: exchanges).data
         return request
     }
 

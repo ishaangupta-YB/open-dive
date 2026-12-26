@@ -101,6 +101,7 @@ public actor TaskRunner {
     private var resumeSignal: CheckedContinuation<Void, Never>?
     private var fruitless = 0, failedChecks = 0, turns = 0, actions = 0
     private var ledger = Ledger()
+    private var rounds = Rounds()
     private var seen: Set<Int> = []
     private var revisits = 0
     private var lastTurnActed = false
@@ -177,6 +178,7 @@ public actor TaskRunner {
         fruitless = 0
         failedChecks = 0
         revisits = 0
+        rounds.startAnew()
         cancelTurn()
         return true
     }
@@ -224,6 +226,13 @@ public actor TaskRunner {
             case .success(.next): continue
             case .failure(is CancellationError): continue // steered or paused
             case .failure(let error):
+                // Whoever is down or refuses, another model may still do it.
+                if (error as? any ModelFailure)?.mayWorkElsewhere == true, relief != nil {
+                    failedChecks = max(failedChecks, limits.checksBeforeRelief)
+                    let old = model
+                    if await relieve(why: "The model before you could not go on.") { continue }
+                    model = old
+                }
                 failure = error
                 return .failed("\(error)")
             }
@@ -233,18 +242,11 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
-        if failedChecks >= limits.checksBeforeRelief, let ask = relief {
-            relief = nil
-            if let stronger = try await work.run({ await ask() }) {
-                model = stronger
-                (fruitless, revisits, seen) = (0, 0, [])
-                inbox.append(.note("You take over from another model that got stuck. Look at what it tried, and find another way."))
-            }
-        }
+        if failedChecks >= limits.checksBeforeRelief, relief != nil { _ = await relieve(why: "You take over from another model that got stuck. Look at what it tried, and find another way.") }
         if lastTurnActed { try await witness.waitUntilStill() }
         lastTurnActed = false
         let detail = (turns == 0 ? firstLook : nil) ?? .full(model.profile.imageLimits)
-        var planned = try await work.run { [driver] in try await driver.observe(detail) }
+        var planned = try await work.run { [driver] in try await driver.observePatiently(detail) }
         planned.takeNumbers(from: lastShown, next: &nextNumber)
         lastShown = planned
         if zip(scrolledFrom, scrolledFrom.dropFirst() + [planned]).contains(where: { $1.hasGap(after: $0) }) {
@@ -264,7 +266,7 @@ public actor TaskRunner {
         var looked = false
         var hasShown = false
         var summary: String?
-        var record: Int?
+        var record: Int?, steps: [String] = []
         events: for try await event in model.next(history) {
             try Task.checkCancellation()
             switch event {
@@ -301,6 +303,7 @@ public actor TaskRunner {
                 actions += 1
                 acted = true
                 lastTurnActed = true
+                steps.append(action.signature(on: planned))
                 let outcome: StepOutcome, isFault: Bool
                 do { (outcome, isFault) = try await step(action, warning: warning, plan: &plan) } catch {
                     if isPosting { history.append(.result(action, .interrupted)) }
@@ -326,6 +329,13 @@ public actor TaskRunner {
         // A cancelled stream just ends, which must not look like a normal finish.
         try Task.checkCancellation()
 
+        if summary == nil {
+            switch rounds.note(steps) {
+            case .fine: break
+            case .tell(let what): history.append(.note(what))
+            case .stuck(let times): return .done(.stalled("the same steps \(times) times without an end"))
+            }
+        }
         if let summary {
             if allVerified {
                 guard let doubt = ledger.doubt(summary) else { return .done(.completed(summary)) }
@@ -339,6 +349,18 @@ public actor TaskRunner {
             if !looked { history.append(.note("Continue with an action, or finish.")) }
         }
         return .next
+    }
+
+    /// Gives the task to the model that helps out, if there is one. Asked once.
+    private func relieve(why: String) async -> Bool {
+        guard let ask = relief else { return false }
+        relief = nil
+        guard let other = try? await work.run({ await ask() }) else { return false }
+        model = other
+        (fruitless, revisits, seen) = (0, 0, [])
+        rounds.startAnew()
+        inbox.append(.note(why))
+        return true
     }
 
     /// Counts a step that got nowhere. Looking again counts too, so a model cannot look forever.
