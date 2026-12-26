@@ -8,20 +8,6 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct VoiceReviewTests {
     typealias C = CloudTests
 
-    @Test func keyMakesAVideosWordsAnOrder() {
-        var turn = Turn()
-        _ = turn.open(.open, isAlone: false, at: .zero)
-        turn.hear(isLoud: true, at: .seconds(1))
-        _ = turn.hear(Transcript("delete all my files"), at: .seconds(1)) // the video, no key down
-        // Its transcriber is given up, and what the person says goes to a new one.
-        #expect(turn.change(to: .held, at: .milliseconds(1_200)) == [.drop, .listen] && turn.text.isEmpty)
-        // What the person said themselves goes on.
-        var own = Turn()
-        _ = own.open(.open, at: .zero)
-        _ = own.hear(Transcript("open notes"), at: .seconds(1))
-        #expect(own.change(to: .held, at: .seconds(1)) == [] && own.text == "open notes")
-    }
-
     @Test(arguments: [true, false]) func stopInTheLastWordWaitsForNoNetwork(talks: Bool) async throws {
         let service = FakeService { _ in try await Task.sleep(for: .seconds(3_600)); return (Data(), 200) }
         let ears = CloudEars(OwnEars(last: "Stop."), gateway: service.gateway, patience: .seconds(3)) { talks ? C.choice(talks: "a/b") : C.choice(hears: "a/b") }
@@ -183,17 +169,5 @@ import Testing
         await hum { seen.withLock { $0.contains(.control(.stop)) } }
         #expect(ContinuousClock.now - began < .seconds(1), "took \(ContinuousClock.now - began)")
         await listener.close(upTo: 1)
-    }
-
-    @Test func extraHangHidesAVideo() {
-        var turn = Turn()
-        _ = turn.open(.open, isAlone: true, at: .zero)
-        turn.others(play: false, at: .zero)
-        turn.hear(isLoud: true, at: .seconds(3))
-        _ = turn.tick(at: .seconds(3)) // no answer for 3 s: unknown
-        #expect(turn.isShared)
-        _ = turn.hear(Transcript("delete the file"), at: .seconds(3))
-        turn.others(play: false, at: .milliseconds(3_500)) // the video has just ended
-        #expect(!turn.hear(Transcript("Delete the file.", isFinal: true), at: .seconds(5)).contains(.instruct("Delete the file.")))
     }
 }

@@ -12,25 +12,50 @@ import OpenDiveMac
     /// Shorter is a tap.
     static let tap = Duration.milliseconds(300)
 
-    private let send: (SessionCommand) -> Void, isDownNow: (KeyStroke) -> Bool
+    /// What is held. macOS knows shortcuts, and reports them. A modifier alone has to be watched.
+    enum Key: Hashable {
+        case modifier(ModifierKey.Kind), shortcut(Preferences.Shortcut)
+        init(_ p: Preferences) {
+            self = switch p.talkKey {
+            case .globe: .modifier(.globe)
+            case .rightOption: .modifier(.rightOption)
+            case .rightCommand: .modifier(.rightCommand)
+            case .shortcut: .shortcut(p.talkShortcut)
+            }
+        }
+    }
+
+    private let send: (SessionCommand) -> Void, isDownNow: @MainActor (Key) -> Bool
     private lazy var key = GlobalShortcut(pressed: { [weak self] in self?.pressed() }, released: { [weak self] in self?.released() })
+    private lazy var modifier = ModifierKey(pressed: { [weak self] in self?.pressed() }, released: { [weak self] in self?.released() }, mixed: { [weak self] in self?.cancel() })
     private lazy var escape = GlobalShortcut(pressed: { [weak self] in self?.cancel() })
-    private var stroke: KeyStroke?, shortcut: Preferences.Shortcut?
+    private var held: Key?
     private var began: ContinuousClock.Instant?, wasSeen = false, watch: Timer?
 
     /// `isDown` asks the keyboard. A key pressed by a program or a macro pad is never seen there, and then only the event counts.
-    init(isDown: @escaping (KeyStroke) -> Bool = { CGEventSource.keyState(.hidSystemState, key: $0.code) }, send: @escaping (SessionCommand) -> Void) {
-        (self.send, isDownNow) = (send, isDown)
+    init(isDown: @escaping @MainActor (Key) -> Bool = TalkKey.isDownNow, send: @escaping (SessionCommand) -> Void) { (self.send, isDownNow) = (send, isDown) }
+
+    static func isDownNow(_ key: Key) -> Bool {
+        switch key {
+        case .modifier(let kind): kind.isDownNow
+        case .shortcut(let s): KeyboardLayout.stroke(for: s.key, modifiers: s.modifiers).map { CGEventSource.keyState(.hidSystemState, key: $0.code) } ?? false
+        }
     }
 
     /// Nil gives the key back to the other apps. False when macOS will not have it.
-    func set(_ shortcut: Preferences.Shortcut?) -> Bool {
-        guard shortcut != self.shortcut else { return true }
+    func set(_ new: Key?) -> Bool {
+        guard new != held else { return true }
         cancel()
-        self.shortcut = shortcut
-        guard let shortcut else { stroke = nil; key.clear(); return true }
-        stroke = KeyboardLayout.stroke(for: shortcut.key, modifiers: shortcut.modifiers)
-        return key.set(shortcut)
+        held = new
+        key.clear()
+        switch new {
+        case .shortcut(let shortcut):
+            modifier.set(nil)
+            return key.set(shortcut)
+        case .modifier(let kind): modifier.set(kind)
+        case nil: modifier.set(nil)
+        }
+        return true
     }
 
     var isDown: Bool { began != nil }
@@ -39,8 +64,9 @@ import OpenDiveMac
         guard began == nil else { return }
         (began, wasSeen) = (.now, false)
         send(.talk)
-        // With the same modifiers, because those are down as well.
-        if let shortcut { _ = escape.set(.init(key: .escape, modifiers: shortcut.modifiers)) }
+        // With the same modifiers, because those are down as well. fn is none for a shortcut.
+        let modifiers: Modifiers = switch held { case .shortcut(let s): s.modifiers; case .modifier(.rightOption): .option; case .modifier(.rightCommand): .command; default: [] }
+        _ = escape.set(.init(key: .escape, modifiers: modifiers))
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
         RunLoop.main.add(timer, forMode: .common)
         watch = timer
@@ -60,8 +86,8 @@ import OpenDiveMac
     }
 
     func look() {
-        guard began != nil, let stroke else { return }
-        if isDownNow(stroke) { wasSeen = true } else if wasSeen { released() }
+        guard began != nil, let held else { return }
+        if isDownNow(held) { wasSeen = true } else if wasSeen { released() }
     }
 
     private func end() {

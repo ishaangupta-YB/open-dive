@@ -170,6 +170,7 @@ extension Live { @MainActor @Suite struct ShortcutTests {
     @Test func theTwoKeysAreNeverTheSame() throws {
         let store = PreferenceStore(UserDefaults(suiteName: "voice-\(UUID().uuidString)")!), recorder = ShortcutRecorder()
         store.value.voiceConsent = .now
+        store.value.talkKey = .shortcut
         recorder.start(store, \.talkShortcut)
         recorder.take(store.value.shortcut, store)
         #expect(recorder.problem == .bar && store.value.talkShortcut == Preferences().talkShortcut)

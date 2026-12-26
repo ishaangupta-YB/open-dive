@@ -38,7 +38,7 @@ public struct MacVoice: Sendable {
             // Only what needs neither a question nor the microphone.
             guard VoiceAccess.microphone == true, (try? await transcriber.choose(mayAsk: false)) != nil else { return }
             try? await transcriber.prepare()
-        }, othersPlay: Loudspeaker.othersPlay, source: Microphone(), transcriber: ears, speaker: CloudMouth(speaker, choice: cloud))
+        }, source: Microphone(), transcriber: ears, speaker: CloudMouth(speaker, choice: cloud))
         parts.receiver = { await cloud()?.hearsElsewhere ?? false ? name : nil }
         self.parts = parts
     }
