@@ -10,6 +10,8 @@ struct BarView: View {
 
     var body: some View {
         let isSmall = model.shown == .small || model.shown == .hidden && model.form == .small
+        // What opens anew is there as it is, and does not turn from something nobody saw.
+        let moves = !isStill && model.panel?.isThere ?? false
         // The sheet fills the window, which grows and shrinks to the size of what is on it. While one turns into the other both are
         // there, and only the one to come counts.
         ZStack(alignment: .top) {
@@ -22,11 +24,11 @@ struct BarView: View {
                     .transition(.scale(scale: 0.9, anchor: .top).combined(with: .opacity))
             }
         }
-        .animation(isStill ? nil : Look.soft, value: isSmall)
+        .animation(moves ? Look.soft : nil, value: isSmall)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .background { DragArea(onDrop: { model.app.preferences.value.barPlace = model.dropped() }, onClick: { if isSmall { model.open() } }) }
         .onSheet(isSmall ? 24 : Theme.Radius.extraLarge)
-        .animation(isStill ? nil : Look.soft, value: isSmall)
+        .animation(moves ? Look.soft : nil, value: isSmall)
         .tint(.theme(.primary))
     }
     @Environment(\.accessibilityReduceMotion) private var isStill
