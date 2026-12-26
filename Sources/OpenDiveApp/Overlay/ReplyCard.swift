@@ -23,6 +23,8 @@ import SwiftUI
 
     init(isMacAsking: @escaping @MainActor () -> Bool = { SystemQuestion.isShown }) {
         self.isMacAsking = isMacAsking
+        // Like the pointer: the model shall see what is behind it.
+        panel.sharingType = .none
         panel.level = NSWindow.Level(FloatingPanel.level.rawValue - 1)
         let view = FirstClickView(rootView: ReplyView(model: model, close: { [weak self] in self?.model.isOver = false; self?.onClose() }, hover: { [weak self] over in
             self?.model.isOver = over

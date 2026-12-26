@@ -16,6 +16,8 @@ struct ScreenWindow: Sendable, Hashable {
     var isOpaque: Bool
     /// The menu bar, the pointer and the like. macOS does not know their owner as an app.
     var isWindowServers = false
+    /// False when its app keeps it out of every picture: `NSWindow.SharingType.none`.
+    var isInPictures = true
 
     /// Ordinary windows, panels, dialogs and menus. Everything above them (Dock, menu bar, overlays) is
     /// often a transparent sheet the size of the screen, and hides nothing.
@@ -31,7 +33,8 @@ enum WindowServer {
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
             return ScreenWindow(id: id, processID: pid, layer: info[kCGWindowLayer as String] as? Int ?? 0, frame: Rect(frame),
                                 isOpaque: info[kCGWindowAlpha as String] as? Double ?? 1 > 0.99,
-                                isWindowServers: info[kCGWindowOwnerName as String] as? String == "Window Server")
+                                isWindowServers: info[kCGWindowOwnerName as String] as? String == "Window Server",
+                                isInPictures: info[kCGWindowSharingState as String] as? Int != 0)
         }
     }
 
