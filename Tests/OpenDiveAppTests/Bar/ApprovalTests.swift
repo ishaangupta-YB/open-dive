@@ -160,11 +160,11 @@ extension Live {
             let question = try await stage.show("review").question.frame
             func purple(_ file: String) throws -> Int {
                 let image = try #require(NSBitmapImageRep(data: Data(contentsOf: URL(filePath: file)))), scale = Double(image.pixelsWide) / Double(NSScreen.main?.frame.width ?? 1)
-                // The sign on the question. Nothing else in that corner of the screen is purple.
+                // The sign on the question. Nothing else in that corner of the screen has its colour.
                 var n = 0
                 for x in 0..<60 { for y in 0..<60 {
                     guard let c = image.colorAt(x: Int((question.minX + 14 + Double(x)) * scale), y: Int((question.minY + 14 + Double(y)) * scale))?.usingColorSpace(.deviceRGB) else { continue }
-                    if c.blueComponent > max(c.redComponent, c.greenComponent) + 0.25, abs(c.redComponent - c.greenComponent) < 0.15 { n += 1 }
+                    if Theme.Mode.allCases.contains(where: { let sign = Theme.color(.review, $0); return max(abs(c.redComponent - sign.r), abs(c.greenComponent - sign.g), abs(c.blueComponent - sign.b)) < 0.06 }) { n += 1 }
                 } }
                 return n
             }
