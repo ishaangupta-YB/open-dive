@@ -76,7 +76,7 @@ struct PermissionsPage: View {
     @State private var now = Standing()
     @State private var asked: Set<Permissions.Pane> = []
 
-    private struct Standing: Equatable {
+    @MainActor private struct Standing: @MainActor Equatable {
         var control = Permissions.accessibility, screen = Permissions.screenRecording, microphone = VoiceAccess.microphone, speech = VoiceAccess.speech, globe = KeyConflict.globe, app = KeyConflict.app
     }
 
