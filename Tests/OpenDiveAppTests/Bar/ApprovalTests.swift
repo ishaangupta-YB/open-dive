@@ -25,6 +25,7 @@ extension Live {
                     Program.click(p, tag: 0x0D17E)
                 }
                 for (code, flags) in keys { Program.key(code, flags, to: stage.processID) }
+                #expect(!stage.elements.contains { $0.value.contains("⌘↩") && $0.value.contains("allows") }, "that key would go to the app in front")
                 // With the keyboard, which only the shortcut gives it.
                 Program.key(kVK_Space, .maskControl)
                 try await Task.sleep(for: .milliseconds(200))
@@ -46,11 +47,11 @@ extension Live {
             let stage = try await StageApp("review")
             defer { stage.stop() }
             try await stage.show("proof no", "review")
-            for button in ["Allow Once", "Always Allow"] {
+            for (button, what) in [("Allow Once", "allow this step"), ("Always Allow", "always allow this kind of step")] {
                 let count = stage.lines.count
                 _ = try stage.press(button)
                 try await Task.sleep(for: .milliseconds(300))
-                #expect(stage.lines.dropFirst(count).contains { $0.hasPrefix("asked for proof: allow this step in Mail: Click “Send”") })
+                #expect(stage.lines.dropFirst(count).contains { $0.hasPrefix("asked for proof: \(what) in “Mail”: Click “Send”") })
             }
             #expect(stage.commands.filter { $0.hasPrefix("answer") } == [])
             try await stage.show("proof yes")
@@ -93,7 +94,63 @@ extension Live {
             for line in ["hardware key 36 command", "hardware key 36"] { _ = try await stage.ask(line, "pressed") }
             try await Task.sleep(for: .milliseconds(200))
             #expect(stage.commands == [], "money needs a click or Touch ID")
+            // A window that another program slides under the pointer has to be read again.
+            let window = try #require((copy(AXUIElementCreateApplication(stage.processID), "AXWindows") as? [AXUIElement])?.first { copy($0, "AXTitle") as? String == "\(Brand.name) needs your OK" })
+            var corner = CGPoint(x: 100, y: 300)
+            #expect(AXUIElementSetAttributeValue(window, "AXPosition" as CFString, AXValueCreate(.cgPoint, &corner)!) == .success)
+            #expect(try await stage.windows().question.frame.origin == corner)
+            _ = try await stage.ask("hardware click Allow Once", "pressed")
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(stage.commands == [], "it had just moved")
+            try await Task.sleep(for: .milliseconds(700))
+            _ = try await stage.ask("hardware click Allow Once", "pressed")
+            try await stage.waitForCommand("answer")
             #expect(!stage.elements.contains { $0.label == "Always Allow" })
+        }
+
+        /// A press and its release belong to one question, and a key to the window it was typed in.
+        @Test func whatWasMeantForSomethingElseIsNoAnswer() async throws {
+            let stage = try await StageApp("review")
+            defer { stage.stop() }
+            try await stage.show("review")
+            try await Task.sleep(for: .milliseconds(700))
+            #expect(try await stage.ask("hardware down Allow Once", "pressed") == "pressed")
+            try await stage.show("review, a payment")
+            try await Task.sleep(for: .milliseconds(800))
+            #expect(try await stage.ask("hardware up Allow Once", "pressed") == "pressed")
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(stage.commands == [], "it began on another question")
+
+            try await stage.show("review", "place settings:general")
+            try await stage.comeToTheFront()
+            try await Task.sleep(for: .milliseconds(800))
+            let window = try await stage.ask("key 36 command", "pressed")
+            #expect(!window.contains("needs your OK") && !window.contains("nobody"), "\(window)")
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(stage.commands == [], "it was for the settings window")
+
+            // They open the bar and write, and the question has come up instead.
+            try await stage.show("idle", "review")
+            try await Task.sleep(for: .milliseconds(700))
+            Program.key(kVK_Space, .maskControl)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(try await stage.windows().question.hasKeyboard)
+            for code in [kVK_ANSI_H, kVK_ANSI_I] { #expect(try await stage.ask("key \(code)", "pressed").contains("needs your OK")) }
+            _ = try await stage.ask("key 36 command", "pressed")
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(stage.commands == [], "⌘↩ puts what they wrote in the queue")
+        }
+
+        /// Nothing is cut without a word, and the answers are always there.
+        @Test func aLongQuestionSaysThatThereIsMore() async throws {
+            let stage = try await StageApp("review")
+            defer { stage.stop() }
+            let frame = try await stage.show("long").question.frame
+            #expect(NSScreen.screens[0].frame.contains(frame))
+            #expect(stage.elements.contains { $0.label.contains("Sentence number 40 of") } && stage.elements.contains { ($0.label + $0.value).contains("There is more") })
+            for button in ["Allow Once", "Always Allow", "Don’t Allow"] { #expect(frame.contains(try stage.center(button))) }
+            try await stage.show("review, a payment")
+            #expect(stage.elements.contains { ($0.label + $0.value).contains("The page asked for this step.") } && !stage.elements.contains { ($0.label + $0.value).contains("There is more") })
         }
 
         /// Neither another program nor our own driver gets a picture of it, and our driver will not click on it.

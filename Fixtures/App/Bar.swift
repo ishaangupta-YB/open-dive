@@ -15,7 +15,10 @@ private let desktop = MacDesktop()
 ///   photo                     lets other programs take pictures of the question, for docs/screens
 ///   proof yes|no              answers instead of Touch ID
 ///   hardware click <button>   an event with the fields of real hardware, which no program can send from outside
+///   hardware down <button>, hardware up <button>   the halves of a click
 ///   hardware key <code> [command]
+///   key <code> [command]      a key of real hardware, handed to the app like any other, for whichever window has the keyboard
+///   ours <x> <y>              whether a click there reaches one of our windows, as the driver and the monitor are told
 ///   look <file>               what our own driver sees; writes its picture
 ///   try <x> <y>               what our own driver says when it is told to click there
 ///   act <x> <y>               the same, right after the bar has heard where the agent goes
@@ -43,6 +46,17 @@ private let desktop = MacDesktop()
     case "right": app.preferences.value.barPlace = .right
     case "proof": part.approval.prove = { reason in say("asked for proof: \(reason)"); return line == "proof yes" }
     case "hardware": say(words.count == 3 && press(words[1], words[2], in: part.question) ? "pressed" : "nothing to press")
+    case "spy":
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .keyDown]) { e in
+            let c = e.cgEvent
+            say("saw \(e.type.rawValue) window \(e.windowNumber) at \(e.locationInWindow) pid \(c?.getIntegerValueField(.eventSourceUnixProcessID) ?? -1) state \(c?.getIntegerValueField(.eventSourceStateID) ?? -1) late \(ProcessInfo.processInfo.systemUptime - e.timestamp)")
+            return e
+        }
+    case "key":
+        let parts = rest.split(separator: " ")
+        send(key: UInt16(parts[0])!, command: parts.count > 1) { NSApp.sendEvent($0) }
+        say("pressed for \(NSApp.keyWindow?.title ?? "nobody")")
+    case "ours": say("ours \(OwnWindows.shared.contain(CGPoint(x: Double(words[1])!, y: Double(words[2])!)))")
     case "look":
         Task {
             let s = try await desktop.observe(.full())
@@ -84,25 +98,31 @@ private let desktop = MacDesktop()
     NSApp.activate(ignoringOtherApps: true)
 }
 
+@MainActor private func hardware(_ raw: CGEvent?) -> NSEvent? {
+    guard let raw else { return nil }
+    raw.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+    raw.setIntegerValueField(.eventSourceStateID, value: Int64(CGEventSourceStateID.hidSystemState.rawValue))
+    raw.timestamp = UInt64(ProcessInfo.processInfo.systemUptime * 1e9)
+    return NSEvent(cgEvent: raw)
+}
+
+@MainActor private func send(key code: UInt16, command: Bool, to receive: (NSEvent) -> Void) {
+    let raw = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)
+    raw?.flags = command ? .maskCommand : []
+    hardware(raw).map(receive)
+}
+
 @MainActor private func press(_ kind: String, _ what: String, in window: NSWindow) -> Bool {
-    func send(_ event: NSEvent?) {
-        guard let raw = event?.cgEvent else { return }
-        raw.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
-        raw.setIntegerValueField(.eventSourceStateID, value: Int64(CGEventSourceStateID.hidSystemState.rawValue))
-        if let event = NSEvent(cgEvent: raw) { window.sendEvent(event) }
-    }
-    let now = ProcessInfo.processInfo.systemUptime
     if kind == "key" {
-        let parts = what.split(separator: " "), code = UInt16(parts[0])!
-        send(.keyEvent(with: .keyDown, location: .zero, modifierFlags: parts.count > 1 ? .command : [], timestamp: now, windowNumber: window.windowNumber, context: nil,
-                       characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code))
+        let parts = what.split(separator: " ")
+        send(key: UInt16(parts[0])!, command: parts.count > 1) { window.sendEvent($0) }
         return true
     }
     func find(_ view: NSView) -> NSView? { view is PressArea.Area && view.accessibilityLabel() == what ? view : view.subviews.lazy.compactMap(find).first }
     guard let button = window.contentView.flatMap(find) else { return false }
     let p = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
-    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        send(.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    for (type, half) in [(NSEvent.EventType.leftMouseDown, "down"), (.leftMouseUp, "up")] where kind == "click" || kind == half {
+        hardware(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)?.cgEvent).map(window.sendEvent)
     }
     return true
 }

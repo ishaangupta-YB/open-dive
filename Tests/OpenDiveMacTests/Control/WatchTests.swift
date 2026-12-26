@@ -103,6 +103,22 @@ extension Live { @Suite struct WatchTests {
         #expect(try await signals.next().first == .pause, "this Return was for the app")
     }
 
+    /// Every task starts it anew. One that went on would report to a task that is over.
+    @Test func aNewStartEndsTheOldOne() async throws {
+        let old = Signals(), new = Signals(), watcher = MacWatcher()
+        try #require(watcher.start { old.add($0) } && watcher.start { new.add($0) })
+        defer { watcher.stop() }
+        _ = try await new.next(after: 300)
+        func press(_ button: CGMouseButton, _ types: [CGEventType]) { for t in types { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: Hardware.pointer, mouseButton: button)?.post(tap: .cghidEventTap) } }
+        press(.center, [.otherMouseDown, .otherMouseUp])
+        #expect(try await new.next() == [.pause])
+        #expect(try await old.next(after: 0) == [])
+        watcher.stop()
+        press(.center, [.otherMouseDown, .otherMouseUp])
+        #expect(try await new.next() == [])
+        #expect(!watcher.isWatching)
+    }
+
     /// Without a tap. The key is asked for, which a hosted machine can show for ordinary access only.
     @Test func scopedModeStillWatches() async throws {
         let signals = Signals(), world = World()
@@ -167,6 +183,28 @@ extension Live { @Suite struct WatchTests {
         #expect(try await signals.next(after: 600) == [.pause])
     }
 }
+}
+
+/// A task may end in the moment it begins. A monitor that went on looking after that would do so until the app ends.
+@Suite struct MonitorTests {
+    private final class Weak { weak var it: TakeoverMonitor?; init(_ it: TakeoverMonitor) { self.it = it } }
+
+    @Test(arguments: [ControlAccess.scoped, .full]) func stoppingAtOnceLeavesNothingBehind(_ access: ControlAccess) async throws {
+        var now = Surroundings.now()
+        now.access = access
+        var all: [Weak] = [], began = 0
+        for i in 0..<800 {
+            let monitor = TakeoverMonitor(look: { [now] in now }, onSignal: { _ in })
+            if monitor.start() { began += 1 }
+            usleep(UInt32(i % 400)) // its thread gets a little further each time
+            monitor.stop()
+            all.append(Weak(monitor))
+        }
+        // Without permission there is no tap, and nothing to test.
+        guard began > 0 else { return }
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(all.filter { $0.it != nil }.count == 0, "of \(began)")
+    }
 }
 
 @Suite struct PersonInputTests {

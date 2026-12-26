@@ -48,6 +48,9 @@ public enum PersonInput {
     /// Whether an event came from a real mouse, trackpad or keyboard. The window server writes the sending process into
     /// every event a program posts, whatever the program claimed, and leaves it empty for hardware. So this also
     /// refuses other programs, screen sharing and remote desktops, not only our own events.
+    ///
+    /// One hole: a program with an active event tap, which needs Accessibility, may change events in flight and so blank
+    /// the field in one of its own. Nothing in the event shows it, and the counters of `CGEventSource` count it as real.
     public static func isHardware(_ event: CGEvent) -> Bool {
         event.getIntegerValueField(.eventSourceUnixProcessID) == 0
             && event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)

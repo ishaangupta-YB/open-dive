@@ -68,6 +68,7 @@ final class BarPart: AppPart {
     private func obey(_ preferences: Preferences) {
         if preferences.shortcut != lastShortcut {
             lastShortcut = preferences.shortcut
+            approval.shortcut = ShortcutCheck.text(preferences.shortcut)
             let works = shortcut.set(preferences.shortcut), problem = ShortcutCheck.problem(with: preferences.shortcut, current: preferences.shortcut)
             model.notice = works && problem == nil ? nil : notice(about: preferences.shortcut, problem ?? .taken)
         }
@@ -128,6 +129,7 @@ final class BarPart: AppPart {
     /// must not even look at what is there.
     @objc private func tellDriver() {
         if model.hasKeyboard != bar.isKeyWindow { model.hasKeyboard = bar.isKeyWindow }
+        if approval.hasKeyboard != question.isKeyWindow { approval.hasKeyboard = question.isKeyWindow }
         // The icon in the menu bar has a window too, with a number that means nothing to the window server.
         let ours = NSApp.windows.filter { $0.isVisible && !$0.ignoresMouseEvents }.compactMap { UInt32(exactly: $0.windowNumber) }
         OwnWindows.shared.set(Set(ours), haveKeyboard: bar.isKeyWindow || question.isKeyWindow)

@@ -85,6 +85,40 @@ extension Live {
             try await keyboard.restore()
         }
 
+        /// The field changes its place with the state. Whoever is writing in it must not notice.
+        @Test func aTextBeingWrittenOutlivesTheState() async throws {
+            let stage = try await StageApp("working")
+            defer { stage.stop() }
+            try await stage.show("working", "write")
+            Program.type("one ")
+            for (state, word) in [("done", "two "), ("working", "three "), ("review", "four "), ("error", "five "), ("idle", "six")] {
+                try await stage.show(state)
+                #expect(try await stage.windows().bar.hasKeyboard, "\(state)")
+                Program.type(word)
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            Program.key(kVK_Return)
+            try await stage.waitForCommand("submit")
+            #expect(stage.commands.last == "submit(\"one two three four five six\")")
+        }
+
+        /// F-03. Let go anywhere, it settles in the nearest place, and the place is kept.
+        @Test func theBarIsDraggedToItsPlaces() async throws {
+            let stage = try await StageApp("working"), other = try await OtherApp()
+            defer { stage.stop(); other.stop() }
+            let home = try await stage.show("working").bar.frame, top = home.minY
+            for (x, expected) in [(100.0, 8.0), (1200, 1280 - 8 - home.width), (640, home.minX)] {
+                let bar = try await stage.windows().bar.frame, from = CGPoint(x: bar.minX + 300, y: bar.minY + 12)
+                Program.press(from, .leftMouseDown)
+                for i in 1...20 { Program.press(CGPoint(x: from.x + (x - bar.midX) * Double(i) / 20, y: from.y + Double(i) * 10), .leftMouseDragged); usleep(8_000) }
+                Program.press(CGPoint(x: from.x + x - bar.midX, y: from.y + 200), .leftMouseUp)
+                let now = try await stage.show("working").bar.frame
+                #expect(now.minX == expected && now.minY == top, "\(x): \(now)")
+                #expect(focus().app == other.processID && keyboardOwner() == other.processID)
+            }
+            #expect(stage.commands == [])
+        }
+
         /// Also the first one, and very short ones.
         @Test func everyPressCounts() async throws {
             let stage = try await StageApp("working"), other = try await OtherApp()
@@ -189,6 +223,40 @@ extension Live {
             #expect(times.max() ?? 999 < 200)
             #expect(answers.allSatisfy { $0 == "tried: done" }, "\(answers)")
             #expect(try await stage.show("done", "working").bar.frame.origin == home.origin, "and it comes home")
+        }
+
+        /// What the monitor and the driver are told about our windows follows them around.
+        @Test func ourWindowsAreKnownWhereverTheyAre() async throws {
+            let stage = try await StageApp("working")
+            defer { stage.stop() }
+            func isOurs(_ p: CGPoint) async throws -> Bool { try await stage.ask("ours \(p.x) \(p.y)", "ours") == "ours true" }
+            let bar = try await stage.show("working").bar.frame, center = CGPoint(x: bar.midX, y: bar.midY)
+            #expect(try await isOurs(center))
+            let right = try await stage.show("right").bar.frame
+            #expect(try await !isOurs(CGPoint(x: bar.minX + 20, y: bar.midY)))
+            #expect(try await isOurs(CGPoint(x: right.midX, y: right.midY)))
+            let question = try await stage.show("review").question.frame
+            #expect(try await isOurs(CGPoint(x: question.midX, y: question.midY)))
+            try await stage.show("idle", "place settings:general")
+            try await stage.comeToTheFront()
+            try await Task.sleep(for: .milliseconds(200))
+            let window = try #require((copy(AXUIElementCreateApplication(stage.processID), "AXWindows") as? [AXUIElement])?.first { copy($0, "AXCloseButton") != nil })
+            var p = CGPoint.zero
+            AXValueGetValue(copy(window, "AXPosition") as! AXValue, .cgPoint, &p)
+            let inside = CGPoint(x: p.x + 40, y: p.y + 60)
+            #expect(try await isOurs(inside))
+            let other = try await OtherApp(), above = copy(AXUIElementCreateApplication(other.processID), "AXFocusedWindow") as! AXUIElement
+            defer { other.stop() }
+            var corner = CGPoint(x: p.x - 10, y: p.y - 10)
+            AXUIElementSetAttributeValue(above, "AXPosition" as CFString, AXValueCreate(.cgPoint, &corner)!)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(try await !isOurs(inside), "another window is in front of it")
+            other.stop()
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(try await isOurs(inside))
+            AXUIElementPerformAction(copy(window, "AXCloseButton") as! AXUIElement, "AXPress" as CFString)
+            try await Task.sleep(for: .milliseconds(600))
+            #expect(try await !isOurs(inside), "closed")
         }
 
         @Test func theAppQuitsAlthoughNobodyAsked() async throws {
