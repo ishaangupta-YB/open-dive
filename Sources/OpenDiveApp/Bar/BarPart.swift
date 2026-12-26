@@ -25,7 +25,9 @@ final class BarPart: AppPart {
         MainMenu.install()
         (model.panel, bar.model) = (bar, model)
         model.moved = { [weak self] in self?.settle() }
-        bar.contentView = FirstClickView(rootView: BarView(model: model))
+        let view = FirstClickView(rootView: BarView(model: model))
+        view.sizingOptions = [] // the bar takes its size from what is on it, see `settle`
+        bar.contentView = view
         approval.resized = { [weak self] in self?.question.setSize($0); self?.placeQuestion() }
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didChangeOcclusionStateNotification, ClearPanel.didChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(tellDriver), name: name, object: nil)
@@ -114,7 +116,7 @@ final class BarPart: AppPart {
     private func arrange(_ form: BarModel.Form, asking: Bool) {
         if form == .hidden { bar.orderOut(nil) } else if !bar.isVisible {
             settle()
-            bar.orderFrontRegardless()
+            bar.appear()
         }
         if !asking { question.orderOut(nil) } else if approval.readyAt == nil {
             question.contentView?.layoutSubtreeIfNeeded()
@@ -139,7 +141,7 @@ final class BarPart: AppPart {
 
     @objc private func settle() {
         guard let position else { return }
-        bar.setFrameOrigin(position.frame(place, size: bar.frame.size).origin) // draws nothing anew, so it is quick
+        bar.go(to: position.frame(place, size: bar.wanted))
         placeQuestion()
     }
 
@@ -149,7 +151,7 @@ final class BarPart: AppPart {
         let home = app.preferences.value.barPlace
         var new = home
         if let cursor, let position, let top = NSScreen.screens.first?.frame.maxY {
-            new = position.clear(of: NSPoint(x: cursor.x, y: top - cursor.y), now: place, wanted: home, size: bar.frame.size)
+            new = position.clear(of: NSPoint(x: cursor.x, y: top - cursor.y), now: place, wanted: home, size: bar.wanted)
         }
         guard new != place else { return }
         place = new
@@ -160,7 +162,7 @@ final class BarPart: AppPart {
     private func placeQuestion() {
         guard let position else { return }
         let under = position.frame(place, size: question.frame.size), area = position.area
-        let y = bar.isVisible ? bar.frame.minY - 8 - under.height : under.minY
+        let y = bar.isVisible ? (bar.goal ?? bar.frame).minY - 8 - under.height : under.minY
         question.setFrameOrigin(NSPoint(x: under.minX, y: max(area.minY + 8, y)))
     }
 }

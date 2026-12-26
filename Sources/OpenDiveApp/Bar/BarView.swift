@@ -7,13 +7,16 @@ struct BarView: View {
     private var state: SessionState { model.state }
 
     var body: some View {
+        // The sheet fills the window, which grows and shrinks to the size of what is on it.
         Group { if model.form == .small { small } else { full } }
-            .background { DragArea { model.app.preferences.value.barPlace = model.dropped() } }
-            .onSheet()
             // macOS puts the ring on some button of a window that nobody is typing in.
             .focusEffectDisabled(!model.hasKeyboard)
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .background { DragArea { model.app.preferences.value.barPlace = model.dropped() } }
+            .onSheet()
+            .tint(Look.fill)
     }
 
     // MARK: Forms
@@ -27,7 +30,7 @@ struct BarView: View {
                 } else { Status(face: Face(state), detail: detail) }
                 Controls(model: model)
             }
-            .padding(14)
+            .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 13)
             if state.phase != .idle, model.showsField { field }
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
             if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending) { model.dismiss() } }
@@ -39,16 +42,21 @@ struct BarView: View {
 
     /// The last thing the agent said while it works, else what it was asked.
     private var detail: String {
-        guard state.phase == .working else { return Face(state).hint }
+        let face = Face(state)
+        guard state.phase == .working else { return [face.title, face.hint].filter { !$0.isEmpty }.joined(separator: ". ") }
         return Face.lines(state.reply).split(separator: "\n").last.map(String.init) ?? state.instruction.map { "“\(Face.clean($0))”" } ?? ""
     }
 
     private var field: some View {
         VStack(alignment: .leading, spacing: 6) {
-            RequestField(model: model, placeholder: state.hasTask ? "Correct it, or add something" : "What should I do?")
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            if state.hasTask { Text(verbatim: "↩ tells it now   ⌘↩ does it afterwards").font(.caption).foregroundStyle(.secondary).padding(.leading, 10).allowsHitTesting(false) }
+            HStack(spacing: 8) {
+                RequestField(model: model, placeholder: state.hasTask ? "Correct it, or add something" : "What should I do?")
+                if model.hasWords { SendButton(model: model, size: 22) }
+            }
+            .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 7)
+            .background(Look.card, in: .rect(cornerRadius: 11, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(model.hasKeyboard ? AnyShapeStyle(Look.accent.opacity(0.6)) : AnyShapeStyle(Look.line), lineWidth: model.hasKeyboard ? 1.5 : 0.5).allowsHitTesting(false) }
+            if state.hasTask { HStack(spacing: 14) { KeyHint(key: "↩", does: "Tell it now"); KeyHint(key: "⌘ ↩", does: "Do it afterwards") }.padding(.leading, 4).padding(.top, 2) }
         }
         .padding(.horizontal, 14).padding(.bottom, 12)
     }
@@ -57,7 +65,7 @@ struct BarView: View {
     private var small: some View {
         HStack(spacing: 8) {
             let face = Face(state)
-            Badge(face: face, size: 22)
+            Badge(face: face, size: 20)
             Text(verbatim: state.phase == .working ? "\(face.name): \(face.title)" : face.name)
                 .font(.system(size: 13, weight: .medium)).lineLimit(1).frame(maxWidth: 260).fixedSize(horizontal: true, vertical: false).allowsHitTesting(false)
             if let to = state.sendingTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.secondary).help(Footer.sending(to)).accessibilityLabel(Footer.sending(to)) }
@@ -65,7 +73,7 @@ struct BarView: View {
             if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", tint: .red, size: 24) { model.app.session.send(.stop) } }
             RoundButton(symbol: "chevron.down", name: "Show more", size: 24) { model.form = .full }
         }
-        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 7)
+        .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 7)
     }
 }
 
@@ -73,11 +81,12 @@ struct BarView: View {
 private struct Status: View {
     let face: Face, detail: String
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // At work what it does says more than that it works, and the ring turns. Every other state has a name.
+        let title = face.outline == .ring ? face.title : face.name
+        HStack(spacing: 12) {
             Badge(face: face)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: face.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                Text(verbatim: face.title).font(.system(size: 14, weight: .medium)).lineLimit(3).help(face.title)
+                Text(verbatim: title).font(.system(size: 14, weight: .semibold)).lineLimit(3).help(title).contentTransition(.opacity).animation(Look.change, value: title)
                 if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(3).help(detail) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -101,7 +110,7 @@ private struct Controls: View {
                 // A hand that reaches for Pause has paused it already by moving the mouse. So that the click does not land
                 // on Resume, that is a button of its own, and Pause stays where it is and makes the pause a wanted one.
                 if case .paused = state.phase {
-                    Button("Resume") { model.app.session.send(.resume) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                    Button("Resume") { model.app.session.send(.resume) }.buttonStyle(PillStyle(isMain: true, height: 28)).fixedSize()
                 }
                 if state.phase != .review {
                     let isAsked = state.phase == .paused(.asked)
@@ -109,9 +118,10 @@ private struct Controls: View {
                 }
                 RoundButton(symbol: "stop.fill", name: "Stop", tint: .red) { model.app.session.send(.stop) }
             } else if case .failed = state.phase {
-                Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(PillStyle(isMain: true, height: 28)).fixedSize()
                 RoundButton(symbol: "xmark", name: "Dismiss") { model.dismiss() }
             } else {
+                if state.phase == .idle, model.hasWords { SendButton(model: model) }
                 RoundButton(symbol: model.wantsVoice ? "keyboard" : "mic", name: model.wantsVoice ? "Type instead (⌘D)" : "Speak instead (⌘D)") { model.switchInput() }
             }
             more
@@ -149,20 +159,12 @@ extension Preferences.Pace {
     }
 }
 
-struct RoundButton: View {
-    let symbol: String, name: String
-    var tint = Color.primary, size = 28.0
-    let act: () -> Void
+/// What Return does, for the mouse. Only there when there is something to send.
+private struct SendButton: View {
+    let model: BarModel
+    var size = 28.0
     var body: some View {
-        Button(action: act) { Image(systemName: symbol).font(.system(size: size * 0.43, weight: .semibold)).foregroundStyle(tint).frame(width: size, height: size).contentShape(.circle) }
-            .buttonStyle(RoundStyle()).help(name).accessibilityLabel(name)
-    }
-}
-
-private struct RoundStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.background(.primary.opacity(configuration.isPressed ? 0.2 : 0.08), in: .circle).opacity(isEnabled ? 1 : 0.4)
+        RoundButton(symbol: "arrow.up", name: "Send (↩)", size: size, isMain: true) { model.send() }.transition(.scale(scale: 0.6).combined(with: .opacity))
     }
 }
 
@@ -170,8 +172,8 @@ private struct RoundStyle: ButtonStyle {
 private struct Part<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        Divider().padding(.horizontal, 14)
-        content.padding(.horizontal, 14).padding(.vertical, 11).frame(maxWidth: .infinity, alignment: .leading)
+        Look.line.frame(height: 1).padding(.horizontal, 14).allowsHitTesting(false)
+        content.padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -183,7 +185,7 @@ private struct NoticeRow: View {
                 Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(verbatim: notice.text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true).allowsHitTesting(false)
                 Spacer(minLength: 0)
-                if let button = notice.button { Button(button.title) { button.act() }.controlSize(.small).fixedSize() }
+                if let button = notice.button { Button(button.title) { button.act() }.buttonStyle(PillStyle(height: 24)).fixedSize() }
                 RoundButton(symbol: "xmark", name: "Close this note", size: 20, act: close)
             }
         }
@@ -199,9 +201,9 @@ private struct EndingRow: View {
         let face = Face(ending)
         Part {
             HStack(alignment: .top, spacing: 12) {
-                Badge(face: face, size: 28)
+                Badge(face: face, size: 26)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: face.name).font(.system(size: 13, weight: .semibold))
+                    Text(verbatim: face.name).font(.system(size: 14, weight: .semibold)).padding(.top, 4)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: face.title).font(.system(size: 13))
@@ -236,9 +238,9 @@ private struct QueueRows: View {
         Part {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(verbatim: "Next").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).allowsHitTesting(false)
+                    Text(verbatim: "Up next").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).allowsHitTesting(false)
                     Spacer(minLength: 0)
-                    if let start { Button("Start", action: start).controlSize(.small) }
+                    if let start { Button("Start", action: start).buttonStyle(PillStyle(height: 22)) }
                 }
                 ForEach(Array(queue.prefix(Self.most).enumerated()), id: \.element.id) { i, item in
                     let text = Face.clean(item.text)
@@ -261,18 +263,19 @@ private struct Footer: View {
     static func sending(_ to: String) -> String { "Your screen goes to \(ScreenText.clean(to, limit: 40))" }
 
     var body: some View {
-        Part {
-            HStack(spacing: 14) {
-                if state.hasTask {
-                    if let to = state.sendingTo { Label(Self.sending(to), systemImage: "eye.fill").foregroundStyle(.primary) } else { Label("Nothing is being sent", systemImage: "eye.slash") }
-                    Spacer(minLength: 0)
-                    if state.isRecording { RecordingBadge() }
-                    Text(verbatim: "\(state.steps) \(state.steps == 1 ? "step" : "steps")")
-                    Text(verbatim: Face.money(state.spent.dollars)).help("What this task has cost so far")
-                } else { RecordingBadge() }
-            }
-            .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).labelStyle(TightLabel())
+        HStack(spacing: 5) {
+            if state.hasTask {
+                if let to = state.sendingTo { Label(Self.sending(to), systemImage: "eye.fill").foregroundStyle(.primary.opacity(0.8)) } else { Label("Nothing is being sent", systemImage: "eye.slash") }
+                Spacer(minLength: 8)
+                if state.isRecording { RecordingBadge().padding(.trailing, 5) }
+                Text(verbatim: "\(state.steps) \(state.steps == 1 ? "step" : "steps")")
+                Text(verbatim: "·").accessibilityHidden(true)
+                Text(verbatim: Face.money(state.spent.dollars)).help("What this task has cost so far")
+            } else { RecordingBadge() }
         }
+        .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).labelStyle(TightLabel())
+        .padding(.horizontal, 16).padding(.top, 1).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

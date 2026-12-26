@@ -104,6 +104,7 @@ struct ApprovalView: View {
     var body: some View {
         Group { if let question = model.question { content(question, QuestionText(question.request)) } }
             .onSheet()
+            .tint(Look.fill)
             .focusEffectDisabled()
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
@@ -111,18 +112,24 @@ struct ApprovalView: View {
 
     private func content(_ q: SessionState.Question, _ text: QuestionText) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                Badge(face: Face(SessionState.reviewing), size: 38)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: "\(Brand.name) needs your OK").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                    Text(verbatim: text.title).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: "In \(text.place). Why it asks: \(text.reason).").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 13) {
+                Badge(face: Face(SessionState.reviewing), size: 40)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: text.title).font(.system(size: 19, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: "\(Brand.name) needs your OK in \(text.place): \(text.reason).").font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let warning = text.warning { Warning(text: warning) }
-                    ForEach(Array(text.rows.enumerated()), id: \.offset) { DetailRow(row: $1) }
+                    VStack(spacing: 0) {
+                        ForEach(Array(text.rows.enumerated()), id: \.offset) { i, row in
+                            if i > 0 { Look.line.frame(height: 1).padding(.leading, 12) }
+                            DetailRow(row: row)
+                        }
+                    }
+                    .background(Look.card, in: .rect(cornerRadius: 12, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Look.line, lineWidth: 0.5) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
@@ -131,13 +138,13 @@ struct ApprovalView: View {
             .frame(height: min(max(height, 40), Self.tallest))
             if height > Self.tallest { Label("There is more. Scroll to read all of it.", systemImage: "arrow.down.circle.fill").font(.system(size: 12, weight: .medium)) }
             if let consequence = text.consequence {
-                Label { Text(verbatim: consequence).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red) }.font(.system(size: 12, weight: .medium))
+                Label { Text(verbatim: consequence).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red) }.font(.system(size: 12.5, weight: .medium))
             }
             answers(q)
             HStack(spacing: 4) {
                 Text(verbatim: model.hint).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Button("Use Touch ID or Password…") { model.askForProof(remember: false) }.buttonStyle(.link).fixedSize()
+                Button { model.askForProof(remember: false) } label: { Label("Use Touch ID or Password…", systemImage: "touchid") }.buttonStyle(.plain).foregroundStyle(Look.accent).fixedSize()
             }
             .font(.system(size: 11)).foregroundStyle(.secondary)
         }
@@ -146,7 +153,7 @@ struct ApprovalView: View {
     }
 
     private func answers(_ q: SessionState.Question) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Answer(title: "Don’t Allow", model: model, spokenHint: "Nothing is done.", reply: .denied)
             Spacer(minLength: 0)
             if q.mayRemember {
@@ -156,6 +163,7 @@ struct ApprovalView: View {
             Answer(title: "Allow Once", model: model, isMain: true, spokenHint: "Asks for Touch ID or your password.", reply: .approved(.click))
         }
         .opacity(model.isReady ? 1 : 0.45)
+        .animation(.easeOut(duration: 0.15), value: model.isReady)
     }
 }
 
@@ -170,24 +178,26 @@ private struct Warning: View {
             Label("The AI service warns about this step", systemImage: "exclamationmark.triangle.fill").font(.system(size: 12, weight: .semibold))
             Text(verbatim: "“\(text)”").font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.16), in: .rect(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
+/// The name on the left, on the right what it is and, below that, where it comes from.
 private struct DetailRow: View {
     let row: QuestionText.Row
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(verbatim: row.name).font(.system(size: 11, weight: .semibold))
-                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol); Text(verbatim: row.origin.mark.text) }.font(.system(size: 11)).foregroundStyle(row.origin == .user ? Color.secondary : .foreign)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(verbatim: row.name).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(width: 84, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: row.value).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol).font(.system(size: 9, weight: .semibold)); Text(verbatim: row.origin.mark.text) }
+                    .font(.system(size: 10.5)).foregroundStyle(row.origin == .user ? Color.secondary : .foreign)
             }
-            Text(verbatim: row.value).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 10).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, 12).padding(.vertical, 9)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.origin.mark.text): \(row.value)")
     }
@@ -201,9 +211,7 @@ private struct Answer: View {
     @State private var isPressed = false
 
     var body: some View {
-        Text(verbatim: title).font(.system(size: 13, weight: .medium)).foregroundStyle(isMain ? Color.white : .primary)
-            .padding(.horizontal, 16).frame(height: 32)
-            .background(isMain ? AnyShapeStyle(Color.accentColor.opacity(isPressed ? 0.7 : 1)) : AnyShapeStyle(.primary.opacity(isPressed ? 0.22 : 0.1)), in: .capsule)
+        PillFace(isMain: isMain, height: 34, isPressed: isPressed) { Text(verbatim: title) }
             .accessibilityHidden(true)
             .overlay { PressArea(name: title, hint: spokenHint, model: model, reply: reply, isPressed: $isPressed) }
     }

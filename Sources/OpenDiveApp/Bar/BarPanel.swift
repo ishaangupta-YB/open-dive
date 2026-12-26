@@ -29,6 +29,38 @@ class FloatingPanel: NSPanel {
         orderFrontRegardless()
     }
 
+    /// The size of what is on it, and where it stands or is on its way to.
+    var wanted = CGSize.zero
+    private(set) var goal: NSRect?
+    private var arrivesAt = 0.0
+
+    /// Moves at once, since something may wait for the place to be free, but grows and shrinks softly.
+    func go(to frame: NSRect) {
+        guard frame != goal || frame != self.frame && !isOnItsWay else { return }
+        let grows = isVisible && goal.map { $0.size != frame.size && $0.maxY == frame.maxY && $0.midX == frame.midX } ?? false && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        goal = frame
+        guard grows else {
+            // Whatever is still running would carry it back.
+            if isOnItsWay { NSAnimationContext.runAnimationGroup { $0.duration = 0; animator().setFrame(frame, display: true) } }
+            arrivesAt = 0
+            return frame.size == self.frame.size ? setFrameOrigin(frame.origin) : setFrame(frame, display: true)
+        }
+        arrivesAt = ProcessInfo.processInfo.systemUptime + Self.growth
+        NSAnimationContext.runAnimationGroup {
+            ($0.duration, $0.timingFunction) = (Self.growth, CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1))
+            animator().setFrame(frame, display: true)
+        }
+    }
+    private static let growth = 0.22
+    private var isOnItsWay: Bool { ProcessInfo.processInfo.systemUptime < arrivesAt }
+
+    /// Shows it, coming up out of nothing in the time a glance takes.
+    func appear() {
+        alphaValue = 0.3
+        orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.14; animator().alphaValue = 1 }
+    }
+
     /// Grows and shrinks downwards from its upper edge.
     func setSize(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != frame.size else { return }
@@ -44,7 +76,7 @@ final class FirstClickView<Content: View>: NSHostingView<Content> {
 /// The blurred, rounded sheet both windows are drawn on. AppKit's, because it also follows Reduce Transparency and
 /// Increase Contrast, and stays bright while another app is in front.
 struct Sheet: NSViewRepresentable {
-    static let corner = 18.0
+    static let corner = 20.0
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         (view.material, view.blendingMode, view.state) = (.popover, .behindWindow, .active)
@@ -57,13 +89,24 @@ struct Sheet: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
-extension View {
-    func onSheet() -> some View {
-        // The blur alone lets a white page shine through until light text is hard to read.
-        background { Color(nsColor: .windowBackgroundColor).opacity(0.72).clipShape(.rect(cornerRadius: Sheet.corner)) }
+private struct OnSheet: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var isSolid
+    func body(content: Content) -> some View {
+        let isDark = scheme == .dark, shape = RoundedRectangle(cornerRadius: Sheet.corner, style: .circular)
+        content
+            .clipShape(shape)
+            // The blur alone lets a white page shine through until light text is hard to read.
+            .background { shape.fill((isDark ? Color(red: 0.105, green: 0.11, blue: 0.125) : .white).opacity(isSolid ? 1 : isDark ? 0.8 : 0.76)) }
             .background { Sheet() }
-            .overlay { RoundedRectangle(cornerRadius: Sheet.corner, style: .circular).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false) }
+            // Light falls on the upper edge, and a fine line holds the sheet together on ground of its own colour.
+            .overlay { shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(isDark ? 0.22 : 0.9), .white.opacity(isDark ? 0.05 : 0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(.black.opacity(isDark ? 0.5 : 0.13), lineWidth: 0.5).allowsHitTesting(false) }
     }
+}
+
+extension View {
+    func onSheet() -> some View { modifier(OnSheet()) }
 }
 
 /// Where the bar stands: at the top, below the menu bar and the notch, on the left, in the middle or on the right.
@@ -130,7 +173,7 @@ struct RequestField: NSViewRepresentable {
         let field = Field(wrappingLabelWithString: "")
         (field.isEditable, field.isSelectable, field.drawsBackground, field.isBordered) = (true, true, false, false)
         (field.focusRingType, field.maximumNumberOfLines) = (.none, 6)
-        field.font = .systemFont(ofSize: 15)
+        field.font = .systemFont(ofSize: 15.5)
         field.delegate = context.coordinator
         field.setAccessibilityLabel("Your request")
         model.field = field

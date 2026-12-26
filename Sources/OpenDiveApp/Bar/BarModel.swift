@@ -34,6 +34,7 @@ import OpenDiveMac
 
     var state: SessionState { app.session.state }
     var showsField: Bool { !state.hasTask || isWriting }
+    var hasWords: Bool { !text.allSatisfy(\.isWhitespace) }
 
     // MARK: The window
 
@@ -43,7 +44,7 @@ import OpenDiveMac
         guard let panel else { return }
         // Draws the field now, so that the first key already finds it.
         panel.contentView?.layoutSubtreeIfNeeded()
-        panel.orderFrontRegardless()
+        if panel.isVisible { panel.orderFrontRegardless() } else { moved(); panel.appear() }
         keyboardAt = Self.now
         panel.makeKey()
         if let field { panel.makeFirstResponder(field) }
@@ -67,7 +68,7 @@ import OpenDiveMac
     }
 
     func resized(_ size: CGSize) {
-        panel?.setSize(size)
+        panel?.wanted = size
         moved()
     }
 
