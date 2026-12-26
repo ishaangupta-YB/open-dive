@@ -81,6 +81,7 @@ import OpenDiveMac
         panels = [:]
         for display in screens?.displays ?? [] {
             let panel = old[display.id] ?? OverlayPanel(sharing: sharing)
+            panel.onAppearance = { [weak self] in self?.draw() }
             panel.cover(display, in: screens!)
             panels[display.id] = panel
         }
@@ -96,7 +97,7 @@ import OpenDiveMac
         layout = OverlayLayout(marks: content.marks, reply: content.reply, cursor: content.cursor?.at, on: screens, keepClear: ours, after: layout, measure: Words.size)
         let isStill = reducesMotion()
         let mouse = NSEvent.mouseLocation, home = CGPoint(screens.screen(Point(x: mouse.x, y: mouse.y)))
-        for panel in panels.values { panel.scene.show(layout, content.cursor, from: home, pace: pace, isWaiting: content.isWaiting, isStill: isStill) }
+        for panel in panels.values { panel.scene.show(layout, content.cursor, from: home, pace: pace, isWaiting: content.isWaiting, isStill: isStill, mode: NSApp?.effectiveAppearance.mode ?? .light) }
         if content.isEmpty {
             // Once everything has faded.
             Task { [weak self] in
@@ -117,6 +118,7 @@ final class OverlayPanel: NSPanel {
     static let aboveMenus = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
 
     let scene = OverlayScene()
+    var onAppearance: () -> Void = {}
 
     init(sharing: NSWindow.SharingType) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -125,6 +127,7 @@ final class OverlayPanel: NSPanel {
         setAccessibilityElement(false)
         setAccessibilityHidden(true)
         let view = Flipped()
+        view.onAppearance = { [weak self] in self?.onAppearance() }
         view.layer = scene.root // before wantsLayer, so that the layers are ours
         view.wantsLayer = true
         contentView = view
@@ -138,7 +141,11 @@ final class OverlayPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     /// AppKit turns the layer's y axis the way the view's goes, whatever the layer says itself.
-    private final class Flipped: NSView { override var isFlipped: Bool { true } }
+    private final class Flipped: NSView {
+        var onAppearance: () -> Void = {}
+        override var isFlipped: Bool { true }
+        override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); onAppearance() }
+    }
     /// AppKit would keep it below the menu bar.
     override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
 }
@@ -273,8 +280,8 @@ final class ClearPanel: NSPanel {
 
         override func draw(_ dirtyRect: NSRect) {
             let disc = NSBezierPath(ovalIn: bounds.insetBy(dx: 1.5, dy: 1.5)), cross = NSBezierPath()
-            NSColor(Paint.dark).setFill()
-            NSColor(Paint.light).setStroke()
+            NSColor.theme(.popoverForeground).setFill()
+            NSColor.theme(.popover).setStroke()
             disc.lineWidth = 1.5
             disc.fill()
             disc.stroke()

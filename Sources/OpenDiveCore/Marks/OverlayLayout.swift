@@ -27,8 +27,8 @@ public struct OverlayLayout: Sendable, Hashable {
 
     /// What the agent says, as a bubble. It grows while words arrive.
     public struct Reply: Sendable, Hashable {
-        public var text: String, color: Mark.Color
-        public init(text: String, color: Mark.Color) { self.text = text; self.color = color }
+        public var text: String, color: Mark.Color?
+        public init(text: String, color: Mark.Color? = nil) { self.text = text; self.color = color }
     }
 
     /// The reply's id. Marks count from one.

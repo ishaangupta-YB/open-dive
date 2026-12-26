@@ -8,16 +8,14 @@ struct ProviderPicker: View {
     var title = "Provider"
 
     var body: some View {
-        Picker(title, selection: Binding(get: { desk.provider.id }, set: { desk.choose(provider: $0) })) {
-            group("Tried by us", Provider.all.filter { $0.isVerifiedByUs })
-            group("Not verified by us yet", Provider.all.filter { !$0.isVerifiedByUs && !$0.isLocal })
-            group("On this Mac, not verified by us yet", Provider.all.filter { $0.isLocal })
-        }
+        Choice(title, selection: Binding(get: { desk.provider.id }, set: { desk.choose(provider: $0) }), parts: [
+            part("Tried by us", Provider.all.filter { $0.isVerifiedByUs }),
+            part("Not verified by us yet", Provider.all.filter { !$0.isVerifiedByUs && !$0.isLocal }),
+            part("On this Mac, not verified by us yet", Provider.all.filter { $0.isLocal }),
+        ])
     }
 
-    private func group(_ title: String, _ providers: [Provider]) -> some View {
-        Section(title) { ForEach(providers, id: \.id) { Text($0.fullName).tag($0.id) } }
-    }
+    private func part(_ name: String, _ providers: [Provider]) -> Choice<String>.Part { .init(name: name, items: providers.map { (value: $0.id, name: $0.fullName) }) }
 }
 
 /// Where the key is, or a place to paste one.
@@ -33,13 +31,13 @@ struct KeyRow: View {
 
     var body: some View {
         if desk.provider.isLocal {
-            LabeledContent("Key") { Text("None needed").foregroundStyle(.secondary) }
+            LabeledContent("Key") { Text("None needed").foregroundStyle(.theme(.mutedForeground)) }
         } else if case .environment(let name) = desk.origin {
-            LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.callout.monospaced()))").foregroundStyle(.secondary) }
+            LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.second.monospaced()))").foregroundStyle(.theme(.mutedForeground)) }
         } else if desk.origin == .vault, !isReplacing {
             LabeledContent("Key") {
                 HStack {
-                    Text("In your Keychain").foregroundStyle(.secondary)
+                    Text("In your Keychain").foregroundStyle(.theme(.mutedForeground))
                     Button("Replace…") { isReplacing = true }.accessibilityLabel("Replace the key for \(desk.provider.name)")
                     Button("Delete", role: .destructive) { desk.deleteKey() }.accessibilityLabel("Delete the key for \(desk.provider.name)")
                 }
@@ -47,7 +45,7 @@ struct KeyRow: View {
         } else {
             LabeledContent("Key") {
                 HStack {
-                    SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key")).labelsHidden().textFieldStyle(.roundedBorder).frame(minWidth: 180)
+                    SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(minWidth: 180, minHeight: 30).onField(isFocused: isFocused)
                         .accessibilityLabel("API key for \(desk.provider.name)").onSubmit(save).focused($isFocused).onAppear { isFocused = takesFocus || isReplacing }
                     Button("Save", action: save).disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isReplacing { Button("Cancel") { (typed, isReplacing) = ("", false) } }
@@ -68,21 +66,19 @@ struct KeyRow: View {
 struct ModelPicker: View {
     let desk: ModelDesk
     @State private var typed: String?
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         let known = desk.provider.choices, isKnown = known.contains { $0.id == desk.spec.model }
         if !known.isEmpty {
-            Picker("Model", selection: Binding(get: { typed == nil && isKnown ? desk.spec.model : "" }, set: { id in
+            Choice("Model", selection: Binding(get: { typed == nil && isKnown ? desk.spec.model : "" }, set: { id in
                 typed = id.isEmpty ? desk.spec.model : nil
                 if !id.isEmpty { desk.choose(model: id) }
-            })) {
-                ForEach(known) { Text($0.label).tag($0.id) }
-                Divider()
-                Text("Another model…").tag("")
-            }
+            }), known.map { ($0.id, $0.label) } + [("", "Another model…")])
         }
         if known.isEmpty || typed != nil || !isKnown {
-            TextField("Model name", text: Binding(get: { typed ?? desk.spec.model }, set: { typed = $0 }), prompt: Text(desk.provider.isLocal ? "The name of a model you have installed" : "As \(desk.provider.name) writes it"))
+            TextField("Model name", text: Binding(get: { typed ?? desk.spec.model }, set: { typed = $0 }), prompt: Text(desk.provider.isLocal ? "The name of a model you have installed" : "As \(desk.provider.name) writes it").foregroundStyle(.theme(.mutedForeground)))
+                .labelsHidden().padding(.horizontal, 10).frame(minHeight: 30).onField(isFocused: isFocused).focused($isFocused)
                 .onSubmit { typed.map { desk.choose(model: $0) } }
                 .onChange(of: typed) { _, new in if let new { desk.choose(model: new) } }
         }
@@ -136,16 +132,16 @@ struct FactsView: View {
             row("Training", facts.training)
             row("Where", facts.region)
         }
-        .font(.callout)
-        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.caption).foregroundStyle(.secondary)
+        .font(.second)
+        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.small).foregroundStyle(.theme(.mutedForeground))
     }
 
     private func row(_ name: String, _ fact: ProviderFacts.Fact) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+            Text(name).foregroundStyle(.theme(.mutedForeground)).gridColumnAlignment(.trailing)
             VStack(alignment: .leading, spacing: 1) {
                 Text(fact.text).fixedSize(horizontal: false, vertical: true)
-                Link(fact.source.host() ?? "Source", destination: fact.source).font(.caption).accessibilityLabel("Source for \(name): \(fact.source.host() ?? "")")
+                Link(fact.source.host() ?? "Source", destination: fact.source).font(.small).accessibilityLabel("Source for \(name): \(fact.source.host() ?? "")")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -162,14 +158,14 @@ struct Notice: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true).foregroundStyle(tone == .plain ? .secondary : .primary)
+            Text(text).fixedSize(horizontal: false, vertical: true).foregroundStyle(.theme(tone == .plain ? .mutedForeground : .foreground)).lineSpacing(1)
         }
-        .font(.callout)
+        .font(.second)
         .accessibilityElement(children: .combine)
     }
 
     private var symbol: String { switch tone { case .plain: "info.circle"; case .good: "checkmark.circle.fill"; case .caution: "questionmark.circle.fill"; case .warning: "exclamationmark.triangle.fill" } }
-    private var color: Color { switch tone { case .plain: .secondary; case .good: .green; case .caution: .orange; case .warning: .orange } }
+    private var color: Color { switch tone { case .plain: .theme(.mutedForeground); case .good, .caution: .theme(.link); case .warning: .theme(.failed) } }
 }
 
 /// A warning that must not be overlooked.
@@ -179,11 +175,11 @@ struct WarningBox: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+            Text(text).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.callout).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .font(.second).padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.theme(.pausedInk)).background(.theme(.paused), in: .rect(cornerRadius: Theme.Radius.large, style: .continuous))
         .accessibilityElement(children: .combine).accessibilityLabel("Warning: \(text)")
     }
 }

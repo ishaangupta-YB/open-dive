@@ -23,12 +23,11 @@ public struct Paint: Sendable, Hashable {
     public var ink: RGB
 
     public static let light = RGB(0xFFFFFF), dark = RGB(0x15181D)
-    /// The agent itself, whatever colour marks have: its pointer, its sign in the bar, the app's icon.
-    public static let agent = Agent()
-    public struct Agent: Sendable, Hashable {
-        public let fill = RGB(0x1463F3), ink = light
-        /// Where light falls on it.
-        public let glow = RGB(0x38B6FF)
+    /// The agent's pointer, whatever colour marks have, in light and dark alike.
+    public static let agent = Paint(fill: Theme.color(.agent, .light), ink: light)
+    /// Words and marks that nobody chose a colour for. Whole sentences stand on the ground of our own bar.
+    public static func ours(_ mode: Theme.Mode, isSentence: Bool) -> Paint {
+        isSentence ? Paint(fill: Theme.color(.popover, mode), ink: Theme.color(.popoverForeground, mode)) : Paint(fill: Theme.color(.primary, mode), ink: Theme.color(.primaryForeground, mode))
     }
 }
 

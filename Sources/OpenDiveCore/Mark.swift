@@ -28,9 +28,10 @@ public struct Mark: Sendable, Hashable, Identifiable {
     public var frame: Rect<ScreenSpace>?
     /// For `line`.
     public var points: [Point<ScreenSpace>]
-    public var color: Color
+    /// Nil when nobody asked for one: then it looks like the rest of the app.
+    public var color: Color?
 
-    public init(id: ID, shape: Shape, text: String = "", number: Int? = nil, frame: Rect<ScreenSpace>? = nil, points: [Point<ScreenSpace>] = [], color: Color = .blue) {
+    public init(id: ID, shape: Shape, text: String = "", number: Int? = nil, frame: Rect<ScreenSpace>? = nil, points: [Point<ScreenSpace>] = [], color: Color? = nil) {
         self.id = id
         self.shape = shape
         self.text = text

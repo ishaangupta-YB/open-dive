@@ -25,6 +25,7 @@ import OpenDiveSession
 
     /// Makes and launches the parts, in the order of `appParts`.
     func launch(_ types: [any AppPart.Type] = appParts) {
+        Appearance.follow(preferences) // before there is a window
         parts = types.map { $0.init(self) }
         for part in parts { part.launch() }
     }

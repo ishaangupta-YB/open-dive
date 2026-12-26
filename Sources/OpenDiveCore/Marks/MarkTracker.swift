@@ -43,7 +43,7 @@ public struct MarkTracker: Sendable {
 
     private var items: [Item] = []
     private var latest: Snapshot?
-    public private(set) var color = Mark.Color.blue
+    public private(set) var color: Mark.Color?
     private var lastID = 0
 
     public init() {}

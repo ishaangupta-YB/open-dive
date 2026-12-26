@@ -80,16 +80,25 @@ import OpenDiveCore
             a.timingFunctions = values.dropFirst().map { _ in CAMediaTimingFunction(name: .easeOut) }
             part.add(a, forKey: path == "opacity" ? key : key + "." + path)
         }
-        for part in ripples + [arrow] { for key in ["ripple", "ripple.transform.scale", "press.transform.scale"] { part.removeAnimation(forKey: key) } }
+        // One press may follow the other before the first is over. The arrow goes on from the size it has.
+        let size = arrow.presentation()?.value(forKeyPath: "transform.scale.x") as? Double ?? 1, isPressing = arrow.animation(forKey: "press.transform.scale") != nil
+        for ripple in ripples { for key in ["ripple", "ripple.transform.scale"] { ripple.removeAnimation(forKey: key) } }
         hold(gesture, at: start)
         // With reduced motion a gesture only changes how the pointer looks, and nothing travels or grows.
-        guard gesture == .press || gesture == .drag else { return }
+        guard gesture == .press || gesture == .drag else {
+            if isPressing, abs(size - 1) > 0.01 {
+                let back = CABasicAnimation(keyPath: "transform.scale")
+                (back.fromValue, back.toValue, back.duration, back.timingFunction) = (size, 1, 0.16, CAMediaTimingFunction(name: .easeOut))
+                arrow.add(back, forKey: "press.transform.scale")
+            }
+            return
+        }
         for (i, ripple) in ripples.enumerated() where gesture == .press {
             run(ripple, "ripple", "opacity", [0, 0.9, 0], 0.5, at: [0, 0.05, 1], after: Double(i) * 0.09)
             if !isStill { run(ripple, "ripple", "transform.scale", [0.3, 2.4 - Double(i) * 0.6], 0.5, after: Double(i) * 0.09) }
         }
         // Down with the button, and back a touch too far before it settles.
-        if !isStill { run(arrow, "press", "transform.scale", [1, 0.76, 1.07, 1], 0.36, at: [0, 0.25, 0.7, 1]) }
+        if !isStill { run(arrow, "press", "transform.scale", [delay > 0 ? 1 : size, 0.78, 1.05, 1], 0.4, at: [0, 0.25, 0.7, 1]) }
     }
 
     /// The small sign beside the arrow, for what goes on for a while.
@@ -106,10 +115,22 @@ import OpenDiveCore
     /// Something is going on, also while the arrow stands still and the model thinks.
     private func breathe(_ isAlive: Bool) {
         guard isAlive != (halo.animation(forKey: "breathe") != nil) else { return }
-        guard isAlive else { return halo.removeAnimation(forKey: "breathe") }
+        guard isAlive else {
+            // Out of whatever it is in the middle of, in the time the arrow takes to step back.
+            let now = halo.presentation()?.opacity ?? halo.opacity
+            halo.removeAnimation(forKey: "breathe")
+            return halo.add(.fade(from: now, to: halo.opacity, 0.2), forKey: "rest")
+        }
+        let now = halo.presentation()?.opacity ?? halo.opacity
+        halo.removeAnimation(forKey: "rest")
         let breath = CABasicAnimation(keyPath: "opacity")
         (breath.fromValue, breath.toValue, breath.duration, breath.autoreverses, breath.repeatCount, breath.isRemovedOnCompletion) = (0.35, 0.9, 1.1, true, .infinity, false)
         breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        // Also into it without a jump: first to where a breath begins.
+        if abs(now - halo.opacity) > 0.02 {
+            halo.add(.fade(from: now, to: halo.opacity, 0.2), forKey: "rest")
+            breath.beginTime = halo.convertTime(CACurrentMediaTime(), from: nil) + 0.2
+        }
         halo.add(breath, forKey: "breathe")
     }
 
@@ -118,7 +139,7 @@ import OpenDiveCore
     private static let pill = CGRect(x: 19, y: 20, width: 30, height: 18)
 
     private static func glow() -> CALayer {
-        let glow = CAGradientLayer(), color = NSColor(Paint.agent.glow)
+        let glow = CAGradientLayer(), color = NSColor(Paint.agent.fill)
         glow.type = .radial
         glow.colors = [0.5, 0.18, 0].map { color.withAlphaComponent($0).cgColor }
         (glow.startPoint, glow.endPoint) = (CGPoint(x: 0.5, y: 0.5), CGPoint(x: 1, y: 1))
@@ -146,7 +167,7 @@ import OpenDiveCore
     }
 }
 
-/// The arrow that stands for the agent everywhere: on the screen, in the bar, beside its words and on the app's icon.
+/// The arrow that stands for the agent everywhere: on the screen, in the bar, and beside its words. The logo has a pointer of its own, which dives.
 @MainActor enum Pointer {
     /// The tip is at zero, and it fits a square of `size`.
     nonisolated static func path(_ size: Double) -> CGPath {
@@ -158,16 +179,13 @@ import OpenDiveCore
     }
 
     fileprivate static func arrow() -> CALayer {
-        let arrow = CALayer(), path = path(24), rim = Words.shape(path, fill: .white, stroke: .white, width: 4), fill = CAGradientLayer(), mask = Words.shape(path, fill: .black)
+        let arrow = CALayer(), path = path(24), rim = Words.shape(path, fill: .white, stroke: .white, width: 4)
         cast(rim)
-        fill.colors = [Paint.agent.glow, Paint.agent.fill].map { NSColor($0).cgColor }
-        (fill.startPoint, fill.endPoint) = (CGPoint(x: 0, y: 0), CGPoint(x: 0.9, y: 0.9))
-        (fill.frame, fill.mask) = (CGRect(x: 0, y: 0, width: 24, height: 24), mask)
-        for part in [rim, fill] { arrow.addSublayer(part) }
+        for part in [rim, Words.shape(path, fill: NSColor(Paint.agent.fill))] { arrow.addSublayer(part) }
         return arrow
     }
 
     static func cast(_ shape: CAShapeLayer) {
-        (shape.shadowPath, shape.shadowOpacity, shape.shadowRadius, shape.shadowOffset) = (shape.path, 0.32, 5, CGSize(width: 0, height: 2.5))
+        (shape.shadowPath, shape.shadowOpacity, shape.shadowRadius, shape.shadowOffset) = (shape.path, 0.26, 5, CGSize(width: 0, height: 2))
     }
 }
