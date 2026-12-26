@@ -52,7 +52,8 @@ struct HomePage: View {
         if !isInMenuBar { all.append(.init(title: "Its icon has no room in the menu bar", hint: "Hold ⌘ and drag icons you do not need out of the menu bar, or allow \(Brand.name) in System Settings, Menu Bar.", button: "Open Settings…") {
             if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") { NSWorkspace.shared.open(url) }
         }) }
-        for copy in copies { all.append(.init(title: "Another \(Brand.name) in \(copy.place)", hint: "Version \(copy.version.text). This one is \(AppVersion.current.text).", button: "Move to Trash") { attempt { try Installation.trash(copy); copies = Installation.copies() } }) }
+        if copies.count > 1 { all.append(.init(title: "\(copies.count) other copies of \(Brand.name)", hint: "macOS may open the wrong one. This one is \(AppVersion.current.text).", button: "Show…") { model.page = .about }) }
+        else if let copy = copies.first { all.append(.init(title: "Another \(Brand.name) in \(copy.place)", hint: "Version \(copy.version.text). This one is \(AppVersion.current.text).", button: "Move to Trash") { attempt { try Installation.trash(copy); copies = Installation.copies() } }) }
         return all
     }
     private func attempt(_ act: () throws -> Void) { do { try act(); problem = nil } catch { problem = "That did not work: \(error.localizedDescription)" } }
@@ -77,21 +78,21 @@ struct PermissionsPage: View {
     @State private var asked: Set<Permissions.Pane> = []
 
     @MainActor private struct Standing: @MainActor Equatable {
-        var control = Permissions.accessibility, screen = Permissions.screenRecording, microphone = VoiceAccess.microphone, speech = VoiceAccess.speech, globe = KeyConflict.globe, app = KeyConflict.app
+        var control = Permissions.accessibility, screen = Permissions.screenRecording, microphone = VoiceAccess.microphone, speech = VoiceAccess.speech, globe = KeyConflict.globe, isFree = KeyConflict.isGlobeFree, app = KeyConflict.app
     }
 
     var body: some View {
         Form {
             Section("Needed for every task") {
-                row(.control, "Accessibility", "To read the names of buttons and to click and type for you.", now.control != .none, partly: now.control == .full ? nil : "macOS allows only chosen apps. Clicks in the others do nothing.")
+                row(.control, "Accessibility", "To read the names of buttons and to click and type for you.", now.control != .none, partly: now.control == .full || now.control == .none ? nil : "macOS allows only chosen apps. Clicks in the others do nothing.")
                 row(.screen, "Screen Recording", "To see what is on the screen while a task runs. Never in between.", now.screen)
             }
             Section("Needed to speak") {
                 row(.microphone, "Microphone", model.usesVoice ? "Open only while you hold the key, or after a tap." : "Only asked for once you allow voice.", now.microphone == true)
                 if VoiceAccess.needsSpeech { row(.speech, "Speech Recognition", "To turn what you say into text on this Mac.", now.speech == true) }
                 if model.preferences.talkKey == .globe {
-                    LabeledContent { if now.globe == nil { Allowed() } else { Button("Open Keyboard Settings…") { KeyConflict.openKeyboard() } } } label: {
-                        Explained("The fn key 🌐", now.globe.map { "macOS also \($0) when you tap it. Set “Press 🌐 key to” to “Do Nothing”." } ?? "If a tap also shows emoji or changes the keyboard, set “Press 🌐 key to” to “Do Nothing” in System Settings, Keyboard.")
+                    LabeledContent { if now.isFree { Allowed(text: "Free") } else { Button("Open Keyboard Settings…") { KeyConflict.openKeyboard() } } } label: {
+                        Explained("The fn key 🌐", now.globe.map { "macOS also \($0) when you tap it. Set “Press 🌐 key to” to “Do Nothing”." } ?? now.isFree ? "A tap on it does nothing else." : "If a tap also shows emoji or changes the keyboard, set “Press 🌐 key to” to “Do Nothing”.")
                     }
                 }
                 if let app = now.app { Notice("\(app) is running. If it uses the same key, both hear you.", .caution) }
@@ -119,7 +120,8 @@ struct PermissionsPage: View {
 }
 
 private struct Allowed: View {
-    var body: some View { Label("Allowed", systemImage: "checkmark.circle.fill").font(.second).foregroundStyle(.theme(.link)) }
+    var text = "Allowed"
+    var body: some View { Label(text, systemImage: "checkmark.circle.fill").font(.second).foregroundStyle(.theme(.link)) }
 }
 
 // MARK: About
