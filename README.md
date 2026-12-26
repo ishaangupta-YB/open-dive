@@ -2,7 +2,7 @@
 
 An open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. Use it with your own API key or a local model. It aims to match what OpenAI's Skydive can do. The name is provisional.
 
-**Status: Phase 3 of 5, for testing.** There is a command bar, a pointer of the agent's own, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. Voice has begun: speech becomes text on the Mac itself, tried so far with recorded speech and not with a microphone. It is not signed by Apple. See the [build plan](plan/README.md).
+**Status: Phase 3 of 5, for testing.** There is a command bar, a pointer of the agent's own, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. You can switch the questions off in Settings > Limits; a page or email that fools the model could then send or pay too. Voice has begun: speech becomes text on the Mac itself, tried so far with recorded speech and not with a microphone. It is not signed by Apple. See the [build plan](plan/README.md).
 
 ![The command bar in light and dark](docs/screens/bar.png)
 
