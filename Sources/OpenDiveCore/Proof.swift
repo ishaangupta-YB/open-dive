@@ -19,6 +19,10 @@ public struct Look: Sendable, Hashable {
         self.init(role: e.role, label: e.label, value: e.value ?? "", frame: e.frame, isEnabled: e.isEnabled, isSecure: e.isSecure)
     }
 
+    /// The unnamed triangle before a folder in a list. Finder calls it a group while something is dragged over the row, and it
+    /// says nothing about whose row it is.
+    var isFold: Bool { label.isEmpty && (value ?? "").isEmpty && !isSecure && (role == "DisclosureTriangle" || role == "Group") }
+
     func isLike(_ other: Look) -> Bool { role == other.role && label == other.label && isSecure == other.isSecure }
 }
 
@@ -71,7 +75,7 @@ public struct Proof: Sendable, Hashable {
             guard let a = seen.frame, let b = was.frame, a.isClose(to: b) else { return .moved }
         }
         for fact in facts.dropFirst() {
-            guard let there = look(fact.id), there.role == fact.look.role else { return .otherRow }
+            guard let there = look(fact.id), there.role == fact.look.role || fact.look.isFold && there.isFold else { return .otherRow }
             // "3 minutes ago" may have become "4 minutes ago" beside it, and nothing else.
             for (a, b) in [(fact.look.label, there.label), (fact.look.value ?? "", there.value ?? fact.look.value ?? "")] where !Volatile.isSame(a, b, after: now - takenAt) {
                 return .otherRow
