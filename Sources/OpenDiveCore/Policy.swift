@@ -47,8 +47,18 @@ public struct RiskAssessment: Sendable, Hashable {
         self.consequence = consequence
     }
 
-    /// The stricter of two. On a tie, the first.
-    public static func stricter(_ a: Self, _ b: Self) -> Self { b.tier > a.tier ? b : a }
+    /// Something the person would want to hear about beforehand, whatever they chose short of `Approvals.never`: money, messages,
+    /// files that leave, things that are gone, accounts and permissions. Not a step that is only unclear, or an edit.
+    public var isImportant: Bool {
+        guard tier < .confirmPhysically else { return true }
+        return switch kind {
+        case .none, .edit, .unknown: false
+        case .send, .pay, .delete, .security, .credentials, .install, .terminal, .sharing, .upload, .terms, .captcha, .ownWindow: true
+        }
+    }
+
+    /// The stricter of two. On a tie, the more important, and then the first.
+    public static func stricter(_ a: Self, _ b: Self) -> Self { b.tier > a.tier || b.tier == a.tier && b.tier >= .confirm && b.isImportant && !a.isImportant ? b : a }
 }
 
 /// What the policy may rely on besides the screen.

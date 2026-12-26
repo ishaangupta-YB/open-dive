@@ -283,7 +283,7 @@ import Testing
         Case("an empty reply", .confirm, .send, app: safari, url: shop, on: [.init("Button", "Reply")], press()),
         Case("a canvas", .confirm, .unknown, on: [.init("Button", "Brush")]) { _ in .click(.point(Point(x: 1, y: 1))) },
         Case("a long link", .confirm, .send, app: safari, url: shop, on: [.init("Link", "Click right here if you want to send it to all of them")], press()),
-        Case("words sent to a known site", .confirm, .unknown, on: []) { _ in .openURL(URL(string: "https://www.google.com/search?q=x")!) },
+        Case("a number sent to a known site", .confirm, .send, on: []) { _ in .openURL(URL(string: "https://www.google.com/search?q=4711")!) },
     ]) func strictProfile(_ c: Case) {
         let strict = Policy.standard.assess(c.action, in: c.snapshot, for: TaskContext(trust: .strict)), standard = Policy.standard.assess(c.action, in: c.snapshot, for: Policy.trusted)
         #expect(strict.tier == c.tier && standard.tier < strict.tier, "\(c.name): \(strict.reason)")

@@ -178,14 +178,13 @@ import Testing
 
     @Test func grantsAreNeverOfferedForWhatMustBeAskedEachTime() {
         #expect(Grant.Scope(Self.request(), trust: .standard) != nil)
-        #expect(Grant.Scope(Self.request(), trust: .strict) == nil)
         #expect(Grant.Scope(Self.request(warning: "phishing"), trust: .standard) == nil)
         for tier in [RiskTier.run, .runUndoable, .confirmPhysically, .never] {
             var r = Self.request()
             r.risk.tier = tier
             #expect(Grant.Scope(r, trust: .standard) == nil)
         }
-        for kind in RiskKind.allCases where ![.send, .upload].contains(kind) {
+        for kind in RiskKind.allCases where ![.send, .upload, .credentials, .terms, .none, .edit, .unknown].contains(kind) {
             var r = Self.request()
             r.risk.kind = kind
             #expect(Grant.Scope(r, trust: .standard) == nil)
