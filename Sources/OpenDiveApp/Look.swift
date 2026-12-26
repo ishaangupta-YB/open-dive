@@ -30,7 +30,11 @@ extension Font {
 }
 
 /// Fast enough to be over before anybody waits for it.
-enum Look { static let change = Animation.snappy(duration: 0.22) }
+enum Look {
+    static let change = Animation.snappy(duration: 0.22)
+    /// For what grows, shrinks or turns into something else.
+    static let soft = Animation.spring(duration: 0.38, bounce: 0.18)
+}
 
 // MARK: Signs
 

@@ -23,7 +23,7 @@ final class BarPart: AppPart {
     }
 
     func launch() {
-        MainMenu.install()
+        MainMenu.install(app)
         (model.panel, bar.model) = (bar, model)
         model.moved = { [weak self] in self?.settle() }
         let view = FirstClickView(rootView: BarView(model: model))
@@ -42,7 +42,7 @@ final class BarPart: AppPart {
         follow { [weak self] in if let self { obey(app.preferences.value) } }
         follow { [weak self] in if let self { react(to: app.session.state) } }
         warmUp()
-        follow { [weak self] in if let self { arrange(model.form, asking: approval.question != nil) } }
+        follow { [weak self] in if let self { arrange(model.shown, asking: approval.question != nil) } }
     }
 
     /// The first time a window is shown and a field is written in, macOS loads fonts, blur and input methods. That
@@ -70,7 +70,7 @@ final class BarPart: AppPart {
     private func pressed() {
         if question.isVisible {
             if question.isKeyWindow { question.giveKeyboardBack() } else { question.makeKeyAndOrderFront(nil) }
-        } else if bar.isVisible, bar.isKeyWindow { model.putAway() } else { model.write() }
+        } else if bar.isThere, bar.isKeyWindow { model.putAway() } else { model.write() }
     }
 
     /// The talk key. The bar shows that it listens, and leaves the keyboard where it is.
@@ -135,8 +135,12 @@ final class BarPart: AppPart {
         model.note(state)
         if state.hasTask, !old.hasTask, !bar.isKeyWindow { model.isWriting = false }
         // What begins or ends while the bar is away has to be seen.
-        if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .full }
-        if model.form == .small, !state.hasTask { model.form = .full }
+        if model.isQuiet {
+            if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .small }
+        } else {
+            if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .full }
+            if model.form == .small, !state.hasTask { model.form = .full }
+        }
         if asked != state.question { // all of it: what they said yes to is what they read
             asked = state.question
             approval.ask(state.question)
@@ -155,7 +159,7 @@ final class BarPart: AppPart {
     // MARK: Windows
 
     private func arrange(_ form: BarModel.Form, asking: Bool) {
-        if form == .hidden { bar.orderOut(nil) } else if !bar.isVisible {
+        if form == .hidden { bar.vanish() } else if !bar.isThere {
             settle()
             bar.appear()
         }
@@ -178,7 +182,7 @@ final class BarPart: AppPart {
         OwnWindows.shared.set(Set(ours), haveKeyboard: bar.isKeyWindow || question.isKeyWindow)
     }
 
-    private var position: BarPosition? { (bar.isVisible ? bar.screen : NSScreen.main).map(BarPosition.init) }
+    private var position: BarPosition? { (bar.isThere ? bar.screen : NSScreen.main).map(BarPosition.init) }
 
     @objc private func settle() {
         guard let position else { return }
@@ -203,7 +207,7 @@ final class BarPart: AppPart {
     private func placeQuestion() {
         guard let position else { return }
         let under = position.frame(place, size: question.frame.size), area = position.area
-        let y = bar.isVisible ? (bar.goal ?? bar.frame).minY - 8 - under.height : under.minY
+        let y = bar.isThere ? (bar.goal ?? bar.frame).minY - 8 - under.height : under.minY
         question.setFrameOrigin(NSPoint(x: under.minX, y: max(area.minY + 8, y)))
     }
 }

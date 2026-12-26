@@ -1,0 +1,102 @@
+import OpenDiveCore
+import OpenDiveMac
+import SwiftUI
+
+/// The logo on a soft button: raised at rest, pressed in while it listens. The ring around it says the rest.
+struct SoftSign: View {
+    let face: Face
+    /// How loud the person is, from 0 to 1. Nil when nobody listens.
+    var level: Double?
+    /// Something is going on, and nobody has to do anything.
+    var isBusy = false
+    var size = 36.0
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let isDark = scheme == .dark, hears = level != nil, loud = (level ?? 0).squareRoot(), depth = size * 0.07
+        let light = Color.white.opacity(isDark ? 0.10 : 0.95), shade = Color.black.opacity(isDark ? 0.65 : 0.20)
+        ZStack {
+            // What the voice does. It lies behind, so that it seems to come out from under the button.
+            Circle().fill(.theme(.listening)).opacity(hears ? 0.16 + 0.24 * loud : 0).scaleEffect(hears ? 1 + 0.20 * loud : 0.8)
+            Circle()
+                .fill(Color.theme(.popover)
+                    .shadow(.inner(color: hears ? shade : light, radius: depth, x: depth * 0.6, y: depth * 0.6))
+                    .shadow(.inner(color: hears ? light : shade.opacity(0.5), radius: depth, x: -depth * 0.6, y: -depth * 0.6)))
+                .padding(size * 0.07)
+                .shadow(color: hears ? .clear : shade.opacity(0.8), radius: depth, x: depth * 0.6, y: depth * 0.7)
+                .shadow(color: hears ? .clear : light, radius: depth, x: -depth * 0.6, y: -depth * 0.6)
+            if isBusy { Arc(isStill: isStill, width: size * 0.065).padding(size * 0.03).transition(.opacity) }
+            if hears { Circle().strokeBorder(Color.theme(.listening), lineWidth: size * (0.045 + 0.05 * loud)).padding(size * 0.05).transition(.opacity) }
+            middle
+        }
+        .frame(width: size, height: size)
+        .animation(isStill ? nil : .spring(duration: 0.16, bounce: 0.1), value: level)
+        .animation(isStill ? nil : Look.soft, value: isBusy)
+        .animation(isStill ? nil : Look.soft, value: hears)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var middle: some View {
+        if face.symbol.hasPrefix("cursorarrow") || face.outline == .capsule {
+            let arrow = size * 0.40
+            PointerShape().fill(.theme(level == nil ? .agent : .listening)).frame(width: arrow, height: arrow).offset(x: arrow * 0.04, y: arrow * 0.04)
+                .transition(.scale(scale: 0.5).combined(with: .opacity))
+        } else {
+            Image(systemName: face.symbol).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(face.role.map(Color.theme) ?? .theme(.mutedForeground))
+                .contentTransition(.symbolEffect(.replace)).transition(.scale(scale: 0.5).combined(with: .opacity))
+        }
+    }
+}
+
+/// What the small sign says: one word, and nothing of what was heard.
+struct SignWord: Equatable {
+    var face: Face, word: String, isBusy = false, level: Double?
+
+    @MainActor init(_ state: SessionState) {
+        face = Face(state)
+        word = face.name
+        if state.phase == .review { return }
+        if let hearing = state.hearing {
+            (face, word, level) = (Face(symbol: "cursorarrow", outline: .capsule, role: .listening, name: "Listening"), hearing.isReady ? "Listening" : "Speak now", hearing.level)
+        } else if state.understanding != nil { (word, isBusy) = ("Thinking", true) } else if state.input == .voice, !state.hasTask { (word, isBusy) = ("One moment", true) } else if state.phase == .working {
+            (word, isBusy) = (state.steps == 0 ? "Thinking" : "Working", true)
+        } else if state.phase == .idle, state.voiceProblem == .nothingHeard { (face, word) = (Face(symbol: "ear", outline: .none, role: nil, name: "Heard nothing"), "Heard nothing") } else if state.phase == .idle, let ending = state.ending {
+            face = Face(ending)
+            word = face.name
+        }
+    }
+}
+
+/// The bar while somebody speaks, and while a task runs that nobody needs to read about. A click opens all of it.
+struct SignView: View {
+    let model: BarModel
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    private var state: SessionState { model.state }
+
+    var body: some View {
+        let sign = SignWord(state)
+        HStack(spacing: 9) {
+            SoftSign(face: sign.face, level: sign.level, isBusy: sign.isBusy)
+            Text(verbatim: sign.word).font(.strong).lineLimit(1).fixedSize().contentTransition(.opacity).id(sign.word).transition(.opacity)
+            if state.isRecording { Image(systemName: "record.circle").font(.system(size: 12)).foregroundStyle(.theme(.failed)).help("Recording for debugging").accessibilityLabel("Recording for debugging") }
+            if state.hasTask, model.app.preferences.value.neverAsks { Image(systemName: "hand.raised.slash.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help("Not asking before risky steps").accessibilityLabel("Not asking before risky steps") }
+            if state.hearing?.goesTo ?? state.sendingTo != nil { Image(systemName: "eye.fill").font(.system(size: 10)).foregroundStyle(.theme(.mutedForeground)).help(sends).accessibilityLabel(sends) }
+            button
+        }
+        .padding(.leading, 6).padding(.trailing, state.hasTask || state.input == .voice ? 7 : 16).padding(.vertical, 6)
+        .animation(isStill ? nil : Look.soft, value: sign.word)
+        .accessibilityElement(children: .contain).accessibilityLabel(sign.word)
+        .accessibilityAction(named: "Open the bar") { model.open() }
+    }
+
+    private var sends: String { state.hearing?.goesTo.map { "Your voice goes to \($0)" } ?? state.sendingTo.map { "Your screen goes to \(ScreenText.clean($0, limit: 40))" } ?? "" }
+
+    /// One is enough here: the way out, or on.
+    @ViewBuilder private var button: some View {
+        if case .paused = state.phase, state.hearing == nil { RoundButton(symbol: "play.fill", name: "Resume", ink: .theme(.agent), size: 26) { model.app.session.send(.resume) } }
+        if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 26) { model.app.session.send(.stop) } } else if state.input == .voice {
+            RoundButton(symbol: "xmark", name: "Do not listen", size: 26) { model.app.session.send(.use(.typing)) }
+        }
+    }
+}

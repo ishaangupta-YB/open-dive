@@ -44,7 +44,8 @@ enum AppPlace: Hashable, Sendable {
     case settings(SettingsPage = .general)
 }
 
-enum SettingsPage: String, CaseIterable, Sendable { case general, model, voice, privacy, limits, history }
+/// `home` says whether the app runs, how to talk to it and what is missing. It is what opens when the app is started or its icon clicked.
+enum SettingsPage: String, CaseIterable, Sendable { case home, general, model, voice, permissions, privacy, limits, history, about }
 
 /// One area of the app with its windows. The list below is the only place where they are registered.
 @MainActor protocol AppPart: AnyObject {

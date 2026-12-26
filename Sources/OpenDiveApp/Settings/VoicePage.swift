@@ -25,6 +25,8 @@ struct VoicePage: View {
                         if KeyConflict.app == nil { Button("Open Keyboard Settings…") { KeyConflict.openKeyboard() } }
                     }
                     Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
+                    Choice("While you speak", hint: "The small sign says whether it listens, thinks or works. A click opens the bar.", selection: $model.preferences.voiceLook, [(.small, "Small sign"), (.bar, "The whole bar"), (.hidden, "Nothing")])
+                    if model.preferences.voiceLook == .hidden { Hint("The icon in the menu bar still shows when it listens, and questions still appear.") }
                     if model.preferences.keepsListening { Hint("While it listens without the key, anybody near this Mac can give it instructions. What this Mac itself plays is taken out.") }
                 }
             }

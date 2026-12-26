@@ -9,17 +9,27 @@ struct BarView: View {
     private var state: SessionState { model.state }
 
     var body: some View {
-        // The sheet fills the window, which grows and shrinks to the size of what is on it.
-        Group { if model.form == .small { small } else { full } }
-            // macOS puts the ring on some button of a window that nobody is typing in.
-            .focusEffectDisabled(!model.hasKeyboard)
-            .fixedSize()
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
-            .background { DragArea { model.app.preferences.value.barPlace = model.dropped() } }
-            .onSheet()
-            .tint(.theme(.primary))
+        let isSmall = model.shown == .small || model.shown == .hidden && model.form == .small
+        // The sheet fills the window, which grows and shrinks to the size of what is on it. While one turns into the other both are
+        // there, and only the one to come counts.
+        ZStack(alignment: .top) {
+            if isSmall {
+                SignView(model: model).fixedSize().onGeometryChange(for: CGSize.self) { $0.size } action: { if model.form == .small { model.resized($0) } }
+                    .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
+            } else {
+                // macOS puts the ring on some button of a window that nobody is typing in.
+                full.focusEffectDisabled(!model.hasKeyboard).fixedSize().onGeometryChange(for: CGSize.self) { $0.size } action: { if model.form != .small { model.resized($0) } }
+                    .transition(.scale(scale: 0.9, anchor: .top).combined(with: .opacity))
+            }
+        }
+        .animation(isStill ? nil : Look.soft, value: isSmall)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .background { DragArea(onDrop: { model.app.preferences.value.barPlace = model.dropped() }, onClick: { if isSmall { model.open() } }) }
+        .onSheet(isSmall ? 24 : Theme.Radius.extraLarge)
+        .animation(isStill ? nil : Look.soft, value: isSmall)
+        .tint(.theme(.primary))
     }
+    @Environment(\.accessibilityReduceMotion) private var isStill
 
     // MARK: Forms
 
@@ -71,24 +81,6 @@ struct BarView: View {
             if state.hasTask { HStack(spacing: 14) { KeyHint(key: "↩", does: "Tell it now"); KeyHint(key: "⌘ ↩", does: "Do it afterwards") }.padding(.leading, 4).padding(.top, 2) }
         }
         .padding(.horizontal, 14).padding(.bottom, 12)
-    }
-
-    /// Put away while a task runs: what it is doing, and how to end it.
-    private var small: some View {
-        HStack(spacing: 8) {
-            let face = Face(state)
-            Badge(face: face, size: 20)
-            Text(verbatim: state.phase == .working ? "\(face.name): \(face.title)" : face.name)
-                .font(.strong).lineLimit(1).frame(maxWidth: 260).fixedSize(horizontal: true, vertical: false).allowsHitTesting(false)
-            if let to = state.sendingTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help(Footer.sending(to)).accessibilityLabel(Footer.sending(to)) }
-            if state.isRecording { RecordingBadge(isSmall: true) }
-            if state.hasTask, model.app.preferences.value.neverAsks { UnaskedBadge(isSmall: true) }
-            if let hearing = state.hearing { VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)).accessibilityHidden(false).accessibilityLabel("Listening") }
-            if let to = state.hearing?.goesTo { Image(systemName: "waveform.and.person.filled").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help("Your voice goes to \(to)").accessibilityLabel("Your voice goes to \(to)") }
-            if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 24) { model.app.session.send(.stop) } }
-            RoundButton(symbol: "chevron.down", name: "Show more", size: 24) { model.form = .full }
-        }
-        .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 7)
     }
 }
 
@@ -162,6 +154,10 @@ private struct Controls: View {
                 Text("Middle").tag(Preferences.BarPlace.center)
                 Text("Right").tag(Preferences.BarPlace.right)
             }
+            Picker("Approvals", selection: Binding(get: { chosen.wrappedValue.approvals }, set: { mode in
+                // That one takes a second look, and Touch ID.
+                if mode == .never { model.app.show(.settings(.limits)) } else { chosen.wrappedValue.approvals = mode }
+            })) { ForEach(Preferences.Approvals.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) } }
             Divider()
             Text(verbatim: "This session: \(Face.money(state.sessionDollars))")
             Button("Forget This Session") { model.app.session.send(.forget) }

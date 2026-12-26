@@ -4,7 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 brand() { sed -n "s/.*static let $1 = \"\(.*\)\"/\1/p" Sources/OpenDiveCore/Brand.swift; }
-NAME="$(brand name)"; ID="$(brand bundleID)"; VERSION="${VERSION:-0.0.1}"
+NAME="$(brand name)"; ID="$(brand bundleID)"
+VERSION="$(cat VERSION)"
+# The build number is the number of commits up to this one, so it only grows. A Mac that got its files from mac.py finds both in BUILT_FROM.
+if COMMIT="$(git rev-parse --short HEAD 2>/dev/null)"; then
+  BUILD="$(git rev-list --count HEAD)"; [ -z "$(git status --porcelain)" ] || COMMIT="$COMMIT, changed"
+elif [ -f BUILT_FROM ]; then read -r BUILD COMMIT < BUILT_FROM
+else echo "make-app.sh: no commit, so this build could not be told from others" >&2; exit 1; fi
 swift build -c release --product OpenDiveLauncher
 APP="dist/$NAME.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -20,9 +26,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>$NAME</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
-<key>CFBundleVersion</key><string>${BUILD_NUMBER:-1}</string>
+<key>CFBundleVersion</key><string>$BUILD</string>
+<key>OpenDiveCommit</key><string>$COMMIT</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
-<key>LSUIElement</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>To hear what you ask for, only while listening is on. The sound stays on this Mac unless you choose a service in Settings, and is not kept.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>To turn what you say into text on this Mac. The sound is not sent to Apple.</string>
 </dict></plist>

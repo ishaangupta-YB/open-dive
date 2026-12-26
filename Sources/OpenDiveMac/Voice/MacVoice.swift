@@ -50,6 +50,14 @@ public enum VoiceAccess {
         switch AVCaptureDevice.authorizationStatus(for: .audio) { case .notDetermined: nil; case .authorized: true; default: false }
     }
 
+    /// Only older versions of macOS ask for it, and only they need it.
+    public static var needsSpeech: Bool { if #available(macOS 26, *) { false } else { true } }
+    public static var speech: Bool? {
+        switch SFSpeechRecognizer.authorizationStatus() { case .notDetermined: nil; case .authorized: true; default: false }
+    }
+    static func askForMicrophone() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
+    static func askForSpeech() async -> Bool { await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable in done.resume(returning: $0 == .authorized) } } }
+
     /// The page of System Settings where a problem is solved, for `Permissions.open`. Nil when there is none.
     public static func settings(for problem: VoiceProblem) -> URL? {
         let page: String? = switch problem {

@@ -12,6 +12,7 @@ class FloatingPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         (isOpaque, backgroundColor, hasShadow) = (false, .clear, true)
         (isReleasedWhenClosed, hidesOnDeactivate) = (false, false)
+        canHide = false // it is there for every app, also while ours is hidden
         // A button does its work without the keyboard moving here. Only a text field takes it.
         becomesKeyOnlyIfNeeded = true
         animationBehavior = .none
@@ -37,7 +38,7 @@ class FloatingPanel: NSPanel {
     /// Moves at once, since something may wait for the place to be free, but grows and shrinks softly.
     func go(to frame: NSRect) {
         guard frame != goal || frame != self.frame && !isOnItsWay else { return }
-        let grows = isVisible && goal.map { $0.size != frame.size && $0.maxY == frame.maxY && $0.midX == frame.midX } ?? false && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let grows = isVisible && goal.map { $0.size != frame.size && ($0.maxY == frame.maxY || $0.minY == frame.minY) } ?? false && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         goal = frame
         guard grows else {
             // Whatever is still running would carry it back.
@@ -47,18 +48,65 @@ class FloatingPanel: NSPanel {
         }
         arrivesAt = ProcessInfo.processInfo.systemUptime + Self.growth
         NSAnimationContext.runAnimationGroup {
-            ($0.duration, $0.timingFunction) = (Self.growth, CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1))
+            ($0.duration, $0.timingFunction) = (Self.growth, CAMediaTimingFunction(controlPoints: 0.22, 1.12, 0.36, 1))
             animator().setFrame(frame, display: true)
         }
     }
-    private static let growth = 0.22
+    private static let growth = 0.34
     private var isOnItsWay: Bool { ProcessInfo.processInfo.systemUptime < arrivesAt }
 
-    /// Shows it, coming up out of nothing in the time a glance takes.
-    func appear() {
-        alphaValue = 0.3
+    /// On the screen, and not on its way off it.
+    var isThere: Bool { isVisible && !isLeaving }
+    private var isLeaving = false, visit = 0
+    private var isStill: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Shows it. It takes keys and clicks from the first moment, and comes to rest like something with weight.
+    func appear(from way: CGVector = CGVector(dx: 0, dy: 10)) {
+        guard !isThere else { return orderFrontRegardless() }
+        visit += 1
+        if !isLeaving { alphaValue = 0 }
+        if isLeaving { ignoresMouseEvents = false }
+        isLeaving = false
         orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.14; animator().alphaValue = 1 }
+        NSAnimationContext.runAnimationGroup { $0.duration = isStill ? 0.1 : 0.16; animator().alphaValue = 1 }
+        move(from: way, 0.92, to: .zero, 1, CASpringAnimation(perceptualDuration: 0.42, bounce: 0.22))
+    }
+
+    /// Takes it away. From the first moment on it is in nobody's way.
+    func vanish(to way: CGVector = CGVector(dx: 0, dy: 8)) {
+        guard isThere else { return }
+        giveKeyboardBack()
+        visit += 1
+        (isLeaving, ignoresMouseEvents) = (true, true)
+        let mine = visit
+        move(from: .zero, 1, to: way, 0.95, CABasicAnimation())
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = isStill ? 0.08 : Self.leaving
+            animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.visit == mine else { return }
+                self.orderOut(nil)
+                (self.isLeaving, self.ignoresMouseEvents, self.alphaValue) = (false, false, 1)
+                self.contentView?.layer?.removeAnimation(forKey: "move")
+            }
+        }
+    }
+    private static let leaving = 0.17
+
+    /// The picture moves and not the window, so the window server does it alone, however busy we are. `way` is up and to the right.
+    private func move(from a: CGVector, _ small: Double, to b: CGVector, _ large: Double, _ how: CABasicAnimation) {
+        guard !isStill, let view = contentView, let layer = view.layer else { return }
+        let size = view.bounds.size, isFlipped = layer.contentsAreFlipped()
+        func at(_ way: CGVector, _ scale: Double) -> CATransform3D {
+            // Around the middle, wherever AppKit has put the anchor.
+            let x = size.width * (0.5 - layer.anchorPoint.x) * (1 - scale) + way.dx, y = size.height * (0.5 - layer.anchorPoint.y) * (1 - scale) + (isFlipped ? -way.dy : way.dy)
+            return CATransform3DScale(CATransform3DMakeTranslation(x, y, 0), scale, scale, 1)
+        }
+        how.keyPath = "transform"
+        (how.fromValue, how.toValue) = (at(a, small), at(b, large))
+        if !(how is CASpringAnimation) { (how.duration, how.fillMode, how.isRemovedOnCompletion, how.timingFunction) = (Self.leaving, .forwards, false, CAMediaTimingFunction(name: .easeIn)) } else { how.duration = (how as? CASpringAnimation)?.settlingDuration ?? 0.4 }
+        layer.add(how, forKey: "move")
     }
 
     /// Grows and shrinks downwards from its upper edge.
@@ -76,8 +124,9 @@ final class FirstClickView<Content: View>: NSHostingView<Content> {
 /// What both windows are drawn on: one flat colour with a line around it. Nothing shines through, so words are as easy
 /// to read over a white page as over a film.
 private struct OnSheet: ViewModifier {
+    let radius: Double
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.extraLarge, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .foregroundStyle(.theme(.popoverForeground))
             .clipShape(shape)
@@ -86,7 +135,7 @@ private struct OnSheet: ViewModifier {
     }
 }
 
-extension View { func onSheet() -> some View { modifier(OnSheet()) } }
+extension View { func onSheet(_ radius: Double = Theme.Radius.extraLarge) -> some View { modifier(OnSheet(radius: radius)) } }
 
 /// Where the bar stands: at the top, below the menu bar and the notch, on the left, in the middle or on the right.
 struct BarPosition {
@@ -125,20 +174,25 @@ struct BarPosition {
 /// The free parts of the bar, by which it can be dragged. It follows the mouse and settles where it is let go.
 struct DragArea: NSViewRepresentable {
     let onDrop: () -> Void
+    /// Pressed and let go without moving.
+    var onClick: () -> Void = {}
     func makeNSView(context: Context) -> Area { Area() }
-    func updateNSView(_ view: Area, context: Context) { view.onDrop = onDrop }
+    func updateNSView(_ view: Area, context: Context) { (view.onDrop, view.onClick) = (onDrop, onClick) }
 
     final class Area: NSView {
-        var onDrop: () -> Void = {}
-        private var grip: NSPoint?
+        var onDrop: () -> Void = {}, onClick: () -> Void = {}
+        private var grip: NSPoint?, isDragged = false
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { grip = event.locationInWindow }
+        override func mouseDown(with event: NSEvent) { (grip, isDragged) = (event.locationInWindow, false) }
         override func mouseDragged(with event: NSEvent) {
             guard let window, let grip else { return }
             let mouse = window.convertPoint(toScreen: event.locationInWindow)
+            // A hand is never quite still while it clicks.
+            isDragged = isDragged || hypot(event.locationInWindow.x - grip.x, event.locationInWindow.y - grip.y) > 3
+            guard isDragged else { return }
             window.setFrameOrigin(NSPoint(x: mouse.x - grip.x, y: mouse.y - grip.y))
         }
-        override func mouseUp(with event: NSEvent) { grip = nil; onDrop() }
+        override func mouseUp(with event: NSEvent) { grip = nil; isDragged ? onDrop() : onClick() }
     }
 }
 

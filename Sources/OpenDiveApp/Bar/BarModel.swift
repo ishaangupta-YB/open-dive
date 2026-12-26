@@ -16,6 +16,10 @@ import OpenDiveSession
 
     let app: AppContext
     var form = Form.hidden
+    /// They speak, so there is nothing to read or to write: the small sign is enough, or whatever they chose for that.
+    private(set) var isQuiet = false
+    /// What is on the screen.
+    var shown: Form { form == .small && isQuiet && app.preferences.value.voiceLook == .hidden ? .hidden : form }
     var text = ""
     /// While a task runs the field shows only when the person wants to say something.
     var isWriting = false
@@ -43,18 +47,21 @@ import OpenDiveSession
 
     /// Opens the bar for typing.
     func write() {
-        (form, isWriting, cameForVoice) = (.full, true, false)
+        (form, isWriting, isQuiet) = (.full, true, false)
         guard let panel else { return }
         // Draws the field now, so that the first key already finds it.
         panel.contentView?.layoutSubtreeIfNeeded()
-        if panel.isVisible { panel.orderFrontRegardless() } else { moved(); panel.appear() }
+        if panel.isThere { panel.orderFrontRegardless() } else { moved(); panel.appear() }
         keyboardAt = Self.now
         panel.makeKey()
         if let field { panel.makeFirstResponder(field) }
     }
 
+    /// All of it, to read. The keyboard stays where it is.
+    func open() { (form, isQuiet) = (.full, false) }
+
     func putAway() {
-        isWriting = false
+        (isWriting, isQuiet) = (false, false)
         panel?.giveKeyboardBack()
         // Without the bar nobody would see that the microphone is open.
         if !state.hasTask, state.input == .voice { app.session.send(.use(.typing)) }
@@ -119,38 +126,50 @@ import OpenDiveSession
         listen()
     }
 
-    /// The talk key is down. What was being typed stays, and a bar that was away goes away again when nothing came of it.
+    /// The talk key is down. What was being typed stays.
     func listenWithKey() {
         notice = nil
-        if state.hasTask { if form == .hidden { form = .small } } else {
-            if form == .hidden { cameForVoice = true }
-            form = .full
-        }
+        beQuiet()
     }
-    @ObservationIgnored private var cameForVoice = false
 
     /// The keyboard goes back to the app in front. Nobody types while they speak.
     private func listen() {
         (notice, isWriting) = (nil, false)
+        beQuiet()
         app.session.send(.use(.voice))
         panel?.giveKeyboardBack()
     }
 
-    func note(_ new: SessionState) {
-        if new.ending == nil { if !steps.isEmpty { steps = [] } } else if ending != new.ending { readSteps() }
-        ending = new.ending
-        if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
-        if new.phase == .listening { notice = nil }
-        if input == .voice, new.input == .typing, cameForVoice {
-            cameForVoice = false
-            // What was said begins a moment later. Then the bar stays, or comes back, by itself.
-            if !new.hasTask, new.ending == nil, new.voiceProblem == nil, new.phase == .idle, !hasKeyboard, notice == nil { form = .hidden }
-        }
-        input = new.input
+    private func beQuiet() {
+        leaving?.cancel()
+        let small = app.preferences.value.voiceLook != .bar
+        (isQuiet, form) = (true, small ? .small : state.hasTask && form != .full ? .small : .full)
     }
 
-    @ObservationIgnored private var ending: TaskResult?
-    @ObservationIgnored private var input = SessionState.Input.typing
+    func note(_ new: SessionState) {
+        let old = last
+        last = new
+        if new.ending == nil { if !steps.isEmpty { steps = [] } } else if old.ending != new.ending { readSteps() }
+        if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
+        if new.phase == .listening { notice = nil }
+        // Something that only words can explain, or that has a button.
+        if isQuiet, new.voiceProblem.map({ $0 != .nothingHeard }) ?? false || new.isBroken, old.voiceProblem != new.voiceProblem || !old.isBroken { open() }
+        if isQuiet { leaveSoon(new) }
+    }
+    @ObservationIgnored private var last = SessionState()
+
+    /// A sign that came with the voice goes by itself, once there is nothing more to it.
+    private func leaveSoon(_ now: SessionState) {
+        leaving?.cancel()
+        guard !now.hasTask, now.input == .typing, now.understanding == nil, now.phase == .idle, !hasKeyboard, notice == nil else { return }
+        // Without an ending, what was said begins in a moment.
+        let wait: Duration = switch now.ending { case .completed?: .seconds(3); case .stopped?: .seconds(1.6); case nil where now.voiceProblem != nil: .seconds(2); case nil: .milliseconds(500); default: .seconds(8) }
+        leaving = Task { [weak self] in
+            guard (try? await Task.sleep(for: wait)) != nil, let self, isQuiet, !hasKeyboard else { return }
+            (form, isQuiet) = (.hidden, false)
+        }
+    }
+    @ObservationIgnored private var leaving: Task<Void, Never>?
 
     /// The log's newest line without an app says how the task ended, and the steps before it go back to the end of the one before.
     private func readSteps() {
@@ -163,3 +182,5 @@ import OpenDiveSession
 
     private static var now: Double { ProcessInfo.processInfo.systemUptime }
 }
+
+extension SessionState { fileprivate var isBroken: Bool { if case .failed = phase { true } else { false } } }

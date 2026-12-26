@@ -83,7 +83,7 @@ import OpenDiveVoice
         }
     }
     /// Counts from the next step on, also in the middle of a task.
-    func askAgain() { preferences.neverAsks = false }
+    func askAgain() { preferences.approvals = .important }
 
     // MARK: Hidden things
 

@@ -54,8 +54,7 @@ final class OnboardingPart: AppPart {
     private func present() {
         let window = window ?? make()
         self.window = window
-        // An app without a Dock icon has no menu of its own, and without one ⌘V does nothing.
-        if NSApp.mainMenu == nil { NSApp.mainMenu = Self.editMenu() }
+        MainMenu.install(app)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         // macOS may decide not to activate us. On the first run the window then opened behind another, and nothing seemed to happen.
@@ -85,17 +84,6 @@ final class OnboardingPart: AppPart {
     private func forgetWindow() {
         closing.map(NotificationCenter.default.removeObserver)
         (closing, window) = (nil, nil)
-    }
-
-    private static func editMenu() -> NSMenu {
-        let edit = NSMenu(title: "Edit"), item = NSMenuItem(), bar = NSMenu()
-        for (title, action, key) in [("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a")] {
-            edit.addItem(withTitle: title, action: action, keyEquivalent: key)
-        }
-        item.submenu = edit
-        bar.addItem(NSMenuItem())
-        bar.addItem(item)
-        return bar
     }
 }
 
