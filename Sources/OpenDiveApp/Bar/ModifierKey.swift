@@ -44,28 +44,42 @@ import OpenDiveMac
         waiting = Task { [weak self] in for await _ in Permissions.controlChanges() { self?.watch() } }
     }
 
+    /// Listening is best. But macOS may hand out a listener that never hears anything, depending on which permissions were given and
+    /// taken in which order. So the state of the key is asked for as well: now and then, and as fast as a finger once that has been
+    /// the first to know. Asking takes no permission.
     private func watch() {
-        guard let kind, flags == nil else { return }
-        flags = KeyListener([.flagsChanged]) { [weak self] _, event in self?.changed(event.getIntegerValueField(.keyboardEventKeycode), event.flags) }
-        if flags != nil {
-            poll?.invalidate()
-            poll = nil
-        } else if poll == nil {
-            // The state of a key may be asked for without a permission. Thirty times a second is as fast as a finger.
-            let timer = Timer(timeInterval: 0.03, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.ask(kind) } }
-            timer.tolerance = 0.01
-            RunLoop.main.add(timer, forMode: .common)
-            poll = timer
-        }
+        guard kind != nil else { return }
+        if flags == nil { flags = KeyListener([.flagsChanged]) { [weak self] _, event in self?.heard(event) } }
+        // Whatever it was, it may hear now.
+        ask(every: flags == nil ? Self.quick : Self.slow)
+    }
+    private static let quick = 0.03, slow = 0.2
+
+    private func ask(every pause: Double) {
+        guard poll?.timeInterval != pause else { return }
+        poll?.invalidate()
+        typed = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+        let timer = Timer(timeInterval: pause, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.ask() } }
+        timer.tolerance = pause / 3
+        RunLoop.main.add(timer, forMode: .common)
+        poll = timer
     }
 
-    private func ask(_ kind: Kind) {
+    private func heard(_ event: CGEvent) {
+        changed(event.getIntegerValueField(.keyboardEventKeycode), event.flags)
+    }
+
+    private func ask() {
+        guard let kind else { return }
         let all = CGEventSource.flagsState(.combinedSessionState), count = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
-        if isDown, count != typed { return mix() }
-        // An arrow key sets the flag of fn as well, and was typed.
-        let now = all.rawValue & kind.side != 0
-        if now != isDown, !now || count == typed { changed(Int64(kind.code), all) }
+        // An arrow key sets the flag of fn as well, and counts as typed.
+        let hasTyped = count != typed, now = all.rawValue & kind.side != 0
         typed = count
+        if isDown, hasTyped, keys == nil { return mix() }
+        guard now != isDown, !now || !hasTyped else { return }
+        // The listener has not said so. It is deaf, or an event was lost, and then this is the way.
+        ask(every: Self.quick)
+        changed(Int64(kind.code), all)
     }
 
     func changed(_ code: Int64, _ now: CGEventFlags) {
