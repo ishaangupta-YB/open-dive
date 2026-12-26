@@ -657,7 +657,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         switch error {
         case let error as ModelError:
             switch error {
-            case .missingKey, .badKey, .noCredit, .modelNotFound, .regionBlocked, .unknownProvider, .insecureAddress, .unreachable(_, isLocal: true): Problem("\(error)")
+            case .missingKey, .badKey, .noCredit, .needsCredit, .freeLimit(_, _, isForToday: true), .privacySettings, .modelNotFound, .regionBlocked, .unknownProvider, .insecureAddress, .unreachable(_, isLocal: true): Problem("\(error)")
             default: nil
             }
         case DriverError.permissionLost: Problem("\(error)")

@@ -118,7 +118,7 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
     @Test(arguments: Dialect.all) func itGivesUpWithAUsefulMessage(_ d: Dialect) async throws {
         for (reply, tries, message) in [
             (MiniServer.Reply.error(500), 3, "Testing is having problems (error 500)"),
-            (.error(429, headers: ["retry-after": "60"]), 1, "Testing is limiting requests. Try again in 60 seconds"),
+            (.error(429, headers: ["retry-after": "90"]), 1, "Testing is limiting requests. Try again in 90 seconds"),
             (.error(401), 1, "Testing did not accept the API key"), (.error(402), 1, "the Testing account has no credit left"),
             (.error(404), 1, "Testing has no model named test-model"),
             (.error(400, #"{"error":{"message":"bad field"}}"#), 1, "Testing could not process the request: bad field"),
