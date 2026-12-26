@@ -27,11 +27,15 @@ struct BarView: View {
                 if state.phase == .idle {
                     Badge(face: Face(state)).accessibilityHidden(false).accessibilityLabel(Face(state).name).allowsHitTesting(false)
                     RequestField(model: model, placeholder: "What should I do?")
-                } else { Status(face: Face(state), detail: detail) }
+                } else if state.phase == .listening { HearingStatus(hearing: state.hearing ?? .init()) } else { Status(face: Face(state), detail: detail) }
                 Controls(model: model)
             }
             .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 13)
             if state.phase != .idle, model.showsField { field }
+            if state.hasTask, let hearing = state.hearing { HearingRow(hearing: hearing) { model.switchInput() } }
+            if let problem = state.voiceProblem, model.notice == nil {
+                NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
+            }
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
             if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending) { model.dismiss() } }
             if !state.queue.isEmpty { QueueRows(queue: state.queue, start: state.hasTask ? nil : { model.app.session.send(.resume) }) { model.app.session.send(.dequeue($0)) } }
@@ -76,6 +80,7 @@ struct BarView: View {
                 .font(.system(size: 13, weight: .medium)).lineLimit(1).frame(maxWidth: 260).fixedSize(horizontal: true, vertical: false).allowsHitTesting(false)
             if let to = state.sendingTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.secondary).help(Footer.sending(to)).accessibilityLabel(Footer.sending(to)) }
             if state.isRecording { RecordingBadge(isSmall: true) }
+            if let hearing = state.hearing { VoiceMeter(level: hearing.level, height: 13, color: .pink).accessibilityHidden(false).accessibilityLabel("Listening") }
             if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", tint: .red, size: 24) { model.app.session.send(.stop) } }
             RoundButton(symbol: "chevron.down", name: "Show more", size: 24) { model.form = .full }
         }
@@ -125,9 +130,12 @@ private struct Controls: View {
             } else if case .failed = state.phase {
                 Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(PillStyle(isMain: true, height: 28)).fixedSize()
                 RoundButton(symbol: "xmark", name: "Dismiss") { model.dismiss() }
+            } else if state.phase == .listening {
+                if state.hearing?.text.isEmpty == false { RoundButton(symbol: "arrow.up", name: "Do it now", isMain: true) { model.app.session.send(.finishSpeaking) } }
+                RoundButton(symbol: "keyboard", name: "Type instead (⌘D)") { model.switchInput() }
             } else {
                 if state.phase == .idle, model.hasWords { SendButton(model: model) }
-                RoundButton(symbol: model.wantsVoice ? "keyboard" : "mic", name: model.wantsVoice ? "Type instead (⌘D)" : "Speak instead (⌘D)") { model.switchInput() }
+                RoundButton(symbol: "mic.fill", name: "Speak instead (⌘D)") { model.switchInput() }
             }
             more
         }

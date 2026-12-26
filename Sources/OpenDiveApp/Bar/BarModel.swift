@@ -18,9 +18,6 @@ import OpenDiveMac
     var isWriting = false
     var notice: Notice?
     var hasKeyboard = false
-    /// Typing was given up for voice.
-    private(set) var wantsVoice = false
-
     @ObservationIgnored weak var field: NSTextField?
     @ObservationIgnored weak var panel: FloatingPanel?
     /// The bar has a new size, or was let go somewhere.
@@ -28,12 +25,12 @@ import OpenDiveMac
     /// When the agent last paused because of the person, and when the bar last took the keyboard.
     @ObservationIgnored private var pausedAt = -1.0
     @ObservationIgnored private var keyboardAt = -1.0
-    @ObservationIgnored private var input = SessionState.Input.typing
 
     init(_ app: AppContext) { self.app = app }
 
     var state: SessionState { app.session.state }
-    var showsField: Bool { !state.hasTask || isWriting }
+    /// Who speaks has no use for it, but what they had typed already stays in sight.
+    var showsField: Bool { state.phase == .listening ? isWriting || hasWords : !state.hasTask || isWriting }
     var hasWords: Bool { !text.allSatisfy(\.isWhitespace) }
 
     // MARK: The window
@@ -53,6 +50,8 @@ import OpenDiveMac
     func putAway() {
         isWriting = false
         panel?.giveKeyboardBack()
+        // Without the bar nobody would see that the microphone is open.
+        if !state.hasTask, state.input == .voice { app.session.send(.use(.typing)) }
         form = state.hasTask ? .small : .hidden
     }
 
@@ -106,19 +105,23 @@ import OpenDiveMac
         }
         guard app.preferences.value.voiceConsent != nil else {
             notice = Notice(text: VoiceProblem.notAgreed.text, button: ("Allow Voice", { [weak self] in
-                self?.app.preferences.value.voiceConsent = Date()
-                self?.notice = nil
-                self?.app.session.send(.use(.voice))
+                self?.app.preferences.value.voiceConsent = .now
+                self?.listen()
             }))
             return
         }
-        notice = nil
+        listen()
+    }
+
+    /// The keyboard goes back to the app in front. Nobody types while they speak.
+    private func listen() {
+        (notice, isWriting) = (nil, false)
         app.session.send(.use(.voice))
+        panel?.giveKeyboardBack()
     }
 
     func note(_ new: SessionState) {
         if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
-        if new.input != input { (input, wantsVoice) = (new.input, new.input == .voice) }
         if new.phase == .listening { notice = nil }
     }
 

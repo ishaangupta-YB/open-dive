@@ -90,6 +90,10 @@ private struct GeneralPage: View {
                 } label: { Explained("After you took over", "Moving the mouse or typing pauses a task.") }
                 DisplayPicker(display: $model.preferences.display)
             }
+            Section("Voice") {
+                Toggle(isOn: $model.usesVoice) { Explained("Let me speak", "Press ⌘D in the bar, or the microphone. This Mac turns speech into text, and the sound is neither sent nor kept.") }
+                if model.usesVoice { Toggle(isOn: $model.preferences.speaksReplies) { Explained("Answer aloud", "Says how a task ended, while it listens.") } }
+            }
             Section("Instructions for every task") {
                 TextEditor(text: $model.preferences.instructions).font(.body).frame(height: 92).scrollContentBackground(.hidden)
                     .overlay(alignment: .topLeading) {

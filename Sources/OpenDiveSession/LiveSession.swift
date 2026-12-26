@@ -127,6 +127,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             // Gone from the disk too, and not only empty.
             if lock != nil { try? folder.remove(Memory.file) }
         case .dismiss:
+            change { $0.voiceProblem = nil }
             guard job == nil else { return }
             wipe()
         }

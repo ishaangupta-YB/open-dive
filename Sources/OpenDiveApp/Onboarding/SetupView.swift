@@ -195,7 +195,7 @@ private struct ConsentStep: View {
             Card(spacing: 12) {
                 HStack(alignment: .top, spacing: 18) {
                     Bullets(title: "Sent while a task runs", symbol: "arrow.up.circle.fill", color: Look.accent, lines: ["Pictures of your screen", "The text of the window in front", "What you ask for"])
-                    Bullets(title: "Never sent", symbol: "lock.fill", color: .green, lines: ["What is in password fields", "Password managers, and the apps and sites you exclude", "Private browsing windows of the usual browsers", "Sound. Voice comes later and asks first"])
+                    Bullets(title: "Never sent", symbol: "lock.fill", color: .green, lines: ["What is in password fields", "Password managers, and the apps and sites you exclude", "Private browsing windows of the usual browsers", "Sound. If you turn voice on, this Mac turns it into text"])
                 }
                 Look.line.frame(height: 1)
                 DisclosureGroup("What \(desk.receiver.name) does with it") { VStack(alignment: .leading, spacing: 8) { FactsView(facts: desk.facts) }.padding(.top, 6) }.font(.system(size: 12.5))
