@@ -142,8 +142,8 @@ public actor Listener {
         self.mode = mode
         if mode == .held { hush() } // whoever takes the key wants to be heard
         carryOut(turn.change(to: mode, at: now))
-        // Without the key the loudspeaker has to be kept out, which is another way to open the microphone.
-        if old == .held, microphone != nil, turn.isOpen {
+        // A microphone that stays open has to keep the loudspeaker out, which is another way to open it.
+        if mode == .open, old != .open, microphone != nil, turn.isOpen {
             microphone?.cancel()
             microphone = Task { [weak self, parts] in
                 do {
@@ -165,10 +165,9 @@ public actor Listener {
             try await parts.load()
             await self?.ready(id)
         }
-        carryOut(turn.open(mode, isReady: false, isAlone: nil, at: now))
+        carryOut(turn.open(mode, isReady: false, at: now))
         lookout = Task { [weak self, parts] in
             repeat {
-                await self?.others(play: parts.othersPlay(), id)
                 // They can agree to a service, or take that back, while it listens.
                 await self?.passes(to: parts.receiver(), id)
             } while (try? await Task.sleep(for: .milliseconds(100))) != nil
@@ -210,12 +209,6 @@ public actor Listener {
         carryOut(turn.release(at: now))
     }
 
-    private func others(play: Bool, _ id: Int) {
-        guard isOpen(id) else { return }
-        turn.others(play: play, at: now)
-        show()
-    }
-
     private func passes(to name: String?, _ id: Int) {
         guard isOpen(id), goesTo != name else { return }
         goesTo = name
@@ -238,6 +231,9 @@ public actor Listener {
 
     private func hear(_ new: Sound, _ id: Int) {
         guard isOpen(id) else { return }
+        // This Mac cannot take out what it plays. A video would then give orders for as long as it runs, so it is one sentence for
+        // each press (S-23).
+        if mode == .open, !new.isClean { change(id, to: .once) }
         let (level, isLoud) = loudness.hear(new)
         turn.hear(isLoud: isLoud, at: now)
         if turn.takesSound {
@@ -272,7 +268,7 @@ public actor Listener {
 
     private func show() {
         guard isHeard, let out, turn.isOpen else { return }
-        let new = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady, isShared: turn.isShared, goesTo: goesTo)
+        let new = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady, goesTo: goesTo)
         // Only the level alone may wait for its turn.
         if var old = shown, now - shownAt < .milliseconds(70) {
             old.level = level
@@ -372,7 +368,7 @@ public actor Listener {
                     // Not while the person speaks: they can read it.
                     if let sound = answer.sound, maySpeak { talk { _ = await $0.play(sound) } }
                 case .close(let problem):
-                    if first.isLast { first.out(.closed(problem)) } else if let problem, problem != .shared, problem != .nothingHeard { first.out(.missed(problem)) }
+                    if first.isLast { first.out(.closed(problem)) } else if let problem, problem != .nothingHeard { first.out(.missed(problem)) }
                 default: break
                 }
             }

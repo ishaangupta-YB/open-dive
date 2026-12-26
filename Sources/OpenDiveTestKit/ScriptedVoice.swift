@@ -16,7 +16,7 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
     private struct State {
         var microphone: AsyncThrowingStream<Sound, any Error>.Continuation?, openings = 0
         var outs: [Int: AsyncThrowingStream<Transcript, any Error>.Continuation] = [:], sentences = 0, heard: [Int: [Sound]] = [:], ended: Set<Int> = []
-        var spoken: [String] = [], isSpeaking = false, othersPlay = false
+        var spoken: [String] = [], isSpeaking = false, isClean = true
     }
     private let state = Mutex(State())
     /// What the transcriber says when the sound of a sentence ends. Nil says nothing and leaves the sentence open.
@@ -24,10 +24,10 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
 
     public init(last: @escaping @Sendable (Int) -> String? = { _ in "" }) { self.last = last }
 
-    public func parts(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, load: load, othersPlay: { [weak self] in self?.othersPlay ?? false }, source: self, transcriber: self, speaker: self) }
+    public func parts(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, load: load, source: self, transcriber: self, speaker: self) }
 
-    /// Whether a video plays, as the Mac would say.
-    public var othersPlay: Bool { get { state.withLock { $0.othersPlay } } set { state.withLock { $0.othersPlay = newValue } } }
+    /// Whether the Mac takes out what it plays itself.
+    public var isClean: Bool { get { state.withLock { $0.isClean } } set { state.withLock { $0.isClean = newValue } } }
 
     // MARK: Microphone
 
@@ -52,6 +52,8 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
     }
     @discardableResult public func sound(_ sound: Sound) -> Bool {
         guard let out = state.withLock({ $0.microphone }) else { return false }
+        var sound = sound
+        sound.isClean = isClean
         if case .terminated = out.yield(sound) { return false }
         return true
     }

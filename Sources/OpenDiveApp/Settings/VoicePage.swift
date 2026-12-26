@@ -17,9 +17,15 @@ struct VoicePage: View {
             Section {
                 Toggle(isOn: $model.usesVoice) { Explained("Let me speak", model.ears == .mac ? "This Mac turns speech into text. The sound is neither sent nor kept." : "The sound of what you say goes to \(model.gateway.name). It is not kept here.") }
                 if model.usesVoice {
-                    ShortcutRow(store: model.app.preferences, title: "Hold to speak", hint: "Speak while you hold it, in any app. A tap listens without it.", key: \.talkShortcut)
+                    Choice("Hold to speak", hint: "Speak while you hold it, in any app. A tap listens without it.", selection: $model.preferences.talkKey,
+                           [(.globe, "fn (🌐)"), (.rightOption, "Right ⌥"), (.rightCommand, "Right ⌘"), (.shortcut, "A shortcut")])
+                    if model.preferences.talkKey == .shortcut { ShortcutRow(store: model.app.preferences, title: "Shortcut for speaking", hint: "Needs ⌃, ⌥ or ⌘.", key: \.talkShortcut) }
+                    if let problem = KeyConflict.text(for: model.preferences.talkKey) {
+                        Notice(problem, .warning)
+                        if KeyConflict.app == nil { Button("Open Keyboard Settings…") { KeyConflict.openKeyboard() } }
+                    }
                     Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
-                    if model.preferences.keepsListening { Hint("While it listens without the key, anybody near this Mac can give it instructions. What other apps play does not count.") }
+                    if model.preferences.keepsListening { Hint("While it listens without the key, anybody near this Mac can give it instructions. What this Mac itself plays is taken out.") }
                 }
             }
             if model.usesVoice {

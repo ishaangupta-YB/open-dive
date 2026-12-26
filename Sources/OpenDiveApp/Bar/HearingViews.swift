@@ -51,8 +51,6 @@ struct HearingStatus: View {
     static func hint(_ hearing: SessionState.Hearing) -> String {
         switch (hearing.mode, hearing.text.isEmpty) {
         case _ where !hearing.isReady: "Speak now. The words appear in a moment"
-        case (.held, _) where hearing.isShared: "Another app is playing too. Check the words before you let go"
-        case _ where hearing.isShared: "Another app is playing, so only “stop” and “wait” count. Hold the key to say more"
         case (.held, true): "Say what you need, then let go"
         case (.held, false): "It begins when you let go"
         case (_, true): "Say what you need"

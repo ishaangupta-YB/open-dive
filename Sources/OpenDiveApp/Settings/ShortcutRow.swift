@@ -55,7 +55,7 @@ struct ShortcutRow: View {
 
     func take(_ new: Preferences.Shortcut, _ store: PreferenceStore) {
         let other = key == \.shortcut ? store.value.talkShortcut : store.value.shortcut
-        problem = new == other && store.value.voiceConsent != nil ? key == \.shortcut ? .talk : .bar : ShortcutCheck.problem(with: new, current: store.value[keyPath: key])
+        problem = new == other && store.value.voiceConsent != nil && (store.value.talkKey == .shortcut || key == \.talkShortcut) ? key == \.shortcut ? .talk : .bar : ShortcutCheck.problem(with: new, current: store.value[keyPath: key])
         guard problem == nil else { return }
         store.value[keyPath: key] = new
         stop()

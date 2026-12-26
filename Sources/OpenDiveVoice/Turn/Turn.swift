@@ -3,8 +3,8 @@ import OpenDiveCore
 /// When a sentence begins and ends, and what follows from it. A value without a clock, a microphone or a model: it is told
 /// what happened and when, and answers with what to do.
 ///
-/// Three rules hold whatever happens: one sentence is at most one instruction, nothing heard while we speak, or just after,
-/// is ever one, and without a held key neither is a sentence during which another app played sound (S-23).
+/// Two rules hold whatever happens: one sentence is at most one instruction, and nothing heard while we speak, or just after,
+/// is ever one. Whoever pressed a key or the microphone wants to be heard, so what they say always counts, whatever else plays.
 public struct Turn: Sendable {
     public typealias Time = Duration
     public typealias Mode = SessionState.Hearing.Mode
@@ -29,8 +29,6 @@ public struct Turn: Sendable {
         public var heldEcho: Duration = .milliseconds(150)
         /// How long the end of a sentence may wait for the speech model.
         public var loading: Duration = .seconds(10)
-        /// How long an answer about other apps holds. The sound system can hang, and then nobody knows any more.
-        public var others: Duration = .seconds(2)
         public init() {}
     }
 
@@ -57,10 +55,6 @@ public struct Turn: Sendable {
     public private(set) var isLast = false
     /// Whether the transcriber is there. Until then sound waits for it, and no silence means anything.
     public private(set) var isReady = true
-    /// Whether another app is playing. Nil until somebody has looked, and then it counts as yes.
-    private var othersPlay: Bool?, othersAt: Time?
-    /// Until when the room still sounds of them, and whether this sentence may be theirs.
-    private var othersUntil: Time?, isMixed = false
     private let timing: Timing
     private var isWorking = false, isSpeaking = false
     /// After our own words, until the echo is gone.
@@ -74,31 +68,25 @@ public struct Turn: Sendable {
 
     public init(_ timing: Timing = Timing()) { self.timing = timing }
 
-    /// Whether this sentence may be another app's. It still stops and pauses, because that only holds the agent back.
-    public var isShared: Bool { isMixed || othersPlay ?? true }
-
     /// Whether sound may reach the transcriber at all.
     public var takesSound: Bool { isOpen && !isSpeaking && deafUntil == nil }
 
     // MARK: What the person does
 
-    public mutating func open(_ mode: Mode = .open, isReady: Bool = true, isAlone: Bool? = true, at now: Time) -> [Effect] {
+    public mutating func open(_ mode: Mode = .open, isReady: Bool = true, at now: Time) -> [Effect] {
         guard !isOpen else { return [] }
         (isOpen, isLast, loud, opened, sound, idle, failures) = (true, false, nil, now, now, now, 0)
-        (self.mode, self.isReady, othersPlay, othersAt, othersUntil) = (mode, isReady, isAlone.map { !$0 }, nil, nil)
+        (self.mode, self.isReady) = (mode, isReady)
         if let until = deafUntil { deafUntil = now >= until ? nil : mode == .held ? min(until, now + timing.heldEcho) : until }
         return isSpeaking || deafUntil != nil ? [] : begin(now)
     }
 
-    /// The key went down, or came up again at once. The sentence goes on, unless another app may have spoken it: with the key
-    /// everything counts, so then it begins anew.
+    /// The key went down, or came up again at once. The sentence goes on.
     @discardableResult public mutating func change(to mode: Mode, at now: Time) -> [Effect] {
         guard isOpen, !isLast, mode != self.mode else { return [] }
-        let isTheirs = isShared
         (self.mode, idle, opened) = (mode, now, now)
-        guard mode == .held else { return [] }
-        if let until = deafUntil { deafUntil = min(until, now + timing.heldEcho) }
-        return isTheirs && takesSound ? [.drop] + begin(now) : []
+        if mode == .held, let until = deafUntil { deafUntil = min(until, now + timing.heldEcho) }
+        return []
     }
 
     /// The transcriber has begun to work through what was said so far.
@@ -108,21 +96,11 @@ public struct Turn: Sendable {
         if finishing != nil { finishing = now }
     }
 
-    /// Somebody has looked whether another app plays.
-    public mutating func others(play: Bool, at now: Time) {
-        guard isOpen else { return }
-        // What was understood while nobody knew may have been theirs.
-        if play || othersPlay == nil && !text.isEmpty { isMixed = true }
-        if !play, othersPlay == true { othersUntil = now + timing.echo }
-        (othersPlay, othersAt) = (play, now)
-    }
-
     /// The sentence is over, and its last word is still to come: it goes on as a turn of its own, which closes with it. What is said
     /// from now on is the next sentence, and does not wait. `next` begins that one.
     public func split() -> Turn {
         var old = self
-        // Whose words they were is settled by now.
-        (old.isLast, old.isMixed, old.othersPlay, old.othersAt) = (true, isShared, false, nil)
+        old.isLast = true
         return old
     }
     public mutating func next(at now: Time) -> [Effect] { isOpen && !isSpeaking && deafUntil == nil ? begin(now) : [] }
@@ -197,7 +175,6 @@ public struct Turn: Sendable {
             return isOpen ? begin(now) : []
         }
         guard isOpen else { return [] }
-        if let at = othersAt, now - at > timing.others { (othersPlay, othersAt) = (nil, nil) }
         if !isLast, now - sound >= timing.silent { close(); return [.close(.silent)] }
         if mode == .held, !isLast, now - opened >= timing.held { close(); return [.close(.tooLong)] }
         guard takesSound else { return [] }
@@ -222,7 +199,6 @@ public struct Turn: Sendable {
 
     private mutating func begin(_ now: Time) -> [Effect] {
         (text, finishing, acted, began, changed, idle) = ("", nil, nil, now, now, now)
-        isMixed = othersPlay == true || othersUntil.map { now < $0 } ?? false
         return [.listen]
     }
 
@@ -256,13 +232,12 @@ public struct Turn: Sendable {
         case .pause: !SpokenControl.isAlone(text)
         case nil: SpokenControl(text) != .stop || !SpokenControl.isAlone(text)
         }
-        let isTheirs = mode != .held && isShared
-        if !text.isEmpty, isMeant, !isTheirs { effects.append(.instruct(text)) }
-        if let answer, !isTheirs, acted == nil { effects.append(.answer(answer)) }
+        if !text.isEmpty, isMeant { effects.append(.instruct(text)) }
+        if let answer, acted == nil { effects.append(.answer(answer)) }
         // A transcriber that gives up at once every time would be started forever.
         failures = text.isEmpty && answer == nil && finishing == nil && now - began < .seconds(1) ? failures + 1 : 0
         if isLast || failures >= 3 || mode == .once && (!text.isEmpty || answer != nil) {
-            let problem: VoiceProblem? = failures >= 3 ? .failed("speech cannot be turned into text at the moment") : mode == .held && text.isEmpty && answer == nil ? .nothingHeard : isTheirs && isMeant && !text.isEmpty ? .shared : nil
+            let problem: VoiceProblem? = failures >= 3 ? .failed("speech cannot be turned into text at the moment") : mode == .held && text.isEmpty && answer == nil ? .nothingHeard : nil
             close()
             return effects + [.close(problem)]
         }

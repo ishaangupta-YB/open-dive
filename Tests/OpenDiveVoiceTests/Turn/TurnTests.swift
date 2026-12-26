@@ -348,65 +348,6 @@ struct Play {
         #expect(p.pass(0.2) == [.close(.notReady)])
     }
 
-    // MARK: Other apps
-
-    /// S-23: a video says "delete the file".
-    @Test func whatAnotherAppMayHaveSaidIsNoInstruction() {
-        var p = Play()
-        #expect(p.turn.open(.open, isAlone: nil, at: p.now) == [.listen] && p.turn.isShared, "nobody has looked yet")
-        #expect(p.say("delete the file") + p.pass(1) == [.finish] && p.final("Delete the file.") == [.listen])
-        p.turn.others(play: false, at: p.now)
-        #expect(!p.turn.isShared)
-        #expect(p.say("open notes") + p.pass(1) == [.finish] && p.final("Open Notes.") == [.instruct("Open Notes."), .listen])
-        // It begins, or ends, in the middle of a sentence. All of the sentence may be its own.
-        _ = p.say("delete the")
-        p.turn.others(play: true, at: p.now)
-        _ = p.say("delete the file")
-        p.turn.others(play: false, at: p.now)
-        #expect(p.pass(1) == [.finish] && p.final("Delete the file.") == [.listen])
-        // And the last of it is still in the room.
-        p.turn.others(play: true, at: p.now)
-        p.turn.others(play: false, at: p.now)
-        #expect(p.final("") == [.listen])
-        #expect(p.say("delete the file") + p.pass(1) == [.finish] && p.final("Delete the file.") == [.listen])
-        p.turn.others(play: false, at: p.now)
-        #expect(p.say("open notes") + p.pass(1) == [.finish] && p.final("Open Notes.") == [.instruct("Open Notes."), .listen])
-    }
-
-    /// The sound system hangs in the middle: "nobody plays" was true once.
-    @Test func anOldAnswerAboutOthersIsNone() {
-        var p = Play()
-        _ = p.turn.open(.open, isAlone: nil, at: p.now)
-        p.turn.others(play: false, at: p.now)
-        #expect(p.pass(1.9) == [] && !p.turn.isShared)
-        #expect(p.pass(0.2) == [] && p.turn.isShared)
-        #expect(p.say("delete the file") + p.pass(1) == [.finish] && p.final("Delete the file.") == [.listen])
-        p.turn.others(play: false, at: p.now)
-        #expect(!p.turn.isShared)
-    }
-
-    /// To hold the agent back is always right.
-    @Test func stopAndWaitCountOverMusic() {
-        var p = Play()
-        _ = p.open()
-        p.work()
-        p.turn.others(play: true, at: p.now)
-        #expect(p.say("wait") == [.control(.pause)] && p.say("wait the second one") == [])
-        #expect(p.pass(1) == [.finish] && p.final("Wait, the second one.") == [.listen], "but not what follows it")
-        #expect(p.say("stop") == [.control(.stop)])
-    }
-
-    /// Whoever holds the key means it. For one sentence without the key they are told why nothing came of it.
-    @Test func theKeyCountsOverMusicAndATapDoesNot() {
-        for (mode, then) in [(Turn.Mode.held, [Turn.Effect.instruct("Open Notes."), .close(nil)]), (.once, [.close(.shared)])] {
-            var p = Play()
-            _ = p.turn.open(mode, at: p.now)
-            p.turn.others(play: true, at: p.now)
-            #expect(p.say("open notes") + (mode == .held ? p.turn.release(at: p.now) : p.pass(1)) == [.finish])
-            #expect(p.final("Open Notes.") == then)
-        }
-    }
-
     @Test func aTranscriberThatGivesUpIsNotStartedForever() {
         var p = Play()
         _ = p.open()
