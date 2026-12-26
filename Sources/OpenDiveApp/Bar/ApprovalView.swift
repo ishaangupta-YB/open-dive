@@ -211,7 +211,7 @@ private struct Answer: View {
     @State private var isPressed = false
 
     var body: some View {
-        PillFace(isMain: isMain, height: 34, isPressed: isPressed) { Text(verbatim: title) }
+        PillFace(isMain: isMain, height: 34, isPressed: isPressed) { Text(verbatim: title).fixedSize() }
             .accessibilityHidden(true)
             .overlay { PressArea(name: title, hint: spokenHint, model: model, reply: reply, isPressed: $isPressed) }
     }

@@ -78,7 +78,7 @@ struct OneWordModel: ModelClient {
 @MainActor func photograph(_ view: some View, size: NSSize, title: String, isDark: Bool, to name: String, wait: Duration = .milliseconds(450)) async throws {
     _ = NSApplication.shared
     let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-    if !title.contains("Settings") { window.styleMask.remove([.fullSizeContentView, .resizable]) }
+    if !title.contains("Settings") { window.styleMask.remove(.resizable); (window.titlebarAppearsTransparent, window.titleVisibility) = (true, .hidden) }
     window.isReleasedWhenClosed = false
     window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
     window.contentViewController = NSHostingController(rootView: view)
