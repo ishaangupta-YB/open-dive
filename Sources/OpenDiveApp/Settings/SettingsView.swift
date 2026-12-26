@@ -145,7 +145,7 @@ private struct ModelPage: View {
                     } label: { Explained("When it is stuck", "Another model takes over after two failures. It costs more.") }
                 }
             }
-            Section("What \(desk.provider.name) does with your screen") { FactsView(provider: desk.provider) }
+            Section("What \(desk.receiver.name) does with your screen") { FactsView(facts: desk.facts) }
         }
     }
 }
@@ -155,9 +155,9 @@ struct AgreeRow: View {
     let desk: ModelDesk
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(desk.provider.name) sees nothing yet").font(.headline)
-            Text("While a task runs, pictures of your screen, the text of the window in front and what you ask for go to \(desk.provider.facts.place).").font(.callout).fixedSize(horizontal: false, vertical: true)
-            Button("Agree") { desk.agree() }.buttonStyle(.borderedProminent).accessibilityLabel("Agree that \(desk.provider.name) may see your screen")
+            Text("\(desk.receiver.name) sees nothing yet").font(.headline)
+            Text("While a task runs, pictures of your screen, the text of the window in front and what you ask for go to \(desk.facts.place).").font(.callout).fixedSize(horizontal: false, vertical: true)
+            Button("Agree") { desk.agree() }.buttonStyle(.borderedProminent).accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
         }
         .padding(.vertical, 2)
     }
@@ -177,8 +177,8 @@ private struct PrivacyPage: View {
             Section("Who sees your screen") {
                 if let consent = model.preferences.consent, model.desk.hasConsent {
                     LabeledContent {
-                        Button("Withdraw") { model.desk.withdraw() }.accessibilityLabel("Withdraw your consent for \(model.desk.provider.name)")
-                    } label: { Explained("\(model.desk.provider.name), while a task runs", "You agreed on \(consent.date.formatted(date: .long, time: .omitted)). If you withdraw, a running task ends, and nothing is looked at or sent any more.") }
+                        Button("Withdraw") { model.desk.withdraw() }.accessibilityLabel("Withdraw your consent for \(model.desk.receiver.name)")
+                    } label: { Explained("\(model.desk.receiver.name), while a task runs", "You agreed on \(consent.date.formatted(date: .long, time: .omitted)). If you withdraw, a running task ends, and nothing is looked at or sent any more.") }
                 } else { AgreeRow(desk: model.desk) }
             }
             Section("Hidden apps") {

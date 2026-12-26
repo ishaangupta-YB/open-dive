@@ -245,6 +245,12 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// Ends a pause, but never into a task that nobody could stop.
     private func letGo(_ job: Job, byPerson: Bool = true) async {
+        // Going on begins with a picture, and they may have taken their yes back during the pause.
+        if job.hold != nil, job.runner != nil {
+            let preferences = await parts.preferences()
+            guard self.job === job, job.hold != nil else { return }
+            guard Self.allows(preferences, job.preferences.model) else { return await endWithoutConsent(job) }
+        }
         if job.runner != nil, !parts.watcher.isWatching, !watch(job) {
             job.hold = .interrupted
             return await align(job)
@@ -296,7 +302,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func mayLook(for job: Job) async -> Bool {
         let preferences = await parts.preferences()
-        guard let provider = try? Self.provider(of: job.preferences.model), preferences.allows(provider: provider.id) else { return false }
+        guard Self.allows(preferences, job.preferences.model) else { return false }
         await apply(preferences)
         return true
     }
@@ -443,10 +449,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
         try? log.deleteOld(keeping: preferences.logDays)
         change { $0.isRecording = preferences.recordsForDebugging }
 
-        let provider = try Self.provider(of: preferences.model)
-        guard preferences.allows(provider: provider.id) else {
-            throw Problem("nothing on your screen is read until you agree that \(provider.isLocal ? "\(provider.name) on this Mac" : provider.name) may see it. You can do that in Settings")
+        let receiver = try Self.receiver(of: preferences.model)
+        guard preferences.allows(provider: receiver.id) else {
+            throw Problem("nothing on your screen is read until you agree that \(receiver.isOnThisMac ? "\(receiver.name) on this Mac" : receiver.name) may see it. You can do that in Settings")
         }
+        endWhenConsentIsGone(id)
         if let cap = preferences.maxSessionDollars {
             guard let settled else { throw Problem("the spending limit cannot be kept, because the price of an earlier task is unknown. Start \(Brand.name) again, or remove the limit in Settings") }
             guard settled < cap else { throw Problem("this session has reached its spending limit of $\(String(format: "%.2f", cap)). Raise it in Settings to go on") }
@@ -473,7 +480,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.cap = limits.maxDollars
 
         let showsOnly = job.policy.showsOnly.withLock { $0 }
-        let watched = self.watched(model, from: provider, id)
+        let watched = self.watched(model, for: receiver, id)
         let command = showsOnly || !job.corrections.isEmpty ? nil : InstantCommand(job.said[0])
         let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
@@ -497,22 +504,44 @@ public actor LiveSession: SessionEngine, ActionHistory {
         await parts.driver.apply(preferences)
     }
 
-    private static func provider(of spec: String) throws -> Provider {
-        let name = String(spec.prefix { $0 != ":" })
-        guard let provider = Provider.named(name) else { throw Problem("\(ModelError.unknownProvider(name))") }
-        return provider
+    private static func receiver(of spec: String) throws -> Provider.Receiver {
+        let spec = ModelSpec(spec)
+        guard let provider = Provider.named(spec.provider) else { throw Problem("\(ModelError.unknownProvider(spec.provider))") }
+        return provider.receiver(model: spec.model)
     }
 
-    private func watched(_ model: any ModelClient, from provider: Provider, _ id: UUID) -> WatchedModel {
-        WatchedModel(model: model, opens: { [weak self] in await self?.opens($0, to: provider, id) }, closes: { [weak self] in await self?.closes($0, id) })
+    private static func allows(_ preferences: Preferences, _ spec: String) -> Bool { (try? receiver(of: spec)).map { preferences.allows(provider: $0.id) } ?? false }
+
+    /// A request can stay open for a minute, is sent again when the connection breaks, and an action can take as long. None
+    /// of them ask, so the session does. During a pause nothing is looked at or sent, and going on asks by itself.
+    private func endWhenConsentIsGone(_ id: UUID) {
+        Task { [weak self, pause = timing.quietCheck] in
+            repeat { try? await Task.sleep(for: pause) } while await self?.stillAllowed(id) ?? false
+        }
     }
 
-    private func opens(_ history: [HistoryItem], to provider: Provider, _ id: UUID) async -> (request: Int, history: [HistoryItem])? {
+    private func stillAllowed(_ id: UUID) async -> Bool {
+        let preferences = await parts.preferences()
+        guard let job = current(id) else { return false }
+        if job.hold != nil || Self.allows(preferences, job.preferences.model) { return true }
+        await endWithoutConsent(job)
+        return false
+    }
+
+    private func endWithoutConsent(_ job: Job) async {
+        await end(job, .failed("you no longer allow \((try? Self.receiver(of: job.preferences.model))?.name ?? "this model") to see your screen"))
+    }
+
+    private func watched(_ model: any ModelClient, for receiver: Provider.Receiver, _ id: UUID) -> WatchedModel {
+        WatchedModel(model: model, opens: { [weak self] in await self?.opens($0, to: receiver, id) }, closes: { [weak self] in await self?.closes($0, id) })
+    }
+
+    private func opens(_ history: [HistoryItem], to receiver: Provider.Receiver, _ id: UUID) async -> (request: Int, history: [HistoryItem])? {
         let preferences = await parts.preferences()
         await apply(preferences)
         guard let job = current(id), job.hold == nil, !Task.isCancelled else { return nil }
-        guard preferences.allows(provider: provider.id) else { // taken back while it worked
-            await end(job, .failed("you no longer allow \(provider.name) to see your screen"))
+        guard preferences.allows(provider: receiver.id) else { // taken back while it worked
+            await end(job, .failed("you no longer allow \(receiver.name) to see your screen"))
             return nil
         }
         let history = history.map { $0.hiding(by: preferences) }
@@ -528,7 +557,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         nextRequest += 1
         job.requests.insert(nextRequest)
         change {
-            $0.sendingTo = provider.isLocal ? nil : provider.name
+            $0.sendingTo = receiver.isOnThisMac ? nil : receiver.name
             if !job.hasAsked { $0.label = "Thinking" }
         }
         job.hasAsked = true
@@ -548,8 +577,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func relieve(_ id: UUID) -> (any ModelClient)? {
         guard let job = current(id), let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
         do {
-            let provider = try Self.provider(of: spec)
-            guard job.preferences.allows(provider: provider.id) else { throw Problem("you have not agreed that \(provider.name) may see your screen") }
+            let receiver = try Self.receiver(of: spec)
+            guard job.preferences.allows(provider: receiver.id) else { throw Problem("you have not agreed that \(receiver.name) may see your screen") }
             if let cap = job.cap, let spent = job.usage.dollars {
                 // A model that can only look around before the money is gone helps nobody.
                 let turn = TokenUsage(input: max(2000, job.usage.input - job.usageBefore.input), output: 300)
@@ -563,7 +592,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: .strict)
             }
             change { $0.label = "Trying a stronger model" }
-            return watched(model, from: provider, id)
+            return watched(model, for: receiver, id)
         } catch {
             change { $0.reply = Self.joined($0.reply, "This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
             return nil
@@ -689,7 +718,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func followMarks() async -> [Mark]? {
         if tracker.needsLooks {
             let preferences = await parts.preferences()
-            if (try? Self.provider(of: preferences.model)).map({ preferences.allows(provider: $0.id) }) ?? false {
+            if Self.allows(preferences, preferences.model) {
                 await apply(preferences)
                 if let screen = try? await parts.driver.observe(.elements) { tracker.look(screen) }
             } else { tracker.erase(nil) }

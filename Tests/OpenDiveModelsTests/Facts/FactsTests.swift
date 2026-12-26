@@ -24,6 +24,13 @@ import Testing
         #expect(new.warning(model: "x")?.contains("We do not know what Brand New does") == true && !new.isVerifiedByUs)
     }
 
+    /// The page about the companies behind OpenRouter says itself that it does not speak of OpenRouter's own rules.
+    @Test func whatOpenRouterKeepsIsQuotedFromItsOwnRules() {
+        let facts = Provider.named("openrouter")!.facts
+        #expect(facts.retention.source.lastPathComponent == "data-collection" && facts.training.source.lastPathComponent == "data-collection")
+        #expect(facts.retention.text.contains("Safety Retention"))
+    }
+
     @Test func whoTrainsOnTheScreenIsMarked() {
         #expect(Provider.named("gemini")!.warning(model: "gemini-helium")?.contains("With a free key, people at Google may read") == true)
         #expect(Provider.named("deepseek")!.warning(model: "deepseek-flash")?.contains("may train on what you send") == true)
@@ -36,6 +43,16 @@ import Testing
         #expect(ollama.isOnThisMac(model: "qwen3-vl:8b") && ollama.warning(model: "qwen3-vl:8b") == nil)
         #expect(!ollama.isOnThisMac(model: "qwen3-coder:480b-cloud") && ollama.warning(model: "qwen3-coder:480b-cloud") != nil)
         #expect(!Provider.named("openai")!.isOnThisMac(model: "gpt-6-luna"))
+    }
+
+    /// Who the person says yes to. The same program can keep the screen here or send it away.
+    @Test func aCloudModelHasItsOwnReceiverAndFacts() {
+        let ollama = Provider.named("ollama")!, here = ollama.receiver(model: "qwen3-vl:8b"), cloud = ollama.receiver(model: "qwen3-vl:235b-cloud")
+        #expect(here.id == "ollama" && here.isOnThisMac && cloud.id != here.id && !cloud.isOnThisMac && Provider.named(cloud.id) == nil)
+        #expect(ollama.facts(model: "qwen3-vl:8b") == ollama.facts)
+        let facts = ollama.facts(model: "qwen3-vl:235b-cloud")
+        #expect(![facts.place, facts.retention.text, facts.region.text].contains { $0.contains("this Mac") } && facts.checked != nil)
+        for provider in Provider.all where !provider.isLocal { #expect(provider.receiver(model: "x:cloud").id == provider.id && provider.facts(model: "x:cloud") == provider.facts) }
     }
 
     /// Board #29: these were never called directly.

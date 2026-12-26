@@ -128,10 +128,9 @@ struct KeyTest: View {
 
 /// What the provider says about keeping, training and place, with the pages it says it on (S-33).
 struct FactsView: View {
-    let provider: Provider
+    let facts: ProviderFacts
 
     var body: some View {
-        let facts = provider.facts
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
             row("Kept", facts.retention)
             row("Training", facts.training)
