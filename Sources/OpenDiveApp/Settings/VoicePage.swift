@@ -1,4 +1,5 @@
 import OpenDiveCore
+import OpenDiveMac
 import SwiftUI
 
 /// Speaking and being answered. Everything happens on this Mac until they agree to something else, and that is asked for by itself.
