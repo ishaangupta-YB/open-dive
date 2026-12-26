@@ -163,7 +163,7 @@ extension Live {
                 // The sign on the question. Nothing else in that corner of the screen has its colour.
                 var n = 0
                 for x in 0..<60 { for y in 0..<60 {
-                    guard let c = image.colorAt(x: Int((question.minX + 14 + Double(x)) * scale), y: Int((question.minY + 14 + Double(y)) * scale))?.usingColorSpace(.deviceRGB) else { continue }
+                    guard let c = image.colorAt(x: Int((question.minX + 14 + Double(x)) * scale), y: Int((question.minY + 14 + Double(y)) * scale)) else { continue }
                     if Theme.Mode.allCases.contains(where: { let sign = Theme.color(.review, $0); return max(abs(c.redComponent - sign.r), abs(c.greenComponent - sign.g), abs(c.blueComponent - sign.b)) < 0.06 }) { n += 1 }
                 } }
                 return n
