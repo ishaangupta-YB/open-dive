@@ -236,6 +236,27 @@ import Testing
         await bench.session.send(.stop)
     }
 
+    /// Found with ten spoken orders in a row: Maps took ten seconds, and "Open TextEdit" went to it as a correction.
+    @Test func anotherAppIsANewTaskAndNoCorrection() async {
+        let bench = Bench()
+        await bench.desk.configure { $0.hangs = true }
+        await bench.session.send(.submit("Open Mail."))
+        await bench.until { $0.instruction == "Open Mail." && $0.steps == 1 }
+        await bench.desk.configure { $0.hangs = false }
+        await bench.session.send(.submit("Open Notes"))
+        #expect(await bench.until { !$0.hasTask && $0.ending != nil && $0.ending != .stopped }.ending == .completed("Notes is open."))
+        #expect(await bench.desk.performed == [.openApp("Notes")])
+    }
+
+    @Test func inTheMiddleOfWorkItIsACorrection() async throws {
+        let bench = Bench(items: Self.page), model = bench.model([Self.still, finish("ok")])
+        await bench.session.send(.submit("write to Ann about the slides"))
+        await bench.until { $0.sendingTo != nil }
+        await bench.session.send(.submit("Open Mail"))
+        #expect(await bench.until { !$0.hasTask }.ending == .completed("ok"))
+        #expect(model.calls.last?.userWords == ["write to Ann about the slides", "Open Mail"])
+    }
+
     // MARK: The person's hand
 
     @Test func theHandPausesButNotDuringAQuestion() async throws {
