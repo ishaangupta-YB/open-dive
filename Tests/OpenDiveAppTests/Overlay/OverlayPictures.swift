@@ -83,6 +83,35 @@ extension Live {
             try save(try #require(context.makeImage()), "overlay-gestures-\(isDark ? "dark" : "light").png")
         }
 
+        /// A film of the pointer at work: `dist/pointer.mov`. Whether it moves pleasantly no test can tell.
+        @Test func aFilmOfThePointer() async throws {
+            _ = NSApplication.shared
+            NSApp.appearance = NSAppearance(named: .aqua)
+            let screen = NSScreen.screens[0].frame, window = NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.level = .popUpMenu
+            window.backgroundColor = NSColor(white: 0.96, alpha: 1)
+            window.orderFrontRegardless()
+            let overlay = Overlay(sharing: .readOnly) { _ in }
+            defer { overlay.close(); window.orderOut(nil) }
+            Hand.move(to: CGPoint(x: 640, y: 700))
+            let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../dist").standardizedFileURL, film = Process()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            film.executableURL = URL(filePath: "/usr/sbin/screencapture")
+            film.arguments = ["-v", "-V", "9", folder.appending(path: "pointer.mov").path]
+            try film.run()
+            try await Task.sleep(for: .seconds(2))
+            let places: [(Double, Double, SessionState.Cursor.Gesture)] = [(260, 180, .press), (980, 240, .press), (1_020, 300, .press), (420, 560, .type), (900, 520, .scroll), (300, 330, .press)]
+            var content = OverlayContent()
+            for (i, (x, y, gesture)) in places.enumerated() {
+                content.cursor = .init(at: Point(x: x, y: y), gesture: gesture, step: i + 1)
+                overlay.show(content)
+                try await Task.sleep(for: .milliseconds(1_050))
+            }
+            film.waitUntilExit()
+            #expect(FileManager.default.fileExists(atPath: folder.appending(path: "pointer.mov").path))
+        }
+
         private func save(_ image: CGImage, _ name: String) throws {
             let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../dist").standardizedFileURL
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
