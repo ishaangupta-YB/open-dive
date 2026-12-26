@@ -361,9 +361,9 @@ actor Perception {
     private func paint(_ frame: Frame, masks: [Rect<ScreenSpace>], unread: Set<UInt32>, windows: [ScreenWindow], in scene: Scene) throws -> Picture {
         guard let picture = Picture(frame) else { throw CaptureError.noFrame }
         for area in masks { picture.cover(area) }
-        // What is private leaves a grey place, so that the model does not wonder. Not our own windows: they are left out of the picture,
-        // which shows what is behind them. The overlay lies over the whole screen, and until 0.2.0 painted all of it grey.
-        for (i, window) in windows.enumerated() where window.processID != getpid() && (unread.contains(window.id) || scene.hidden.contains(window.processID) || scene.rules.windows.contains(window.id)) {
+        // What is private is covered, in case it got into the picture. Our overlay cannot: macOS leaves it out of all of them. It lies over
+        // the whole screen, and until 0.2.0 that was all grey for the model as soon as our pointer was there.
+        for (i, window) in windows.enumerated() where (window.isInPictures || window.processID != getpid()) && (unread.contains(window.id) || scene.hidden.contains(window.processID) || scene.rules.windows.contains(window.id)) {
             picture.cover(window.frame, behind: windows[..<i].filter { $0.hidesWhatIsBehind && !scene.hidden.contains($0.processID) && !scene.notices.contains($0.processID) }.map(\.frame), gray: 0.5)
         }
         return picture
