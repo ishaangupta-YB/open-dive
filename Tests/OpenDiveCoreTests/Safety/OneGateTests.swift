@@ -18,7 +18,7 @@ import Testing
     static let rules = [
         Rule(what: "posts input events", pattern: #"\.post\s*\(\s*tap\b|\bCGEvent\s*(\(|\.init|\.post)|CGEvent(Create|Post)|postToPid|tapPostEvent|CGPost(Mouse|Keyboard|ScrollWheel)Event|CGWarpMouse|CGDisplayMoveCursor|IOHIDPostEvent|IOHIDUserDevice|SLEvent|SLPSPost|CGSPost|AXUIElementPostKeyboardEvent"#,
              allowed: ["OpenDiveMac/InputPoster.swift"]),
-        Rule(what: "taps the event stream", pattern: #"\btapCreate"#, allowed: ["OpenDiveMac/TakeoverMonitor.swift"]),
+        Rule(what: "taps the event stream", pattern: #"\btapCreate"#, allowed: ["OpenDiveMac/TakeoverMonitor.swift", "OpenDiveMac/KeyListener.swift"]),
         Rule(what: "acts through accessibility", pattern: "AXUIElementPerformAction", allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/"]),
         // The exception asks a browser to build its accessibility tree and changes nothing the person sees.
         Rule(what: "changes things through accessibility", pattern: "AXUIElementSetAttributeValue", allowed: ["OpenDiveMac/MacDesktop.swift", "OpenDiveMac/Control/"], except: #""(AXManualAccessibility|AXEnhancedUserInterface)" as CFString, true"#),
@@ -73,6 +73,13 @@ import Testing
             files[String(url.standardizedFileURL.path.dropFirst(root.path.count).drop { $0 == "/" })] = try String(contentsOf: url, encoding: .utf8)
         }
         return files
+    }
+
+    /// Whoever hears the keys may do no more than that.
+    @Test func whoeverTapsOnlyListens() throws {
+        let taps = try Self.sources().filter { $0.value.contains("tapCreate") }
+        #expect(Set(taps.keys) == ["OpenDiveMac/TakeoverMonitor.swift", "OpenDiveMac/KeyListener.swift"])
+        for (path, source) in taps { #expect(source.contains("options: .listenOnly") && !source.contains("defaultTap") && source.components(separatedBy: "tapCreate(").count == 2, "\(path)") }
     }
 
     @Test func nothingInTheAppGoesAroundTheGate() async throws {

@@ -27,7 +27,7 @@ import OpenDiveMac
 
     private let pressed: () -> Void, released: () -> Void, mixed: () -> Void
     private(set) var kind: Kind?
-    private var isDown = false, flags: Tap?, keys: Tap?, poll: Timer?, waiting: Task<Void, Never>?, typed: UInt32 = 0
+    private var isDown = false, flags: KeyListener?, keys: KeyListener?, poll: Timer?, waiting: Task<Void, Never>?, typed: UInt32 = 0
 
     /// `mixed`: another key came while it was down, so it was never meant for us.
     init(pressed: @escaping () -> Void, released: @escaping () -> Void, mixed: @escaping () -> Void) { (self.pressed, self.released, self.mixed) = (pressed, released, mixed) }
@@ -46,7 +46,7 @@ import OpenDiveMac
 
     private func watch() {
         guard let kind, flags == nil else { return }
-        flags = Tap([.flagsChanged]) { [weak self] _, event in self?.changed(event.getIntegerValueField(.keyboardEventKeycode), event.flags) }
+        flags = KeyListener([.flagsChanged]) { [weak self] _, event in self?.changed(event.getIntegerValueField(.keyboardEventKeycode), event.flags) }
         if flags != nil {
             poll?.invalidate()
             poll = nil
@@ -77,7 +77,7 @@ import OpenDiveMac
             isDown = true
             // Only now does anybody look at what is typed, and only at whether something is.
             let clicks: [CGEventType] = kind == .globe ? [] : [.leftMouseDown, .rightMouseDown]
-            keys = Tap([.keyDown] + clicks) { [weak self] type, event in
+            keys = KeyListener([.keyDown] + clicks) { [weak self] type, event in
                 // What the agent does meanwhile is not the person. macOS itself reports a key 179 for the globe.
                 if !PersonInput.isOurs(event), type != .keyDown || event.getIntegerValueField(.keyboardEventKeycode) != 179 { self?.mix() }
             }
@@ -92,41 +92,6 @@ import OpenDiveMac
         guard isDown else { return }
         (isDown, keys) = (false, nil)
         mixed()
-    }
-
-    /// Listens on the main thread and never delays anybody. Nil when macOS does not allow it.
-    private final class Tap {
-        private let port: CFMachPort, source: CFRunLoopSource, box: Unmanaged<Box>
-        private final class Box: @unchecked Sendable { // used on the main thread only
-            var port: CFMachPort?
-            let hear: @MainActor (CGEventType, CGEvent) -> Void
-            init(_ hear: @escaping @MainActor (CGEventType, CGEvent) -> Void) { self.hear = hear }
-        }
-
-        init?(_ types: [CGEventType], _ hear: @escaping @MainActor (CGEventType, CGEvent) -> Void) {
-            let box = Unmanaged.passRetained(Box(hear)), mask = types.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
-            guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask, callback: { _, type, event, info in
-                let box = Unmanaged<Box>.fromOpaque(info!).takeUnretainedValue()
-                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                    if let port = box.port { CGEvent.tapEnable(tap: port, enable: true) }
-                } else {
-                    nonisolated(unsafe) let event = event
-                    MainActor.assumeIsolated { box.hear(type, event) }
-                }
-                return Unmanaged.passUnretained(event)
-            }, userInfo: box.toOpaque()), let source = CFMachPortCreateRunLoopSource(nil, port, 0) else { box.release(); return nil }
-            box.takeUnretainedValue().port = port
-            (self.port, self.source, self.box) = (port, source, box)
-            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        }
-        deinit {
-            CGEvent.tapEnable(tap: port, enable: false)
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-            CFMachPortInvalidate(port)
-            // It may be the one that is just calling.
-            let box = box
-            DispatchQueue.main.async { box.release() }
-        }
     }
 }
 
@@ -149,7 +114,6 @@ import OpenDiveMac
         if key == .globe, let globe { return "macOS also \(globe) when you tap 🌐. In System Settings, Keyboard, set “Press 🌐 key to” to “Do Nothing”." }
         return nil
     }
-    static func openKeyboard() { if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") { NSWorkspace.shared.open(url) } }
 }
 
 extension Preferences.TalkKey {
