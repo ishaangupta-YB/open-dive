@@ -95,6 +95,7 @@ public actor Listener {
     public func change(_ id: Int, to mode: Turn.Mode) {
         guard isOpen(id) else { return }
         self.mode = mode
+        if mode == .held { hush() } // whoever takes the key wants to be heard
         turn.change(to: mode, at: now)
         show()
     }
@@ -246,10 +247,13 @@ public actor Listener {
             do {
                 try await loader?.value
                 for try await transcript in transcriber.transcribe(stream) { await self?.heard(transcript, sentence) }
-                // Ended without a last word: what was understood is all there is.
-                await self?.heard(Transcript("", isFinal: true), sentence)
+                await self?.brokeOff(sentence)
             } catch { await self?.fail(error, of: sentence, opening) }
         }
+    }
+
+    private func brokeOff(_ number: Int) {
+        if number == sentence { carryOut(turn.breakOff(at: now)) }
     }
 
     private func fail(_ error: any Error, of number: Int, _ id: Int) { if number == sentence { fail(error, id) } }

@@ -50,7 +50,7 @@ import Testing
 
     /// F-45 and the gate: from the key coming up to an instruction.
     @Test func aHeldKeyFromTheMicrophoneToTheInstruction() async throws {
-        let parts = VoiceParts.mac()
+        let parts = MacVoice().parts
         try await parts.prepare()
         await parts.warmUp()
         let listener = Listener(parts)
@@ -84,7 +84,7 @@ import Testing
 
     /// The parts of the app, with a microphone that hears all the Mac plays: the worst echo there can be.
     static func parts(cancelsEcho: Bool = false) async throws -> VoiceParts {
-        var parts = VoiceParts.mac()
+        var parts = MacVoice().parts
         parts.source = Microphone(cancelsEcho: cancelsEcho)
         try await parts.prepare()
         await parts.warmUp()

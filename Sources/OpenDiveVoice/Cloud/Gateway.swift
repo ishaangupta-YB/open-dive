@@ -10,6 +10,15 @@ public struct CloudChoice: Sendable {
     /// Whether a conversation answers with sound.
     public var isAloud: Bool
     public init(voice: Preferences.CloudVoice, key: String, isAloud: Bool = false) { (self.voice, self.key, self.isAloud) = (voice, key, isAloud) }
+
+    /// Nil when everything stays on this Mac: they have not agreed, or there is no key.
+    public init?(_ preferences: Preferences, key: String?) {
+        guard let voice = preferences.cloudVoice, voice.provider == Gateway.provider, let key, !key.isEmpty else { return nil }
+        self.init(voice: voice, key: key, isAloud: preferences.replies != .off)
+    }
+
+    /// Whether the sound of their voice goes there, and not only the text of our answers.
+    public var hearsElsewhere: Bool { voice.hears != nil || voice.talks != nil }
 }
 
 public struct CloudVoiceError: Error, Sendable, Hashable, CustomStringConvertible {

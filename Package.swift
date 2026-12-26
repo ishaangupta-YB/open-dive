@@ -52,6 +52,10 @@ targets.append(.testTarget(name: "OpenDiveAppTests", dependencies: ["OpenDiveApp
 products.append(.executable(name: "OpenDiveLauncher", targets: ["OpenDiveLauncher"]))
 #endif
 
+// Swift 6.4 does not compile a file again when a type inside a type it uses has grown, and then reads the wrong memory: tests that
+// crash or, worse, pass. So whatever a module imports is taken as changed when it is built anew.
+for target in targets { target.swiftSettings = (target.swiftSettings ?? []) + [.unsafeFlags(["-disable-incremental-imports"])] }
+
 let package = Package(
     name: "OpenDive",
     platforms: [.macOS(.v15)],

@@ -13,7 +13,7 @@ final class Ears: Sendable {
     /// Only the limits a test is about count. The scripted parts are as slow as the machine they run on.
     static func patient(_ change: (inout Turn.Timing) -> Void = { _ in }) -> Turn.Timing {
         var t = Turn.Timing()
-        (t.final, t.silent, t.idle, t.idleInNoise) = (.seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
+        (t.final, t.silent, t.idle, t.idleInNoise, t.others) = (.seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
         change(&t)
         return t
     }
@@ -178,6 +178,17 @@ let step = Duration.milliseconds(100)
         await ears.until { ears.voice.sentence == 2 }
         await ears.listener.change(2, to: .once)
         await ears.until { ears.hearings.last?.mode == .once }
+    }
+
+    /// It is reading something aloud with an open microphone, and they take the key: it is silent and hears them.
+    @Test func theKeySilencesUs() async {
+        let ears = Ears(ScriptedVoice { _ in "" })
+        await ears.open()
+        await ears.until { ears.voice.sentence == 1 }
+        await ears.listener.speak("A very long story.")
+        await ears.until { ears.voice.isSpeaking }
+        await ears.listener.change(1, to: .held)
+        await ears.until(passing: .milliseconds(20)) { !ears.voice.isSpeaking && ears.voice.sentence == 2 }
     }
 
     /// Whoever takes the key speaks at once, and the model may still be on its way into memory.

@@ -4,6 +4,7 @@ import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
 import OpenDiveSession
+import OpenDiveVoice
 
 @MainActor @Observable final class SettingsModel {
     @ObservationIgnored let app: AppContext
@@ -29,6 +30,25 @@ import OpenDiveSession
     var usesVoice: Bool {
         get { preferences.voiceConsent != nil }
         set { preferences.voiceConsent = newValue ? .now : nil }
+    }
+
+    // MARK: A voice from a service
+
+    /// Who understands what they say.
+    enum Ears: Hashable { case mac, service, conversation }
+    var ears: Ears { preferences.cloudVoice.map { $0.talks != nil ? .conversation : $0.hears != nil ? .service : .mac } ?? .mac }
+    var speaksElsewhere: Bool { preferences.cloudVoice?.speaks != nil }
+
+    let gateway = Provider.named(Gateway.provider)!
+    /// Without a key nothing goes there, and this Mac does the work.
+    var hasVoiceKey: Bool { ((try? app.keys.key(for: gateway)) ?? nil) != nil }
+    /// Why the last sentence was not understood there.
+    var voiceProblem: String? { ears == .mac ? nil : app.voice?.problem }
+
+    /// After they have agreed, or to take that back. The date is that of the last yes.
+    func change(ears: Ears? = nil, speaksElsewhere: Bool? = nil) {
+        let ears = ears ?? self.ears, speaks = speaksElsewhere ?? self.speaksElsewhere
+        preferences.cloudVoice = ears == .mac && !speaks ? nil : .init(provider: gateway.id, hears: ears == .service ? Gateway.hears : nil, talks: ears == .conversation ? Gateway.talks : nil, speaks: speaks ? Gateway.speaks : nil)
     }
 
     // MARK: Never asking

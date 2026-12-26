@@ -17,8 +17,10 @@ import OpenDiveVoice
         let preferences = PreferenceStore(), keys = KeyStore(environment: ProcessInfo.processInfo.environment, vault: Keychain())
         let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder, voice: .mac()))
-        app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop, history: engine)
+        let gateway = Provider.named(Gateway.provider)!
+        let voice = MacVoice(name: gateway.name) { CloudChoice(await preferences.value, key: (try? keys.key(for: gateway)) ?? nil) }
+        engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder, voice: voice.parts))
+        app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop, history: engine, voice: voice)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
