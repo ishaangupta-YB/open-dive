@@ -13,6 +13,7 @@ struct FileDrag: Sendable {
     private let source: AXHandle, chosen: Set<URL>
     /// Some of what else is in the list, to see when it has closed the gap.
     private let others: [AXHandle]
+    private let list: AXHandle?, count: Int
 
     /// What is chosen around a file and was just copied: ⌥⌘V moves it into whatever folder is open then. Nil when no file is chosen.
     init?(copying file: AXUIElement) {
@@ -22,7 +23,7 @@ struct FileDrag: Sendable {
             return FileMoves.Item(url, name: url.lastPathComponent, isFolder: isFolder)
         }
         guard !items.isEmpty else { return nil }
-        (source, self.chosen, destination, others) = (AXHandle(ref: file), chosen, nil, [])
+        (source, self.chosen, destination, others, list, count) = (AXHandle(ref: file), chosen, nil, [], nil, 0)
     }
 
     /// Nil when it is not about files, or the disk does not say enough about them.
@@ -48,6 +49,8 @@ struct FileDrag: Sendable {
         var others: [AXHandle] = []
         for file in snapshot.elements.filter({ $0.entry != nil && $0.entry != .sidebar && $0.role != "Row" }).suffix(30) { others.append(AXHandle(ref: try await handle(file.id))) }
         self.others = others
+        list = source.ref.ancestors.first { ["AXOutline", "AXList", "AXTable"].contains(AXTree.copy($0, "AXRole") as? String) }.map(AXHandle.init)
+        count = list.map(Self.length) ?? 0
         chosen = live
         self.items = items
         destination = if let onto { try await (AXTree.copy(handle(onto.id), "AXURL") as? URL).flatMap { FileID($0.path) } } else { nil }
@@ -95,8 +98,19 @@ struct FileDrag: Sendable {
         return nil
     }
 
-    /// Icons glide into the gap that was left, and whoever aims at one meanwhile misses it.
+    private static func length(_ list: AXHandle) -> Int {
+        for name in ["AXRows", "AXChildren"] {
+            var count: CFIndex = 0
+            if AXUIElementGetAttributeValueCount(list.ref, name as CFString, &count) == .success { return count }
+        }
+        return 0
+    }
+
+    /// The disk is ahead of the window by half a second. Then the item goes, and the icons glide into the gap: whoever aims at one
+    /// meanwhile misses it.
     private func rest() async throws {
+        guard let list else { return }
+        for _ in 0..<30 where Self.length(list) == count { try await Task.sleep(for: .milliseconds(50)) }
         var last = others.map { AXTree.frame(of: $0.ref) }, calm = 0
         for _ in 0..<20 where calm < 4 {
             try await Task.sleep(for: .milliseconds(60))
