@@ -120,13 +120,15 @@ let step = Duration.milliseconds(100)
 
     /// Words said while the last word on the sentence before is awaited are not lost.
     @Test func theNextSentenceMayBeginBeforeTheLastIsUnderstood() async {
-        let ears = Ears(ScriptedVoice { $0 == 1 ? nil : "" }, timing: Ears.patient { $0.final = .seconds(1) })
+        let ears = Ears(ScriptedVoice { $0 == 1 ? nil : "" })
         await ears.open()
         await ears.until { ears.voice.sentence == 1 }
         ears.voice.understand("open notes")
         await ears.until(passing: step) { ears.voice.isOver(1) }
         for _ in 0..<5 { ears.voice.sound(loud: true) }
-        await ears.until(passing: step) { ears.said == ["open notes"] && ears.voice.sentence == 2 }
+        try? await Task.sleep(for: .milliseconds(50))
+        ears.voice.understand("Open Notes.", isFinal: true)
+        await ears.until(passing: step) { ears.said == ["Open Notes."] && ears.voice.sentence == 2 }
         await ears.until { ears.voice.sounds(of: 2).count { $0.samples[0] > 0.1 } == 5 }
         #expect(!ears.voice.sounds(of: 1).contains { $0.samples[0] > 0.1 })
     }

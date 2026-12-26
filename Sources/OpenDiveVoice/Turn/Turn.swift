@@ -14,8 +14,9 @@ public struct Turn: Sendable {
         public var pause: Duration = .milliseconds(800), unfinished: Duration = .milliseconds(1_800)
         /// But not while the transcriber still finds words. In a room that never gets quiet, that alone decides.
         public var settled: Duration = .milliseconds(500), noisy: Duration = .milliseconds(2_200)
-        /// How long the transcriber may take for its last word. Then what it had must do.
-        public var final: Duration = .milliseconds(1_500)
+        /// How long the transcriber may take for its last word: 30 to 250 ms, and over 1.5 s on a Mac that is busy. After this it
+        /// is stuck, and what it had until then may be half of the sentence.
+        public var final: Duration = .seconds(5)
         /// The room still echoes after we have spoken.
         public var echo: Duration = .milliseconds(600)
         /// Listening ends by itself when nobody has said a word for this long and no task runs, however loud the room.
@@ -154,7 +155,12 @@ public struct Turn: Sendable {
             if let finishing, now - finishing >= timing.loading { close(); return [.close(.notReady)] }
             return []
         }
-        if let finishing { return now - finishing >= timing.final ? end(text, now) : [] }
+        if let finishing {
+            guard now - finishing >= timing.final else { return [] }
+            let part = text
+            close()
+            return [.close(.cutOff(part))]
+        }
         guard mode != .held else { return [] } // the key says when
         guard text.isEmpty else { return isOver(now) ? finish(now) : [] }
         if !isWorking || mode == .once, now - max(idle, loud ?? idle) >= timing.idle || now - idle >= timing.idleInNoise { close(); return [.close(nil)] }

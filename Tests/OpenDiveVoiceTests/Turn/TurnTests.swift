@@ -67,12 +67,19 @@ struct Play {
         #expect(p.pass(0.3, loud: true) == [.finish])
     }
 
-    @Test func aLastWordThatNeverComesIsNotWaitedFor() {
+    /// "Delete the file" may have gone on with "I made just now".
+    @Test func halfASentenceIsNoInstruction() {
+        for mode in [Turn.Mode.open, .once, .held] {
+            var p = Play()
+            _ = p.turn.open(mode, at: p.now)
+            #expect(p.say("delete the file") + (mode == .held ? p.turn.release(at: p.now) : p.pass(1)) == [.finish])
+            #expect(p.pass(4) == [], "it may be slow")
+            #expect(p.pass(1.1) == [.close(.cutOff("delete the file"))] && !p.turn.isOpen)
+            #expect(p.final("Delete the file I made just now.") == [], "too late, and they were told")
+        }
+        // A transcriber that ends without a word does not take away what was understood.
         var p = Play()
         _ = p.open()
-        #expect(p.say("open notes") + p.pass(1) == [.finish])
-        #expect(p.pass(1.6) == [.instruct("open notes"), .listen])
-        // And one without words does not take away what was understood.
         #expect(p.say("scroll down") + p.pass(1) == [.finish])
         #expect(p.final("  ") == [.instruct("scroll down"), .listen])
     }
@@ -113,7 +120,7 @@ struct Play {
         _ = p.open()
         _ = p.say("undo")
         _ = p.turn.release(at: p.now)
-        #expect(p.pass(1.6, sound: false) == [.instruct("undo"), .close(nil)])
+        #expect(p.pass(4.5, sound: false) == [] && p.final("Undo.") == [.instruct("Undo."), .close(nil)])
     }
 
     // MARK: Stop and pause
@@ -322,7 +329,7 @@ struct Play {
             #expect(p.pass(0.5, loud: true) == [] && p.pass(30) == [] && p.turn.isOpen && !p.turn.isReady)
             #expect(p.turn.release(at: p.now) == [.finish] && p.pass(9) == [])
             p.turn.ready(at: p.now)
-            #expect(p.pass(1.4) == [], "the last word is only awaited from now on")
+            #expect(p.pass(4.8) == [], "the last word is only awaited from now on")
             #expect(p.final("Open Notes.") == [.instruct("Open Notes."), .close(nil)])
         }
         // But nobody waits forever.

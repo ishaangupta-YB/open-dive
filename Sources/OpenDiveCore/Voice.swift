@@ -13,6 +13,8 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
     case nothingHeard
     /// The key was held for so long that it is more likely stuck.
     case tooLong
+    /// The end of the sentence never came from the speech model. Half an instruction may mean the opposite, so it is none.
+    case cutOff(String)
     /// The speech model did not come in time.
     case notReady
     /// This Mac cannot turn speech in this language into text by itself. Then it is not done at all, and never elsewhere.
@@ -29,6 +31,7 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
         case .silent: "No sound arrives from the microphone. Check which one is chosen in System Settings, under Sound, Input."
         case .nothingHeard: "No words were heard. Hold the key while you speak, and let go when you are done."
         case .tooLong: "The key was down for more than two minutes, so nothing was done with what was heard. Say it again in shorter parts."
+        case .cutOff(let part): (part.isEmpty ? "Speech recognition did not answer in time" : "Only a part was understood: “\(ScreenText.clean(part, limit: 80))”") + ". Nothing was done. Please say it again."
         case .notReady: "Speech recognition is still getting ready, so nothing was done. Try again in a moment."
         case .noModel(let language): "This Mac cannot turn speech in \(language) into text by itself, and the sound is never sent anywhere else. Turn on Dictation for this language in System Settings, under Keyboard, and try again."
         case .failed(let why): "Listening stopped: \(why). Try again, or type."
