@@ -89,7 +89,7 @@ struct PermissionsPage: View {
                 row(.microphone, "Microphone", model.usesVoice ? "Open only while you hold the key, or after a tap." : "Only asked for once you allow voice.", now.microphone == true)
                 if VoiceAccess.needsSpeech { row(.speech, "Speech Recognition", "To turn what you say into text on this Mac.", now.speech == true) }
                 if model.preferences.talkKey == .globe {
-                    LabeledContent { if now.isFree { Allowed(text: "Free") } else { Button("Open Keyboard Settings…") { Permissions.open(.keyboard) } } } label: {
+                    LabeledContent { if now.isFree { Allowed(text: "Free") } else { Button("Open Keyboard Settings…") { Permissions.open(Permissions.Page.keyboard) } } } label: {
                         Explained("The fn key 🌐", now.globe.map { "macOS also \($0) when you tap it. Set “Press 🌐 key to” to “Do Nothing”." } ?? (now.isFree ? "A tap on it does nothing else." : "If a tap also shows emoji or changes the keyboard, set “Press 🌐 key to” to “Do Nothing”."))
                     }
                 }
