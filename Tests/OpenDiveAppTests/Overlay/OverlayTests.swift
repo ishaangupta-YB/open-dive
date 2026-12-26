@@ -307,6 +307,41 @@ extension Live {
             #expect(gaps.count > 200 && gaps[gaps.count / 2] < 17.5)
         }
 
+        /// Sent elsewhere halfway, pressed again too early, told to wait: whatever happens, it goes on from how it looks.
+        @Test func nothingOfThePointerJumps() async throws {
+            let overlay = Overlay { _ in }
+            defer { overlay.close() }
+            let panel = try #require(overlay.panels[CGMainDisplayID()]), looks = Looks(panel.scene.cursor)
+            let link = try #require(panel.contentView).displayLink(target: looks, selector: #selector(Looks.tick))
+            overlay.show(Self.content(cursor: CGPoint(x: 100, y: 100)))
+            try await Task.sleep(for: .milliseconds(900))
+            link.add(to: .main, forMode: .common)
+            var content = Self.content()
+            for i in 0..<24 {
+                let gesture = [SessionState.Cursor.Gesture.press, .press, .move, .type, .press, .scroll][i % 6], far = i % 4 == 0
+                content.cursor = .init(at: Point(x: far ? 1_000 - Double(i) * 20 : 300 + Double(i % 3) * 6, y: 150 + Double(i % 5) * 90), gesture: gesture, step: i + 1)
+                content.isWaiting = i % 7 == 6
+                overlay.show(content)
+                try await Task.sleep(for: .milliseconds([90, 170, 260, 430][i % 4]))
+            }
+            link.invalidate()
+            let jumps = zip(looks.all, looks.all.dropFirst()).filter { $1.time - $0.time < 0.02 } // a frame that was missed is no jump
+            func worst(_ of: (Looks.Look) -> Double) -> Double { jumps.map { abs(of($1) - of($0)) }.max() ?? 9 }
+            print("METRIC pointer_jumps n=\(jumps.count) halo=\(worst(\.halo)) size=\(worst(\.size)) lean=\(worst(\.lean))")
+            #expect(jumps.count > 200 && worst(\.halo) < 0.1 && worst(\.size) < 0.09 && worst(\.lean) < 0.09)
+        }
+
+        @MainActor final class Looks: NSObject {
+            struct Look { var time: Double, halo: Double, size: Double, lean: Double }
+            var all: [Look] = []
+            private let cursor: AgentCursor
+            init(_ cursor: AgentCursor) { self.cursor = cursor }
+            @objc func tick(_ link: CADisplayLink) {
+                guard let arrow = cursor.arrow.presentation(), let halo = cursor.halo.presentation() else { return }
+                all.append(Look(time: link.timestamp, halo: Double(halo.opacity), size: arrow.value(forKeyPath: "transform.scale.x") as? Double ?? 1, lean: arrow.value(forKeyPath: "transform.rotation.z") as? Double ?? 0))
+            }
+        }
+
         @MainActor final class Frames: NSObject {
             var times: [Double] = [], places: [CGPoint] = []
             private let scene: OverlayScene

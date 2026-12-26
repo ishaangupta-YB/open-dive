@@ -141,7 +141,7 @@ struct FactsView: View {
             Text(name).foregroundStyle(.theme(.mutedForeground)).gridColumnAlignment(.trailing)
             VStack(alignment: .leading, spacing: 1) {
                 Text(fact.text).fixedSize(horizontal: false, vertical: true)
-                Link(fact.source.host() ?? "Source", destination: fact.source).font(.small).accessibilityLabel("Source for \(name): \(fact.source.host() ?? "")")
+                Link(fact.source.host() ?? "Source", destination: fact.source).asLink().font(.small).accessibilityLabel("Source for \(name): \(fact.source.host() ?? "")")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

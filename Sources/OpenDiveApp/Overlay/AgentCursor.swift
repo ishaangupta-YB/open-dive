@@ -7,7 +7,8 @@ import OpenDiveCore
 @MainActor final class AgentCursor {
     /// Its position is the tip.
     let layer = CALayer()
-    private let arrow: CALayer, halo: CALayer, ripples: [CALayer], tag = CALayer(), signs: [SessionState.Cursor.Gesture: CALayer]
+    let arrow: CALayer, halo: CALayer
+    private let ripples: [CALayer], tag = CALayer(), signs: [SessionState.Cursor.Gesture: CALayer]
     private var last: SessionState.Cursor?, way: (glide: Glide, since: Double)?
 
     init() {

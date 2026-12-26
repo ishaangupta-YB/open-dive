@@ -51,6 +51,7 @@ struct HistoryPage: View {
                                     Text(step.step).font(.step).lineLimit(3)
                                     if !step.app.isEmpty { Text(step.app).font(.small).foregroundStyle(.theme(.mutedForeground)) }
                                 }
+                                .layoutPriority(1)
                                 Spacer(minLength: 12)
                                 Text(step.outcome).font(.second).foregroundStyle(.theme(.mutedForeground)).multilineTextAlignment(.trailing).lineLimit(3).frame(maxWidth: 190, alignment: .trailing)
                             }
