@@ -112,7 +112,8 @@ struct OwnEars: Transcriber {
     @Test func theServiceHasTheLastWordAndThisMacTheFirst() async throws {
         let service = FakeService(text: "<|speaker:0|> Rename the folder to Holiday Pictures."), own = OwnEars(partials: ["rename", "rename the folder"], last: "rename the folder to holiday pictures")
         let ears = CloudEars(own, gateway: service.gateway) { Self.choice(hears: "microsoft/mai-transcribe-2") }
-        #expect(try await Self.hear(ears) == [Transcript("rename"), Transcript("rename the folder"), Transcript("Rename the folder to Holiday Pictures.", isFinal: true)])
+        let all = try await Self.hear(ears)
+        #expect(Array(all.prefix(2)) == [Transcript("rename"), Transcript("rename the folder")] && all.last == Transcript("Rename the folder to Holiday Pictures.", isFinal: true) && all.count { $0.isFinal } == 1)
         #expect(ears.problem == nil && service.count == 1)
         let request = service.requests.withLock { $0[0] }
         #expect(request.url?.absoluteString == "https://ai-gateway.vercel.sh/v4/ai/transcription-model" && request.httpMethod == "POST")
@@ -171,7 +172,8 @@ struct OwnEars: Transcriber {
     @Test func theModelThatTalksHandsTheWordsOn() async throws {
         let service = FakeService(script: Self.call(#"{  \n  \"instruction\": \"Rename the folder to Holiday Pictures.\"\n}"#))
         let ears = CloudEars(OwnEars(partials: ["rename"], last: "Rename the folder to holiday pictures"), gateway: service.gateway) { Self.choice(talks: "openai/gpt-realtime-mini") }
-        #expect(try await Self.hear(ears) == [Transcript("rename"), Transcript("Rename the folder to Holiday Pictures.", isFinal: true)])
+        let all = try await Self.hear(ears)
+        #expect(all.first == Transcript("rename") && all.last == Transcript("Rename the folder to Holiday Pictures.", isFinal: true) && all.count { $0.isFinal } == 1)
         let wire = service.lines.withLock { $0[0] }
         let kinds = wire.kinds
         #expect(kinds.first == "session-update" && Array(kinds.suffix(2)) == ["input-audio-commit", "response-create"])

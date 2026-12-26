@@ -32,6 +32,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private let ears: Listener?
     /// The opening of the microphone that counts, from the moment it was asked for. Nil when nothing may be heard.
     private var listening: Int?, openings = 0
+    /// Its microphone is closing or closed, and the last word is awaited. Then the key opens a new one, and the old one goes on.
+    private var isClosing = false, trailing: Set<Int> = []
+    /// All that is heard, in one line, so that two sentences in a row stay in order.
+    private var line: AsyncStream<(opening: Int, event: VoiceEvent)>.Continuation?
     /// Set while the talk key is down: whether it found the microphone open.
     private var keyFoundOpen: Bool?
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
@@ -55,6 +59,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     deinit {
         for viewer in viewers.values { viewer.finish() }
+        line?.finish()
         if let ears { Task { [openings] in await ears.close(upTo: openings) } }
     }
 
@@ -130,7 +135,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
             await ears?.close(upTo: openings)
         case .finishSpeaking:
             keyFoundOpen = nil
-            if let listening { await ears?.finish(listening) }
+            if let listening {
+                isClosing = true
+                await ears?.finish(listening)
+            }
         case .erase(let id):
             tracker.erase(id)
             showMarks()
@@ -283,15 +291,19 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard listening == nil else { return }
         openings += 1
         let mine = openings
-        listening = mine
+        (listening, isClosing) = (mine, false)
         if job == nil { wipe() }
         change { ($0.input, $0.voiceProblem, $0.understanding) = (.voice, nil, nil) }
         guard let ears else { return deafen(.failed("this version has no voice")) }
         let preferences = await parts.preferences()
         guard listening == mine else { return }
         guard preferences.voiceConsent != nil else { return deafen(.notAgreed) }
-        let events = await ears.open(mine, isHeld ? .held : Self.mode(preferences))
-        Task { [weak self] in for await event in events { await self?.heard(event, mine) } }
+        if line == nil {
+            let (events, line) = AsyncStream.makeStream(of: (opening: Int, event: VoiceEvent).self)
+            self.line = line
+            Task { [weak self] in for await (opening, event) in events { await self?.heard(event, opening) } }
+        }
+        await ears.open(mine, isHeld ? .held : Self.mode(preferences)) { [line] in if let event = $0 { line?.yield((mine, event)) } }
         Task { [weak self, pause = timing.quietCheck] in
             repeat { try? await Task.sleep(for: pause) } while await self?.mayStillHear(mine) ?? false
         }
@@ -303,6 +315,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
     /// While the key is down everything said is meant for us, also what began before.
     private func press() async {
         guard keyFoundOpen == nil else { return }
+        if let listening, isClosing {
+            // They have more to say, and the last word on the sentence before is still to come.
+            trailing.insert(listening)
+            self.listening = nil
+        }
         keyFoundOpen = listening != nil
         // To reach for the key paused the agent, and that is all it meant.
         if let job, job.hold == .takeover, ContinuousClock.now - job.heldAt < timing.reach { job.isHeldByKey = true }
@@ -316,7 +333,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard !wasOpen else { return await send(.use(.typing)) }
         let preferences = await parts.preferences()
         if let listening { await ears?.change(listening, to: Self.mode(preferences)) }
-        await goOnAfterKey()
+        Task { await goOnAfterKey() } // may wait for a sentence, and closing the microphone may not wait for that
     }
 
     /// Nothing was said that would have ended the pause.
@@ -335,8 +352,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
     /// From here on nothing counts that was said. The sound system is told, and may take its time.
     /// `isClosed`: it says so itself, and may still be saying something aloud.
     private func deafen(_ problem: VoiceProblem? = nil, isClosed: Bool = false) {
-        guard listening != nil else { return }
-        (listening, keyFoundOpen) = (nil, nil)
+        guard listening != nil || !isClosed && !trailing.isEmpty else { return }
+        (listening, keyFoundOpen, isClosing) = (nil, nil, false)
+        if !isClosed { trailing = [] }
         change {
             ($0.input, $0.hearing, $0.understanding, $0.voiceProblem) = (.typing, nil, nil, problem)
             if $0.phase == .listening { $0.phase = .idle }
@@ -355,8 +373,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
     }
 
     private func heard(_ event: VoiceEvent, _ opening: Int) {
-        guard listening == opening else { return }
+        let isTrailing = trailing.contains(opening)
+        guard listening == opening || isTrailing else { return }
         switch event {
+        case .hearing where isTrailing, .understanding where isTrailing: break
+        case .closed(let problem) where isTrailing:
+            trailing.remove(opening)
+            if let problem { change { $0.voiceProblem = problem } }
+        case .missed(let problem): change { $0.voiceProblem = problem }
         case .hearing(let hearing):
             change {
                 $0.hearing = hearing
@@ -365,9 +389,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
             }
             // Not over the sound of another app: that may be what speaks.
             let command = early.hear(hearing.text)
-            if hearing.text.isEmpty { begunEarly = nil }
             if let command, job == nil, hearing.mode == .held || !hearing.isShared { start(command, isSpoken: false, isEarly: true) }
         case .understanding(let text):
+            isClosing = true
             change {
                 ($0.hearing, $0.understanding) = (nil, text)
                 if $0.phase == .idle, $0.ending == nil || !text.isEmpty { $0.phase = .listening }
@@ -375,9 +399,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .control(.stop): Task(priority: .high) { await stop() }
         case .control(.pause): Task(priority: .high) { await hold(.asked) }
         case .said(let text):
-            let begun = begunEarly
-            begunEarly = nil
-            spoken = Task { [before = spoken, takenBack] in
+            // The next sentence may have begun already, so the words tell whether it was this one.
+            var begun: Job?
+            if let job = begunEarly, EarlyStart.command(in: text)?.lowercased() == job.said[0].lowercased() { (begun, begunEarly) = (job, nil) }
+            spoken = Task { [before = spoken, takenBack, begun] in
                 await before?.value
                 await finishEarly()
                 if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }) }

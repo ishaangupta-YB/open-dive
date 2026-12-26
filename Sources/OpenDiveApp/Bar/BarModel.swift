@@ -109,7 +109,7 @@ import OpenDiveSession
         }
         guard app.preferences.value.voiceConsent != nil else {
             notice = Notice(text: VoiceProblem.notAgreed.text, button: ("Allow Voice", { [weak self] in
-                self?.app.preferences.value.voiceConsent = .now
+                self?.app.preferences.value.agreeToVoice()
                 self?.listen()
             }))
             return

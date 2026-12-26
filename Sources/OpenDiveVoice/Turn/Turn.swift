@@ -90,11 +90,15 @@ public struct Turn: Sendable {
         return isSpeaking || deafUntil != nil ? [] : begin(now)
     }
 
-    /// The key went down, or came up again at once. The sentence goes on.
-    public mutating func change(to mode: Mode, at now: Time) {
-        guard isOpen, !isLast, mode != self.mode else { return }
+    /// The key went down, or came up again at once. The sentence goes on, unless another app may have spoken it: with the key
+    /// everything counts, so then it begins anew.
+    @discardableResult public mutating func change(to mode: Mode, at now: Time) -> [Effect] {
+        guard isOpen, !isLast, mode != self.mode else { return [] }
+        let isTheirs = isShared
         (self.mode, idle, opened) = (mode, now, now)
-        if mode == .held, let until = deafUntil { deafUntil = min(until, now + timing.heldEcho) }
+        guard mode == .held else { return [] }
+        if let until = deafUntil { deafUntil = min(until, now + timing.heldEcho) }
+        return isTheirs && takesSound ? [.drop] + begin(now) : []
     }
 
     /// The transcriber has begun to work through what was said so far.
@@ -107,9 +111,21 @@ public struct Turn: Sendable {
     /// Somebody has looked whether another app plays.
     public mutating func others(play: Bool, at now: Time) {
         guard isOpen else { return }
-        if play { isMixed = true } else if othersPlay == true { othersUntil = now + timing.echo }
+        // What was understood while nobody knew may have been theirs.
+        if play || othersPlay == nil && !text.isEmpty { isMixed = true }
+        if !play, othersPlay == true { othersUntil = now + timing.echo }
         (othersPlay, othersAt) = (play, now)
     }
+
+    /// The sentence is over, and its last word is still to come: it goes on as a turn of its own, which closes with it. What is said
+    /// from now on is the next sentence, and does not wait. `next` begins that one.
+    public func split() -> Turn {
+        var old = self
+        // Whose words they were is settled by now.
+        (old.isLast, old.isMixed, old.othersPlay, old.othersAt) = (true, isShared, false, nil)
+        return old
+    }
+    public mutating func next(at now: Time) -> [Effect] { isOpen && !isSpeaking && deafUntil == nil ? begin(now) : [] }
 
     /// The transcriber has ended without a last word. With nothing before it that is an empty sentence, and else half of one.
     public mutating func breakOff(at now: Time) -> [Effect] {
@@ -150,10 +166,10 @@ public struct Turn: Sendable {
         guard takesSound else { return [] }
         let new = ScreenText.clean(transcript.text)
         if let answer = transcript.answer, transcript.isFinal {
-            // Asked to cancel something, one model said "Got it, I'll cancel that", and nothing was cancelled. So while a task runs, and
-            // for whatever steers one, only the person's own words count.
+            // Asked to cancel something, one model said "Got it, I'll cancel that", and nothing was cancelled. So an answer counts for
+            // small talk while nothing is being done. For everything else the person's own words do.
             let heard = ScreenText.clean(answer.heard)
-            return !heard.isEmpty && (isWorking || SpokenControl.steers(heard)) ? end(heard, nil, now) : end("", answer, now)
+            return !isWorking && SpokenControl.isSmallTalk(heard) ? end("", answer, now) : end(heard, nil, now)
         }
         if transcript.isFinal { return end(new.isEmpty ? text : new, nil, now) }
         guard !new.isEmpty, new != text else { return [] }
@@ -181,12 +197,13 @@ public struct Turn: Sendable {
             return isOpen ? begin(now) : []
         }
         guard isOpen else { return [] }
-        if let at = othersAt, now - at > timing.others { (othersPlay, othersAt) = (nil, nil) }
+        if let at = othersAt, now - at > timing.others { (othersPlay, othersAt, isMixed) = (nil, nil, true) }
         if !isLast, now - sound >= timing.silent { close(); return [.close(.silent)] }
         if mode == .held, !isLast, now - opened >= timing.held { close(); return [.close(.tooLong)] }
         guard takesSound else { return [] }
         guard isReady else {
-            if let finishing, now - finishing >= timing.loading { close(); return [.close(.notReady)] }
+            // With the key they decide how long. Without it nobody would close a microphone whose model hangs.
+            if finishing.map({ now - $0 >= timing.loading }) ?? (mode != .held && now - opened >= timing.idleInNoise) { close(); return [.close(.notReady)] }
             return []
         }
         if let finishing {

@@ -76,6 +76,7 @@ let step = Duration.milliseconds(100)
         await ears.until { ears.voice.isOpen && ears.voice.sounds(of: 1).count > 3 }
         await ears.listener.close(upTo: 1)
         #expect(!ears.voice.isOpen && !ears.voice.sound(loud: true))
+        try? await Task.sleep(for: .milliseconds(50)) // what was read before still arrives
         let read = ears.voice.sounds(of: 1).count, events = ears.events.count
         ears.voice.understand("delete everything", isFinal: true)
         try? await Task.sleep(for: .milliseconds(150))
@@ -127,7 +128,7 @@ let step = Duration.milliseconds(100)
         await ears.until(passing: step) { ears.voice.isOver(1) }
         for _ in 0..<5 { ears.voice.sound(loud: true) }
         try? await Task.sleep(for: .milliseconds(50))
-        ears.voice.understand("Open Notes.", isFinal: true)
+        ears.voice.understand("Open Notes.", isFinal: true, of: 1)
         await ears.until(passing: step) { ears.said == ["Open Notes."] && ears.voice.sentence == 2 }
         await ears.until { ears.voice.sounds(of: 2).count { $0.samples[0] > 0.1 } == 5 }
         #expect(!ears.voice.sounds(of: 1).contains { $0.samples[0] > 0.1 })
@@ -160,6 +161,25 @@ let step = Duration.milliseconds(100)
         let end = ContinuousClock.now + .seconds(20)
         while ears.voice.isOpen, .now < end { try await Task.sleep(for: .milliseconds(5)) }
         #expect(!ears.voice.isOpen)
+    }
+
+    /// One of several is lost: they hear of it, and it goes on listening.
+    @Test func aLostSentenceIsSaidAndTheNextOneCounts() async {
+        let ears = Ears(ScriptedVoice { _ in nil }, timing: Ears.patient { $0.final = .seconds(5) })
+        await ears.open()
+        await ears.until { ears.voice.sentence == 1 }
+        ears.voice.understand("delete the file")
+        await ears.until(passing: step) { ears.voice.isOver(1) }
+        ears.voice.understand("open notes")
+        ears.time.pass(.seconds(6))
+        await ears.until { ears.events.contains(.missed(.cutOff("delete the file"))) }
+        await ears.until(passing: step) { ears.voice.isOver(2) }
+        ears.voice.understand("Open Notes.", isFinal: true, of: 2)
+        await ears.until { ears.said == ["Open Notes."] }
+        #expect(ears.voice.isOpen && !ears.isOver)
+        // And the key ends it, with all that still waits.
+        await ears.listener.close(upTo: 1)
+        await ears.until { ears.isOver && !ears.voice.isOpen }
     }
 
     @Test func aHeldKeyIsOneSentenceHoweverLongThePauses() async {

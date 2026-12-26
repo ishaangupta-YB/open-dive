@@ -69,12 +69,14 @@ public final class SystemSpeaker: Speaker {
     }
 
     public func speak(_ text: String) async {
+        // Only its own words are silenced, or one that is cancelled late would cut off the next.
+        let id = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { done in
-                mouth.say(AVSpeechUtterance(string: text), done)
-                if Task.isCancelled { mouth.hush() }
+                mouth.say(text, id, done)
+                if Task.isCancelled { mouth.hush(id) }
             }
-        } onCancel: { mouth.hush() }
+        } onCancel: { mouth.hush(id) }
     }
 }
 
@@ -111,20 +113,25 @@ private final class Player: NSObject, AVAudioPlayerDelegate, @unchecked Sendable
 private final class Mouth: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "speaker", qos: .userInitiated)
     private lazy var synthesizer = { let s = AVSpeechSynthesizer(); s.delegate = self; return s }()
-    private let now = Mutex<(utterance: ObjectIdentifier, done: CheckedContinuation<Void, Never>)?>(nil)
+    private let now = Mutex<(id: UUID, utterance: ObjectIdentifier, done: CheckedContinuation<Void, Never>)?>(nil)
 
     func warmUp() { queue.async { self.synthesizer.write(AVSpeechUtterance(string: "Ready")) { _ in } } }
 
-    func say(_ utterance: AVSpeechUtterance, _ done: CheckedContinuation<Void, Never>) {
+    func say(_ text: String, _ mine: UUID, _ done: CheckedContinuation<Void, Never>) {
         hush()
-        let id = ObjectIdentifier(utterance)
-        now.withLock { $0 = (id, done) }
+        let utterance = AVSpeechUtterance(string: text), id = ObjectIdentifier(utterance)
+        now.withLock { $0 = (mine, id, done) }
         nonisolated(unsafe) let utterance = utterance
         queue.async { if self.now.withLock({ $0?.utterance == id }) { self.synthesizer.speak(utterance) } }
     }
 
-    func hush() {
-        guard let old = now.withLock({ now in defer { now = nil }; return now }) else { return }
+    /// Nil: whatever it is.
+    func hush(_ id: UUID? = nil) {
+        guard let old = now.withLock({ now in
+            guard id == nil || now?.id == id else { return nil as (id: UUID, utterance: ObjectIdentifier, done: CheckedContinuation<Void, Never>)? }
+            defer { now = nil }
+            return now
+        }) else { return }
         old.done.resume()
         queue.async { self.synthesizer.stopSpeaking(at: .immediate) }
     }

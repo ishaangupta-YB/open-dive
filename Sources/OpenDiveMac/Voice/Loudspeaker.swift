@@ -8,16 +8,11 @@ enum Loudspeaker {
     /// The sound system can hang while devices come and go. Then nobody gets an answer, and what is heard does not count.
     static let othersPlay: @Sendable () async -> Bool = { await withCheckedContinuation { done in queue.async { done.resume(returning: look()) } } }
 
-    /// False with headphones on a wire, which nobody else hears. Of a Bluetooth device macOS does not say what it is.
+    /// To whatever device it goes: macOS does not say whether headphones or a loudspeaker hang on a socket, and an app may use
+    /// another one than the chosen. When macOS does not answer, it may well be so.
     static func look() -> Bool {
-        let system = AudioObjectID(kAudioObjectSystemObject)
-        guard let processes: [AudioObjectID] = list(system, kAudioHardwarePropertyProcessObjectList) else { return false }
-        let isPlaying = processes.contains { p in
-            value(p, kAudioProcessPropertyIsRunningOutput, UInt32(0)) == 1 && value(p, kAudioProcessPropertyPID, pid_t(0)) != getpid()
-        }
-        guard isPlaying, let output = value(system, kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0)) else { return isPlaying }
-        let headphones = UInt32(0x6864_706E) // 'hdpn', the socket for a wire
-        return value(output, kAudioDevicePropertyDataSource, UInt32(0), scope: kAudioObjectPropertyScopeOutput) != headphones
+        guard let processes: [AudioObjectID] = list(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList) else { return true }
+        return processes.contains { value($0, kAudioProcessPropertyIsRunningOutput, UInt32(0)) == 1 && value($0, kAudioProcessPropertyPID, pid_t(0)) != getpid() }
     }
 
     private static func value<T: BitwiseCopyable>(_ object: AudioObjectID, _ property: AudioObjectPropertySelector, _ empty: T, scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> T? {

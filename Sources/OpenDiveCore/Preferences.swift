@@ -89,6 +89,14 @@ public struct Preferences: Sendable, Hashable, Codable {
     /// Whether what is on the screen may be read and sent to this provider at all.
     public func allows(provider: String) -> Bool { consent?.provider == provider }
 
+    /// Yes to the microphone, which is a yes to this Mac's own ears and to nobody else's.
+    public mutating func agreeToVoice(at date: Date = Date()) {
+        voiceConsent = date
+        cloudVoice?.hears = nil
+        cloudVoice?.talks = nil
+        if cloudVoice?.speaks == nil { cloudVoice = nil }
+    }
+
     /// Anything a newer or older version did not write keeps its default, so an update never loses the rest.
     public init(from decoder: any Decoder) throws {
         self.init()
