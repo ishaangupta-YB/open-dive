@@ -26,7 +26,7 @@ import Testing
     }
 
     /// Google as it was on 2026-12-26: the search field is a text area, and the page has a dozen other things beside it.
-    @Test(.disabled("the rule is being written")) func returnInGooglesOwnFieldAsksNothing() {
+    @Test func returnInGooglesOwnFieldAsksNothing() {
         let page = Self.page("https://www.google.com/search?q=hello", [
             .init("TextField", "Address and search bar", value: "google.com/search?q=hello"), .init("WebArea", "hello - Google Search"),
             .init("Link", "Skip to main content", in: 1), .init("Button", "New thread", in: 1), .init("Button", "Settings", in: 1), .init("Button", "Add files, tools and select a model", in: 1),
@@ -36,6 +36,22 @@ import Testing
         ])
         let risk = Self.risk(page) { _ in .key(.enter) }
         #expect(risk.tier < .confirm || !risk.isImportant, "\(risk)")
+    }
+
+    /// The same words elsewhere, a dialog on top, or something from the screen in the field: then it is no simple search.
+    @Test func onlyAPlainSearchIsOne() {
+        func enter(_ url: String, _ field: Thing, _ more: [Thing] = [], trust: ModelProfile.Trust = .strict) -> RiskAssessment {
+            Policy.assess({ _ in .key(.enter) }, Self.page(url, [.init("WebArea", "Page"), field, .init("Button", "Share", in: 0)] + more), said: Self.said, trust: trust)
+        }
+        let field = Thing("TextArea", "Search", value: "ishaangupta1201", in: 0, focused: true), google = "https://www.google.com/search?q=hello"
+        #expect(enter(google, field).tier < .confirm && enter("https://duckduckgo.com/", field).tier < .confirm)
+        for (name, risk) in [
+            ("another site", enter("https://www.google.com.evil.example/search", field)), ("another page of Google", enter("https://www.google.com/account/share", field)),
+            ("another field", enter(google, Thing("TextArea", "Message", value: "hello", in: 0, focused: true))),
+            ("a dialog", enter(google, field, [.init("Dialog", "Send feedback?"), .init("Button", "Send", in: 3)])),
+            ("a code from the screen", enter(google, Thing("TextArea", "Search", value: "4711-AB-99213", in: 0, focused: true))),
+        ] { #expect(risk.tier >= .confirm && risk.isImportant, "\(name): \(risk)") }
+        #expect(enter(google, Thing("TextArea", "Search", value: "4711-AB-99213", in: 0, focused: true), trust: .standard).tier < .confirm)
     }
 
     /// What the quieter setting must not let through.
