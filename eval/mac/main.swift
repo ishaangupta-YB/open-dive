@@ -74,6 +74,21 @@ let tasks = [
                  for name in Set(filesToSort.values) { wanted[name] = "folder" }
                  return wanted.keys.filter { found[$0] != wanted[$0] }.sorted().map { "missing: \($0)" } + found.keys.filter { wanted[$0] == nil }.sorted().map { "should not be there: \($0)" }
              }),
+    // The first example that setup offers.
+    GateTask(name: "calc", instruction: "Open Calculator and work out 18% of 249",
+             prepare: { _ in
+                 try shell("/usr/bin/pkill", "-x", "Calculator")
+                 for left in ["Library/Containers/com.apple.calculator/Data/Library/Saved Application State", "Library/Saved Application State/com.apple.calculator.savedState"] {
+                     try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser.appending(path: left))
+                 }
+             },
+             problems: { _ in
+                 func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
+                 func all(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 14 ? [e] : [e] + (get(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) } }
+                 guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.calculator").first else { return ["Calculator is not open"] }
+                 let shown = all(AXUIElementCreateApplication(app.processIdentifier)).flatMap { e in ["AXValue", "AXDescription"].compactMap { get(e, $0) as? String } }
+                 return shown.contains { $0.contains("44.82") } ? [] : ["shown: \(shown.filter { $0.contains(where: \.isNumber) }.prefix(20))"]
+             }),
     GateTask(name: "form", instruction: "Fill in the form in Safari and save it: full name Ruth Okafor, email ruth@northwind.example, phone 555-0142, company Northwind, country Portugal, and as notes \"Prefers mornings\".",
              prepare: { _ in
                  try? FileManager.default.removeItem(at: saved)
