@@ -58,16 +58,16 @@ import Testing
         for (n, text) in Self.commands.enumerated() {
             let log = Log(), player = try Self.file(text), pressed = ContinuousClock.now
             log.follow(await listener.open(n + 1, .held))
-            let hears = try #require(await log.wait(Self.isHearing), "\(log.events)")
+            let hears = try #require(await log.wait(20, Self.isHearing), "\(log.events)")
             opened.append(Self.ms(hears - pressed))
             player.play()
             // Lets go with the last sound of the file, as people do.
             while player.isPlaying { try await Task.sleep(for: .milliseconds(2)) }
             let released = ContinuousClock.now
             await listener.finish(n + 1)
-            let said = await log.wait { Self.isSaid($0) || Self.isClosed($0) }
+            let said = await log.wait(20) { Self.isSaid($0) || Self.isClosed($0) }
             waits.append(said.map { Self.ms($0 - released) } ?? .nan)
-            _ = await log.wait(Self.isClosed)
+            _ = await log.wait(20, Self.isClosed)
             if VoiceTests.words(log.said.first ?? "") != VoiceTests.words(text) { wrong.append("\(text) -> \(log.said)") }
             #expect(log.said.count <= 1)
         }
