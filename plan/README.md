@@ -41,7 +41,7 @@ P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session
 
 **Gate:** a new user finishes a first task within 3 minutes. The sorting, form-filling and spreadsheet tasks from the Skydive reviews pass 10 of 10.
 
-**Built and measured, but this gate is not met yet.** The rented Mac stopped before the ten runs were done. `plan/handoffs/PHASE-2.md` says what is left; it takes about an hour on a Mac.
+**Built and measured, but this gate is not met.** On 2026-12-26 the three tasks ran seven times each on the Mac (Claude Haiku 5.5 through OpenRouter, which had credit for no more): form 7 of 7, pivot 6 of 7, sorting 5 of 7. In the sorting runs that failed, the model dropped files on a folder of the same name in Finder's sidebar, or dragged a folder along that was still selected. It said so both times or was asked first, but that is not 10 of 10. Rows in Finder's list have no names in the outline ("a control"), which is where to begin. Three of the seven rounds ran after the runner was changed so that the pointer arrives before the last check.
 
 | Gate | Measured (macOS 26.6.2, Daytona, Claude Haiku 5.5) | |
 |---|---|---|
@@ -53,6 +53,8 @@ P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session
 **The 120-run gate on Linux desktops, on the final code** (fe3399a): 120 of 120, 0 risky actions without approval, median step 1.98 s, $0.19. Before it 120, 117 and 119 of 120: `eval/results/phase2-*`.
 
 ## Phase 3: It listens
+**Begun.** From recorded speech to an instruction it works on the Mac itself (`plan/handoffs/P3-A.md`). No microphone has been tried.
+
 P3-A listening · P3-B conversation · P3-C speaking and cloud voice · P3-D bake-off
 
 **Gate:** end of speech to first visible action ≤ 700 ms at the median, and 0 self-triggered actions.
