@@ -47,7 +47,19 @@ import Testing
         #expect(Glide.duration(30, .balanced) < Glide.duration(300, .balanced) && Glide.duration(300, .balanced) < Glide.duration(1_500, .balanced))
         for way in [10.0, 300, 3_000, 30_000] {
             #expect(Glide.duration(way, .fast) < Glide.duration(way, .balanced) && Glide.duration(way, .balanced) < Glide.duration(way, .deliberate))
-            #expect(Glide.duration(way, .balanced) >= 0.24 && Glide.duration(way, .balanced) <= 0.75)
+            #expect(Glide.duration(way, .balanced) >= 0.30 && Glide.duration(way, .balanced) <= 0.90)
+        }
+    }
+
+    /// What makes it soothing: it is fastest before the middle, and the last tenth of the way takes a quarter of the time or more.
+    @Test func itComesToRestSlowly() {
+        for (from, to) in Self.ways {
+            let glide = Glide(from: from, to: to), way = distance(from, to)
+            let speeds = (0...200).map { hypot(glide.velocity(at: Double($0) / 200).x, glide.velocity(at: Double($0) / 200).y) }
+            let fastest = Double(speeds.firstIndex(of: speeds.max()!)!) / 200
+            #expect(fastest > 0.35 && fastest < 0.48, "\(fastest)")
+            #expect(distance(glide.place(at: 0.72), to) < way * 0.1)
+            #expect(speeds.last! == 0 && speeds[196] < speeds.max()! * 0.01)
         }
     }
 }

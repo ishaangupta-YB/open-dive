@@ -17,6 +17,9 @@ public struct Preferences: Sendable, Hashable, Codable {
     public enum Resume: String, Sendable, Hashable, Codable, CaseIterable { case automatic, ask }
     public enum BarPlace: String, Sendable, Hashable, Codable, CaseIterable { case left, center, right }
 
+    /// Light or dark, whatever the Mac does, or the same as the Mac.
+    public enum Appearance: String, Sendable, Hashable, Codable, CaseIterable { case system, light, dark }
+
     public struct Shortcut: Sendable, Hashable, Codable {
         public var key: Key, modifiers: Modifiers
         public init(key: Key, modifiers: Modifiers) { self.key = key; self.modifiers = modifiers }
@@ -37,6 +40,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     public var resume = Resume.ask
     public var shortcut = Shortcut(key: .space, modifiers: .control)
     public var barPlace = BarPlace.center
+    public var appearance = Appearance.system
     /// Bundle IDs, on top of the ones that are never read.
     public var excludedApps: Set<String> = []
     /// Hosts such as "bank.example". Their subdomains count too.
@@ -77,6 +81,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         read(.resume, into: &resume)
         read(.shortcut, into: &shortcut)
         read(.barPlace, into: &barPlace)
+        read(.appearance, into: &appearance)
         read(.excludedApps, into: &excludedApps)
         read(.excludedSites, into: &excludedSites)
         read(.hidesPrivateBrowsing, into: &hidesPrivateBrowsing)
@@ -101,6 +106,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         try c.encode(resume, forKey: .resume)
         try c.encode(shortcut, forKey: .shortcut)
         try c.encode(barPlace, forKey: .barPlace)
+        try c.encode(appearance, forKey: .appearance)
         try c.encode(excludedApps, forKey: .excludedApps)
         try c.encode(excludedSites, forKey: .excludedSites)
         try c.encode(hidesPrivateBrowsing, forKey: .hidesPrivateBrowsing)
@@ -114,7 +120,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, excludedApps, excludedSites, hidesPrivateBrowsing, display
+        case consent, voiceConsent, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

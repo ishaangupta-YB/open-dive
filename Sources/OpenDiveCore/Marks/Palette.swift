@@ -4,6 +4,7 @@ import Foundation
 public struct Paint: Sendable, Hashable {
     public struct RGB: Sendable, Hashable {
         public var r: Double, g: Double, b: Double
+        public init(r: Double, g: Double, b: Double) { (self.r, self.g, self.b) = (r, g, b) }
         init(_ hex: Int) { r = Double(hex >> 16) / 255; g = Double(hex >> 8 & 255) / 255; b = Double(hex & 255) / 255 }
 
         var luminance: Double {
