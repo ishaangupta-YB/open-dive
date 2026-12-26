@@ -92,7 +92,7 @@ func percentile(_ v: [Double], _ p: Double) -> Double { let s = v.sorted(); retu
 
 var runs: [Run] = []
 for name in engines {
-    let ears = try await engine(name), isLive = name == "mac" // where partial results matter, it hears at the speed of speech
+    let ears = try await engine(name), isLive = !name.hasPrefix("hears:") // where partial results matter, it hears at the speed of speech
     for noise in noises {
         for (place, file) in files.enumerated() {
             let parts = file.dropLast(4).split(separator: "-"), number = Int(parts.last!)!
