@@ -183,7 +183,15 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard let text = Self.instruction(text) else { return }
         hush() // they have moved on
         if let job, job.isEarly { await end(job, .stopped) } // typed meanwhile, and that is what counts
+        if let job, !showsOnly, Self.isNewTask(text, after: job) { await end(job, .stopped) }
         if let job { await correct(job, text, showsOnly: showsOnly, isSpoken: isSpoken) } else { start(text, showsOnly: showsOnly, isSpoken: isSpoken, doneEarly: doneEarly) }
+    }
+
+    /// "Open TextEdit" while "Open Maps" still runs, because Maps takes long, corrects nothing. Only when both are such a command
+    /// and nothing else: in the middle of real work "open Mail" may well be meant for it.
+    private static func isNewTask(_ text: String, after job: Job) -> Bool {
+        func opens(_ text: String) -> Bool { switch InstantCommand(text) { case .app?, .site?: true; default: false } }
+        return job.said.count == 1 && !job.policy.showsOnly.withLock { $0 } && opens(job.said[0]) && opens(text)
     }
 
     private func start(_ text: String, showsOnly: Bool = false, byPerson: Bool = true, isSpoken: Bool = false, isEarly: Bool = false, doneEarly: String? = nil) {
