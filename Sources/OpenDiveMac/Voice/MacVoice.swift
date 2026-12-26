@@ -57,7 +57,7 @@ public enum VoiceAccess {
         case .speechOff: "com.apple.preference.security?Privacy_SpeechRecognition"
         case .noMicrophone, .silent: "com.apple.preference.sound?input"
         case .noModel: "com.apple.Keyboard-Settings.extension"
-        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady, .cutOff, .shared: nil
+        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady, .cutOff: nil
         }
         return page.flatMap { URL(string: "x-apple.systempreferences:" + $0) }
     }

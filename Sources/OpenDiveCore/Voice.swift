@@ -11,8 +11,6 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
     case silent
     /// The key was held, and there was no word in it.
     case nothingHeard
-    /// Another app was playing, so the words may have been its own (S-23).
-    case shared
     /// The key was held for so long that it is more likely stuck.
     case tooLong
     /// The end of the sentence never came from the speech model. Half an instruction may mean the opposite, so it is none.
@@ -32,7 +30,6 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
         case .noMicrophone: "This Mac has no microphone. Connect one, or choose one in System Settings, under Sound, Input."
         case .silent: "No sound arrives from the microphone. Check which one is chosen in System Settings, under Sound, Input."
         case .nothingHeard: "No words were heard. Hold the key while you speak, and let go when you are done."
-        case .shared: "Another app is playing sound, so what was heard did not count. Hold the key while you speak, or stop the sound."
         case .tooLong: "The key was down for more than two minutes, so nothing was done with what was heard. Say it again in shorter parts."
         case .cutOff(let part): (part.isEmpty ? "Speech recognition did not answer in time" : "Only a part was understood: “\(ScreenText.clean(part, limit: 80))”") + ". Nothing was done. Please say it again."
         case .notReady: "Speech recognition is still getting ready, so nothing was done. Try again in a moment."

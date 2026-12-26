@@ -38,6 +38,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var line: AsyncStream<(opening: Int, event: VoiceEvent)>.Continuation?
     /// Set while the talk key is down: whether it found the microphone open.
     private var keyFoundOpen: Bool?
+    /// When the talk key last went down.
+    private var keyWentDown: ContinuousClock.Instant?
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
     private var early = EarlyStart()
@@ -320,7 +322,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             trailing.insert(listening)
             self.listening = nil
         }
-        keyFoundOpen = listening != nil
+        (keyFoundOpen, keyWentDown) = (listening != nil, .now)
         // To reach for the key paused the agent, and that is all it meant.
         if let job, job.hold == .takeover, ContinuousClock.now - job.heldAt < timing.reach { job.isHeldByKey = true }
         if let listening { await ears?.change(listening, to: .held) } else { await listen(isHeld: true) }
@@ -387,9 +389,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 // How the last task ended stays on show until the person says something new.
                 if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
             }
-            // Not over the sound of another app: that may be what speaks.
             let command = early.hear(hearing.text)
-            if let command, job == nil, hearing.mode == .held || !hearing.isShared { start(command, isSpoken: false, isEarly: true) }
+            if let command, job == nil { start(command, isSpoken: false, isEarly: true) }
         case .understanding(let text):
             isClosing = true
             change {
@@ -549,8 +550,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .pause:
             let sees = parts.watcher.isWatching
             if sees, ContinuousClock.now < ignoresHandUntil { return }
-            if keyFoundOpen != nil, job.hold == nil { job.isHeldByKey = true }
+            // The talk key itself: the news of it and this signal come in any order, and after a tap it may be up already.
+            let isUp = keyFoundOpen == nil, isKey = job.hold == nil && (!isUp || keyWentDown.map { ContinuousClock.now - $0 < timing.reach } ?? false)
+            if isKey { job.isHeldByKey = true }
             await hold(sees ? .takeover : .interrupted)
+            if isKey, isUp { Task { await goOnAfterKey() } }
         }
     }
 
