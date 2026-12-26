@@ -21,7 +21,9 @@ limit="${HANG_AFTER:-$(wants full && echo 2400 || echo 1200)}"
 (sleep "$limit"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing'; pkill -f "$PWD.*OpenDiveFixture") &
 guard=$!
 # The app's tests after the others: both use the one mouse, and each target only takes turns with itself.
+# In between the screen is cleared again: folders the driver's tests opened come up over our windows as soon as another app quits.
 script -q test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests # line by line; the log decides, below
+.build/tidy
 script -aq test.log swift test --skip-build --filter "OpenDiveAppTests.*($filter)"
 pkill -P "$guard"; kill "$guard" 2>/dev/null
 ./scripts/check-test-log.sh test.log || failed=1
