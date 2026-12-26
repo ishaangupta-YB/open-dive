@@ -20,9 +20,8 @@ import OpenDiveMac
         func isDown(_ code: Int64, _ flags: CGEventFlags) -> Bool? { code == Int64(self.code) ? flags.rawValue & side != 0 : nil }
         /// With another modifier it is part of somebody's shortcut.
         func isAlone(_ flags: CGEventFlags) -> Bool { flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl]).subtracting(flag).isEmpty }
-        var isDownNow: Bool {
-            self == .globe ? CGEventSource.flagsState(.hidSystemState).contains(.maskSecondaryFn) : CGEventSource.keyState(.hidSystemState, key: CGKeyCode(code))
-        }
+        /// The key and not its flag: after an arrow key that a program sent, the flag of fn stays set although nobody holds anything.
+        var isDownNow: Bool { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(code)) }
     }
 
     private let pressed: () -> Void, released: () -> Void, mixed: () -> Void
@@ -30,13 +29,15 @@ import OpenDiveMac
     private var isDown = false, flags: KeyListener?, keys: KeyListener?, poll: Timer?, waiting: Task<Void, Never>?, typed: UInt32?
     /// Whether the last change came from the listener.
     private var hears = false
+    /// It is still down, but was part of something else. It has to come up before it can mean us again.
+    private var isSpent = false
 
     /// `mixed`: another key came while it was down, so it was never meant for us.
     init(pressed: @escaping () -> Void, released: @escaping () -> Void, mixed: @escaping () -> Void) { (self.pressed, self.released, self.mixed) = (pressed, released, mixed) }
 
     func set(_ kind: Kind?) {
         guard kind != self.kind else { return }
-        (flags, keys, isDown) = (nil, nil, false)
+        (flags, keys, isDown, isSpent) = (nil, nil, false, false)
         poll?.invalidate()
         waiting?.cancel()
         (self.kind, poll, waiting) = (kind, nil, nil)
@@ -61,7 +62,7 @@ import OpenDiveMac
         guard poll?.timeInterval != pause else { return }
         poll?.invalidate()
         let timer = Timer(timeInterval: pause, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.look(CGEventSource.flagsState(.combinedSessionState), typed: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)) }
+            MainActor.assumeIsolated { self?.look(self?.kind?.isDownNow ?? false, CGEventSource.flagsState(.combinedSessionState), typed: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)) }
         }
         timer.tolerance = pause / 3
         RunLoop.main.add(timer, forMode: .common)
@@ -73,26 +74,27 @@ import OpenDiveMac
         changed(event.getIntegerValueField(.keyboardEventKeycode), event.flags)
     }
 
-    /// The state of the keyboard, and how many keys were ever typed.
-    func look(_ all: CGEventFlags, typed count: UInt32) {
+    /// Whether the key is down, the modifiers, and how many keys were ever typed.
+    func look(_ now: Bool, _ all: CGEventFlags, typed count: UInt32) {
         guard let kind else { return }
-        // An arrow key sets the flag of fn as well, and counts as typed.
-        let hasTyped = typed.map { $0 != count } ?? false, now = all.rawValue & kind.side != 0
+        let hasTyped = typed.map { $0 != count } ?? false
         typed = count
-        if isDown, hasTyped, !hears { return mix() }
-        guard now != isDown, !now || !hasTyped else { return }
+        if isDown, now, hasTyped, !hears { return mix() }
+        if !now { isSpent = false }
+        guard now != isDown, !isSpent else { return }
         // The listener has not said so. It is deaf, or an event was lost, and then this is the way.
         hears = false
         ask(every: Self.quick)
-        changed(Int64(kind.code), all)
+        changed(Int64(kind.code), now ? all.union(CGEventFlags(rawValue: kind.side)) : all.subtracting(CGEventFlags(rawValue: kind.side)))
     }
 
     func changed(_ code: Int64, _ now: CGEventFlags) {
         guard let kind else { return }
         guard let goesDown = kind.isDown(code, now) else { if isDown, !kind.isAlone(now) { mix() }; return }
-        guard goesDown != isDown else { return }
+        if !goesDown { isSpent = false }
+        guard goesDown != isDown, !isSpent else { return }
         if goesDown {
-            guard kind.isAlone(now) else { return }
+            guard kind.isAlone(now) else { return isSpent = true }
             isDown = true
             // Only now does anybody look at what is typed, and only at whether something is.
             let clicks: [CGEventType] = kind == .globe ? [] : [.leftMouseDown, .rightMouseDown]
@@ -109,7 +111,7 @@ import OpenDiveMac
 
     private func mix() {
         guard isDown else { return }
-        (isDown, keys) = (false, nil)
+        (isDown, isSpent, keys) = (false, true, nil)
         mixed()
     }
 }
