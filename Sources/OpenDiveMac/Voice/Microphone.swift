@@ -41,7 +41,8 @@ private final class Ear: @unchecked Sendable {
         guard format.sampleRate > 0, format.channelCount > 0 else { return out.finish(throwing: VoiceProblem.noMicrophone) }
         self.engine = engine
         input.installTap(onBus: 0, bufferSize: 1_024, format: nil) { @Sendable [weak self] buffer, _ in
-            guard let self, isOpen.load(ordering: .acquiring), let sound = Sound(buffer) else { return }
+            guard let self, isOpen.load(ordering: .acquiring), var sound = Sound(buffer) else { return }
+            sound.end = Listener.uptime()
             out.yield(sound)
         }
         // A headset was plugged in, or another microphone chosen. The engine has stopped by then.

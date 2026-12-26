@@ -28,6 +28,10 @@ public struct Preferences: Sendable, Hashable, Codable {
     public var consent: Consent?
     /// When they agreed that the microphone may be used. The first yes was about the screen and did not cover sound.
     public var voiceConsent: Date?
+    /// Hold to speak, from any app.
+    public var talkShortcut = Shortcut(key: .space, modifiers: .option)
+    /// After a tap on that key, or on the microphone, it listens until it is told to stop. Otherwise for one sentence.
+    public var keepsListening = false
     /// Says how a task ended aloud, while listening is on.
     public var speaksReplies = false
     /// `provider:model`, as `ModelFactory` reads it.
@@ -76,6 +80,8 @@ public struct Preferences: Sendable, Hashable, Codable {
         }
         readOptional(.consent, into: &consent)
         readOptional(.voiceConsent, into: &voiceConsent)
+        read(.talkShortcut, into: &talkShortcut)
+        read(.keepsListening, into: &keepsListening)
         read(.speaksReplies, into: &speaksReplies)
         read(.model, into: &model)
         readOptional(.strongerModel, into: &strongerModel)
@@ -102,6 +108,8 @@ public struct Preferences: Sendable, Hashable, Codable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(consent, forKey: .consent)
         try c.encode(voiceConsent, forKey: .voiceConsent)
+        try c.encode(talkShortcut, forKey: .talkShortcut)
+        try c.encode(keepsListening, forKey: .keepsListening)
         try c.encode(speaksReplies, forKey: .speaksReplies)
         try c.encode(model, forKey: .model)
         try c.encode(strongerModel, forKey: .strongerModel)
@@ -125,7 +133,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, display
+        case consent, voiceConsent, talkShortcut, keepsListening, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

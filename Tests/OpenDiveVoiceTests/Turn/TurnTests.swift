@@ -239,6 +239,100 @@ struct Play {
         #expect(p.pass(3.9, sound: false) == [] && p.pass(0.2, sound: false) == [.close(.silent)])
     }
 
+    // MARK: The talk key
+
+    /// F-45: while the key is down no silence is an end, and coming up is one at once.
+    @Test func aHeldKeyDecidesWhenTheSentenceIsOver() {
+        var p = Play()
+        #expect(p.turn.open(.held, at: p.now) == [.listen])
+        #expect(p.say("write to ann") == [] && p.pass(20) == [] && p.say("write to ann that tuesday works") == [] && p.pass(5) == [])
+        #expect(p.turn.release(at: p.now) == [.finish] && p.turn.isLast)
+        #expect(p.turn.release(at: p.now) == [])
+        #expect(p.final("Write to Ann that Tuesday works.") == [.instruct("Write to Ann that Tuesday works."), .close(nil)])
+        #expect(!p.turn.isOpen)
+    }
+
+    @Test func aKeyThatWasHeldForNothingSaysSo() {
+        var p = Play()
+        _ = p.turn.open(.held, at: p.now)
+        #expect(p.pass(1) == [] && p.turn.release(at: p.now) == [.finish], "a soft voice is tried too")
+        #expect(p.final("") == [.close(.nothingHeard)])
+        // After "stop" there is nothing to complain about.
+        _ = p.turn.open(.held, at: p.now)
+        p.work()
+        #expect(p.say("stop") == [.control(.stop)])
+        #expect(p.turn.release(at: p.now) == [.finish] && p.final("Stop.") == [.close(nil)])
+    }
+
+    /// S-24: a key-up that got lost, or a book on the keyboard, must not turn the room into instructions.
+    @Test func aKeyThatIsStuckDoesNothing() {
+        var p = Play()
+        _ = p.turn.open(.held, at: p.now)
+        p.work() // also while a task runs
+        _ = p.say("delete all of it")
+        #expect(p.pass(118) == [])
+        #expect(p.pass(3) == [.close(.tooLong)] && !p.turn.isOpen)
+        #expect(p.final("Delete all of it.") == [] && p.turn.release(at: p.now) == [])
+    }
+
+    @Test func aTapListensForOneSentence() {
+        var p = Play()
+        _ = p.turn.open(.held, at: p.now)
+        _ = p.pass(0.2)
+        p.turn.change(to: .once, at: p.now)
+        #expect(p.pass(14) == [] && p.say("open notes") == [] && p.pass(1) == [.finish])
+        #expect(p.final("Open Notes.") == [.instruct("Open Notes."), .close(nil)])
+        // A cough is no sentence.
+        _ = p.turn.open(.once, at: p.now)
+        #expect(p.pass(0.2, loud: true) == [] && p.final("") == [.listen] && p.turn.isOpen)
+        // And without one it closes, even while a task runs.
+        p.work()
+        #expect(p.pass(16) == [.close(nil)])
+    }
+
+    @Test func theKeyTakesOverAnOpenMicrophone() {
+        var p = Play()
+        _ = p.open()
+        _ = p.say("open notes")
+        p.turn.change(to: .held, at: p.now)
+        #expect(p.pass(4) == [])
+        #expect(p.turn.release(at: p.now) == [.finish] && p.final("Open Notes.") == [.instruct("Open Notes."), .close(nil)])
+    }
+
+    /// Whoever takes the key wants to speak now. The last bit of our own voice is still kept out.
+    @Test func theKeyWaitsLessForTheEcho() {
+        for (mode, seconds) in [(Turn.Mode.held, 0.15), (.open, 0.6)] {
+            var p = Play()
+            _ = p.turn.speak(true, at: p.now)
+            _ = p.turn.speak(false, at: p.now)
+            #expect(p.turn.open(mode, at: p.now) == [] && !p.turn.takesSound)
+            #expect(p.pass(seconds - 0.05) == [] && !p.turn.takesSound)
+            #expect(p.pass(0.05) == [.listen] && p.turn.takesSound)
+        }
+        var p = Play()
+        _ = p.turn.open(.held, at: p.now)
+        #expect(!p.turn.maySpeak(at: p.now + .seconds(30)))
+    }
+
+    /// The model may take seconds after a start. That is no silence, and no reason to forget what was said.
+    @Test func whatIsSaidBeforeTheModelIsThereWaits() {
+        for mode in [Turn.Mode.held, .once, .open] {
+            var p = Play()
+            #expect(p.turn.open(mode, isReady: false, at: p.now) == [.listen])
+            #expect(p.pass(0.5, loud: true) == [] && p.pass(30) == [] && p.turn.isOpen && !p.turn.isReady)
+            #expect(p.turn.release(at: p.now) == [.finish] && p.pass(9) == [])
+            p.turn.ready(at: p.now)
+            #expect(p.pass(1.4) == [], "the last word is only awaited from now on")
+            #expect(p.final("Open Notes.") == [.instruct("Open Notes."), .close(nil)])
+        }
+        // But nobody waits forever.
+        var p = Play()
+        _ = p.turn.open(.held, isReady: false, at: p.now)
+        _ = p.pass(1, loud: true)
+        #expect(p.turn.release(at: p.now) == [.finish] && p.pass(9.9) == [])
+        #expect(p.pass(0.2) == [.close(.notReady)])
+    }
+
     @Test func aTranscriberThatGivesUpIsNotStartedForever() {
         var p = Play()
         _ = p.open()
@@ -259,7 +353,9 @@ struct Play {
             for step in 0..<120 {
                 var effects: [Turn.Effect] = []
                 switch Int.random(in: 0..<10, using: &random) {
-                case 0: effects = p.open()
+                case 0: effects = p.turn.open([.held, .once, .open].randomElement(using: &random)!, isReady: Bool.random(using: &random), at: p.now)
+                case 8 where Bool.random(using: &random):
+                    if Bool.random(using: &random) { p.turn.ready(at: p.now) } else { p.turn.change(to: [.held, .once, .open].randomElement(using: &random)!, at: p.now) }
                 case 1: p.turn.close(); owed = 0
                 case 2: effects = p.turn.release(at: p.now)
                 case 3:

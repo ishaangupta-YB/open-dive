@@ -53,11 +53,18 @@ public struct SessionState: Sendable, Hashable {
 
     /// What the open microphone hears.
     public struct Hearing: Sendable, Hashable {
+        /// Until when it is open: as long as a key is held, for one sentence, or until somebody closes it.
+        public enum Mode: String, Sendable, Hashable { case held, once, open }
+        public var mode: Mode
+        /// False while the speech model is still being loaded. What is said meanwhile is not lost.
+        public var isReady: Bool
         /// The sentence so far. It may still change, and nothing is done with it before it is over.
         public var text: String
         /// How loud it is, from 0 to 1, for a meter. Changes at most 15 times a second.
         public var level: Double
-        public init(text: String = "", level: Double = 0) { self.text = text; self.level = level }
+        public init(text: String = "", level: Double = 0, mode: Mode = .open, isReady: Bool = true) {
+            (self.text, self.level, self.mode, self.isReady) = (text, level, mode, isReady)
+        }
     }
 
     public struct Queued: Sendable, Hashable, Identifiable {
@@ -70,6 +77,8 @@ public struct SessionState: Sendable, Hashable {
     public var input: Input = .typing
     /// Set as long as the microphone is open, also while a task runs. This must always be visible (S-24).
     public var hearing: Hearing?
+    /// The microphone is closed, and the last word on this sentence is awaited.
+    public var understanding: String?
     /// Why listening did not begin, or ended by itself. Gone when it is asked for again.
     public var voiceProblem: VoiceProblem?
     /// A few words about what is happening now, such as "Writing an email". Empty when idle.
@@ -120,6 +129,10 @@ public enum SessionCommand: Sendable, Hashable {
     case answer(SessionState.Question.ID, ApprovalAnswer)
     /// Opens the microphone, or closes it at once and forgets the sentence that was not over.
     case use(SessionState.Input)
+    /// The talk key went down: the microphone is open until it comes up again, and no silence ends the sentence.
+    case talk
+    /// It came up at once. The microphone stays open without it, or closes if it was open before.
+    case letGoOfKey
     /// The person has said everything: closes the microphone and does what was heard, without waiting for a silence.
     case finishSpeaking
     /// One mark, or all of them.
