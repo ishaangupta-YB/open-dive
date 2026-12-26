@@ -463,6 +463,14 @@ struct Assessor {
             let texts = typed.map { [$0, old + $0] } ?? [old]
             return texts.map { links.submitting($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.reduce(worst) { .stricter($0, $1) }
         }
+        // Return in the field of a search engine searches, whatever else its page offers. Not in a dialog over it, and what a weaker
+        // model puts into it goes to a stranger like the rest of an address.
+        if let focused, !withCommand, scene.isBrowser, scene.isInPage(focused), Scene.isSearch(focused), let address = scene.address, Links.isSearchPage(address),
+           !snapshot.elements.contains(where: Scene.isDialog), !snapshot.isPartial {
+            let links = Links(scene: scene), text = (focused.value ?? "") + " " + (typed ?? "")
+            return !scene.isStrict || links.asksOnlyForTheirWords(text) ? .init(.runUndoable, "searching the web", kind: .edit)
+                : .init(.confirm, "this searches the web for words that are not yours", kind: .send)
+        }
         // The system names its search fields. Any other is only called one, which counts where nothing at all could do harm.
         let isSearch = focused.map { f in Scene.hasSearchRole(f) && !scene.isInPage(f) || !snapshot.isPartial && Scene.isSearch(f) && activating(scene.pressable).tier <= .runUndoable } ?? false
         if scene.isChat, !isSearch { raise(.confirm, "Return may send this message", .send) }
