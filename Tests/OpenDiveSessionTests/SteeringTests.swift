@@ -449,7 +449,8 @@ import Testing
         await bench.session.send(.submit("write"))
         let end = await bench.until(within: .seconds(3)) { $0.ending != nil }
         #expect(end.ending == .failed("you no longer allow OpenRouter to see your screen") && end.sendingTo == nil)
-        #expect(isOver.withLock { $0 })
+        for _ in 0..<2000 where !isOver.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(isOver.withLock { $0 }, "the request is still open")
         await bench.session.send(.stop)
     }
 

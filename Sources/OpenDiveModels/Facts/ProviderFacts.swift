@@ -38,7 +38,7 @@ public struct ProviderFacts: Sendable, Hashable {
         return facts
     }
 
-    private static let openRouterHosts = "https://openrouter.ai/docs/guides/privacy/provider-logging"
+    private static let openRouter = "https://openrouter.ai/docs/guides/privacy/data-collection", openRouterHosts = "https://openrouter.ai/docs/guides/privacy/provider-logging"
     private static let vercel = "https://vercel.com/docs/ai-gateway/security-and-compliance/"
     private static let deepSeek = "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html"
     private static let google = "https://aistudio.google.com/docs/terms", sandbase = "https://www.sandbase.ai/privacy"
@@ -75,8 +75,8 @@ public struct ProviderFacts: Sendable, Hashable {
                       region: known("Collected, processed and stored in China.", deepSeek),
                       warning: "DeepSeek may train on what you send, keeps it as long as you have an account, and stores it in China. Opt out in your account first, and close what must stay private."),
         ProviderFacts(["openrouter"], place: "OpenRouter, which passes it on to the company that runs the model",
-                      retention: known("OpenRouter keeps nothing by default. The company that runs the model has its own rules, listed on the page.", openRouterHosts),
-                      training: known("Not by OpenRouter, unless you opt in. Some companies behind it may train; you can shut them out in your OpenRouter settings.", openRouterHosts),
+                      retention: known("OpenRouter keeps nothing by default, unless it suspects abuse of children. With companies it marks “Safety Retention”, it or they may keep what you send, to find abuse. Every company has its own rules.", openRouter),
+                      training: known("Not by OpenRouter, unless you opt in. Some companies behind it may train; you can shut them out in your OpenRouter settings.", openRouter),
                       region: known("Any region. Staying in the EU or the US needs a Business plan.", openRouterHosts)),
         ProviderFacts(["vercel"], place: "Vercel, which passes it on to the company that runs the model",
                       retention: known("Vercel deletes it once the request is done. The company that runs the model has its own rules.", vercel + "zdr"),
