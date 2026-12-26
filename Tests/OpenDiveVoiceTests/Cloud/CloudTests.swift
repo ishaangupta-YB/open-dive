@@ -211,10 +211,6 @@ struct OwnEars: Transcriber {
             _ = mode == .held ? turn.release(at: .seconds(2)) : turn.tick(at: .seconds(4))
             #expect(turn.hear(last, at: .seconds(5)) == [.answer(last.answer!)] + (mode == .open ? [.listen] : [.close(nil)]))
         }
-        // Nor from a video, and not after "stop".
-        var video = Turn()
-        _ = video.open(.open, isAlone: false, at: .zero)
-        #expect(video.hear(last, at: .seconds(1)) == [.listen])
     }
 
     /// It happened: "Cancel that." was answered with "Got it, I'll cancel that", and nothing was cancelled.

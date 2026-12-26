@@ -6,14 +6,16 @@ public struct Sound: Sendable, Hashable {
     public var samples: [Float], rate: Double
     /// When its last sample was recorded, on the clock of `Listener.uptime`. Nil: just now.
     public var end: Duration?
+    /// Without what the Mac itself plays. Only then may a microphone stay open by itself (S-23).
+    public var isClean = true
     public init(samples: [Float], rate: Double = 16_000, end: Duration? = nil) { (self.samples, self.rate, self.end) = (samples, rate, end) }
     var seconds: Double { rate > 0 ? Double(samples.count) / rate : 0 }
 }
 
 public protocol AudioSource: Sendable {
     /// The microphone is open exactly as long as somebody reads this. To stop reading closes it at once and waits for
-    /// nothing. Ends with a `VoiceProblem` when there is nothing to hear with. Without a held key it should keep out what the
-    /// Mac itself plays, as well as it can.
+    /// nothing. Ends with a `VoiceProblem` when there is nothing to hear with. In `open` it takes out what the Mac itself plays,
+    /// or says that it cannot: `Sound.isClean`.
     func listen(_ mode: SessionState.Hearing.Mode) -> AsyncThrowingStream<Sound, any Error>
 }
 
@@ -54,14 +56,12 @@ public struct VoiceParts: Sendable {
     public var load: @Sendable () async throws -> Void
     /// The same ahead of time, without asking anybody anything.
     public var warmUp: @Sendable () async -> Void
-    /// Whether another app plays sound that the microphone may hear. Asked several times a second. May hang.
-    public var othersPlay: @Sendable () async -> Bool
     /// Who else gets the sound while it listens. Nil: it stays on this Mac.
     public var receiver: @Sendable () async -> String? = { nil }
     public var source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker
     public init(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}, warmUp: @escaping @Sendable () async -> Void = {},
-                othersPlay: @escaping @Sendable () async -> Bool = { false }, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
-        (self.prepare, self.load, self.warmUp, self.othersPlay) = (prepare, load, warmUp, othersPlay)
+                source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
+        (self.prepare, self.load, self.warmUp) = (prepare, load, warmUp)
         self.source = source
         self.transcriber = transcriber
         self.speaker = speaker

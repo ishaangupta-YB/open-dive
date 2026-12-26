@@ -20,7 +20,7 @@ import Testing
             self.voice = voice
             var timing = Bench.quick
             timing.voiceTime = { [time] in time.now }
-            (timing.voice.idle, timing.voice.final, timing.voice.silent, timing.voice.idleInNoise, timing.voice.others) = (idle, .seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
+            (timing.voice.idle, timing.voice.final, timing.voice.silent, timing.voice.idleInNoise) = (idle, .seconds(100_000), .seconds(100_000), .seconds(100_000))
             bench = Bench(turns, items: items, timing: timing, voice: voice.parts(prepare: prepare)) { $0.voiceConsent = Date(); $0.keepsListening = true; change(&$0) }
             hum = Task { while !Task.isCancelled { voice.sound(); try? await Task.sleep(for: .milliseconds(5)) } }
         }
@@ -345,7 +345,7 @@ import Testing
     @Test(arguments: [true, false]) func theAppOpensWhileTheyStillSpeak(isHeld: Bool) async {
         let room = Room(voice: ScriptedVoice { _ in "Open Mail and write to Ann." }), model = room.bench.model([finish("Written.")])
         if isHeld { await room.session.send(.talk); await room.until { room.voice.sentence == 1 } } else { await room.listen() }
-        await room.bench.until { $0.hearing?.isShared == false }
+        await room.bench.until { $0.hearing != nil }
         await beginning(room)
         for _ in 0..<2_000 where await room.bench.desk.performed.isEmpty { try? await Task.sleep(for: .milliseconds(2)) }
         #expect(await room.bench.desk.performed == [.openApp("Mail")])
@@ -359,22 +359,11 @@ import Testing
         #expect(await room.bench.desk.performed == [.openApp("Mail")])
     }
 
-    /// S-23 before the end of a sentence: the words may be a video's.
-    @Test func nothingBeginsOverAnotherApp() async {
-        let room = Room(voice: ScriptedVoice { _ in "" })
-        room.voice.othersPlay = true
-        await room.listen()
-        await beginning(room)
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(await room.bench.desk.performed.isEmpty)
-        #expect(room.tasks.isEmpty)
-    }
-
     /// The gate is the same, nobody is asked anything meanwhile, and a hanging app does not keep the sentence waiting.
     @Test func anEarlyStartObeysTheRulesAndNeverBlocks() async {
         let secret = Room(voice: ScriptedVoice { _ in "" })
         await secret.listen()
-        await secret.bench.until { $0.hearing?.isShared == false }
+        await secret.bench.until { $0.hearing != nil }
         await beginning(secret, "open 1Password and")
         try? await Task.sleep(for: .milliseconds(100))
         #expect(await secret.bench.desk.performed.isEmpty)
@@ -383,7 +372,7 @@ import Testing
         // No such app. The model would find out, but it gets nothing to see before the sentence is over.
         let none = Room(voice: ScriptedVoice { _ in "" }), model = none.bench.model([finish("asked")])
         await none.listen()
-        await none.bench.until { $0.hearing?.isShared == false }
+        await none.bench.until { $0.hearing != nil }
         await beginning(none, "open Frobnicator and")
         await none.until { none.tasks == ["Open Frobnicator"] }
         await none.bench.until { !$0.hasTask }
@@ -393,7 +382,7 @@ import Testing
         let room = Room([finish("done")], voice: ScriptedVoice { _ in "Open Mail and write to Ann." })
         await room.bench.desk.configure { $0.hangs = true }
         await room.listen()
-        await room.bench.until { $0.hearing?.isShared == false }
+        await room.bench.until { $0.hearing != nil }
         await beginning(room)
         await room.bench.until { $0.phase == .working }
         room.bench.watcher.signal(.pause)
@@ -409,7 +398,7 @@ import Testing
         room.bench.shelf.models.withLock { $0 = [:] }
         await room.session.send(.talk)
         await room.until { room.voice.sentence == 1 }
-        await room.bench.until { $0.hearing?.isShared == false }
+        await room.bench.until { $0.hearing != nil }
         await beginning(room)
         await room.until { room.tasks == ["Open Mail"] }
         try? await Task.sleep(for: .milliseconds(100))

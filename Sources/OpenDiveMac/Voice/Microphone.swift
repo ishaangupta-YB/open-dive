@@ -11,11 +11,11 @@ public final class Microphone: AudioSource {
     /// `cancelsEcho`: false leaves in what the Mac plays, for tests.
     public init(cancelsEcho: Bool = true) { isPlain = Atomic(!cancelsEcho) }
 
-    /// Who holds a key speaks into it, and is best heard as they are. An open microphone also hears the loudspeaker, so there
-    /// macOS takes out what the Mac itself plays.
+    /// Who has just pressed a key speaks into it, and is best heard as they are. A microphone that stays open also hears the
+    /// loudspeaker, so there macOS takes out what the Mac itself plays.
     public func listen(_ mode: SessionState.Hearing.Mode) -> AsyncThrowingStream<Sound, any Error> {
         AsyncThrowingStream { out in
-            let ear = Ear(out, cancelsEcho: mode != .held && !isPlain.load(ordering: .relaxed)) { [weak self] in self?.isPlain.store(true, ordering: .relaxed) }
+            let ear = Ear(out, cancelsEcho: mode == .open && !isPlain.load(ordering: .relaxed)) { [weak self] in self?.isPlain.store(true, ordering: .relaxed) }
             out.onTermination = { _ in ear.close() }
             ear.open()
         }
@@ -59,7 +59,9 @@ private final class Ear: @unchecked Sendable {
         input.installTap(onBus: 0, bufferSize: 1_024, format: nil) { @Sendable [weak self] buffer, _ in
             guard let self, isOpen.load(ordering: .acquiring), var sound = Sound(buffer, firstChannelOnly: isCleaned) else { return }
             if isCleaned, !isAlive.load(ordering: .relaxed), sound.samples.contains(where: { $0 != 0 }) { isAlive.store(true, ordering: .relaxed) }
-            sound.end = Listener.uptime()
+            // Nothing but zeros may mean that nothing gets through at all. Nobody shall think that it listens, and speak.
+            guard !isCleaned || isAlive.load(ordering: .relaxed) else { return }
+            (sound.end, sound.isClean) = (Listener.uptime(), isCleaned)
             out.yield(sound)
         }
         // A headset was plugged in, or another microphone chosen. The engine has stopped by then.

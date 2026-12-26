@@ -33,7 +33,7 @@ import Testing
         let voice = ScriptedVoice { $0 == 1 ? "Open Mail and write to Ann." : "" }, room = VoiceTests.Room([finish("no")], voice: voice)
         await room.bench.desk.configure { $0.hangs = true } // the app that opens early takes its time
         await room.session.send(.talk)
-        await room.bench.until { $0.hearing?.isShared == false }
+        await room.bench.until { $0.hearing != nil }
         await room.until { voice.sentence > 0 }
         for t in ["open mail and", "open mail and write", "open mail and write to", "open mail and write to Ann"] { voice.understand(t); await room.bench.until { $0.hearing?.text == t } }
         await room.bench.until { $0.phase == .working }
