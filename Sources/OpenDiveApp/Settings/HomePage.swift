@@ -92,7 +92,7 @@ struct PermissionsPage: View {
                 if VoiceAccess.needsSpeech { row(.speech, "Speech Recognition", "To turn what you say into text on this Mac.", now.speech == true) }
                 if model.preferences.talkKey == .globe {
                     LabeledContent { if now.isFree { Allowed(text: "Free") } else { Button("Open Keyboard Settings…") { KeyConflict.openKeyboard() } } } label: {
-                        Explained("The fn key 🌐", now.globe.map { "macOS also \($0) when you tap it. Set “Press 🌐 key to” to “Do Nothing”." } ?? now.isFree ? "A tap on it does nothing else." : "If a tap also shows emoji or changes the keyboard, set “Press 🌐 key to” to “Do Nothing”.")
+                        Explained("The fn key 🌐", now.globe.map { "macOS also \($0) when you tap it. Set “Press 🌐 key to” to “Do Nothing”." } ?? (now.isFree ? "A tap on it does nothing else." : "If a tap also shows emoji or changes the keyboard, set “Press 🌐 key to” to “Do Nothing”."))
                     }
                 }
                 if let app = now.app { Notice("\(app) is running. If it uses the same key, both hear you.", .caution) }
