@@ -27,7 +27,7 @@ import OpenDiveCore
     }
 
     /// Everything inside a box of that size, measured from its upper left corner.
-    static func layers(_ text: String, _ style: OverlayLayout.Style, _ number: Int?, _ paint: Paint, sign color: Paint.RGB, in box: CGSize, scale: Double) -> [CALayer] {
+    static func layers(_ text: String, _ style: OverlayLayout.Style, _ number: Int?, _ paint: Paint, sign color: Paint.RGB? = nil, in box: CGSize, scale: Double) -> [CALayer] {
         let look = look(style), words = extent(text, look), ink = NSColor(paint.ink)
         var out: [CALayer] = [], x = look.x, y = look.y
         if look.hasDisc {
@@ -38,13 +38,13 @@ import OpenDiveCore
             x += disc + 7
             y = (box.height - words.height) / 2
         } else if look.hasCaption {
-            out.append(sign(CGPoint(x: x + 5, y: y + 6.5), 11, NSColor(color)))
+            out.append(sign(CGPoint(x: x + 5, y: y + 6.5), 11, NSColor(color ?? paint.ink)))
             let name = NSMutableAttributedString(attributedString: name)
             name.addAttribute(.foregroundColor, value: ink, range: NSRange(location: 0, length: name.length))
             out.append(line(name, CGRect(x: x + 15, y: y - 0.5, width: name.size().width + 2, height: 14), scale))
             y += caption
         } else {
-            out.append(sign(CGPoint(x: x + look.sign / 2 - 2.5, y: box.height / 2), look.sign * 0.75, NSColor(color)))
+            out.append(sign(CGPoint(x: x + look.sign / 2 - 2.5, y: box.height / 2), look.sign * 0.75, NSColor(color ?? paint.ink)))
             x += look.sign
         }
         if !text.isEmpty { out.append(line(string(text, look, ink), CGRect(x: x, y: y, width: words.width, height: words.height), scale)) }
