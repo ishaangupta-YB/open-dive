@@ -140,12 +140,10 @@ public actor MacDesktop: DesktopDriver {
             let count = NSPasteboard.general.changeCount
             if let files { moves.willMove(files.items) }
             let check = try await focused(in: snapshot, access)
-            // Finder brings its menu up to date only when somebody looks at it, and until then it ignores this key in a folder that was
-            // opened in the same window. So the entry is asked for, by its shortcut and not its words, and pressed itself.
-            if files != nil, let entry = Self.menuEntry("V", modifiers: 2, of: snapshot.app) {
-                try check.readyToType()
-                try TargetCheck.refuse(input.effect { AXUIElementPerformAction(entry, "AXPress" as CFString) }, check.app)
-            } else { try await press(key, modifiers, check: check, access) }
+            // Finder brings its menu up to date only when somebody looks at it, and until then it ignores ⇧⌘N or ⌥⌘V in a folder that
+            // has just been opened. Asking whether the entry can be used is such a look.
+            if isInFinder, modifiers.contains(.command), case .character(let c) = key { Self.lookAtMenu(for: c, modifiers, of: snapshot.app) }
+            try await press(key, modifiers, check: check, access)
             try await Task.sleep(for: Self.keysAreRead)
             if let copying, try await wait({ NSPasteboard.general.changeCount != count ? true : nil }) != nil { copied = (copying, NSPasteboard.general.changeCount) }
             if let files {
@@ -226,16 +224,17 @@ public actor MacDesktop: DesktopDriver {
         }
     }
 
-    /// The entry of the menu bar with this shortcut, if it can be used now. `modifiers` as accessibility counts them: 0 is ⌘ alone, 2 adds ⌥.
-    private static func menuEntry(_ key: String, modifiers: Int, of app: AppInfo) -> AXUIElement? {
+    private static func lookAtMenu(for key: Character, _ modifiers: Modifiers, of app: AppInfo) {
         func children(_ e: AXUIElement) -> [AXUIElement] { AXTree.copy(e, "AXChildren") as? [AXUIElement] ?? [] }
-        guard let bar = AXTree.element(AXUIElementCreateApplication(app.processID), "AXMenuBar") else { return nil }
+        guard let bar = AXTree.element(AXUIElementCreateApplication(app.processID), "AXMenuBar") else { return }
+        // As accessibility counts them: 0 is ⌘ alone.
+        let wanted = (modifiers.contains(.shift) ? 1 : 0) + (modifiers.contains(.option) ? 2 : 0) + (modifiers.contains(.control) ? 4 : 0)
         for menu in children(bar).flatMap(children) {
-            for entry in children(menu) where AXTree.copy(entry, "AXMenuItemCmdChar") as? String == key && AXTree.copy(entry, "AXMenuItemCmdModifiers") as? Int == modifiers {
-                return AXTree.copy(entry, "AXEnabled") as? Bool == true ? entry : nil
+            for entry in children(menu) where (AXTree.copy(entry, "AXMenuItemCmdChar") as? String)?.lowercased() == key.lowercased() && AXTree.copy(entry, "AXMenuItemCmdModifiers") as? Int == wanted {
+                _ = AXTree.copy(entry, "AXEnabled")
+                return
             }
         }
-        return nil
     }
 
     private func press(_ key: Key, _ modifiers: Modifiers, check: TargetCheck, _ access: ControlAccess) async throws {
