@@ -11,6 +11,15 @@ public struct MacVoice: Sendable {
     /// Why the last sentence was not understood by the service they chose. Nil when it was, or none is chosen.
     public var problem: String? { ears.problem }
 
+    /// They have just agreed to be heard. Now macOS asks for the microphone, and the model is loaded, and not in the middle of their
+    /// first sentence.
+    public func getReady() {
+        Task { [parts] in
+            guard (try? await parts.prepare()) != nil else { return }
+            await parts.warmUp()
+        }
+    }
+
     /// Nothing is asked for or opened before the first `prepare`. `cloud` is asked for every sentence, and `name` is who gets the sound.
     public init(name: String = "", cloud: @escaping @Sendable () async -> CloudChoice? = { nil }) {
         let transcriber = AppleTranscriber(), speaker = SystemSpeaker(), ears = CloudEars(transcriber, choice: cloud)

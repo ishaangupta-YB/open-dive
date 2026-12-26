@@ -29,7 +29,11 @@ import OpenDiveVoice
     /// Taking the yes back closes the microphone at once.
     var usesVoice: Bool {
         get { preferences.voiceConsent != nil }
-        set { if newValue { preferences.agreeToVoice() } else { preferences.voiceConsent = nil } }
+        set {
+            guard newValue else { return preferences.voiceConsent = nil }
+            preferences.agreeToVoice()
+            app.voice?.getReady()
+        }
     }
 
     // MARK: A voice from a service
