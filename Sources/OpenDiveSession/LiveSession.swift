@@ -333,14 +333,15 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func hush() { if let ears { Task(priority: .high) { await ears.hush() } } }
 
     /// From here on nothing counts that was said. The sound system is told, and may take its time.
-    private func deafen(_ problem: VoiceProblem? = nil) {
+    /// `isClosed`: it says so itself, and may still be saying something aloud.
+    private func deafen(_ problem: VoiceProblem? = nil, isClosed: Bool = false) {
         guard listening != nil else { return }
         (listening, keyFoundOpen) = (nil, nil)
         change {
             ($0.input, $0.hearing, $0.understanding, $0.voiceProblem) = (.typing, nil, nil, problem)
             if $0.phase == .listening { $0.phase = .idle }
         }
-        if let ears { Task(priority: .high) { [openings] in await ears.close(upTo: openings) } }
+        if !isClosed, let ears { Task(priority: .high) { [openings] in await ears.close(upTo: openings) } }
         if job?.isHeldByKey ?? false { Task { await goOnAfterKey() } }
     }
 
@@ -381,7 +382,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 await finishEarly()
                 if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }) }
             }
-        case .closed(let problem): deafen(problem)
+        case .answered(let text):
+            // It answered a question, and nothing was done. A task that runs goes on.
+            let text = ScreenText.clean(text, limit: 600)
+            if job != nil { change { $0.reply = Self.joined($0.reply, text) } } else { change { ($0.phase, $0.reply, $0.ending) = (.idle, text, .completed(text)) } }
+        case .closed(let problem): deafen(problem, isClosed: true)
         }
     }
 

@@ -1,3 +1,4 @@
+import Foundation
 import OpenDiveCore
 import OpenDiveVoice
 import Synchronization
@@ -94,6 +95,10 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
         state.withLock { $0.spoken.append(text); $0.isSpeaking = true }
         while isSpeaking, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(2)) }
         state.withLock { $0.isSpeaking = false }
+    }
+    public func play(_ sound: Data) async -> Bool {
+        await speak("sound of \(sound.count) bytes")
+        return true
     }
     /// It speaks until a test has heard enough.
     public func endSpeech() { state.withLock { $0.isSpeaking = false } }
