@@ -52,6 +52,7 @@ private let desktop = MacDesktop()
         cover()
     case "photo":
         part.question.sharingType = .readOnly
+        part.model.notice = nil // on a Mac with several keyboards ⌃Space is taken
         app.parts.compactMap { $0 as? OverlayPart }.first?.card?.panel.sharingType = .readOnly
     case "sign": part.model.listenWithKey() // the small one, as while the key is down
     case "right": app.preferences.value.barPlace = .right
