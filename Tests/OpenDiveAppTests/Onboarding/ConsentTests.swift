@@ -63,7 +63,8 @@ extension Live { @Suite struct ConsentTests {
 
         app.launch()
         let setup = try #require(app.parts.lazy.compactMap { $0 as? OnboardingPart }.first), settings = try #require(app.parts.lazy.compactMap { $0 as? SettingsPart }.first)
-        defer { for part in [setup.window, settings.window] { part?.orderOut(nil) } }
+        // The bar as well: it would lie over what later tests click.
+        defer { for window in NSApp.windows { window.orderOut(nil) } }
         #expect(setup.window?.isVisible == true && setup.model.step == .consent, "the first run did not open setup")
         for page in SettingsPage.allCases {
             app.show(.settings(page))
