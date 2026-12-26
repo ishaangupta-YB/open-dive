@@ -38,7 +38,7 @@ private let desktop = MacDesktop()
     case "text": part.model.text = rest
     case "voice": part.model.switchInput()
     case "cursor": stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) }
-    case "dark", "light": NSApp.appearance = NSAppearance(named: line == "dark" ? .darkAqua : .aqua)
+    case "dark", "light", "system": app.preferences.value.appearance = .init(rawValue: line)! // as Settings does it
     case "cover":
         app.preferences.value.shortcut = .init(key: .function(19), modifiers: .control) // the usual one is for the bar under test
         cover()

@@ -12,9 +12,7 @@ struct HistoryPage: View {
     var body: some View {
         Form {
             Section {
-                Picker("Keep the history for", selection: $model.preferences.logDays) {
-                    ForEach(Set([0, 7, 30, 90, model.preferences.logDays]).sorted(), id: \.self) { Text($0 == 0 ? "Keep none" : "\($0) days").tag($0) }
-                }
+                Choice("Keep the history for", selection: $model.preferences.logDays, Set([0, 7, 30, 90, model.preferences.logDays]).sorted().map { ($0, $0 == 0 ? "Keep none" : "\($0) days") })
                 LabeledContent("On this Mac only, without pictures and typed text") {
                     Button("Clear History…", role: .destructive) { isAsking = true }.disabled(model.records.isEmpty && !model.preferences.recordsForDebugging)
                 }
@@ -26,7 +24,7 @@ struct HistoryPage: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(grant.words)
-                                Text("Since \(grant.created.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                                Text("Since \(grant.created.formatted(date: .abbreviated, time: .shortened))").font(.small).foregroundStyle(.theme(.mutedForeground))
                             }
                             Spacer()
                             Button("Ask Again") { Task { await model.revoke(grant) } }.accessibilityLabel("Ask again before: \(grant.words)")
@@ -35,19 +33,26 @@ struct HistoryPage: View {
                 }
             }
             if model.records.isEmpty {
-                Section { ContentUnavailableView("Nothing yet", systemImage: "clock.arrow.circlepath", description: Text(model.preferences.logDays == 0 ? "No history is kept." : "What \(Brand.name) does for you is listed here.")) }
+                Section {
+                    VStack(spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath").font(.title).foregroundStyle(.theme(.mutedForeground)).accessibilityHidden(true)
+                        Text("Nothing yet").font(.heading)
+                        Text(model.preferences.logDays == 0 ? "No history is kept." : "What \(Brand.name) does for you is listed here.").font(.second).foregroundStyle(.theme(.mutedForeground))
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityElement(children: .combine)
+                }
             } else {
                 ForEach(entries) { entry in
                     Section {
                         ForEach(entry.steps) { step in
                             HStack(alignment: .firstTextBaseline) {
-                                Text(step.date.formatted(date: .omitted, time: .standard)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(step.date.formatted(date: .omitted, time: .standard)).font(.second.monospacedDigit()).foregroundStyle(.theme(.mutedForeground))
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(step.step).lineLimit(3)
-                                    if !step.app.isEmpty { Text(step.app).font(.caption).foregroundStyle(.secondary) }
+                                    Text(step.step).font(.step).lineLimit(3)
+                                    if !step.app.isEmpty { Text(step.app).font(.small).foregroundStyle(.theme(.mutedForeground)) }
                                 }
                                 Spacer(minLength: 12)
-                                Text(step.outcome).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(3).frame(maxWidth: 190, alignment: .trailing)
+                                Text(step.outcome).font(.second).foregroundStyle(.theme(.mutedForeground)).multilineTextAlignment(.trailing).lineLimit(3).frame(maxWidth: 190, alignment: .trailing)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -55,7 +60,7 @@ struct HistoryPage: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.instruction).lineLimit(2)
                             Spacer()
-                            Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                            Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.small).foregroundStyle(.theme(.mutedForeground))
                         }
                     }
                 }

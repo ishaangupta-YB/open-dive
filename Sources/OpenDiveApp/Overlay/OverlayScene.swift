@@ -9,7 +9,7 @@ import OpenDiveCore
     /// Everything but the cursor, moved so that screen coordinates fit.
     private let world = CALayer()
     private var drawn: [Mark.ID: Drawn] = [:]
-    private var scale = 1.0
+    private var scale = 1.0, mode = Theme.Mode.light
     private struct Drawn { var layer: CALayer, item: OverlayLayout.Item, origin: CGPoint }
 
     /// How long a mark takes to where its target has gone. Shorter than the time between two looks.
@@ -37,10 +37,14 @@ import OpenDiveCore
 
     func layer(of id: Mark.ID) -> CALayer? { drawn[id]?.layer }
 
-    func show(_ layout: OverlayLayout, _ hand: SessionState.Cursor?, from home: CGPoint? = nil, pace: Preferences.Pace = .balanced, isWaiting: Bool, isStill: Bool) {
+    func show(_ layout: OverlayLayout, _ hand: SessionState.Cursor?, from home: CGPoint? = nil, pace: Preferences.Pace = .balanced, isWaiting: Bool, isStill: Bool, mode: Theme.Mode = .light) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        if mode != self.mode { // a layer keeps the colour it was given
+            for old in drawn.values { old.layer.removeFromSuperlayer() }
+            (drawn, self.mode) = ([:], mode)
+        }
         for (id, old) in drawn where !layout.items.contains(where: { $0.id == id }) {
             leave(old.layer)
             drawn[id] = nil
@@ -106,7 +110,8 @@ import OpenDiveCore
     // MARK: Pictures
 
     private func picture(of item: OverlayLayout.Item) -> CALayer {
-        let layer = CALayer(), paint = item.mark.color.paint, fill = NSColor(paint.fill), ink = NSColor(paint.ink)
+        let isSentence = item.style == .bubble || item.style == .reply, chosen = item.mark.color?.paint
+        let layer = CALayer(), paint = chosen ?? .ours(mode, isSentence: isSentence), fill = NSColor(paint.fill), ink = NSColor(paint.ink)
         layer.anchorPoint = .zero
         func stroke(_ path: CGPath, _ width: Double) {
             for (color, w) in [(ink, width + 3), (fill, width)] {
@@ -129,16 +134,17 @@ import OpenDiveCore
         if let link = item.link, item.mark.shape == .arrow { stroke(.arrow(from: CGPoint(link.from), to: CGPoint(link.to)), 4.5) }
         guard item.hasWords, let box = item.box.map(CGRect.init(_:)) else { return layer }
 
-        let isSentence = item.style == .bubble || item.style == .reply, radius = isSentence ? 13 : box.height / 2 > 16 ? 13 : box.height / 2
+        // A step has a round number in it, and its ground follows that.
+        let radius = item.style == .step ? box.height / 2 > 16 ? Theme.Radius.extraLarge : box.height / 2 : isSentence ? Theme.Radius.extraLarge : Theme.Radius.medium
         var ground = CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil)
         if let link = item.link, item.mark.shape != .arrow { ground = ground.union(.tail(from: CGPoint(link.from), to: CGPoint(link.to), into: box)) }
-        let back = Words.shape(ground, fill: fill, stroke: ink.withAlphaComponent(0.85), width: 1.5)
+        let back = Words.shape(ground, fill: fill, stroke: chosen == nil ? NSColor(Theme.color(.border, mode)) : ink.withAlphaComponent(0.85), width: chosen == nil ? 1 : 1.5)
         back.shadowPath = ground
-        back.shadowOpacity = 0.3
-        back.shadowRadius = 6
+        back.shadowOpacity = 0.18
+        back.shadowRadius = 7
         back.shadowOffset = CGSize(width: 0, height: 2)
         layer.addSublayer(back)
-        for words in Words.layers(item.mark.text, item.style, item.mark.number, paint, in: box.size, scale: scale) {
+        for words in Words.layers(item.mark.text, item.style, item.mark.number, paint, sign: chosen == nil && isSentence ? Paint.agent.fill : paint.ink, in: box.size, scale: scale) {
             words.position.x += box.minX
             words.position.y += box.minY
             layer.addSublayer(words)

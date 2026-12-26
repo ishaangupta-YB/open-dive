@@ -9,10 +9,10 @@ import OpenDiveCore
 
     private static func look(_ style: OverlayLayout.Style) -> Look {
         switch style {
-        case .reply, .bubble: Look(font: .systemFont(ofSize: 13.5), x: 13, y: 9, sign: 0, hasCaption: true)
-        case .label: Look(font: .systemFont(ofSize: 13, weight: .semibold), x: 10, y: 5, sign: 15)
-        case .badge: Look(font: .monospacedDigitSystemFont(ofSize: 16, weight: .bold), x: 12, y: 6, sign: 17)
-        case .step: Look(font: .systemFont(ofSize: 13, weight: .semibold), x: 4, y: 4, sign: 0, hasDisc: true)
+        case .reply, .bubble: Look(font: .systemFont(ofSize: 14), x: 13, y: 10, sign: 0, hasCaption: true)
+        case .label: Look(font: .systemFont(ofSize: 12, weight: .medium), x: 10, y: 5, sign: 15)
+        case .badge: Look(font: .monospacedDigitSystemFont(ofSize: 17, weight: .semibold), x: 12, y: 6, sign: 17)
+        case .step: Look(font: .systemFont(ofSize: 12, weight: .medium), x: 4, y: 4, sign: 0, hasDisc: true)
         }
     }
 
@@ -27,31 +27,31 @@ import OpenDiveCore
     }
 
     /// Everything inside a box of that size, measured from its upper left corner.
-    static func layers(_ text: String, _ style: OverlayLayout.Style, _ number: Int?, _ paint: Paint, in box: CGSize, scale: Double) -> [CALayer] {
+    static func layers(_ text: String, _ style: OverlayLayout.Style, _ number: Int?, _ paint: Paint, sign color: Paint.RGB, in box: CGSize, scale: Double) -> [CALayer] {
         let look = look(style), words = extent(text, look), ink = NSColor(paint.ink)
         var out: [CALayer] = [], x = look.x, y = look.y
         if look.hasDisc {
-            let place = CGRect(x: x, y: (box.height - disc) / 2, width: disc, height: disc), n = NSAttributedString(string: "\(number ?? 0)", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .heavy), .foregroundColor: NSColor(paint.fill)])
+            let place = CGRect(x: x, y: (box.height - disc) / 2, width: disc, height: disc), n = NSAttributedString(string: "\(number ?? 0)", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor(paint.fill)])
             out.append(shape(CGPath(ellipseIn: place, transform: nil), fill: ink))
             let size = n.size()
             out.append(line(n, CGRect(x: place.midX - size.width / 2 - 1, y: place.midY - size.height / 2, width: size.width + 2, height: size.height), scale))
             x += disc + 7
             y = (box.height - words.height) / 2
         } else if look.hasCaption {
-            out.append(sign(CGPoint(x: x + 5, y: y + 6.5), 11, ink))
+            out.append(sign(CGPoint(x: x + 5, y: y + 6.5), 11, NSColor(color)))
             let name = NSMutableAttributedString(attributedString: name)
             name.addAttribute(.foregroundColor, value: ink, range: NSRange(location: 0, length: name.length))
             out.append(line(name, CGRect(x: x + 15, y: y - 0.5, width: name.size().width + 2, height: 14), scale))
             y += caption
         } else {
-            out.append(sign(CGPoint(x: x + look.sign / 2 - 2.5, y: box.height / 2), look.sign * 0.75, ink))
+            out.append(sign(CGPoint(x: x + look.sign / 2 - 2.5, y: box.height / 2), look.sign * 0.75, NSColor(color)))
             x += look.sign
         }
         if !text.isEmpty { out.append(line(string(text, look, ink), CGRect(x: x, y: y, width: words.width, height: words.height), scale)) }
         return out
     }
 
-    private static let name = NSAttributedString(string: Brand.name, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .bold)])
+    private static let name = NSAttributedString(string: Brand.name, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold)])
 
     private static func string(_ text: String, _ look: Look, _ ink: NSColor = .black) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [.font: look.font, .foregroundColor: ink])

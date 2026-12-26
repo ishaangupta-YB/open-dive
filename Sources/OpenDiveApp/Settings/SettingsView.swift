@@ -5,44 +5,67 @@ import SwiftUI
 
 extension SettingsPage {
     var title: String { switch self { case .general: "General"; case .model: "Model"; case .privacy: "Privacy"; case .limits: "Limits"; case .history: "History" } }
-    var symbol: String { switch self { case .general: "gearshape.fill"; case .model: "brain"; case .privacy: "hand.raised.fill"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
+    var symbol: String { switch self { case .general: "gearshape"; case .model: "brain"; case .privacy: "hand.raised"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
 }
 
 struct SettingsView: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        NavigationSplitView {
-            List(SettingsPage.allCases, id: \.self, selection: Binding(get: { model.page }, set: { if let new = $0 { model.page = new } })) { page in
-                Label { Text(page.title) } icon: { PageSign(page: page) }.padding(.vertical, 2).tag(page)
-            }
-            .navigationSplitViewColumnWidth(180)
-            .toolbar(removing: .sidebarToggle)
-        } detail: {
-            Group {
-                switch model.page {
-                case .general: GeneralPage(model: model)
-                case .model: ModelPage(model: model)
-                case .privacy: PrivacyPage(model: model)
-                case .limits: LimitsPage(model: model)
-                case .history: HistoryPage(model: model)
+        HStack(spacing: 0) {
+            Sidebar(page: $model.page)
+            VStack(alignment: .leading, spacing: 14) {
+                Text(model.page.title).font(.title).foregroundStyle(.theme(.foreground)).padding(.leading, 26).padding(.top, 18).accessibilityAddTraits(.isHeader)
+                Group {
+                    switch model.page {
+                    case .general: GeneralPage(model: model)
+                    case .model: ModelPage(model: model)
+                    case .privacy: PrivacyPage(model: model)
+                    case .limits: LimitsPage(model: model)
+                    case .history: HistoryPage(model: model)
+                    }
                 }
+                .formStyle(ThemedForm()).id(model.page)
             }
-            .formStyle(.grouped).navigationTitle(model.page.title)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(.theme(.background))
         }
         .frame(minWidth: 640, minHeight: 420)
-        .tint(Look.fill)
+        .foregroundStyle(.theme(.foreground)).tint(.theme(.link)).ignoresSafeArea()
     }
 }
 
-/// As in System Settings: a white sign on a colour of its own.
-private struct PageSign: View {
-    let page: SettingsPage
+/// The pages. The buttons of the window lie over its upper end.
+private struct Sidebar: View {
+    @Binding var page: SettingsPage
     var body: some View {
-        Image(systemName: page.symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white).frame(width: 21, height: 21)
-            .background(color.gradient, in: .rect(cornerRadius: 5.5, style: .continuous)).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(SettingsPage.allCases, id: \.self) { SidebarRow(page: $0, isChosen: $0 == page, choose: { page = $0 }) }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.top, 52).padding(.bottom, 10)
+        .frame(width: 180).frame(maxHeight: .infinity)
+        .background(.theme(.sidebar))
+        .overlay(alignment: .trailing) { Color.theme(.sidebarBorder).frame(width: 1) }
+        .accessibilityElement(children: .contain).accessibilityLabel("Pages")
     }
-    private var color: Color { switch page { case .general: .gray; case .model: Look.fill; case .privacy: .green; case .limits: .orange; case .history: .indigo } }
+}
+
+private struct SidebarRow: View {
+    let page: SettingsPage, isChosen: Bool, choose: (SettingsPage) -> Void
+    @State private var isOver = false
+    var body: some View {
+        Button { choose(page) } label: {
+            HStack(spacing: 9) {
+                Image(systemName: page.symbol).font(.system(size: 13, weight: .medium)).frame(width: 18).accessibilityHidden(true)
+                Text(page.title).font(.system(size: 13, weight: .medium))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.theme(isChosen ? .sidebarAccentForeground : .sidebarForeground))
+            .padding(.horizontal, 9).frame(height: 30)
+            .background(Color.theme(.sidebarAccent).opacity(isChosen ? 1 : isOver ? 0.5 : 0), in: .rect(cornerRadius: Theme.Radius.medium)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).onHover { isOver = $0 }.accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
 }
 
 /// A name with a short explanation under it. The label of a control in a grouped form.
@@ -59,7 +82,7 @@ struct Explained: View {
 struct Hint: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(text).font(.second).foregroundStyle(.theme(.mutedForeground)).lineSpacing(1).fixedSize(horizontal: false, vertical: true) }
 }
 
 // MARK: General
@@ -71,23 +94,13 @@ private struct GeneralPage: View {
     var body: some View {
         Form {
             Section {
+                LabeledContent("Appearance") { Segments(title: "Appearance", items: [(.system, "System"), (.light, "Light"), (.dark, "Dark")], selection: $model.preferences.appearance) }
                 ShortcutRow(store: model.app.preferences)
-                Picker("Bar", selection: $model.preferences.barPlace) {
-                    Text("Left").tag(Preferences.BarPlace.left)
-                    Text("Middle").tag(Preferences.BarPlace.center)
-                    Text("Right").tag(Preferences.BarPlace.right)
-                }
+                Choice("Bar", selection: $model.preferences.barPlace, [(.left, "Left"), (.center, "Middle"), (.right, "Right")])
             }
             Section {
-                Picker(selection: $model.preferences.pace) {
-                    Text("Deliberate").tag(Preferences.Pace.deliberate)
-                    Text("Balanced").tag(Preferences.Pace.balanced)
-                    Text("Fast").tag(Preferences.Pace.fast)
-                } label: { Explained("Action speed", "How fast the pointer moves and text appears. The model does not think faster.") }
-                Picker(selection: $model.preferences.resume) {
-                    Text("Wait for me").tag(Preferences.Resume.ask)
-                    Text("Go on when I stop").tag(Preferences.Resume.automatic)
-                } label: { Explained("After you took over", "Moving the mouse or typing pauses a task.") }
+                Choice("Action speed", hint: "How fast the pointer moves and text appears. The model does not think faster.", selection: $model.preferences.pace, Preferences.Pace.allCases.map { ($0, $0.name) })
+                Choice("After you took over", hint: "Moving the mouse or typing pauses a task.", selection: $model.preferences.resume, [(.ask, "Wait for me"), (.automatic, "Go on when I stop")])
                 DisplayPicker(display: $model.preferences.display)
             }
             Section("Voice") {
@@ -95,9 +108,9 @@ private struct GeneralPage: View {
                 if model.usesVoice { Toggle(isOn: $model.preferences.speaksReplies) { Explained("Answer aloud", "Says how a task ended, while it listens.") } }
             }
             Section("Instructions for every task") {
-                TextEditor(text: $model.preferences.instructions).font(.body).frame(height: 92).scrollContentBackground(.hidden)
+                TextEditor(text: $model.preferences.instructions).font(.words).frame(height: 92).scrollContentBackground(.hidden)
                     .overlay(alignment: .topLeading) {
-                        if model.preferences.instructions.isEmpty { Text("For example: Write British English. Use Firefox for the web.").foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true) }
+                        if model.preferences.instructions.isEmpty { Text("For example: Write British English. Use Firefox for the web.").foregroundStyle(.theme(.mutedForeground)).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true) }
                     }
                     .accessibilityLabel("Instructions for every task")
                 Hint("Sent to the model with each task. They cannot switch off a question or a limit.")
@@ -119,11 +132,8 @@ private struct DisplayPicker: View {
     @State private var names: [String] = []
 
     var body: some View {
-        Picker(selection: $display) {
-            Text("The display with the window in front").tag(String?.none)
-            ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
-            if let display, !names.contains(display) { Text("\(display) (not connected)").tag(String?.some(display)) }
-        } label: { if isAway { Explained("Work on", "Until it is back, the display with the window in front is used.") } else { Text("Work on") } }
+        Choice("Work on", hint: isAway ? "Until it is back, the display with the window in front is used." : nil, selection: $display,
+               [(nil, "The display with the window in front")] + names.map { ($0, $0) } + (display.map { names.contains($0) ? [] : [($0, "\($0) (not connected)")] } ?? []))
         .task {
             names = Screens.displays
             for await _ in NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification).map({ _ in () }) { names = Screens.displays }
@@ -154,10 +164,9 @@ private struct ModelPage: View {
             }
             if desk.provider.choices.count > 1 {
                 Section {
-                    Picker(selection: Binding(get: { model.preferences.strongerModel.map { ModelSpec($0).model } }, set: { desk.choose(stronger: $0) })) {
-                        Text("Give up").tag(String?.none)
-                        ForEach(desk.provider.choices.filter { $0.id != desk.spec.model }) { Text($0.label).tag(String?.some($0.id)) }
-                    } label: { Explained("When it is stuck", "Another model takes over after two failures. It costs more.") }
+                    Choice("When it is stuck", hint: "Another model takes over after two failures. It costs more.",
+                           selection: Binding(get: { model.preferences.strongerModel.map { ModelSpec($0).model } }, set: { desk.choose(stronger: $0) }),
+                           [(nil, "Give up")] + desk.provider.choices.filter { $0.id != desk.spec.model }.map { ($0.id, $0.label) })
                 }
             }
             Section("What \(desk.receiver.name) does with your screen") { FactsView(facts: desk.facts) }
@@ -170,9 +179,9 @@ struct AgreeRow: View {
     let desk: ModelDesk
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(desk.receiver.name) sees nothing yet").font(.headline)
-            Text("While a task runs, pictures of your screen, the text of the window in front and what you ask for go to \(desk.facts.place).").font(.callout).fixedSize(horizontal: false, vertical: true)
-            Button("Agree") { desk.agree() }.buttonStyle(PillStyle(isMain: true)).accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
+            Text("\(desk.receiver.name) sees nothing yet").font(.strong)
+            Text("While a task runs, pictures of your screen, the text of the window in front and what you ask for go to \(desk.facts.place).").font(.second).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
+            Button("Agree") { desk.agree() }.buttonStyle(WordStyle(isMain: true)).accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
         }
         .padding(.vertical, 2)
     }
@@ -183,6 +192,7 @@ struct AgreeRow: View {
 private struct PrivacyPage: View {
     @Bindable var model: SettingsModel
     @State private var site = ""
+    @FocusState private var isWriting: Bool
     @State private var isWrongSite = false
     @State private var isChoosing = false
     @State private var isPickingWindow = false
@@ -213,7 +223,7 @@ private struct PrivacyPage: View {
                     Removable(name: host) { Text(host).lineLimit(1).truncationMode(.middle) } remove: { model.preferences.excludedSites.remove(host) }
                 }
                 HStack {
-                    TextField("Site", text: $site, prompt: Text("bank.example")).labelsHidden().accessibilityLabel("Site to hide").onSubmit(addSite).onChange(of: site) { isWrongSite = false }
+                    TextField("Site", text: $site, prompt: Text("bank.example").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(minHeight: 30).onField(isFocused: isWriting).focused($isWriting).accessibilityLabel("Site to hide").onSubmit(addSite).onChange(of: site) { isWrongSite = false }
                     Button("Add", action: addSite).disabled(site.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel("Add the site")
                 }
                 if isWrongSite { Notice("This is not the address of a site.", .warning) }
@@ -249,7 +259,7 @@ private struct Removable<Content: View>: View {
         HStack {
             content
             Spacer()
-            Button(action: remove) { Image(systemName: "minus.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel("Remove \(name)")
+            Button(action: remove) { Image(systemName: "minus.circle.fill").foregroundStyle(.theme(.mutedForeground)) }.buttonStyle(.plain).accessibilityLabel("Remove \(name)")
         }
     }
 }
@@ -259,8 +269,8 @@ private struct WindowPicker: View {
     @State private var windows: [Screens.Window] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Which window?").font(.headline)
-            if windows.isEmpty { Text("No other window is open.").foregroundStyle(.secondary) }
+            Text("Which window?").font(.strong)
+            if windows.isEmpty { Text("No other window is open.").foregroundStyle(.theme(.mutedForeground)) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(windows) { window in Button { choose(window) } label: { Text(window.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).padding(.vertical, 4) }
@@ -268,7 +278,7 @@ private struct WindowPicker: View {
             }
             .frame(maxHeight: 220)
         }
-        .padding(14).frame(width: 300)
+        .padding(14).frame(width: 300).background(.theme(.popover)).foregroundStyle(.theme(.popoverForeground))
         .task { windows = Screens.windows().filter { !hidden.contains($0) } }
     }
 }

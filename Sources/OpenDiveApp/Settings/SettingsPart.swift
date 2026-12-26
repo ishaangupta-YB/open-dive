@@ -23,7 +23,10 @@ final class SettingsPart: AppPart {
 
     private func make() -> NSWindow {
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.contentViewController = NSHostingController(rootView: SettingsView(model: model))
+        let view = NSHostingController(rootView: SettingsView(model: model))
+        view.safeAreaRegions = []
+        window.contentViewController = view
+        (window.titlebarAppearsTransparent, window.titleVisibility, window.isMovableByWindowBackground) = (true, .hidden, true)
         window.title = "\(Brand.name) Settings"
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 740, height: 560))
