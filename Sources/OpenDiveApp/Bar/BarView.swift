@@ -101,7 +101,7 @@ private struct Status: View {
         HStack(spacing: 12) {
             Badge(face: face)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).font(.system(size: 14, weight: .semibold)).lineLimit(3).help(title).contentTransition(.opacity).animation(Look.change, value: title)
+                Text(verbatim: title).font(.system(size: 14, weight: .semibold)).lineLimit(3).help(title)
                 if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(3).help(detail) }
             }
             .fixedSize(horizontal: false, vertical: true)
