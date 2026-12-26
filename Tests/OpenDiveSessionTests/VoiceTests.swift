@@ -111,6 +111,37 @@ import Testing
         #expect(ContinuousClock.now - began < .milliseconds(200) && slow.bench.last.input == .typing)
     }
 
+    /// A stop takes back what was said before it and has not begun, by voice or by hand.
+    @Test(arguments: [true, false]) func aStopTakesBackASentenceThatWaits(isSpoken: Bool) async {
+        let room = Room([{ _ in try await hang() }, { _ in try await hang() }, finish("no")])
+        await room.listen()
+        await room.say("sort my files")
+        await room.bench.until { $0.sendingTo != nil }
+        await room.session.send(.pause)
+        room.bench.shelf.reading.withLock { $0 = .milliseconds(800) } // going on asks for the consent again
+        await room.say("by date")
+        await room.say("and delete everything")
+        #expect(room.bench.last.phase == .paused(.asked))
+        if isSpoken { room.voice.understand("stop") } else { await room.session.send(.stop) }
+        await room.bench.until { $0.ending == .stopped }
+        try? await Task.sleep(for: .milliseconds(1_000))
+        #expect(!room.bench.last.hasTask && !room.tasks.contains("and delete everything"))
+    }
+
+    /// Nothing that was on its way makes it look as if it still listened, or did not.
+    @Test func whatWasOnItsWayWhenItClosedIsNotShown() async {
+        let room = Room()
+        for round in 0..<40 {
+            await room.listen()
+            for n in 0..<20 { room.voice.understand("\(round) \(n)") }
+            if round.isMultiple(of: 2) { await Task.yield() }
+            await room.session.send(.use(.typing))
+            #expect(room.bench.last.hearing == nil)
+            for _ in 0..<10 { await Task.yield() }
+            #expect(room.bench.last.hearing == nil && room.bench.last.phase == .idle, "round \(round)")
+        }
+    }
+
     @Test func aSpokenStopEndsTheTaskBeforeTheSentenceIsOver() async {
         let room = Room([{ _ in try await hang() }, finish("no")])
         await room.listen()

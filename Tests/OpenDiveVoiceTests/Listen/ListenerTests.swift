@@ -1,3 +1,4 @@
+import Foundation
 import OpenDiveCore
 import OpenDiveTestKit
 import Synchronization
@@ -67,7 +68,7 @@ final class Ears: Sendable {
 
     /// S-24: before it is asked for and after it is over nothing reads the microphone.
     @Test func nothingIsReadWhileListeningIsOff() async {
-        let ears = Ears(ScriptedVoice())
+        let asked = Atomic(0), ears = Ears(ScriptedVoice()) { asked.add(1, ordering: .relaxed) }
         #expect(!ears.voice.isOpen && !ears.voice.sound(loud: true))
         await ears.open()
         await ears.until { ears.voice.isOpen && ears.voice.sounds(of: 1).count > 3 }
@@ -82,7 +83,7 @@ final class Ears: Sendable {
         await ears.listener.close(upTo: 5)
         await ears.open(4)
         try? await Task.sleep(for: .milliseconds(50))
-        #expect(ears.voice.openings == 1)
+        #expect(ears.voice.openings == 1 && asked.load(ordering: .relaxed) == 1, "nor does it ask macOS for anything")
         await ears.open(6)
         await ears.until { ears.voice.openings == 2 }
     }
@@ -176,6 +177,7 @@ final class Ears: Sendable {
         ears.voice.understand("open")
         await ears.until { ears.hearings.last?.text == "open" }
         await ears.listener.speak("Another one")
+        try? await Task.sleep(for: .milliseconds(30))
         #expect(ears.voice.spoken == ["A long story"])
     }
 
@@ -208,7 +210,7 @@ final class Ears: Sendable {
         let began = ContinuousClock.now, before = ears.hearings.count
         while ContinuousClock.now - began < .seconds(1) {
             // Louder and quieter all the time, as speech is.
-            let size = Float(0.01 + 0.2 * abs((ContinuousClock.now - began) / .milliseconds(300) * 2).truncatingRemainder(dividingBy: 1))
+            let size = Float(0.01 + 0.2 * abs(sin((ContinuousClock.now - began) / .milliseconds(230))))
             for _ in 0..<2 { ears.voice.sound(Sound(samples: (0..<160).map { $0.isMultiple(of: 2) ? size : -size })) }
             try? await Task.sleep(for: .milliseconds(5))
         }
