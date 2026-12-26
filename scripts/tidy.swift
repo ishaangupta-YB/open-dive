@@ -12,7 +12,9 @@ for app in NSWorkspace.shared.runningApplications where app.activationPolicy == 
     if app.bundleIdentifier == "com.apple.finder" {
         for window in copy(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] {
             // "T" is the folder for temporary files, where every test works, and "To sort" the one of the gate.
-            guard ["T", "To sort"].contains(copy(window, "AXTitle") as? String), let button = copy(window, "AXCloseButton") else { continue }
+            let isOurs = ["T", "To sort"].contains(copy(window, "AXTitle") as? String)
+            // A preview opens when a test's space bar reaches Finder, and then lies over everything.
+            guard isOurs || copy(window, "AXSubrole") as? String == "Quick Look", let button = copy(window, "AXCloseButton") else { continue }
             AXUIElementPerformAction(button as! AXUIElement, "AXPress" as CFString)
         }
     }
