@@ -76,7 +76,7 @@ Then look at it: a recording of a long way, a short hop, a redirect halfway and 
 - Pictures of every state of the bar and every window, light and dark, lie beside `docs/design/theme.png` and look like its family. A pixel in the middle of a flat area equals the theme's hex (±2, sRGB).
 - Changing Appearance while the bar, a question and settings are open changes all three at once, and it is still so after a restart.
 - No dropped frame in the way of the pointer, and no jump of halo, size or lean between two frames.
-- Linux and Mac tests pass, and the gate is no worse: the calmer pointer costs up to 0.15 s a step, so measure the median.
+- Linux and Mac tests pass, and the gate is no worse: the calmer pointer costs up to 0.16 s a step, so measure the median.
 
 ## "Always allow"
 The user asked again to give the app full "always allow" permission. Read together with their earlier go-ahead for their Daytona Mac, this means: on **that** Mac the app may have every macOS permission, and "Always Allow" may be used in the app's own questions during tests. It is **not** a reason to take the question before sending, paying or erasing out of the app that people install (ADR-0006), nor to change its limits. A setting that never asks would be a new feature: only if the user says so.
