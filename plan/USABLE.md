@@ -22,12 +22,14 @@ What the user met on their MacBook with test build 81df99a, 2026-12-26. Their ve
 | 14 | Sorting in Finder | rows in Finder's list have no names in the outline (`plan/README.md`) | C | 10 of 10 on the Mac, and never "done" when it is not |
 
 ## 10, in detail (B)
-- [ ] A request that is too long is sent again with fewer old screens, instead of ending the task
-- [ ] A look at the screen that fails once is tried again; only a lost permission ends the task at once
-- [ ] The same step again and again is noticed, also while the screen changes by itself
-- [ ] The model that helps out also takes over when the first provider fails for good
-- [ ] The cache is measured live, not assumed
-- [ ] What was said and done in earlier tasks is kept well enough for "now the same for Bob"
+- [x] A request that is too long is sent again with fewer old screens, instead of ending the task (441982c)
+- [x] A look at the screen that fails once is tried again; only a lost permission ends the task at once
+- [x] The same step again and again is noticed, also while the screen changes by itself: the model hears of it after 5 rounds, and the task ends after 20 turns
+- [x] The model that helps out also takes over when the first provider fails for good
+- [x] The cache is measured live, not assumed. Ten turns, 2026-12-26: DeepSeek V4.1 Flash at Vercel 73 to 91% from turn 2 (one miss in nine, probably another machine behind the gateway), Claude Haiku 5.5 at OpenRouter 75 to 91%, no miss. `CACHE_MODEL=<spec>` runs `CacheTests`
+- [x] What was said and done in earlier tasks is kept: the last 8 instead of 5, and twice as much of how each ended
+
+**The rules of line 9 are done** (2732df6, ADR-0006). Left there: the windows.
 
 ## The end
 A merges B and C, runs everything on Linux and the Mac, installs the app from the `.dmg` like a user, and tries every line of the table there. Then the `.dmg` goes to GitHub.
