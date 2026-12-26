@@ -114,4 +114,24 @@ extension Live.FinderTests {
         #expect(try String(contentsOf: folder.appending(path: "Documents/a.txt"), encoding: .utf8) == "old")
         try await show(.icons, in: desktop)
     }
+
+    /// ⌘C, open the folder, ⌥⌘V: the way for a folder that is not on the screen.
+    @Test func cutAndPasteIsKnownToo() async throws {
+        let folder = try folder(["Documents"], ["a.txt", "b.txt", "c.txt"]), desktop = MacDesktop()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await open(folder, in: desktop)
+        for (name, modifiers) in [("a.txt", Modifiers()), ("b.txt", .command), ("a.txt", [])] {
+            let s = try await desktop.observe(.elements)
+            #expect(await why(.click(.element(try file(name, s, in: folder).id), modifiers: modifiers), s, desktop) == nil)
+        }
+        var s = try await desktop.observe(.elements)
+        #expect(s.elements.filter { $0.isSelected && $0.entry == .file(in: folder.lastPathComponent) }.map(\.label) == ["a.txt"], "the others were still chosen")
+        #expect(await why(.key(.character("c"), modifiers: .command), s, desktop) == nil)
+        try await open(folder.appending(path: "Documents"), in: desktop)
+        s = try await desktop.observe(.elements)
+        #expect(await why(.key(.character("v"), modifiers: [.command, .option]), s, desktop) == nil)
+        #expect(try await desktop.observe(.elements).moves.map(\.name) == ["a.txt"])
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Documents/a.txt").path))
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "a.txt").path))
+    }
 }
