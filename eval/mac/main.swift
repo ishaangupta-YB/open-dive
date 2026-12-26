@@ -235,6 +235,32 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
         return problems
     })
 
+/// Writes down what every action aimed at, and what was on the screen when it was refused. Only our own test files are on it.
+struct Recorder: DesktopDriver {
+    let base: any DesktopDriver
+    func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await base.observe(detail) }
+    func approach(_ place: Rect<ScreenSpace>) async throws { try await base.approach(place) }
+    func releaseAll() async { await base.releaseAll() }
+    func fingerprint() async throws -> Fingerprint? { try await base.fingerprint() }
+    func apply(_ preferences: Preferences) async { await base.apply(preferences) }
+    func perform(_ action: Action, in snapshot: Snapshot) async throws {
+        func name(_ target: Target) -> String {
+            let e = snapshot.element(for: target), how = if case .point(let p) = target { "point \(Int(p.x)),\(Int(p.y)) on " } else { "" }
+            return how + (e.map { "\($0.role) \"\($0.label)\"\($0.value.map { " = \"\($0)\"" } ?? "")\($0.isSelected ? " selected" : "") \($0.entry.map { "\($0)" } ?? "")" } ?? "nothing")
+        }
+        switch action {
+        case .drag(let a, let b): say("      > drag \(name(a)) to \(name(b))")
+        case .click(let t, _, let n, let m): say("      > click \(name(t)) \(n) \(m.rawValue)")
+        default: say("      > \(action)")
+        }
+        do { try await base.perform(action, in: snapshot) } catch {
+            say("      ! \(error)")
+            for line in snapshot.outline().split(separator: "\n") where line.contains(" file") || line.contains(" folder") || line.contains("selected") || line.contains("more") { say("      | \(line)") }
+            throw error
+        }
+    }
+}
+
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
     for _ in 0..<4 { await closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
@@ -249,7 +275,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     preferences.strongerModel = nil // the gate is about the default model; one step of the stronger one costs as much as ten tasks
     let folder = root.appending(path: "session")
     try? FileManager.default.removeItem(at: folder) // a new user every time
-    let session = LiveSession(SessionParts(driver: MacDesktop(), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
+    let session = LiveSession(SessionParts(driver: Recorder(base: MacDesktop()), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
                                            preferences: { [preferences] in preferences }, folder: folder))
     let states = await session.states(), start = ContinuousClock.now
     await session.send(.submit(task.instruction))
