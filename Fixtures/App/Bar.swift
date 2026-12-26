@@ -11,6 +11,7 @@ private let desktop = MacDesktop()
 ///   write, minimise           what the shortcut does; text <words> fills the field
 ///   cursor <x> <y>            the agent acts there
 ///   dark, light, right        appearance, and the bar's place
+///   unasked on|off            as if the person had chosen never to be asked
 ///   cover                     this app comes to the front and fills the screen, menu bar and all, like a game or a film
 ///   photo                     lets other programs take pictures of the question, for docs/screens
 ///   proof yes|no              answers instead of Touch ID
@@ -39,6 +40,7 @@ private let desktop = MacDesktop()
     case "voice": part.model.switchInput()
     case "cursor": stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) }
     case "dark", "light", "system": app.preferences.value.appearance = .init(rawValue: line)! // as Settings does it
+    case "unasked": app.preferences.value.neverAsks = rest == "on"
     case "cover":
         app.preferences.value.shortcut = .init(key: .function(19), modifiers: .control) // the usual one is for the bar under test
         cover()

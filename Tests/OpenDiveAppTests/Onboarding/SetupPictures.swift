@@ -94,6 +94,7 @@ extension Live { @Suite struct WindowPictures {
             $0.recordsForDebugging = true
         }
         try await add("settings-limits", .limits)
+        try await add("settings-limits-unasked", .limits) { ($0.neverAsks, $0.voiceConsent) = (true, .now) }
         try await add("settings-limits-none", .limits) { ($0.maxTaskDollars, $0.maxSessionDollars) = (nil, 20) }
         try await add("settings-history-empty", .history)
         try await add("settings-history", .history, history: PretendHistory.example)
@@ -105,7 +106,7 @@ extension Live { @Suite struct WindowPictures {
             for isDark in [false, true] { try await photograph(SetupView(model: model) {}, size: SetupView.size, title: "Set Up \(Brand.name)", isDark: isDark, to: name) }
         }
         // Taller than the screen, to see what lies below the edge.
-        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model"].contains(name) {
+        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model", "settings-limits-unasked"].contains(name) {
             try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 1240), title: "\(Brand.name) Settings", isDark: false, to: name + "-whole")
         }
         for (name, model) in try await settings() {

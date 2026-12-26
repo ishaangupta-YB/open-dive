@@ -287,6 +287,7 @@ private struct WindowPicker: View {
 
 private struct LimitsPage: View {
     @Bindable var model: SettingsModel
+    @State private var isSure = false
     var body: some View {
         Form {
             Section("Every task ends after") {
@@ -298,7 +299,19 @@ private struct LimitsPage: View {
                 DollarRow(dollars: $model.preferences.maxSessionDollars, usual: 5, step: 1)
                 Hint("Counted from the list prices of your provider. A model whose price is unknown ends a task that has a limit in dollars. Set a limit with your provider too.")
             }
+            Section("Questions") {
+                Toggle(isOn: Binding(get: { model.preferences.neverAsks }, set: { if $0 { isSure = true } else { model.askAgain() } })) {
+                    Explained("Never ask me", "Sends, pays, installs and deletes without a question. A page or email that fools the model could do that too.")
+                }
+                .disabled(model.isProving)
+                if model.preferences.neverAsks, model.usesVoice { Notice("Voice is on as well. Whatever is said near this Mac could do it too.", .warning) }
+                Hint("Still asks when the AI service itself warns about a step. Passwords, terminals and security settings stay off limits.")
+            }
         }
+        .alert("Never ask before a risky step?", isPresented: $isSure) {
+            Button("Never Ask", role: .destructive) { Task { await model.neverAskAgain() } }
+            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+        } message: { Text("\(Brand.name) will send, pay, install and delete without a question. macOS asks for Touch ID or your password first.") }
     }
 }
 

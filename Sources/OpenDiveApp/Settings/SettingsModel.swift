@@ -31,6 +31,22 @@ import OpenDiveSession
         set { preferences.voiceConsent = newValue ? .now : nil }
     }
 
+    // MARK: Never asking
+
+    /// Asks macOS whether the owner is there. Replaced in tests.
+    @ObservationIgnored var prove: @MainActor (_ reason: String) async -> Bool = ApprovalModel.askTheOwner
+    private(set) var isProving = false
+
+    /// Only the owner may turn the questions off, so that nobody who walks past can, and no program.
+    func neverAskAgain() async {
+        guard !isProving, !preferences.neverAsks else { return }
+        isProving = true
+        defer { isProving = false }
+        if await prove("let \(Brand.name) send, pay, install and delete without asking you") { preferences.neverAsks = true }
+    }
+    /// Counts from the next step on, also in the middle of a task.
+    func askAgain() { preferences.neverAsks = false }
+
     // MARK: Hidden things
 
     /// False when what was typed is no site.
