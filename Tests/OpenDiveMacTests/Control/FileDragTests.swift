@@ -120,7 +120,7 @@ extension Live.FinderTests {
         let folder = try folder(["Documents"], ["a.txt", "b.txt", "c.txt"]), desktop = MacDesktop()
         defer { try? FileManager.default.removeItem(at: folder) }
         try await open(folder, in: desktop)
-        for (name, modifiers) in [("a.txt", Modifiers()), ("b.txt", .command), ("a.txt", [])] {
+        for (name, modifiers) in [("a.txt", Modifiers()), ("b.txt", .command), ("a.txt", []), ("c.txt", .command), ("b.txt", .command), ("a.txt", [])] {
             let s = try await desktop.observe(.elements)
             #expect(await why(.click(.element(try file(name, s, in: folder).id), modifiers: modifiers), s, desktop) == nil)
         }

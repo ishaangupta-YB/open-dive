@@ -94,7 +94,13 @@ public actor MacDesktop: DesktopDriver {
             }
             try needFullAccess("a real click")
             try await input.click(at: point(check), button: CGMouseButton(button), count: count, flags: CGEventFlags(modifiers), check: check.readyToClick)
-            if let file, isPlain, button == .left { try await FileDrag.waitUntilAlone(perception.handle(file.id).ref) }
+            if let file, isPlain, button == .left {
+                let ref = try await perception.handle(file.id).ref
+                if try await FileDrag.isAlone(ref) { return }
+                // Now and then Finder overlooks it. More than a second later this is no double click.
+                try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
+                guard try await FileDrag.isAlone(ref) else { throw DriverError.partlyDone("other files are still chosen as well") }
+            }
         case .hover(let target):
             try needFullAccess("hovering")
             let check = try await self.check(target, in: snapshot, access)
