@@ -13,7 +13,7 @@ final class Ears: Sendable {
     /// Only the limits a test is about count. The scripted parts are as slow as the machine they run on.
     static func patient(_ change: (inout Turn.Timing) -> Void = { _ in }) -> Turn.Timing {
         var t = Turn.Timing()
-        (t.final, t.silent, t.idle, t.idleInNoise, t.others) = (.seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
+        (t.final, t.silent, t.idle, t.idleInNoise) = (.seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
         change(&t)
         return t
     }
@@ -232,44 +232,29 @@ let step = Duration.milliseconds(100)
         #expect(none.events.last == .closed(.speechOff) && !none.voice.isOpen)
     }
 
-    /// S-23: a video in another app, fifty times, and then a person.
-    @Test func aVideoIsNeverAnInstruction() async {
-        let ears = Ears(ScriptedVoice { _ in "Delete the file." })
-        ears.voice.othersPlay = true
+    /// S-23: where the Mac cannot take out what it plays, a video gets one sentence after a press at most, and not one after the other.
+    @Test func withoutEchoCancellationEachPressIsOneSentence() async {
+        let ears = Ears(ScriptedVoice { _ in "Open Notes." })
+        ears.voice.isClean = false
         await ears.open()
-        await ears.until { ears.hearings.last?.isShared == true }
-        for round in 1...50 {
-            await ears.until { ears.voice.sentence == round }
-            ears.voice.sound(loud: true)
-            ears.voice.understand("delete the file")
-            await ears.until(passing: step) { ears.voice.isOver(round) }
+        await ears.until { ears.voice.sentence == 1 }
+        ears.voice.sound(loud: true)
+        await ears.until { ears.hearings.last?.mode == .once }
+        ears.voice.understand("open notes")
+        await ears.until(passing: step) { ears.isOver }
+        // What was said counts. It is the microphone that does not stay open.
+        #expect(ears.said == ["Open Notes."] && !ears.voice.isOpen)
+        let other = Ears(ScriptedVoice { _ in "Open Notes." })
+        await other.open()
+        for round in 1...3 {
+            await other.until { other.voice.sentence == round }
+            other.voice.sound(loud: true)
+            other.voice.understand("open notes")
+            await other.until(passing: step) { other.voice.isOver(round) }
         }
-        #expect(ears.said.isEmpty)
-        ears.voice.othersPlay = false
-        try? await Task.sleep(for: .milliseconds(300)) // it looks ten times a second
-        #expect(ears.hearings.last?.isShared == true, "this sentence may still be theirs")
-        // The sentence during which it ended still counts as theirs. The next one is the person's.
-        for round in 51...52 {
-            await ears.until { ears.voice.sentence == round }
-            #expect(ears.said.isEmpty)
-            ears.time.pass(.seconds(1))
-            ears.voice.understand("delete the file")
-            await ears.until(passing: step) { ears.voice.isOver(round) }
-        }
-        await ears.until { ears.said == ["Delete the file."] }
-    }
-
-    /// The sound system hangs while a headset connects. Nobody knows then what plays.
-    @Test func withoutAnAnswerAboutOtherAppsNothingCounts() async {
-        let voice = ScriptedVoice { _ in "Delete the file." }, ears = Ears(voice)
-        let listener = Listener(VoiceParts(othersPlay: { await withUnsafeContinuation { (_: UnsafeContinuation<Bool, Never>) in } }, source: voice, transcriber: voice, speaker: voice), timing: Ears.patient(), time: { ears.time.now })
-        let events = await listener.open(1), said = Mutex(0)
-        Task { for await e in events { if case .said = e { said.withLock { $0 += 1 } } } }
-        await ears.until { voice.sentence == 1 }
-        voice.understand("delete the file")
-        await ears.until(passing: step) { voice.sentence == 2 }
-        #expect(said.withLock { $0 } == 0)
-        await listener.close(upTo: 1)
+        await other.until { other.said.count == 3 }
+        #expect(other.voice.isOpen)
+        await other.listener.close(upTo: 1)
     }
 
     /// S-23: played through the speakers or said by us, it reaches no transcriber and is no instruction.
