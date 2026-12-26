@@ -73,6 +73,8 @@ extension Live { @Suite struct MenuTests {
         #expect(try await desktop.attempt { .click(.element(try $0.id("Pad"))) } == nil)
         print("METRIC pace \(pace) click_ms=\((ContinuousClock.now - start) / .milliseconds(1))")
         try await stage.wait(for: "the click", since: mark) { $0.kind == "pad" && $0.words[0] == "up" }
-        #expect(stage.records("pad", since: mark).first?.words.suffix(2) == ["100", "60"])
+        // The scene cuts off what comes after the point, and 99.99 is the middle too.
+        let hit = try #require(stage.records("pad", since: mark).first).words.suffix(2).compactMap { Double($0) }
+        #expect(hit.count == 2 && abs(hit[0] - 100) <= 1 && abs(hit[1] - 60) <= 1, "\(hit)")
     }
 } }
