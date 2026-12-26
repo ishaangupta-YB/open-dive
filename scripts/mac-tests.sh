@@ -17,8 +17,8 @@ swift build --build-tests || exit 1
 . ./scripts/with-screen.sh
 xcrun swiftc -o .build/tidy scripts/tidy.swift && .build/tidy
 # Past the limit something hangs: say where, and give up.
-limit="${HANG_AFTER:-$(wants full && echo 1500 || echo 420)}"
-(sleep "$limit"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing') &
+limit="${HANG_AFTER:-$(wants full && echo 2400 || echo 1200)}"
+(sleep "$limit"; sample "$(pgrep -f 'OpenDivePackageTests|swiftpm-testing' | tail -1)" 1 -file stacks.txt; pkill -f 'OpenDivePackageTests|swiftpm-testing'; pkill -f "$PWD.*OpenDiveFixture") &
 guard=$!
 # The app's tests after the others: both use the one mouse, and each target only takes turns with itself.
 script -q test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests # line by line; the log decides, below

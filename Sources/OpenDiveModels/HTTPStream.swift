@@ -74,10 +74,16 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 
     func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
         if let http = response as? HTTPURLResponse {
-            let retry = http.value(forHTTPHeaderField: "retry-after").flatMap(Double.init)
-            yield(dataTask, .head(status: http.statusCode, retryAfter: retry))
+            yield(dataTask, .head(status: http.statusCode, retryAfter: Self.wait { http.value(forHTTPHeaderField: $0) }))
         }
         completionHandler(.allow)
+    }
+
+    /// Seconds. Free models at OpenRouter name only the moment their limit ends, in milliseconds since 1970.
+    static func wait(now: Date = .now, _ header: (String) -> String?) -> Double? {
+        if let wait = header("retry-after").flatMap(Double.init) { return wait }
+        guard let end = header("x-ratelimit-reset").flatMap(Double.init), end > 1e12 else { return nil }
+        return max(0, end / 1000 - now.timeIntervalSince1970)
     }
 
     func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { yield(dataTask, .body(data)) }
