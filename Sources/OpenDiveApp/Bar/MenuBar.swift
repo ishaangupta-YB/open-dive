@@ -84,7 +84,7 @@ import OpenDiveCore
 @MainActor enum MainMenu {
     /// Opens our own windows. Kept here, since a menu item does not keep its target.
     private static var target: Target?
-    private final class Target: NSObject {
+    @MainActor private final class Target: NSObject {
         let app: AppContext
         init(_ app: AppContext) { self.app = app }
         @objc func about() { app.show(.settings(.about)) }
