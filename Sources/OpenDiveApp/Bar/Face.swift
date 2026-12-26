@@ -32,7 +32,7 @@ struct Face: Equatable {
             case .asked: ("You pressed pause", "It goes on when you press Resume")
             case .interrupted: ("Your input could not be seen", "This happens with a locked screen or a password field")
             }
-        case .review: self.init(symbol: "hand.raised.fill", outline: .octagon, tint: .purple, name: "Needs your OK", title: "Waiting for your answer", hint: "Nothing happens until you decide")
+        case .review: self.init(symbol: "hand.raised.fill", outline: .octagon, tint: .indigo, name: "Needs your OK", title: "Waiting for your answer", hint: "Nothing happens until you decide")
         case .failed(let what): self.init(symbol: "exclamationmark", outline: .triangle, tint: .red, name: "Something is wrong", title: Self.clean(what))
         }
     }

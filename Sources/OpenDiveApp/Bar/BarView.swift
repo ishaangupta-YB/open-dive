@@ -43,7 +43,13 @@ struct BarView: View {
     /// The last thing the agent said while it works, else what it was asked.
     private var detail: String {
         let face = Face(state)
-        guard state.phase == .working else { return [face.title, face.hint].filter { !$0.isEmpty }.joined(separator: ". ") }
+        switch state.phase {
+        case .working: break
+        // The button beside it says how to go on.
+        case .paused(.takeover), .paused(.asked): return face.title
+        case .review: return face.hint
+        default: return [face.title, face.hint].filter { !$0.isEmpty }.joined(separator: ". ")
+        }
         return Face.lines(state.reply).split(separator: "\n").last.map(String.init) ?? state.instruction.map { "“\(Face.clean($0))”" } ?? ""
     }
 
@@ -113,8 +119,7 @@ private struct Controls: View {
                     Button("Resume") { model.app.session.send(.resume) }.buttonStyle(PillStyle(isMain: true, height: 28)).fixedSize()
                 }
                 if state.phase != .review {
-                    let isAsked = state.phase == .paused(.asked)
-                    RoundButton(symbol: "pause.fill", name: isAsked ? "Paused" : "Pause") { model.app.session.send(.pause) }.disabled(isAsked)
+                    if state.phase != .paused(.asked) { RoundButton(symbol: "pause.fill", name: "Pause") { model.app.session.send(.pause) } }
                 }
                 RoundButton(symbol: "stop.fill", name: "Stop", tint: .red) { model.app.session.send(.stop) }
             } else if case .failed = state.phase {

@@ -101,7 +101,7 @@ private struct OnSheet: ViewModifier {
             .background { Sheet() }
             // Light falls on the upper edge, and a fine line holds the sheet together on ground of its own colour.
             .overlay { shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(isDark ? 0.22 : 0.9), .white.opacity(isDark ? 0.05 : 0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
-            .overlay { shape.strokeBorder(.black.opacity(isDark ? 0.5 : 0.13), lineWidth: 0.5).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(.black.opacity(isDark ? 0.35 : 0.13), lineWidth: 0.5).allowsHitTesting(false) }
     }
 }
 

@@ -5,7 +5,7 @@ import SwiftUI
 
 extension SettingsPage {
     var title: String { switch self { case .general: "General"; case .model: "Model"; case .privacy: "Privacy"; case .limits: "Limits"; case .history: "History" } }
-    var symbol: String { switch self { case .general: "gearshape"; case .model: "brain"; case .privacy: "hand.raised"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
+    var symbol: String { switch self { case .general: "gearshape.fill"; case .model: "brain"; case .privacy: "hand.raised.fill"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
 }
 
 struct SettingsView: View {
@@ -14,9 +14,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(SettingsPage.allCases, id: \.self, selection: Binding(get: { model.page }, set: { if let new = $0 { model.page = new } })) { page in
-                Label(page.title, systemImage: page.symbol).tag(page)
+                Label { Text(page.title) } icon: { PageSign(page: page) }.padding(.vertical, 2).tag(page)
             }
-            .navigationSplitViewColumnWidth(170)
+            .navigationSplitViewColumnWidth(180)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
@@ -31,7 +31,18 @@ struct SettingsView: View {
             .formStyle(.grouped).navigationTitle(model.page.title)
         }
         .frame(minWidth: 640, minHeight: 420)
+        .tint(Look.fill)
     }
+}
+
+/// As in System Settings: a white sign on a colour of its own.
+private struct PageSign: View {
+    let page: SettingsPage
+    var body: some View {
+        Image(systemName: page.symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white).frame(width: 21, height: 21)
+            .background(color.gradient, in: .rect(cornerRadius: 5.5, style: .continuous)).accessibilityHidden(true)
+    }
+    private var color: Color { switch page { case .general: .gray; case .model: Look.fill; case .privacy: .green; case .limits: .orange; case .history: .indigo } }
 }
 
 /// A name with a short explanation under it. The label of a control in a grouped form.
@@ -157,7 +168,7 @@ struct AgreeRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(desk.receiver.name) sees nothing yet").font(.headline)
             Text("While a task runs, pictures of your screen, the text of the window in front and what you ask for go to \(desk.facts.place).").font(.callout).fixedSize(horizontal: false, vertical: true)
-            Button("Agree") { desk.agree() }.buttonStyle(.borderedProminent).accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
+            Button("Agree") { desk.agree() }.buttonStyle(PillStyle(isMain: true)).accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
         }
         .padding(.vertical, 2)
     }

@@ -65,9 +65,10 @@ final class OnboardingPart: AppPart {
     }
 
     private func make() -> NSWindow {
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.contentViewController = NSHostingController(rootView: SetupView(model: model) { [weak self] in self?.window?.close() })
-        window.title = "Set Up \(Brand.name)"
+        window.title = "Set Up \(Brand.name)" // for VoiceOver and Mission Control
+        (window.titlebarAppearsTransparent, window.titleVisibility, window.isMovableByWindowBackground) = (true, .hidden, true)
         window.isReleasedWhenClosed = false
         // A closed window must not go on asking macOS for its permissions every second.
         closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in

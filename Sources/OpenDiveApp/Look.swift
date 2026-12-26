@@ -9,6 +9,8 @@ enum Look {
     /// Behind white words.
     static let fill = Color(nsColor: NSColor(Paint.agent.fill))
     static let brand = LinearGradient(colors: [Color(nsColor: NSColor(Paint.agent.glow)), fill], startPoint: .topLeading, endPoint: UnitPoint(x: 0.85, y: 0.85))
+    /// The main button: hardly brighter above than below, like a key under a lamp.
+    static let button = LinearGradient(colors: [Color(nsColor: NSColor(Paint.agent.fill).blended(withFraction: 0.18, of: .white) ?? .systemBlue), fill], startPoint: .top, endPoint: .bottom)
     static let card = Color.primary.opacity(0.05), line = Color.primary.opacity(0.09)
     /// Fast enough to be over before anybody waits for it.
     static let change = Animation.snappy(duration: 0.22)
@@ -74,7 +76,7 @@ struct RoundStyle: ButtonStyle {
         @State private var isOver = false
         var body: some View {
             configuration.label
-                .background { if isMain { Circle().fill(Look.brand) } else { Circle().fill(.primary.opacity(configuration.isPressed ? 0.2 : isOver && isEnabled ? 0.13 : 0.065)) } }
+                .background { if isMain { Circle().fill(Look.button) } else { Circle().fill(.primary.opacity(configuration.isPressed ? 0.2 : isOver && isEnabled ? 0.13 : 0.065)) } }
                 .brightness(isMain && (isOver || configuration.isPressed) ? 0.06 : 0)
                 .scaleEffect(configuration.isPressed && !isStill ? 0.92 : 1)
                 .opacity(isEnabled ? 1 : 0.38)
@@ -102,7 +104,7 @@ struct PillFace<Label: View>: View {
     var body: some View {
         label.font(.system(size: 13, weight: .medium)).lineLimit(1).foregroundStyle(isMain ? .white : .primary)
             .padding(.horizontal, height * 0.48).frame(minHeight: height)
-            .background { if isMain { Capsule().fill(Look.brand) } else { Capsule().fill(.primary.opacity(isPressed ? 0.2 : isOver && isEnabled ? 0.13 : 0.08)) } }
+            .background { if isMain { Capsule().fill(Look.button) } else { Capsule().fill(.primary.opacity(isPressed ? 0.2 : isOver && isEnabled ? 0.13 : 0.08)) } }
             .brightness(isMain && isPressed ? -0.08 : isMain && isOver ? 0.05 : 0)
             .scaleEffect(isPressed && !isStill ? 0.97 : 1)
             .opacity(isEnabled ? 1 : 0.4)
