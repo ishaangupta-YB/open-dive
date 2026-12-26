@@ -18,6 +18,8 @@ final class SettingsPart: AppPart {
         model.page = page
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // Otherwise the first page wears the focus ring, as if somebody had come by keyboard.
+        window.makeFirstResponder(nil)
         return true
     }
 
