@@ -126,7 +126,8 @@ extension Live {
             // Two pixels for a point there, so words have to be drawn at that size.
             overlay.show(Self.content([Mark(id: 3, shape: .badge, text: "Sharp", frame: Rect(x: -900, y: -100, width: 300, height: 200))]))
             func sizes(_ l: CALayer) -> [Double] { (l is CATextLayer ? [Double(l.contentsScale)] : []) + (l.sublayers ?? []).flatMap(sizes) }
-            #expect(sizes(try #require(overlay.panels[second.id]).scene.root) == [2])
+            // macOS shows it at the plain size first, and says so when it has changed its mind.
+            try await eventually("sharp words") { overlay.panels[second.id].map { sizes($0.scene.root) } == [2] ? true : nil }
             // macOS keeps it until this process ends, so nobody here sees it go. Never mirror or remove displays by
             // other means: that restarted the window server, and with it the whole session.
         }
