@@ -101,6 +101,9 @@ func sorting(_ name: String, view: Int, _ identifier: String) -> GateTask {
                  AXUIElementPerformAction(views[view], "AXPress" as CFString)
                  try await Task.sleep(for: .seconds(1))
                  guard all(window as! AXUIElement).contains(where: { attribute($0, "AXIdentifier") as? String == identifier }) else { throw CocoaError(.featureUnsupported) }
+                 // A person who asks for this has it in front. Started from a program, the window may be there and Finder not take keys yet.
+                 for _ in 0..<40 where !finder.isActive { finder.activate(); try await Task.sleep(for: .milliseconds(50)) }
+                 say("   Finder is in front: \(finder.isActive)")
              },
              problems: { root in
                  let found = paths(in: root.appending(path: "To sort"))

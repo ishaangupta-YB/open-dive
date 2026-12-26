@@ -61,7 +61,7 @@ import Testing
         #expect(result == .completed("Tables holds b.csv, but Images went along by mistake."))
         #expect(model.calls.count == 3)
         #expect(Self.notes(history).count == 1)
-        #expect(!Self.notes(history)[0].contains("Images"), "a note is trusted, and names come from the disk")
+        #expect(!Self.notes(history).contains { $0.contains("Images") }, "a note is trusted, and names come from the disk")
     }
 
     /// In one reply with the drag, the model cannot have seen what it did.
