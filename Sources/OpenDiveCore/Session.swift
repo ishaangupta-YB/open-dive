@@ -60,12 +60,14 @@ public struct SessionState: Sendable, Hashable {
         public var isReady: Bool
         /// Another app plays sound through the loudspeaker. Without a held key only "stop" and "wait" count then (S-23).
         public var isShared: Bool
+        /// Who else gets the sound, by name. Nil: it stays on this Mac. This must always be visible (S-29).
+        public var goesTo: String?
         /// The sentence so far. It may still change, and nothing is done with it before it is over.
         public var text: String
         /// How loud it is, from 0 to 1, for a meter. Changes at most 15 times a second.
         public var level: Double
-        public init(text: String = "", level: Double = 0, mode: Mode = .open, isReady: Bool = true, isShared: Bool = false) {
-            (self.text, self.level, self.mode, self.isReady, self.isShared) = (text, level, mode, isReady, isShared)
+        public init(text: String = "", level: Double = 0, mode: Mode = .open, isReady: Bool = true, isShared: Bool = false, goesTo: String? = nil) {
+            (self.text, self.level, self.mode, self.isReady, self.isShared, self.goesTo) = (text, level, mode, isReady, isShared, goesTo)
         }
     }
 

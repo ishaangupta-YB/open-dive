@@ -40,6 +40,8 @@ public struct Turn: Sendable {
         /// Forget the sentence.
         case drop
         case instruct(String)
+        /// The service that listens along has answered. Nothing is to be done.
+        case answer(Transcript.Answer)
         case control(SpokenControl)
         /// Listening is over.
         case close(VoiceProblem?)
@@ -136,7 +138,7 @@ public struct Turn: Sendable {
     public mutating func hear(_ transcript: Transcript, at now: Time) -> [Effect] {
         guard takesSound else { return [] }
         let new = ScreenText.clean(transcript.text)
-        if transcript.isFinal { return end(new.isEmpty ? text : new, now) }
+        if transcript.isFinal { return end(transcript.answer != nil ? "" : new.isEmpty ? text : new, transcript.answer, now) }
         guard !new.isEmpty, new != text else { return [] }
         (text, changed, idle) = (new, now, now)
         return act(on: new)
@@ -211,7 +213,7 @@ public struct Turn: Sendable {
         return [.control(control)]
     }
 
-    private mutating func end(_ text: String, _ now: Time) -> [Effect] {
+    private mutating func end(_ text: String, _ answer: Transcript.Answer?, _ now: Time) -> [Effect] {
         var effects = act(on: text)
         // Whoever says "stop, stop, no!" wants nothing new. After "wait" the rest counts: "wait, the second one".
         let isMeant = switch acted {
@@ -221,10 +223,11 @@ public struct Turn: Sendable {
         }
         let isTheirs = mode != .held && isShared
         if !text.isEmpty, isMeant, !isTheirs { effects.append(.instruct(text)) }
+        if let answer, !isTheirs, acted == nil { effects.append(.answer(answer)) }
         // A transcriber that gives up at once every time would be started forever.
-        failures = text.isEmpty && finishing == nil && now - began < .seconds(1) ? failures + 1 : 0
-        if isLast || failures >= 3 || mode == .once && !text.isEmpty {
-            let problem: VoiceProblem? = failures >= 3 ? .failed("speech cannot be turned into text at the moment") : mode == .held && text.isEmpty ? .nothingHeard : isTheirs && isMeant && !text.isEmpty ? .shared : nil
+        failures = text.isEmpty && answer == nil && finishing == nil && now - began < .seconds(1) ? failures + 1 : 0
+        if isLast || failures >= 3 || mode == .once && (!text.isEmpty || answer != nil) {
+            let problem: VoiceProblem? = failures >= 3 ? .failed("speech cannot be turned into text at the moment") : mode == .held && text.isEmpty && answer == nil ? .nothingHeard : isTheirs && isMeant && !text.isEmpty ? .shared : nil
             close()
             return effects + [.close(problem)]
         }

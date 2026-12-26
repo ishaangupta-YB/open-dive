@@ -1,3 +1,4 @@
+import Foundation
 import OpenDiveCore
 import Synchronization
 
@@ -8,6 +9,8 @@ public enum VoiceEvent: Sendable, Hashable {
     case understanding(String)
     /// A sentence is over.
     case said(String)
+    /// A service has answered instead. It is being said aloud, if there is sound with it.
+    case answered(String)
     case control(SpokenControl)
     /// Nothing listens any more, and nothing follows.
     case closed(VoiceProblem?)
@@ -26,7 +29,7 @@ public actor Listener {
     private var mode = Turn.Mode.open, loader: Task<Void, any Error>?
     /// They have let go of the key. What was said before is still on its way from the microphone.
     private var released: Duration?
-    private var lookout: Task<Void, Never>?
+    private var lookout: Task<Void, Never>?, goesTo: String?
     private var microphone: Task<Void, Never>?, ticker: Task<Void, Never>?, scribe: Task<Void, Never>?
     private var sound: AsyncStream<Sound>.Continuation?
     /// What was said while the last word on the sentence before was awaited.
@@ -65,7 +68,7 @@ public actor Listener {
         microphone = Task { [weak self, parts] in
             do {
                 try await parts.prepare()
-                guard await self?.begin(id) ?? false else { return }
+                guard await self?.begin(id, goesTo: parts.receiver()) ?? false else { return }
                 for try await sound in parts.source.listen(mode) { await self?.hear(sound, id) }
                 await self?.release(id)
             } catch { await self?.fail(error, id) }
@@ -98,8 +101,9 @@ public actor Listener {
 
     private func isOpen(_ id: Int) -> Bool { id == opening && id > closed && out != nil }
 
-    private func begin(_ id: Int) -> Bool {
+    private func begin(_ id: Int, goesTo: String?) -> Bool {
         guard isOpen(id) else { return false }
+        self.goesTo = goesTo
         (loudness, level, isHeard, shown) = (Loudness(), 0, false, nil)
         loader = Task { [weak self, parts] in
             try await parts.load()
@@ -185,11 +189,12 @@ public actor Listener {
         turn.work(isWorking.load(ordering: .relaxed), at: now)
         carryOut(turn.hear(transcript, at: now))
         show()
+        reply()
     }
 
     private func show() {
         guard isHeard || turn.isLast, out != nil, turn.isOpen else { return }
-        let hearing = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady, isShared: turn.isShared)
+        let hearing = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady, isShared: turn.isShared, goesTo: goesTo)
         let new = turn.isLast ? VoiceEvent.understanding(turn.text) : .hearing(hearing)
         // Only the level alone may wait for its turn.
         if case .hearing(var old)? = shown, now - shownAt < .milliseconds(70) {
@@ -214,10 +219,21 @@ public actor Listener {
                 (scribe, sound, early) = (nil, nil, [])
                 sentence += 1
             case .instruct(let text): out?.yield(.said(text))
+            case .answer(let answer):
+                out?.yield(.answered(answer.text))
+                if let sound = answer.sound { replies.append(sound) }
             case .control(let control): out?.yield(.control(control))
             case .close(let problem): end(.closed(problem))
             }
         }
+    }
+
+    /// Sound that came with an answer, once the sentence it belongs to is done with.
+    private var replies: [Data] = []
+    private func reply() {
+        guard let sound = replies.popLast() else { return }
+        replies = []
+        talk { _ = await $0.play(sound) }
     }
 
     private func listen() {
@@ -246,11 +262,15 @@ public actor Listener {
         guard !text.isEmpty, turn.maySpeak(at: now) else { return }
         if waits, voice != nil { next = text; return }
         next = nil
+        talk { await $0.speak(text) }
+    }
+
+    private func talk(_ say: @escaping @Sendable (any Speaker) async -> Void) {
         voice?.cancel()
         utterance += 1
         carryOut(turn.speak(true, at: now))
         voice = Task { [weak self, speaker = parts.speaker, utterance] in
-            await speaker.speak(text)
+            await say(speaker)
             await self?.spoken(utterance)
         }
     }

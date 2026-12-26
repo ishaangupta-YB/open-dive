@@ -1,3 +1,4 @@
+import Foundation
 import OpenDiveCore
 
 /// A moment of sound, one channel.
@@ -6,6 +7,7 @@ public struct Sound: Sendable, Hashable {
     /// When its last sample was recorded, on the clock of `Listener.uptime`. Nil: just now.
     public var end: Duration?
     public init(samples: [Float], rate: Double = 16_000, end: Duration? = nil) { (self.samples, self.rate, self.end) = (samples, rate, end) }
+    var seconds: Double { rate > 0 ? Double(samples.count) / rate : 0 }
 }
 
 public protocol AudioSource: Sendable {
@@ -18,11 +20,17 @@ public protocol AudioSource: Sendable {
 /// The whole sentence as far as it was understood. The final one is the last.
 public struct Transcript: Sendable, Hashable {
     public var text: String, isFinal: Bool
-    public init(_ text: String, isFinal: Bool = false) { self.text = text; self.isFinal = isFinal }
+    /// Said by a model that answers itself, instead of an instruction. Nothing is done then.
+    public struct Answer: Sendable, Hashable {
+        public var text: String, sound: Data?
+        public init(text: String, sound: Data? = nil) { (self.text, self.sound) = (text, sound) }
+    }
+    public var answer: Answer?
+    public init(_ text: String, isFinal: Bool = false, answer: Answer? = nil) { (self.text, self.isFinal, self.answer) = (text, isFinal, answer) }
 }
 
 public protocol Transcriber: Sendable {
-    /// One sentence, on this Mac. When the sound ends, the final transcript follows, empty if nothing was said. To stop
+    /// One sentence. When the sound ends, the final transcript follows, empty if nothing was said. To stop
     /// reading gives it up at once.
     func transcribe(_ sound: AsyncStream<Sound>) -> AsyncThrowingStream<Transcript, any Error>
 }
@@ -30,7 +38,10 @@ public protocol Transcriber: Sendable {
 public protocol Speaker: Sendable {
     /// Returns when it is silent again. Cancelling silences it at once.
     func speak(_ text: String) async
+    /// The same with sound that is there already, in a file format macOS knows. False when it could not be played.
+    func play(_ sound: Data) async -> Bool
 }
+extension Speaker { public func play(_ sound: Data) async -> Bool { false } }
 
 /// What listening is made of. The Mac fills it in with Apple's parts, tests with scripted ones.
 public struct VoiceParts: Sendable {
@@ -43,6 +54,8 @@ public struct VoiceParts: Sendable {
     public var warmUp: @Sendable () async -> Void
     /// Whether another app plays sound that the microphone may hear. Asked several times a second. May hang.
     public var othersPlay: @Sendable () async -> Bool
+    /// Who else gets the sound while it listens. Nil: it stays on this Mac.
+    public var receiver: @Sendable () async -> String? = { nil }
     public var source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker
     public init(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}, warmUp: @escaping @Sendable () async -> Void = {},
                 othersPlay: @escaping @Sendable () async -> Bool = { false }, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
