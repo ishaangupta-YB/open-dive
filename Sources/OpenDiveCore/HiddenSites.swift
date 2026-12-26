@@ -11,10 +11,24 @@ public enum HiddenSites {
         return host.flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// Whether this page belongs to a hidden site. Also when another scheme is wrapped around it, as in "view-source:https://bank.example".
+    /// Whether this page belongs to a hidden site. "www.bank.example" stands for the whole of bank.example.
     public static func contain(_ address: String, _ sites: Set<String>) -> Bool {
-        guard !sites.isEmpty, let start = address.range(of: "https?://", options: [.regularExpression, .caseInsensitive])?.lowerBound, let host = host(String(address[start...])) else { return false }
-        return sites.contains { host == $0 || host.hasSuffix("." + $0) }
+        guard !sites.isEmpty, let host = page(address) else { return false }
+        return sites.contains { site in
+            let whole = site.hasPrefix("www.") && site.dropFirst(4).contains(".") ? String(site.dropFirst(4)) : site
+            return host == whole || host.hasSuffix("." + whole)
+        }
+    }
+
+    /// The host of a page, also when another scheme is wrapped around it: "view-source:https://bank.example", or encoded in
+    /// the reader of Firefox and Edge, "about:reader?url=https%3A%2F%2Fbank.example". Only the part up to the path is
+    /// looked at, because the page chooses the rest.
+    private static func page(_ address: String) -> String? {
+        func start(_ text: String) -> Range<String.Index>? { text.range(of: "https?://", options: [.regularExpression, .caseInsensitive]) }
+        if let found = start(address) { return host("https://" + address[found.upperBound...].prefix { !"/\\?#".contains($0) }) }
+        guard let encoded = address.range(of: "https?%3A%2F%2F", options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let rest = address[encoded.upperBound...].prefix { !"/\\?#&".contains($0) }
+        return page("https://" + (rest.removingPercentEncoding ?? String(rest)))
     }
 }
 

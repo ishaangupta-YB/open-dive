@@ -81,6 +81,34 @@ import Testing
         #expect(!one.hasConsent && app.preferences.value.consent == nil && calls.withLock { $0 } == 0)
     }
 
+    /// The yes to a program on this Mac was given to "nothing leaves this Mac".
+    @Test func aCloudModelOfALocalProgramNeedsAYesOfItsOwn() {
+        let one = desk(context())
+        one.choose(provider: "ollama")
+        one.choose(model: "qwen3-vl:8b")
+        one.agree()
+        #expect(one.hasConsent)
+        one.choose(model: "qwen3-vl:235b-cloud")
+        #expect(!one.hasConsent && !one.facts.place.contains("this Mac"))
+        one.agree()
+        one.choose(model: "qwen3-vl:8b")
+        #expect(!one.hasConsent)
+    }
+
+    /// The four routes of Sandbase share one key.
+    @Test func aNewKeyIsUntestedOnEveryRouteThatUsesIt() async throws {
+        let one = desk(context())
+        one.choose(provider: "sandbase-openai")
+        one.agree()
+        one.save(key: "sk-1")
+        one.test()
+        try await soon("tested") { one.isReady }
+        one.choose(provider: "sandbase")
+        one.save(key: "sk-2")
+        one.choose(provider: "sandbase-openai")
+        #expect(one.standing == .untested)
+    }
+
     @Test func aSiteIsUnderstoodAsAPersonWritesIt() {
         let model = SettingsModel(context())
         for typed in ["https://www.Bank.example/login?x=1", "clinic.example", "*.shop.example"] { #expect(model.hide(site: typed)) }

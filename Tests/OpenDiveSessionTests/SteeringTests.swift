@@ -1,6 +1,7 @@
 import Foundation
 import OpenDiveCore
 import OpenDiveTestKit
+import Synchronization
 import Testing
 @testable import OpenDiveSession
 
@@ -435,6 +436,37 @@ import Testing
         let model = bench.model([{ [shelf = bench.shelf] h in shelf.choices.withLock { $0.consent = nil }; return [.action(.type("a", into: h.find("Body")))] }, finish("no")])
         let end = await bench.run("write")
         #expect(end.ending == .failed("you no longer allow OpenRouter to see your screen") && model.calls.count == 1)
+    }
+
+    /// A request can be open for a minute, and is sent again when the connection breaks.
+    @Test func consentTakenBackEndsARequestThatIsOpen() async {
+        let bench = Bench(items: Self.page), isOver = Mutex(false)
+        _ = bench.model([{ [shelf = bench.shelf] _ in
+            shelf.choices.withLock { $0.consent = .init(provider: "anthropic") }
+            defer { isOver.withLock { $0 = true } }
+            return try await hang()
+        }])
+        await bench.session.send(.submit("write"))
+        let end = await bench.until(within: .seconds(3)) { $0.ending != nil }
+        #expect(end.ending == .failed("you no longer allow OpenRouter to see your screen") && end.sendingTo == nil)
+        for _ in 0..<2000 where !isOver.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(isOver.withLock { $0 }, "the request is still open")
+        await bench.session.send(.stop)
+    }
+
+    /// It was paused, so nothing noticed. Going on would begin with a picture.
+    @Test func consentTakenBackDuringAPauseMeansNoMoreLooks() async {
+        let bench = Bench(items: Self.page)
+        _ = bench.model([{ _ in try await hang() }, finish("no")])
+        await bench.session.send(.submit("write"))
+        await bench.until { $0.sendingTo != nil }
+        await bench.session.send(.pause)
+        let looks = await bench.desk.observations
+        bench.shelf.choices.withLock { $0.consent = nil }
+        await bench.session.send(.resume)
+        let end = await bench.until { !$0.hasTask }
+        #expect(end.ending == .failed("you no longer allow OpenRouter to see your screen"))
+        #expect(await bench.desk.observations == looks)
     }
 }
 

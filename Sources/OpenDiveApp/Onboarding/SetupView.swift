@@ -130,7 +130,7 @@ private struct ConsentStep: View {
         StepPage(title: "\(Brand.name) sees your screen, and sends it to a model") {
             VStack(alignment: .leading, spacing: 6) {
                 ProviderPicker(desk: desk, title: "Send it to").fixedSize()
-                Text(desk.isOnThisMac ? "Your screen goes to \(desk.provider.facts.place). Nothing leaves this Mac." : "Your screen goes to \(desk.provider.facts.place).")
+                Text(desk.isOnThisMac ? "Your screen goes to \(desk.facts.place). Nothing leaves this Mac." : "Your screen goes to \(desk.facts.place).")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let warning = desk.warning { WarningBox(warning) }
@@ -138,15 +138,15 @@ private struct ConsentStep: View {
                 Bullets(title: "Sent while a task runs", symbol: "arrow.up", color: .accentColor, lines: ["Pictures of your screen", "The text of the window in front", "What you ask for"]).frame(maxWidth: .infinity, alignment: .leading)
                 Bullets(title: "Never sent", symbol: "xmark", color: .secondary, lines: ["What is in password fields", "Password managers, and the apps and sites you exclude", "Private browsing windows of the usual browsers", "Sound. Voice comes later and asks first"]).frame(maxWidth: .infinity, alignment: .leading)
             }
-            DisclosureGroup("What \(desk.provider.name) does with it") { VStack(alignment: .leading, spacing: 8) { FactsView(provider: desk.provider) }.padding(.top, 6) }
+            DisclosureGroup("What \(desk.receiver.name) does with it") { VStack(alignment: .leading, spacing: 8) { FactsView(facts: desk.facts) }.padding(.top, 6) }
         } actions: {
             if desk.hasConsent {
-                Text("You agreed to \(desk.provider.name).").font(.callout).foregroundStyle(.secondary)
+                Text("You agreed to \(desk.receiver.name).").font(.callout).foregroundStyle(.secondary)
                 Button("Continue") { model.advance() }.keyboardShortcut(.defaultAction)
             } else {
                 Button("Not Now", action: close)
                 Button("Agree and Continue") { model.agree() }.keyboardShortcut(.defaultAction)
-                    .accessibilityHint("Allows \(Brand.name) to send your screen to \(desk.provider.name) while a task runs")
+                    .accessibilityHint("Allows \(Brand.name) to send your screen to \(desk.receiver.name) while a task runs")
             }
         }
     }
@@ -168,6 +168,8 @@ private struct ModelStep: View {
                 KeyRow(desk: desk, takesFocus: true) { desk.test() }
                 ModelPicker(desk: desk)
             }
+            // The model chosen here can belong to the cloud of a program on this Mac, which nobody has agreed to yet.
+            if !desk.hasConsent { AgreeRow(desk: desk) }
             if desk.hasKey { KeyTest(desk: desk) }
         } actions: {
             Button("Continue") { model.advance() }.keyboardShortcut(.defaultAction).disabled(!model.isDone(.model))
