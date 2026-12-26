@@ -44,7 +44,10 @@ import OpenDiveModels
 
     var spec: ModelSpec { ModelSpec(preferences.value.model) }
     var provider: Provider { Provider.named(spec.provider) ?? Provider.all[0] }
-    var hasConsent: Bool { preferences.value.allows(provider: provider.id) }
+    /// Who gets the screen with this model. The cloud models of a local program are somebody else than the program.
+    var receiver: Provider.Receiver { provider.receiver(model: spec.model) }
+    var facts: ProviderFacts { provider.facts(model: spec.model) }
+    var hasConsent: Bool { preferences.value.allows(provider: receiver.id) }
     /// Local servers need none.
     var hasKey: Bool { provider.isLocal || origin != nil }
     var model: ModelChoice { ModelChoice(id: spec.model) }
@@ -65,6 +68,7 @@ import OpenDiveModels
         stop()
         preferences.value.model = "\(ModelSpec(provider: id, model: new.choices.first?.id ?? ""))"
         preferences.value.strongerModel = new.strongestChoice.map { "\(ModelSpec(provider: id, model: $0.id))" }
+        problem = nil // it was about the other provider's key
         findKey()
     }
 
@@ -78,7 +82,7 @@ import OpenDiveModels
     /// Of the same provider only, because consent names one. Nil for never.
     func choose(stronger model: String?) { preferences.value.strongerModel = model.map { "\(ModelSpec(provider: provider.id, model: $0))" } }
 
-    func agree() { preferences.value.consent = .init(provider: provider.id) }
+    func agree() { preferences.value.consent = .init(provider: receiver.id) }
     func withdraw() {
         stop()
         preferences.value.consent = nil
@@ -95,14 +99,17 @@ import OpenDiveModels
         guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         stop()
         attempt { try keys.save(key, for: provider) }
-        checks[provider.id] = nil
+        forgetChecks()
     }
 
     func deleteKey() {
         stop()
         attempt { try keys.delete(for: provider) }
-        checks[provider.id] = nil
+        forgetChecks()
     }
+
+    /// Of every route that uses this key: Sandbase has four.
+    private func forgetChecks() { for other in Provider.all where other.keys == provider.keys { checks[other.id] = nil } }
 
     /// One small request with nothing from the screen in it. Does nothing without consent.
     func test() {
