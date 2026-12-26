@@ -11,6 +11,8 @@ extension Live {
             let desktop = MacDesktop()
             try await desktop.perform(.openApp("Google Chrome"), in: try await desktop.observe(.elements))
             try await Task.sleep(for: .seconds(2))
+            try await desktop.perform(.key(.character("t"), modifiers: .command), in: try await desktop.observe(.elements))
+            try await Task.sleep(for: .seconds(1))
             try await desktop.perform(.key(.character("l"), modifiers: .command), in: try await desktop.observe(.elements))
             try await Task.sleep(for: .milliseconds(500))
             var s = try await desktop.observe(.full())
@@ -23,7 +25,8 @@ extension Live {
             } else { try await desktop.perform(.type(query), in: s) }
             for wait in [100, 700, 2_000] {
                 try await Task.sleep(for: .milliseconds(wait))
-                s = try await desktop.observe(.elements)
+                s = try await desktop.observe(.full())
+                if let png = s.screenshot?.data { try png.write(to: URL(filePath: "/tmp/chrome-\(how)-\(wait).png")) }
                 print("SEEN typed", wait, s.app.windowTitle, s.elements.first { $0.isFocused }.map { "\($0.role) \($0.label) \($0.value ?? "")" } ?? "nothing focused")
                 try await desktop.perform(.key(.enter, modifiers: []), in: s)
                 try await Task.sleep(for: .seconds(3))
