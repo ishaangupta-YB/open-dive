@@ -79,6 +79,21 @@ struct FileDrag: Sendable {
         return false
     }
 
+    static func isChosen(_ file: AXUIElement) -> Bool { (AXTree.copy(file, "AXURL") as? URL).map(chosen(around: file).contains) ?? false }
+
+    /// Makes this the only chosen file, by telling the list. False when the list does not take it.
+    static func choose(_ file: AXUIElement, by input: InputPoster) throws -> Bool {
+        for place in file.ancestors.dropFirst() {
+            for name in ["AXSelectedRows", "AXSelectedChildren"] where place.canSet(name) {
+                // Icons lie in sections of the list that knows what is chosen, so what counts is the group around the file.
+                let item = name == "AXSelectedRows" ? file.ancestors.first { AXTree.copy($0, "AXRole") as? String == "AXRow" } : file.ancestors.first { AXTree.copy($0, "AXRole") as? String == "AXGroup" }
+                guard let item else { return false }
+                return try input.effect { AXUIElementSetAttributeValue(place, name as CFString, [item] as CFArray) } == .success
+            }
+        }
+        return false
+    }
+
     private static func chosen(around file: AXUIElement) -> Set<URL> {
         for place in file.ancestors {
             guard ["AXOutline", "AXList", "AXTable"].contains(AXTree.copy(place, "AXRole") as? String) else { continue }

@@ -92,15 +92,22 @@ public actor MacDesktop: DesktopDriver {
                 _ = try await focus(check, atEnd: isElement)
                 return
             }
-            try needFullAccess("a real click")
-            try await input.click(at: point(check), button: CGMouseButton(button), count: count, flags: CGEventFlags(modifiers), check: check.readyToClick)
+            // A click on one of several chosen files lets go of the others late, and now and then not at all. On the only one it renames it.
+            var chosen: AXUIElement?
             if let file, isPlain, button == .left {
                 let ref = try await perception.handle(file.id).ref
-                if try await FileDrag.isAlone(ref) { return }
-                // Now and then Finder overlooks it. More than a second later this is no double click.
-                try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
-                guard try await FileDrag.isAlone(ref) else { throw DriverError.partlyDone("other files are still chosen as well") }
+                chosen = ref
+                if FileDrag.isChosen(ref) {
+                    try check.readyToPress()
+                    if try FileDrag.choose(ref, by: input) {
+                        guard try await FileDrag.isAlone(ref) else { throw DriverError.partlyDone("other files are still chosen as well") }
+                        return
+                    }
+                }
             }
+            try needFullAccess("a real click")
+            try await input.click(at: point(check), button: CGMouseButton(button), count: count, flags: CGEventFlags(modifiers), check: check.readyToClick)
+            if let chosen, try await !FileDrag.isAlone(chosen) { throw DriverError.partlyDone("other files are still chosen as well") }
         case .hover(let target):
             try needFullAccess("hovering")
             let check = try await self.check(target, in: snapshot, access)
