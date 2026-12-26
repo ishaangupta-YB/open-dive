@@ -62,6 +62,22 @@ struct HearingRow: View {
     }
 }
 
+/// Between the wish and the open microphone. The first time macOS asks, and may have to load a model.
+struct GettingReadyRow: View {
+    let close: () -> Void
+    var body: some View {
+        HStack(spacing: 9) {
+            ProgressView().controlSize(.small).accessibilityHidden(true)
+            Text("Getting ready to listen").font(.system(size: 12.5)).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            RoundButton(symbol: "xmark", name: "Do not listen (⌘D)", size: 22, act: close)
+        }
+        .padding(.leading, 12).padding(.trailing, 7).padding(.vertical, 7)
+        .background(Look.card, in: .rect(cornerRadius: 11, style: .continuous))
+        .padding(.horizontal, 14).padding(.bottom, 11)
+    }
+}
+
 extension VoiceProblem {
     /// Nil where there is nothing to open.
     var remedy: String? {

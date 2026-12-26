@@ -33,6 +33,7 @@ struct BarView: View {
             }
             .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 13)
             if state.phase != .idle, model.showsField { field }
+            if state.input == .voice, state.hearing == nil { GettingReadyRow { model.switchInput() } }
             if state.hasTask, let hearing = state.hearing { HearingRow(hearing: hearing) { model.switchInput() } }
             if let problem = state.voiceProblem, model.notice == nil {
                 NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
@@ -52,7 +53,7 @@ struct BarView: View {
         case .working: break
         // The button beside it says how to go on.
         case .paused(.takeover), .paused(.asked): return face.title
-        case .review: return face.hint
+        case .review: return state.hearing == nil ? face.hint : "Press a button. A spoken yes does not count"
         default: return [face.title, face.hint].filter { !$0.isEmpty }.joined(separator: ". ")
         }
         return Face.lines(state.reply).split(separator: "\n").last.map(String.init) ?? state.instruction.map { "“\(Face.clean($0))”" } ?? ""
