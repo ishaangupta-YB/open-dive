@@ -2,7 +2,7 @@
 
 An open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. Use it with your own API key or a local model. It aims to match what OpenAI's Skydive can do. The name is provisional.
 
-**Status: Phase 2 of 5, for testing.** There is a command bar, an agent cursor, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. It is not signed by Apple, there is no voice yet, and the last measurements of Phase 2 are open. See the [build plan](plan/README.md).
+**Status: Phase 3 of 5, for testing.** There is a command bar, a pointer of the agent's own, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. Voice has begun: speech becomes text on the Mac itself, tried so far with recorded speech and not with a microphone. It is not signed by Apple. See the [build plan](plan/README.md).
 
 ## Try it
 
@@ -12,7 +12,13 @@ Core tests run on Linux or macOS with Swift 6.2 or later:
 swift test
 ```
 
-On a Mac with Xcode 26, build the app, or a disk image with it:
+It works with a key for OpenRouter, Vercel AI Gateway, Sandbase, OpenAI, Anthropic, Google, DeepSeek, Groq or Vultr, or with Ollama, LM Studio or llama.cpp on the same Mac. Settings says which of them we have tried. Vercel gives every account a few dollars a month, which is enough to begin with DeepSeek V4.1 Flash for nothing.
+
+On a Mac with Xcode 26, build the app, or a disk image with it. Run the first line once, or macOS forgets the app's permissions with every new build:
+
+```bash
+./scripts/make-identity.sh
+```
 
 ```bash
 ./scripts/make-app.sh
@@ -38,6 +44,7 @@ The live tests take over the mouse and keyboard, and need Accessibility and Scre
 | `Sources/OpenDiveModels` | OpenAI, Anthropic, Gemini and OpenAI-compatible adapters, keys, prices |
 | `Sources/OpenDiveEval`, `OpenDiveRemote` | 63 tasks checked by code, run on Daytona desktops: [`eval/`](eval/README.md) |
 | `Sources/OpenDiveMac` | Accessibility, capture, input, takeover |
+| `Sources/OpenDiveVoice` | When a spoken sentence is over and what follows from it. No Apple frameworks |
 | `Sources/OpenDiveApp` | Menu bar app: bar, approvals, overlay, setup, settings |
 | `Sources/OpenDiveSession` | One session behind all windows: tasks, history, instant commands |
 | `Sources/OpenDiveVoice` | When a spoken sentence is over and what it causes. The microphone and Apple's transcription are in `OpenDiveMac/Voice` |

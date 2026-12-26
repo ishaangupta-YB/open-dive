@@ -30,3 +30,5 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - An app reopened while it is still quitting makes macOS put up a box ("is not open anymore") that covers the middle of the screen.
 - ⌘A in a web page selects a little later than the keys are sent. Wait for the selection before Delete.
 - Keyboard layout functions must run on the main actor.
+- A switch in System Settings belongs to one signature. After an ad hoc rebuild it stays on and does nothing: remove it with the minus, or sign with `scripts/make-identity.sh`.
+- A person at the Mac's screen spoils every test that uses the mouse. When clicks go missing, look whether somebody is there.
