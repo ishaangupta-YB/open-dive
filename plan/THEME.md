@@ -89,10 +89,14 @@ This file is the memory of this work: tick a step here, with its commit, as soon
 
 ## Progress
 - [x] Foundation: colours, logo, preference, glide
-- [ ] 1 Look · [ ] 2 States · [ ] 3 Windows · [ ] 4 Light and dark · [ ] 5 Words · [ ] 6 Pointer · [ ] 7 Icon · [ ] 8 Finish
+- [x] 1 Look, 2 States, 3 Windows: acae5f4, 9f5b79d · [x] 4 Light and dark, 5 Words, 6 Pointer: 9f5b79d · [x] tests for the exact colours and for jumps of the pointer: 57aa7d5
+- [ ] 7 Icon as Finder and System Settings show it · [ ] 8 Finish: full run on the Mac, the gate's median, a new disk image
 
 ## Notes from the session that does it
 - The Daytona Mac is the user's `mac-max`; its id is with the user and in the lead's conversation, not here. Its password is not known. `scripts/make-identity.sh` has run there. Our app can be started as a child of `~/od/OpenDiveTests.app`, and then has all permissions.
 - Look at the screen before believing a red test: a person at the Mac, windows from an earlier run and a notification have each cost hours.
 - Pictures: `scripts/pictures.sh <folder>` for the bar, `WindowPictures` and `OverlayPictures` for the rest, `aFilmOfThePointer` for the pointer.
 - Open besides the theme: sorting in Finder 5 of 7 (`plan/README.md`), no real microphone yet (`plan/handoffs/P3-A.md`), nobody has reviewed this phase.
+- Grouped forms, menus, switches and steppers are our own (`Settings/Rows.swift`), because macOS draws its own in greys that cannot be changed. The six numbers of `Font` in `Look.swift` are the whole scale.
+- A mark or bubble whose colour nobody chose has `color == nil` since then (`Mark`, `SessionState`, `MarkTracker`).
+- Compare colours as drawn. Converting a screenshot out of the profile of the virtual display adds up to 13 of 255.
