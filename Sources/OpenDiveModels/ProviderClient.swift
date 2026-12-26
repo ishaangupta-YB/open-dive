@@ -12,6 +12,8 @@ struct ProviderClient: ModelClient {
         var firstPause = 0.5
         /// Longer than this and the person is told instead of being left waiting.
         var longestPause = 15.0
+        /// The same when the provider says how long. Limits per minute, as free models have them, are over by then.
+        var longestWait = 65.0
         /// Seconds until the reply starts, and of silence after that.
         var head = 45.0, idle = 45.0
     }
@@ -37,6 +39,7 @@ struct ProviderClient: ModelClient {
 
     private func reply(to exchanges: [Exchange], emit: (ModelEvent) -> Void, finish: () -> Void) async throws {
         let request = try request(for: exchanges)
+        var waited = 0.0
         for attempt in 1... {
             var reader = format.reader(for: exchanges)
             var hasDecided = false
@@ -55,8 +58,9 @@ struct ProviderClient: ModelClient {
                 // ends here and the next one starts from a fresh look at the screen.
                 if hasDecided || reader.isComplete { return }
                 var pause = patience.firstPause * pow(2, Double(attempt - 1)) * .random(in: 0.75...1.25)
-                if case .rateLimited(_, let wait?) = error { pause = max(pause, wait) }
-                guard attempt < patience.attempts, pause <= patience.longestPause else { throw error }
+                if let wait = error.wait { pause += wait }
+                waited += pause
+                guard attempt < patience.attempts, waited <= (error.wait == nil ? patience.longestPause : patience.longestWait) else { throw error }
                 try await Task.sleep(for: .seconds(pause))
             }
         }
