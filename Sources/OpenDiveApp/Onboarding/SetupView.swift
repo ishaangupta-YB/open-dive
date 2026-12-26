@@ -267,7 +267,9 @@ private struct PermissionStep: View {
                     Text("Waiting for the switch. This goes on by itself.").font(.callout).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
-                if pane == .screen { Text("Switched it on and nothing happens? Then \(Brand.name) has to reopen to notice.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                Text(pane == .screen ? "Switched it on and nothing happens? Then \(Brand.name) has to reopen to notice." :
+                     "Is it on already? Then that switch belongs to an older copy. Select \(Brand.name) in the list, press the minus below it, and quit and open \(Brand.name) again.")
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
         } actions: {
             if isDone {

@@ -81,7 +81,9 @@ struct OneWordModel: ModelClient {
     if !title.contains("Settings") { window.styleMask.remove(.resizable); (window.titlebarAppearsTransparent, window.titleVisibility) = (true, .hidden) }
     window.isReleasedWhenClosed = false
     window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
-    window.contentViewController = NSHostingController(rootView: view)
+    let controller = NSHostingController(rootView: view)
+    if !title.contains("Settings") { controller.safeAreaRegions = [] }
+    window.contentViewController = controller
     window.title = title
     window.setContentSize(size)
     window.center()

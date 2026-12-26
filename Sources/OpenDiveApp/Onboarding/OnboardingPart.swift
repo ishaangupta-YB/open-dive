@@ -66,7 +66,9 @@ final class OnboardingPart: AppPart {
 
     private func make() -> NSWindow {
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.contentViewController = NSHostingController(rootView: SetupView(model: model) { [weak self] in self?.window?.close() })
+        let view = NSHostingController(rootView: SetupView(model: model) { [weak self] in self?.window?.close() })
+        view.safeAreaRegions = [] // the title bar lies over our own ground and takes no room
+        window.contentViewController = view
         window.title = "Set Up \(Brand.name)" // for VoiceOver and Mission Control
         (window.titlebarAppearsTransparent, window.titleVisibility, window.isMovableByWindowBackground) = (true, .hidden, true)
         window.isReleasedWhenClosed = false
