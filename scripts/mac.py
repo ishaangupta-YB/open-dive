@@ -10,6 +10,9 @@
   scripts/mac.py <sandbox id> firstrun [seconds] [press]     builds the app, opens it and writes down when each step of setup
                                                     is on show, while somebody at its screen goes through it. With "press" it does that
                                                     itself, with the permissions of the test app
+  scripts/mac.py <sandbox id> ears                  once per Mac: a sound device that plays into its own microphone (BlackHole, needs
+                                                    sudo there), and a second app that may use it. Answer its questions, then again
+  scripts/mac.py <sandbox id> hear <filter>         the tests that listen to that device
   scripts/mac.py <sandbox id> get <file> <to>       copies a file, such as a screenshot, out of this branch's folder there
 
 Use only a Mac the user has named: the account holds machines of other projects. Everything stays in ~/od there,
@@ -46,6 +49,28 @@ PLIST = """<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Appl
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>OpenDiveTests</string><key>CFBundleIdentifier</key><string>dev.opendive.tests</string>
 <key>CFBundleName</key><string>Open Dive Tests</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>"""
 APP = "~/od/OpenDiveTests.app"
+# A rented Mac has no microphone. This app is signed with the certificate of scripts/make-identity.sh, so it may be built again.
+EARS = "~/od/OpenDiveEars.app"
+EARS_LAUNCHER = """
+import AVFoundation
+import Speech
+let command = CommandLine.arguments.dropFirst().joined(separator: " ")
+if command == "ask" {
+    print("device:", AVCaptureDevice.default(for: .audio)?.localizedName ?? "none")
+    let done = DispatchSemaphore(value: 0)
+    AVCaptureDevice.requestAccess(for: .audio) { print("microphone:", $0); done.signal() }
+    done.wait()
+    SFSpeechRecognizer.requestAuthorization { print("speech:", $0 == .authorized); done.signal() }
+    done.wait()
+    exit(0)
+}
+let p = Process()
+p.executableURL = URL(filePath: "/bin/bash")
+p.arguments = ["-lc", command]
+try p.run()
+p.waitUntilExit()
+exit(p.terminationStatus)
+"""
 
 
 class Mac:
@@ -74,8 +99,26 @@ class Mac:
 
     def put(self, data, path): self.box.fs.write_bytes(path.replace("~", self.home), data)
 
-    def as_app(self, command, log):
-        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {APP} --args {shlex.quote(command)}")
+    def as_app(self, command, log, app=APP):
+        self.sh(f"rm -f {log}; open -n --stdout {log} --stderr {log} {app} --args {shlex.quote(command)}")
+
+    def ears(self):
+        if "no" in self.sh("[ -d /Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver ] || echo no"):
+            self.sh("HOMEBREW_NO_AUTO_UPDATE=1 NONINTERACTIVE=1 brew install --cask blackhole-2ch && sudo -n killall coreaudiod; sleep 4", timeout=300)
+        plist = PLIST.replace("OpenDiveTests", "OpenDiveEars").replace("dev.opendive.tests", "dev.opendive.ears").replace("Open Dive Tests", "Open Dive Ears").replace(
+            "<key>LSUIElement</key>", "<key>NSMicrophoneUsageDescription</key><string>Tests of Open Dive</string><key>NSSpeechRecognitionUsageDescription</key><string>Tests of Open Dive</string><key>LSUIElement</key>")
+        self.sh(f"mkdir -p {EARS}/Contents/MacOS")
+        self.put(EARS_LAUNCHER.encode(), "~/od/ears.swift")
+        self.put(plist.encode(), f"{EARS}/Contents/Info.plist")
+        self.sh(f"cd ~/od && xcrun swiftc -O -swift-version 5 -o {EARS}/Contents/MacOS/OpenDiveEars ears.swift && K=~/Library/Keychains/open-dive-signing.keychain-db"
+                " && security unlock-keychain -p \"$(cat ~/Library/Application\\ Support/open-dive-signing)\" $K && codesign --force --sign \"$(security find-identity $K | awk '/Open Dive Local/ { print $2; exit }')\" " + EARS)
+        self.as_app("ask", "~/od/ears-ask.log", EARS)
+        time.sleep(5)
+        print(self.sh("cat ~/od/ears-ask.log"))
+
+    def hear(self, filter):
+        commit, folder = self.copy(), self.folder()
+        self.follow(f"cd {folder} && swift build --build-tests && OPENDIVE_LOOPBACK=1 swift test --skip-build --filter '{filter}'", commit, app=EARS)
 
     def setup(self):
         # Built once: a new build is a new app to macOS, and would have to be allowed again.
@@ -134,14 +177,14 @@ class Mac:
         self.follow(f"cd {folder} && (swift build --product OpenDiveMacGate && ./scripts/make-app.sh) < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate firstrun \"$PWD/dist/\"*.app {seconds} {press} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ["OPENROUTER_API_KEY"]}, timeout=900))
 
-    def follow(self, command, commit="build", pipe=None, feed=None):
+    def follow(self, command, commit="build", pipe=None, feed=None, app=APP):
         """Runs it there as the test app and shows what matters while it runs. Exits like the command."""
         folder = self.folder()
         log = folder + ".log"
         # Read by our own script only: `open --stdin` with a pipe hangs LaunchServices, and with it every other app.
         if pipe: self.sh(f"rm -f {pipe}; mkfifo -m 600 {pipe}")
         if feed: threading.Thread(target=feed, daemon=True).start()
-        self.as_app(f"({command}); echo mac-tests: exit $?", log)
+        self.as_app(f"({command}); echo mac-tests: exit $?", log, app)
         done = 0
         while "mac-tests: exit" not in (text := (self.read(log) or b"").decode(errors="replace")):
             for line in text[done:].splitlines():
@@ -158,5 +201,5 @@ class Mac:
         sys.exit(0 if text.rstrip().endswith("exit 0") else 1)
 
 
-if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "gate", "firstrun", "get"): sys.exit(__doc__)
+if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "gate", "firstrun", "ears", "hear", "get"): sys.exit(__doc__)
 getattr(Mac(sys.argv[1]), sys.argv[2])(*sys.argv[3:])
