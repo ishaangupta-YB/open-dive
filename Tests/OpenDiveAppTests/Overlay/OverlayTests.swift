@@ -79,6 +79,7 @@ extension Live {
             try await Task.sleep(for: .milliseconds(700))
             var others = 0.0
             for _ in 0..<5 { others = max(others, try await picture().magenta); try await Task.sleep(for: .milliseconds(100)) }
+            covered = 0 // the one that may be in pictures was covered, as it should be
             let normal = try await driver()
             print("METRIC overlay_in_pictures shared=\(open) shared_in_driver=\(ours) others=\(others) driver=\(normal)")
             #expect(ours < 0.001 && normal < 0.001)
