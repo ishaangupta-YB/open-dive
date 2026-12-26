@@ -112,8 +112,8 @@ extension Live.FinderTests {
         // Escape does not close it, and left open it lies over everybody's tests.
         let stop = try s.id("Stop")
         #expect(await why(.click(.element(stop)), s, desktop) == nil)
-        try await Task.sleep(for: .milliseconds(500))
-        #expect(try await desktop.observe(.elements).app.windowTitle == folder.lastPathComponent)
+        for _ in 0..<60 where s.app.windowTitle != folder.lastPathComponent { try await Task.sleep(for: .milliseconds(50)); s = try await desktop.observe(.elements) }
+        #expect(s.app.windowTitle == folder.lastPathComponent, "still in front: \(s.outline())")
         #expect(try String(contentsOf: folder.appending(path: "Documents/a.txt"), encoding: .utf8) == "old")
         try await show(.icons, in: desktop)
     }
