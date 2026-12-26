@@ -77,7 +77,9 @@ public final class CloudEars: Transcriber {
                 return Transcript(mine, isFinal: true)
             }
             failure.withLock { $0 = nil }
-            return heard
+            guard var answer = heard.answer else { return heard }
+            answer.heard = (try? await own.value) ?? ""
+            return Transcript("", isFinal: true, answer: answer)
         case .success: break
         case .failure(let error):
             try Task.checkCancellation()
