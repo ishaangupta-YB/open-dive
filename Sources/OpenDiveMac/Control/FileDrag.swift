@@ -13,7 +13,7 @@ struct FileDrag: Sendable {
     private let source: AXHandle, chosen: Set<URL>
 
     /// Nil when it is not about files, or the disk does not say enough about them.
-    init?(from: Target, to: Target, in snapshot: Snapshot, handle: (ElementID) async throws -> AXUIElement) async throws {
+    init?(from: Target, to: Target, in snapshot: Snapshot, handle: @Sendable (ElementID) async throws -> AXUIElement) async throws {
         guard snapshot.app.bundleID == Finder.bundleID, let first = snapshot.file(at: from) else { return nil }
         let onto = snapshot.file(at: to)
         if case .file? = onto?.entry { throw DriverError.unsupported("that is a file and not a folder, so nothing can be dropped into it") }
