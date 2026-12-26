@@ -30,6 +30,8 @@ On a Mac with Xcode 26, build the app, or a disk image with it. Run the first li
 ./scripts/make-dmg.sh
 ```
 
+Every build has a number that only grows, and `make-dmg.sh` refuses a version that another commit already has. Before a new `.dmg` raise `VERSION`; after giving it to somebody add its line to `RELEASES`.
+
 The live tests take over the mouse and keyboard, and need Accessibility and Screen Recording permission. `.` stands for all of them:
 
 ```bash
