@@ -26,7 +26,7 @@ public struct Glide: Sendable, Hashable {
     public static func duration(_ way: Double, _ pace: Preferences.Pace) -> Double {
         guard way > 0.5 else { return 0 }
         let factor = switch pace { case .deliberate: 1.5; case .balanced: 1.0; case .fast: 0.6 }
-        return min(0.14 + 0.09 * log2(1 + way / 90), 0.55) * factor
+        return min(0.24 + 0.1 * log2(1 + way / 90), 0.75) * factor
     }
 
     /// `t` runs from 0 to 1.
