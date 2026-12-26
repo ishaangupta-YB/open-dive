@@ -86,7 +86,7 @@ func distance(_ a: [String], _ b: [String]) -> Int {
     return row[b.count]
 }
 func ms(_ d: Duration) -> Double { (d / .milliseconds(1)).rounded() }
-func percentile(_ v: [Double], _ p: Double) -> Double { let s = v.sorted(); return s.isEmpty ? .nan : s[min(s.count - 1, Int(Double(s.count) * p))] }
+func percentile(_ v: [Double], _ p: Double) -> Double { let s = v.sorted(); return s.isEmpty ? -1 : s[min(s.count - 1, Int(Double(s.count) * p))] }
 
 // MARK: Runs
 
@@ -97,21 +97,30 @@ for name in engines {
         for (place, file) in files.enumerated() {
             let parts = file.dropLast(4).split(separator: "-"), number = Int(parts.last!)!
             guard number < commands.count, number < most else { continue }
-            let sound = mixed(try samples(file), noise, at: place), (stream, feed) = AsyncStream.makeStream(of: Sound.self)
-            let began = ContinuousClock.now, ended = Task { () -> ContinuousClock.Instant in
-                for (n, i) in stride(from: 0, to: sound.count, by: 320).enumerated() {
-                    feed.yield(Sound(samples: Array(sound[i..<min(sound.count, i + 320)])))
-                    if isLive { try? await Task.sleep(until: began + .milliseconds(20 * (n + 1)), clock: .continuous) }
+            let sound = mixed(try samples(file), noise, at: place)
+            var heard = "", first: ContinuousClock.Instant?, problem: String?, began = ContinuousClock.now, ended: ContinuousClock.Instant?
+            // The free tier takes five sentences a minute from each model. To be turned away is no result.
+            for attempt in 0..<12 {
+                if attempt > 0 { try await Task.sleep(for: .seconds(13)) }
+                (heard, first, problem, began) = ("", nil, nil, .now)
+                let (stream, feed) = AsyncStream.makeStream(of: Sound.self)
+                let feeder = Task { [began] () -> ContinuousClock.Instant in
+                    for (n, i) in stride(from: 0, to: sound.count, by: 320).enumerated() {
+                        feed.yield(Sound(samples: Array(sound[i..<min(sound.count, i + 320)])))
+                        if isLive { try? await Task.sleep(until: began + .milliseconds(20 * (n + 1)), clock: .continuous) }
+                    }
+                    feed.finish()
+                    return .now
                 }
-                feed.finish()
-                return .now
+                do { for try await t in ears.transcribe(stream) { if first == nil, !t.text.isEmpty { first = .now }; heard = t.answer.map { "(answered: \($0.text))" } ?? t.text } } catch { problem = "\(error)" }
+                ended = await feeder.value
+                problem = problem ?? (ears as? CloudEars)?.problem
+                guard problem?.contains("busy") == true else { break }
             }
-            var heard = "", first: ContinuousClock.Instant?, problem: String?
-            do { for try await t in ears.transcribe(stream) { if first == nil, !t.text.isEmpty { first = .now }; heard = t.answer.map { "(answered: \($0.text))" } ?? t.text } } catch { problem = "\(error)" }
-            let now = ContinuousClock.now, end = await ended.value, right = words(commands[number].text), got = words(heard)
+            let now = ContinuousClock.now, end = ended ?? now, right = words(commands[number].text), got = words(heard)
             let names = commands[number].names.flatMap(words)
             let run = Run(engine: name, noise: noise, voice: String(parts[0]), command: number, heard: heard, isRight: distance(right, got) == 0, namesRight: names.count { n in got.contains { same($0, n) } }, names: names.count,
-                          errors: distance(right, got), words: right.count, firstMs: isLive ? first.map { ms($0 - began) - 200 } : nil, lastMs: ms(now - end), problem: problem ?? (ears as? CloudEars)?.problem)
+                          errors: distance(right, got), words: right.count, firstMs: isLive ? first.map { ms($0 - began) - 200 } : nil, lastMs: ms(now - end), problem: problem)
             runs.append(run)
             print(String(decoding: try JSONEncoder().encode(run), as: UTF8.self))
         }
