@@ -128,7 +128,7 @@ import Testing
     @Test func aMacWithoutAMicrophoneSaysSo() async throws {
         guard AVCaptureDevice.default(for: .audio) == nil else { return }
         await #expect(throws: VoiceProblem.noMicrophone) { try await VoiceParts.mac().prepare() }
-        await #expect(throws: VoiceProblem.noMicrophone) { for try await _ in Microphone().listen() {} }
+        await #expect(throws: VoiceProblem.noMicrophone) { for try await _ in Microphone().listen(.held) {} }
     }
 
     @Test func speakingEndsAndIsCutOffAtOnce() async throws {

@@ -26,6 +26,7 @@ public actor Listener {
     private var mode = Turn.Mode.open, loader: Task<Void, any Error>?
     /// They have let go of the key. What was said before is still on its way from the microphone.
     private var released: Duration?
+    private var lookout: Task<Void, Never>?
     private var microphone: Task<Void, Never>?, ticker: Task<Void, Never>?, scribe: Task<Void, Never>?
     private var sound: AsyncStream<Sound>.Continuation?
     /// What was said while the last word on the sentence before was awaited.
@@ -40,7 +41,7 @@ public actor Listener {
         turn = Turn(timing)
     }
 
-    deinit { for task in [microphone, ticker, scribe, voice] { task?.cancel() } }
+    deinit { for task in [microphone, ticker, scribe, lookout, voice] { task?.cancel() } }
 
     private static let start = ContinuousClock.now
     public static let uptime: @Sendable () -> Duration = { ContinuousClock.now - start }
@@ -65,7 +66,7 @@ public actor Listener {
             do {
                 try await parts.prepare()
                 guard await self?.begin(id) ?? false else { return }
-                for try await sound in parts.source.listen() { await self?.hear(sound, id) }
+                for try await sound in parts.source.listen(mode) { await self?.hear(sound, id) }
                 await self?.release(id)
             } catch { await self?.fail(error, id) }
         }
@@ -104,7 +105,10 @@ public actor Listener {
             try await parts.load()
             await self?.ready(id)
         }
-        carryOut(turn.open(mode, isReady: false, at: now))
+        carryOut(turn.open(mode, isReady: false, isAlone: nil, at: now))
+        lookout = Task { [weak self, parts] in
+            repeat { await self?.others(play: parts.othersPlay(), id) } while (try? await Task.sleep(for: .milliseconds(100))) != nil
+        }
         ticker = Task { [weak self] in
             while (try? await Task.sleep(for: .milliseconds(50))) != nil, await self?.tick(id) ?? false {}
         }
@@ -112,9 +116,9 @@ public actor Listener {
     }
 
     private func end(_ last: VoiceEvent? = nil) {
-        for task in [microphone, ticker, scribe] { task?.cancel() }
+        for task in [microphone, ticker, scribe, lookout] { task?.cancel() }
         loader?.cancel()
-        (microphone, ticker, scribe, loader, released) = (nil, nil, nil, nil, nil)
+        (microphone, ticker, scribe, lookout, loader, released) = (nil, nil, nil, nil, nil, nil)
         sound?.finish()
         (sound, early) = (nil, [])
         sentence += 1
@@ -133,6 +137,12 @@ public actor Listener {
         microphone?.cancel()
         released = nil
         carryOut(turn.release(at: now))
+        show()
+    }
+
+    private func others(play: Bool, _ id: Int) {
+        guard isOpen(id) else { return }
+        turn.others(play: play, at: now)
         show()
     }
 
@@ -179,7 +189,7 @@ public actor Listener {
 
     private func show() {
         guard isHeard || turn.isLast, out != nil, turn.isOpen else { return }
-        let hearing = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady)
+        let hearing = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady, isShared: turn.isShared)
         let new = turn.isLast ? VoiceEvent.understanding(turn.text) : .hearing(hearing)
         // Only the level alone may wait for its turn.
         if case .hearing(var old)? = shown, now - shownAt < .milliseconds(70) {

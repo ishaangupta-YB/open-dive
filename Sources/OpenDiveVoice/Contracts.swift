@@ -10,8 +10,9 @@ public struct Sound: Sendable, Hashable {
 
 public protocol AudioSource: Sendable {
     /// The microphone is open exactly as long as somebody reads this. To stop reading closes it at once and waits for
-    /// nothing. Ends with a `VoiceProblem` when there is nothing to hear with.
-    func listen() -> AsyncThrowingStream<Sound, any Error>
+    /// nothing. Ends with a `VoiceProblem` when there is nothing to hear with. Without a held key it should keep out what the
+    /// Mac itself plays, as well as it can.
+    func listen(_ mode: SessionState.Hearing.Mode) -> AsyncThrowingStream<Sound, any Error>
 }
 
 /// The whole sentence as far as it was understood. The final one is the last.
@@ -40,9 +41,12 @@ public struct VoiceParts: Sendable {
     public var load: @Sendable () async throws -> Void
     /// The same ahead of time, without asking anybody anything.
     public var warmUp: @Sendable () async -> Void
+    /// Whether another app plays sound that the microphone may hear. Asked several times a second. May hang.
+    public var othersPlay: @Sendable () async -> Bool
     public var source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker
-    public init(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}, warmUp: @escaping @Sendable () async -> Void = {}, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
-        (self.prepare, self.load, self.warmUp) = (prepare, load, warmUp)
+    public init(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}, warmUp: @escaping @Sendable () async -> Void = {},
+                othersPlay: @escaping @Sendable () async -> Bool = { false }, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
+        (self.prepare, self.load, self.warmUp, self.othersPlay) = (prepare, load, warmUp, othersPlay)
         self.source = source
         self.transcriber = transcriber
         self.speaker = speaker

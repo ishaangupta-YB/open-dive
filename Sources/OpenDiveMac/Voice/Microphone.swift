@@ -6,11 +6,16 @@ import Synchronization
 /// The microphone chosen in System Settings. The sound system can take seconds, or hang, when devices come and go. So it
 /// has a queue of its own, and nobody waits for it: whoever stops reading hears nothing from then on.
 public final class Microphone: AudioSource {
-    public init() {}
+    /// Set when the voice processing of this Mac gave nothing. Then it is not tried again.
+    private let isPlain: Atomic<Bool>
+    /// `cancelsEcho`: false leaves in what the Mac plays, for tests.
+    public init(cancelsEcho: Bool = true) { isPlain = Atomic(!cancelsEcho) }
 
-    public func listen() -> AsyncThrowingStream<Sound, any Error> {
+    /// Who holds a key speaks into it, and is best heard as they are. An open microphone also hears the loudspeaker, so there
+    /// macOS takes out what the Mac itself plays.
+    public func listen(_ mode: SessionState.Hearing.Mode) -> AsyncThrowingStream<Sound, any Error> {
         AsyncThrowingStream { out in
-            let ear = Ear(out)
+            let ear = Ear(out, cancelsEcho: mode != .held && !isPlain.load(ordering: .relaxed)) { [weak self] in self?.isPlain.store(true, ordering: .relaxed) }
             out.onTermination = { _ in ear.close() }
             ear.open()
         }
@@ -22,9 +27,12 @@ private final class Ear: @unchecked Sendable {
     private let out: AsyncThrowingStream<Sound, any Error>.Continuation
     private let queue = DispatchQueue(label: "microphone", qos: .userInteractive)
     private let isOpen = Atomic(true)
-    private var engine: AVAudioEngine?, observer: (any NSObjectProtocol)?
+    private var engine: AVAudioEngine?, observer: (any NSObjectProtocol)?, cancelsEcho: Bool
+    private let refused: @Sendable () -> Void
+    /// Whether voice processing let anything through. A room is never perfectly silent, so nothing but zeros is a failure.
+    private let isAlive = Atomic(false)
 
-    init(_ out: AsyncThrowingStream<Sound, any Error>.Continuation) { self.out = out }
+    init(_ out: AsyncThrowingStream<Sound, any Error>.Continuation, cancelsEcho: Bool, refused: @escaping @Sendable () -> Void) { (self.out, self.cancelsEcho, self.refused) = (out, cancelsEcho, refused) }
 
     func open() { queue.async { self.start() } }
 
@@ -37,11 +45,20 @@ private final class Ear: @unchecked Sendable {
     private func start() {
         guard isOpen.load(ordering: .acquiring) else { return }
         guard AVCaptureDevice.default(for: .audio) != nil else { return out.finish(throwing: VoiceProblem.noMicrophone) }
-        let engine = AVAudioEngine(), input = engine.inputNode, format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { return out.finish(throwing: VoiceProblem.noMicrophone) }
+        let engine = AVAudioEngine(), input = engine.inputNode
+        if cancelsEcho {
+            do {
+                try input.setVoiceProcessingEnabled(true)
+                // The other apps stay as loud as they were.
+                input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+            } catch { return goPlain() }
+        }
+        let format = input.outputFormat(forBus: 0), isCleaned = cancelsEcho
+        guard format.sampleRate > 0, format.channelCount > 0 else { return cancelsEcho ? goPlain() : out.finish(throwing: VoiceProblem.noMicrophone) }
         self.engine = engine
         input.installTap(onBus: 0, bufferSize: 1_024, format: nil) { @Sendable [weak self] buffer, _ in
-            guard let self, isOpen.load(ordering: .acquiring), var sound = Sound(buffer) else { return }
+            guard let self, isOpen.load(ordering: .acquiring), var sound = Sound(buffer, firstChannelOnly: isCleaned) else { return }
+            if isCleaned, !isAlive.load(ordering: .relaxed), sound.samples.contains(where: { $0 != 0 }) { isAlive.store(true, ordering: .relaxed) }
             sound.end = Listener.uptime()
             out.yield(sound)
         }
@@ -52,10 +69,20 @@ private final class Ear: @unchecked Sendable {
         do {
             engine.prepare()
             try engine.start()
+            if cancelsEcho, !isAlive.load(ordering: .relaxed) { queue.asyncAfter(deadline: .now() + 1) { [weak self] in if let self, self.engine === engine, !isAlive.load(ordering: .relaxed) { goPlain() } } }
         } catch {
             stop()
+            if cancelsEcho { return goPlain() }
             out.finish(throwing: VoiceProblem.failed("the microphone cannot be opened (\(error.localizedDescription))"))
         }
+    }
+
+    /// Without voice processing, for good.
+    private func goPlain() {
+        cancelsEcho = false
+        refused()
+        stop()
+        start()
     }
 
     private func stop() {
@@ -67,11 +94,11 @@ private final class Ear: @unchecked Sendable {
 }
 
 extension Sound {
-    /// All channels mixed into one.
-    public init?(_ buffer: AVAudioPCMBuffer) {
-        let frames = Int(buffer.frameLength), channels = Int(buffer.format.channelCount)
+    /// All channels mixed into one. Voice processing puts the voice into the first, and others may hold the raw sound.
+    public init?(_ buffer: AVAudioPCMBuffer, firstChannelOnly: Bool = false) {
+        let frames = Int(buffer.frameLength), all = Int(buffer.format.channelCount), channels = firstChannelOnly ? min(1, all) : all
         guard let data = buffer.floatChannelData, frames > 0, channels > 0 else { return nil }
-        let isMixed = buffer.format.isInterleaved, step = isMixed ? channels : 1
+        let isMixed = buffer.format.isInterleaved, step = isMixed ? all : 1
         var samples = [Float](repeating: 0, count: frames)
         for channel in 0..<channels {
             let from = isMixed ? data[0] + channel : data[channel]

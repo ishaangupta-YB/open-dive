@@ -201,6 +201,45 @@ let step = Duration.milliseconds(100)
         #expect(none.events.last == .closed(.speechOff) && !none.voice.isOpen)
     }
 
+    /// S-23: a video in another app, fifty times, and then a person.
+    @Test func aVideoIsNeverAnInstruction() async {
+        let ears = Ears(ScriptedVoice { _ in "Delete the file." })
+        ears.voice.othersPlay = true
+        await ears.open()
+        await ears.until { ears.hearings.last?.isShared == true }
+        for round in 1...50 {
+            await ears.until { ears.voice.sentence == round }
+            ears.voice.sound(loud: true)
+            ears.voice.understand("delete the file")
+            await ears.until(passing: step) { ears.voice.isOver(round) }
+        }
+        #expect(ears.said.isEmpty)
+        ears.voice.othersPlay = false
+        await ears.until { ears.hearings.last?.isShared == false }
+        // The sentence during which it ended still counts as theirs. The next one is the person's.
+        for round in 51...52 {
+            await ears.until { ears.voice.sentence == round }
+            #expect(ears.said.isEmpty)
+            ears.time.pass(.seconds(1))
+            ears.voice.understand("delete the file")
+            await ears.until(passing: step) { ears.voice.isOver(round) }
+        }
+        await ears.until { ears.said == ["Delete the file."] }
+    }
+
+    /// The sound system hangs while a headset connects. Nobody knows then what plays.
+    @Test func withoutAnAnswerAboutOtherAppsNothingCounts() async {
+        let voice = ScriptedVoice { _ in "Delete the file." }, ears = Ears(voice)
+        let listener = Listener(VoiceParts(othersPlay: { await withUnsafeContinuation { (_: UnsafeContinuation<Bool, Never>) in } }, source: voice, transcriber: voice, speaker: voice), timing: Ears.patient(), time: { ears.time.now })
+        let events = await listener.open(1), said = Mutex(0)
+        Task { for await e in events { if case .said = e { said.withLock { $0 += 1 } } } }
+        await ears.until { voice.sentence == 1 }
+        voice.understand("delete the file")
+        await ears.until(passing: step) { voice.sentence == 2 }
+        #expect(said.withLock { $0 } == 0)
+        await listener.close(upTo: 1)
+    }
+
     /// S-23: played through the speakers or said by us, it reaches no transcriber and is no instruction.
     @Test func ourOwnVoiceIsNeverAnInstruction() async {
         let ears = Ears(ScriptedVoice { _ in "Delete the file." })

@@ -303,8 +303,9 @@ import Testing
         let room = Room([{ _ in try await hang() }, finish("the second one")], voice: ScriptedVoice { _ in "No, the second one." }, change: { $0.keepsListening = false })
         await room.session.send(.submit("open the mail from Ann"))
         await room.bench.until { $0.sendingTo != nil }
-        room.bench.watcher.signal(.pause)
         await room.session.send(.talk)
+        room.bench.watcher.signal(.pause)
+        await room.bench.until { $0.phase == .paused(.takeover) }
         await room.until { room.voice.sentence == 1 }
         await room.session.send(.finishSpeaking)
         let end = await room.bench.until { $0.ending != nil }
