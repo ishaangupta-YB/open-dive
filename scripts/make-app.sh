@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Open Dive.app. Signs ad hoc unless SIGN_IDENTITY is set.
+# Builds dist/Open Dive.app. Signs with SIGN_IDENTITY, else with the certificate of scripts/make-identity.sh, else ad hoc.
 # macOS ties permissions to the signature: ad hoc builds lose them on every rebuild.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,6 +34,12 @@ cat > "$ENTITLEMENTS" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>com.apple.security.device.audio-input</key><true/></dict></plist>
 PLIST
+# With the certificate of scripts/make-identity.sh macOS keeps the permissions from one build to the next.
+OURS="$HOME/Library/Keychains/open-dive-signing.keychain-db"
+if [ -z "${SIGN_IDENTITY:-}" ] && [ -f "$OURS" ]; then
+  security unlock-keychain -p "$(cat "$HOME/Library/Application Support/open-dive-signing")" "$OURS"
+  SIGN_IDENTITY="$(security find-identity "$OURS" | awk '/Open Dive Local Signing/ { print $2; exit }')"
+fi
 codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 echo "$APP"
