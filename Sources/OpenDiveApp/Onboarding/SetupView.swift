@@ -28,7 +28,7 @@ extension SetupStep {
 
 /// One thing at a time: where we are at the top, what it is about in the middle, what to press below.
 struct SetupView: View {
-    static let size = CGSize(width: 620, height: 600)
+    static let size = CGSize(width: 620, height: 632)
     let model: SetupModel
     let close: () -> Void
 
@@ -106,7 +106,7 @@ private struct StepPage<Content: View, Actions: View>: View {
                 VStack(spacing: 18) {
                     VStack(spacing: 9) {
                         sign.padding(.bottom, 5)
-                        Text(title).font(.system(size: 23, weight: .bold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                        Text(title).font(.system(size: 21, weight: .bold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         Text(lead).font(.system(size: 13.5)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineSpacing(2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 430)
                     }
                     content
@@ -134,7 +134,7 @@ private struct Card<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) { content }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor).opacity(0.75), in: .rect(cornerRadius: 13, style: .continuous))
+            .background(Look.card, in: .rect(cornerRadius: 13, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Look.line, lineWidth: 0.5) }
     }
 }
@@ -400,7 +400,7 @@ private struct RowStyle: ButtonStyle {
         @State private var isOver = false
         var body: some View {
             configuration.label.padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
-                .background(Color(nsColor: .controlBackgroundColor).opacity(0.75), in: .rect(cornerRadius: 11, style: .continuous))
+                .background(Look.card, in: .rect(cornerRadius: 11, style: .continuous))
                 .background(Look.fill.opacity(configuration.isPressed ? 0.22 : isOver ? 0.12 : 0), in: .rect(cornerRadius: 11, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(isOver ? Look.accent.opacity(0.5) : Look.line, lineWidth: isOver ? 1 : 0.5) }
                 .animation(.easeOut(duration: 0.12), value: isOver)

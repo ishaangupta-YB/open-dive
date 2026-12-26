@@ -18,8 +18,22 @@ import OpenDiveCore
     private func draw(_ state: SessionState) {
         let face = Face(state), words = "\(Brand.name): \(face.name)" + (state.isRecording ? ", recording for debugging" : "")
         let symbol = state.isRecording ? "record.circle" : face.outline == .triangle ? "exclamationmark.triangle" : face.outline == .ring ? "cursorarrow.motionlines" : face.symbol
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: words)
+        // At rest it is the agent's own arrow, else whatever is going on.
+        item.button?.image = symbol.hasPrefix("cursorarrow") && face.outline == .none ? Self.arrow(words) : NSImage(systemSymbolName: symbol, accessibilityDescription: words)
         item.button?.toolTip = words
+    }
+
+    private static func arrow(_ words: String) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.translateBy(x: 2.5, y: 2.5)
+            context.addPath(Pointer.path(14))
+            context.fillPath()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = words
+        return image
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
