@@ -1,5 +1,23 @@
 import Foundation
 
+/// What an element of a file manager stands for. The same name can stand in the list and in the sidebar, and be two places.
+public enum FileEntry: Hashable, Sendable, Codable {
+    /// `in` is the name of the folder that holds it: a list may show several.
+    case file(in: String), folder(in: String), sidebar
+}
+
+/// Something our own steps have moved, as the disk tells it and not the screen.
+public struct FileMove: Hashable, Sendable, Codable {
+    /// Only ever grows.
+    public var id: Int
+    public var name: String, isFolder: Bool
+    /// Folders. `now` is nil when it is not known where it went.
+    public var from: String, now: String?
+    public init(id: Int, name: String, isFolder: Bool, from: String, now: String?) {
+        (self.id, self.name, self.isFolder, self.from, self.now) = (id, name, isFolder, from, now)
+    }
+}
+
 public struct UIElement: Hashable, Sendable, Codable {
     public var id: ElementID
     public var parent: Int?
@@ -21,9 +39,11 @@ public struct UIElement: Hashable, Sendable, Codable {
     public var isDefault: Bool
     /// Chosen in a list, table or row of tabs.
     public var isSelected: Bool
+    /// Nil for everything that is no entry of a file manager.
+    public var entry: FileEntry?
 
     public init(id: ElementID, parent: Int? = nil, role: String, subrole: String = "", label: String = "", hints: [String] = [], value: String? = nil,
-                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false, isDefault: Bool = false, isSelected: Bool = false) {
+                frame: Rect<ScreenSpace>? = nil, isEnabled: Bool = true, isFocused: Bool = false, isSecure: Bool = false, isDefault: Bool = false, isSelected: Bool = false, entry: FileEntry? = nil) {
         self.id = id
         self.parent = parent
         self.role = role
@@ -37,6 +57,7 @@ public struct UIElement: Hashable, Sendable, Codable {
         self.isSecure = isSecure
         self.isDefault = isDefault
         self.isSelected = isSelected
+        self.entry = entry
     }
 }
 
@@ -121,6 +142,8 @@ public struct Snapshot: Sendable, Hashable {
     /// Where a list or page goes on beyond what is listed: the index of its first listed element when there is more
     /// above, and of its last when there is more below. Without this a model takes what it sees for all there is.
     public var moreAbove: Set<Int> = [], moreBelow: Set<Int> = []
+    /// What our steps have moved, and where it is now. The driver lists all it knows, the runner keeps those of this task.
+    public var moves: [FileMove] = []
     /// What a model calls each element, by index. Empty means by index itself. See `takeNumbers`.
     public private(set) var numbers: [Int: Int] = [:]
     /// When it was read. Tells how far a clock on the screen may have moved since.
@@ -208,6 +231,7 @@ public struct Snapshot: Sendable, Hashable {
         var lines = ["app: \(ScreenText.clean(app.name, limit: maxTextLength)) | window: \(ScreenText.clean(app.windowTitle, limit: maxTextLength))"]
         lines += notes.map { "note: \($0)" }
         if let url = app.url { lines.append("url: \(ScreenText.clean(url, limit: 300))") }
+        lines += moved(maxTextLength)
         // A sheet has hundreds of empty cells, and what comes after them, such as every button, would fall off the end.
         var spare = elements.count - maxElements, empty: Set<Int> = []
         if spare > 0 {
@@ -219,6 +243,12 @@ public struct Snapshot: Sendable, Hashable {
                 spare -= 1
             }
         }
+        let places = Set(elements.compactMap { e -> String? in
+            switch e.entry {
+            case .file(let place), .folder(let place): place
+            case .sidebar, nil: nil
+            }
+        }), showsPlaces = places.count > 1
         let listed = elements.indices.filter { !empty.contains($0) }.prefix(maxElements)
         for e in listed.map({ elements[$0] }) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
@@ -228,12 +258,40 @@ public struct Snapshot: Sendable, Hashable {
             if e.isFocused { line += " focused" }
             if e.isSelected { line += " selected" }
             if !e.isEnabled { line += " disabled" }
+            switch e.entry {
+            case .file(let place): line += " file" + (showsPlaces ? " in \"\(ScreenText.clean(place, limit: maxTextLength))\"" : "")
+            case .folder(let place): line += " folder" + (showsPlaces ? " in \"\(ScreenText.clean(place, limit: maxTextLength))\"" : "")
+            case .sidebar: line += " (sidebar, not in the list)"
+            case nil: break
+            }
             lines.append(line)
             if moreBelow.contains(e.id.index) { lines.append("(more below here: scroll down to see it)") }
         }
         if !empty.isEmpty { lines.append("(\(empty.count) empty cells not listed)") }
         if listed.count + empty.count < elements.count { lines.append("(\(elements.count - listed.count - empty.count) more elements not listed)") }
         return lines.joined(separator: "\n")
+    }
+}
+
+extension Snapshot {
+    /// The file or folder a target means, by its name or by its row, which may be listed as well when it is chosen.
+    public func file(at target: Target) -> UIElement? {
+        guard let e = element(for: target) else { return nil }
+        let name = e.role == "Row" ? elements.first { $0.parent == e.id.index && $0.entry != nil && $0.label == e.label } : e
+        guard let name, let entry = name.entry, entry != .sidebar else { return nil }
+        return name
+    }
+
+    /// What was moved, by where it is now.
+    private func moved(_ maxTextLength: Int) -> [String] {
+        func quoted(_ s: String) -> String { "\"\(ScreenText.clean(s, limit: maxTextLength))\"" }
+        var places: [String?] = []
+        for move in moves where !places.contains(move.now) { places.append(move.now) }
+        return places.map { place in
+            let here = moves.filter { $0.now == place }, names = here.prefix(100).map { ($0.isFolder ? "the folder " : "") + quoted($0.name) }.joined(separator: ", ")
+            let more = here.count > 100 ? " and \(here.count - 100) more" : ""
+            return "moved in this task, " + (place.map { "now in the folder \(quoted($0))" } ?? "and nobody knows where to") + ": \(names)\(more)"
+        }
     }
 }
 

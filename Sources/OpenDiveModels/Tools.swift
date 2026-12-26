@@ -43,8 +43,9 @@ extension Tool {
         Tool(name: "set_value", about: "Replace everything in a text field, choose an entry of a popup by its exact name, or move a slider. Not for menus or checkboxes: click those.",
              parameters: [element, need("text", "string", "The new value, or the name of the entry")]),
         Tool(name: "scroll_element", about: "Scroll a listed element.", parameters: [element] + scrolling),
-        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Selected files travel together. From one cell of a sheet to another it selects everything between. To select rows or text, click the first, then the last with modifiers shift.",
-             parameters: [element, need("to", "string", "Id of the element to drop it on")]),
+        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Of files and folders, exactly this one and those in `with` travel, whatever is selected. From one cell of a sheet to another it selects everything between. To select rows or text, click the first, then the last with modifiers shift.",
+             parameters: [element, need("to", "string", "Id of the element to drop it on. Two may have the same name: a file goes to one marked folder, not to the sidebar"),
+                          may("with", "string", "Ids of more files or folders that go to the same place, separated by spaces, such as e14 e15")]),
         Tool(name: "open_app", about: "Open an installed application or bring it to the front. Not for a section, tab or page inside one.", parameters: [need("name", "string", "Its name, such as Notes")]),
         Tool(name: "open_url", about: "Open a web page in the default browser.", parameters: [need("url", "string", "Full address")]),
         Tool(name: "finish", about: "End the task: when it is done and you can see that, or when you need the user.",
@@ -107,6 +108,7 @@ struct ToolDecoder {
         case "drag": return [.action(.drag(from: try point(args["from_x"], args["from_y"]), to: try point(args["to_x"], args["to_y"])))]
         case "drag_element":
             let from = try element(args), to = try element(args, "to")
+            if let first = screen?.file(at: from) { return try files(first, and: args["with"]?.string ?? "", to: to) }
             // Across a sheet this means "select from here to there". A real drag moves things in some places, such as the
             // header of a pivot table, which lost its rows that way.
             guard let a = cell(from), let b = cell(to), a.id != b.id else { return [.action(.drag(from: from, to: to))] }
@@ -170,6 +172,31 @@ struct ToolDecoder {
             throw Problem("there is no element \"\(ScreenText.clean(raw, limit: 20))\" on the newest screen")
         }
         return .element(e.id)
+    }
+
+    /// Finder takes along whatever is chosen. So first exactly the named ones are chosen, unless they are already.
+    private func files(_ first: UIElement, and others: String, to: Target) throws -> [Decision] {
+        guard let screen else { return [] }
+        var named = [first]
+        for id in others.split(whereSeparator: { $0 == " " || $0 == "," }) {
+            guard let file = screen.file(at: try element(["with": .string(String(id))], "with")) else { throw Problem("\(ScreenText.clean(String(id), limit: 20)) is no file or folder in the list") }
+            if !named.contains(where: { $0.id == file.id }) { named.append(file) }
+        }
+        guard !named.contains(where: { $0.id == screen.file(at: to)?.id }) else { throw Problem("a folder cannot go into itself") }
+        // In columns, the folders on the way are chosen as well, each in a list of its own.
+        let chosen = screen.elements.filter { $0.isSelected && screen.file(at: .element($0.id))?.id == $0.id && Self.place($0) == Self.place(first) }.map(\.id)
+        let drag = Decision.action(.drag(from: .element(first.id), to: to))
+        if Set(chosen) == Set(named.map(\.id)) || named.count == 1 && !chosen.contains(first.id) { return [drag] }
+        // A click on the only chosen name would begin to rename it.
+        let start: [Decision] = chosen == [first.id] ? [] : [.action(.click(.element(first.id)))]
+        return start + named.dropFirst().map { .action(.click(.element($0.id), modifiers: .command)) } + [drag]
+    }
+
+    private static func place(_ e: UIElement) -> String? {
+        switch e.entry {
+        case .file(let place), .folder(let place): place
+        case .sidebar, nil: nil
+        }
     }
 
     /// A cell of a spreadsheet, known by its address.

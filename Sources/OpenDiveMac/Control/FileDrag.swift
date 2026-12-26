@@ -1,0 +1,88 @@
+import AppKit
+import ApplicationServices
+import OpenDiveCore
+
+/// A drag of files in Finder: which ones go along, whether they may be dropped there, and whether they arrived.
+///
+/// Finder takes everything that is chosen as soon as one of it is dragged. That is how a folder once went along into another
+/// one, and the task was reported as done.
+struct FileDrag: Sendable {
+    let items: [FileMoves.Item]
+    /// The folder they are dropped on. Nil for the sidebar and an empty place, where Finder alone knows what that is.
+    private let destination: FileID?
+    private let source: AXHandle, chosen: Set<URL>
+
+    /// Nil when it is not about files, or the disk does not say enough about them.
+    init?(from: Target, to: Target, in snapshot: Snapshot, handle: (ElementID) async throws -> AXUIElement) async throws {
+        guard snapshot.app.bundleID == Finder.bundleID, let first = snapshot.file(at: from) else { return nil }
+        let onto = snapshot.file(at: to)
+        if case .file? = onto?.entry { throw DriverError.unsupported("that is a file and not a folder, so nothing can be dropped into it") }
+        let source = AXHandle(ref: try await handle(first.id))
+        guard let mine = AXTree.copy(source.ref, "AXURL") as? URL else { throw DriverError.targetChanged("it is gone") }
+        // The folders on the way to a column are chosen too, each in its own list.
+        let live = first.isSelected ? Self.chosen(around: source.ref) : [mine]
+        guard live.contains(mine) else { throw DriverError.targetChanged("other items are chosen now") }
+        var items: [FileMoves.Item] = [], seen: Set<URL> = []
+        for file in snapshot.elements where file.id == first.id || first.isSelected && file.isSelected {
+            guard snapshot.file(at: .element(file.id))?.id == file.id, let url = try await AXTree.copy(handle(file.id), "AXURL") as? URL, live.contains(url), seen.insert(url).inserted else { continue }
+            guard file.id != onto?.id else { throw DriverError.unsupported("the folder to drop them on is one of the chosen items itself; click the items that should move first") }
+            let isFolder = if case .folder? = file.entry { true } else { false }
+            guard let item = FileMoves.Item(url, name: file.label, isFolder: isFolder) else { return nil }
+            items.append(item)
+        }
+        guard seen == live else { throw DriverError.unsupported("\(live.count) items are chosen in this list, more than can be seen; click the items that should move first") }
+        self.source = source
+        chosen = live
+        self.items = items
+        destination = if let onto { try await (AXTree.copy(handle(onto.id), "AXURL") as? URL).flatMap { FileID($0.path) } } else { nil }
+    }
+
+    /// Finder's own answer right before the button goes down. Also counts what is chosen further down, where nobody sees it.
+    func isExactlyChosen() throws {
+        let now = Self.chosen(around: source.ref)
+        guard let mine = AXTree.copy(source.ref, "AXURL") as? URL else { throw DriverError.targetChanged("it is gone") }
+        guard now.contains(mine) else {
+            // Dragged without being chosen, it goes alone.
+            guard chosen.count == 1 else { throw DriverError.targetChanged("other items are chosen now") }
+            return
+        }
+        guard now == chosen else { throw DriverError.targetChanged("other items are chosen now") }
+    }
+
+    private static func chosen(around file: AXUIElement) -> Set<URL> {
+        for place in file.ancestors {
+            guard ["AXOutline", "AXList", "AXTable"].contains(AXTree.copy(place, "AXRole") as? String) else { continue }
+            let rows = ["AXSelectedRows", "AXSelectedChildren"].lazy.compactMap { AXTree.copy(place, $0) as? [AXUIElement] }.first
+            // A section of the icons is a list as well, and knows nothing about it.
+            guard let rows else { continue }
+            return Set(rows.compactMap(url))
+        }
+        return []
+    }
+
+    private static func url(in e: AXUIElement) -> URL? {
+        var level = [e]
+        for _ in 0..<4 {
+            if let hit = level.lazy.compactMap({ AXTree.copy($0, "AXURL") as? URL }).first { return hit }
+            level = level.flatMap { AXTree.copy($0, "AXChildren") as? [AXUIElement] ?? [] }
+        }
+        return nil
+    }
+
+    /// Returns when the disk says that every item is in the folder. Throws when not, and says which it was: nothing, or a part.
+    /// `isAsking` tells whether something else has come to the front, such as Finder's question whether to replace a file.
+    func arrive(isAsking: () -> Bool) async throws {
+        func arrived() -> Int {
+            items.count { item in item.id.folder.map { now in destination.map { $0 == now } ?? (now != item.from) } ?? false }
+        }
+        for _ in 0..<60 {
+            if arrived() == items.count { return }
+            if isAsking() { throw DriverError.partlyDone("Finder is asking something") }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let count = arrived(), elsewhere = items.count { $0.id.folder != $0.from } - count
+        if count == items.count { return }
+        if count == 0, elsewhere == 0, !isAsking() { throw DriverError.unsupported("Finder moved nothing; look whether the folder can be dropped on") }
+        throw DriverError.partlyDone("\(count) of \(items.count) items arrived\(elsewhere > 0 ? ", \(elsewhere) went somewhere else" : "")")
+    }
+}

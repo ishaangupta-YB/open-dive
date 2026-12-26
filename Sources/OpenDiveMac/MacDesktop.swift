@@ -18,6 +18,7 @@ public actor MacDesktop: DesktopDriver {
 
     nonisolated let input = InputPoster()
     private nonisolated let perception: Perception
+    private nonisolated let moves = FileMoves()
     private let access: @Sendable () -> ControlAccess
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
@@ -34,7 +35,11 @@ public actor MacDesktop: DesktopDriver {
         perception.release()
     }
 
-    public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await perception.observe(detail) }
+    public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot {
+        var snapshot = try await perception.observe(detail)
+        snapshot.moves = moves.all
+        return snapshot
+    }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
     public nonisolated func apply(_ preferences: Preferences) async {
         input.pace.withLock { $0 = preferences.pace }
@@ -92,7 +97,14 @@ public actor MacDesktop: DesktopDriver {
         case .drag(let from, let to):
             try needFullAccess("dragging")
             let a = try await self.check(from, in: snapshot, access), b = try await self.check(to, in: snapshot, access)
-            try await input.drag(from: point(a), to: point(b), onControl: Self.controlRoles.contains(a.role), lift: { try a.readyToClick(); try b.unchanged(inPlace: true) }, along: a.inFront, drop: b.readyToClick)
+            let files = try await FileDrag(from: from, to: to, in: snapshot) { try await self.perception.handle($0).ref }
+            if let files { moves.willMove(files.items) }
+            try await input.drag(from: point(a), to: point(b), onControl: Self.controlRoles.contains(a.role), lift: {
+                try a.readyToClick()
+                try b.unchanged(inPlace: true)
+                try files?.isExactlyChosen()
+            }, along: a.inFront, drop: b.readyToClick)
+            try await files?.arrive { Perception.front().map { $0.processID != snapshot.app.processID || $0.windowID != snapshot.app.windowID } ?? true }
         case .scroll(let target, let dx, let dy):
             let check = try await self.check(target, in: snapshot, access)
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
@@ -117,7 +129,9 @@ public actor MacDesktop: DesktopDriver {
         case .element(let id):
             guard let e = snapshot.element(id) else { throw DriverError.staleElement(id) }
             (element, isPoint) = (e, false)
-            check.point = e.frame.flatMap { $0.size.isEmpty ? nil : $0.center }
+            // The name in a row: beside it a drag draws a frame around rows, and moves none.
+            let place = e.role == "Row" ? snapshot.elements.first { $0.parent == e.id.index && $0.entry != nil && $0.label == e.label } ?? e : e
+            check.point = place.frame.flatMap { $0.size.isEmpty ? nil : $0.center }
         case .point(let p):
             (element, isPoint) = (snapshot.element(at: p), true)
             check.point = p

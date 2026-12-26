@@ -311,14 +311,25 @@ struct Assessor {
             }
         }
         // Finder itself takes a move back with ⌘Z, and asks before it replaces anything.
-        if !scene.isStrict, scene.apps.contains(.finder), let a = start.first, let b = end.first, scene.isSameListing(a, b), !scene.row(of: b).contains(where: isProgram) {
+        if !scene.isStrict, scene.apps.contains(.finder), let a = start.first, let b = end.first, scene.isSameListing(a, b), Self.isFolder(b), !scene.row(of: b).contains(where: isProgram) {
             return .stricter(.init(.runUndoable, "moving files between folders", kind: .edit), ends)
         }
         // In a document it is an edit like typing, and ⌘Z takes it back.
         if !scene.isStrict, scene.apps.contains(.documents), !start.isEmpty, !end.isEmpty, !(start + end).contains(where: { ApprovalDetails.isFileName($0.label) }) {
             return .stricter(.init(.runUndoable, "moving something within the document", kind: .edit), ends)
         }
+        // AirDrop, servers and iCloud stand there as well, and a name like Documents stands in the list too. Of the kind that is
+        // asked about even when small things are not.
+        if end.contains(where: { $0.entry == .sidebar }) { return .stricter(.init(.confirm, "this drops it on a place in the sidebar, not on a folder in the list", kind: .sharing), ends) }
         return .init(.confirm, "dragging can move or upload items", kind: scene.takesFiles ? .upload : .edit)
+    }
+
+    /// Or not known to be anything else: not every driver can tell.
+    private static func isFolder(_ e: UIElement) -> Bool {
+        switch e.entry {
+        case .folder, nil: true
+        case .file, .sidebar: false
+        }
     }
 
     // MARK: Typing
