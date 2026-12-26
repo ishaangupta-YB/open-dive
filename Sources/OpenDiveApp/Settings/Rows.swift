@@ -75,9 +75,10 @@ struct Switch: View {
     let isOn: Bool
     @Environment(\.accessibilityReduceMotion) private var isStill
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         Capsule().fill(.theme(isOn ? .primary : .input)).frame(width: 36, height: 21)
-            .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.theme(isOn ? .primaryForeground : .popover)).padding(2.5) }
+            .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.theme(isOn ? .primaryForeground : scheme == .dark ? .foreground : .background)).padding(2.5) }
             .overlay { Capsule().strokeBorder(.theme(.border), lineWidth: isOn ? 0 : 1) }
             .opacity(isEnabled ? 1 : 0.5)
             .animation(isStill ? nil : .snappy(duration: 0.2), value: isOn)
@@ -106,6 +107,9 @@ struct Choice<Value: Hashable>: View {
         self.parts = parts
     }
 
+    /// So that a long name leaves room for what is explained beside it. The menu has all of it.
+    private static func short(_ s: String) -> String { s.count > 38 ? s.prefix(22) + "…" + s.suffix(14) : s }
+
     private var now: String { parts.lazy.flatMap(\.items).first { $0.value == selection }?.name ?? "" }
 
     var body: some View {
@@ -116,9 +120,9 @@ struct Choice<Value: Hashable>: View {
                     Section { Picker(part.name, selection: $selection) { ForEach(part.items, id: \.value) { Text(verbatim: $0.name).tag($0.value) } }.pickerStyle(.inline).labelsHidden() } header: { if !part.name.isEmpty { Text(verbatim: part.name) } }
                 }
             } label: {
-                HStack(spacing: 7) { Text(verbatim: now).truncationMode(.middle); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .medium)) }
+                HStack(spacing: 7) { Text(verbatim: Self.short(now)); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .medium)) }
             }
-            .menuStyle(.button).buttonStyle(WordStyle()).menuIndicator(.hidden).frame(maxWidth: 260, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
+            .menuStyle(.button).buttonStyle(WordStyle()).menuIndicator(.hidden).fixedSize().help(now)
             .accessibilityLabel(title).accessibilityValue(now)
         } label: {
             Text(verbatim: title)
@@ -145,4 +149,35 @@ struct Segments<Value: Hashable>: View {
         .padding(2).background(.theme(.muted), in: .rect(cornerRadius: Theme.Radius.medium)).overlay { RoundedRectangle(cornerRadius: Theme.Radius.medium).strokeBorder(.theme(.border), lineWidth: 1) }
         .accessibilityElement(children: .contain).accessibilityLabel(title)
     }
+}
+
+/// A number with a button on each side.
+struct Count: View {
+    let title: String, value: String, isLeast: Bool, isMost: Bool, change: (Int) -> Void
+
+    init(_ title: String, _ number: Binding<Int>, in range: ClosedRange<Int>, step: Int) {
+        (self.title, value, isLeast, isMost) = (title, "\(number.wrappedValue)", number.wrappedValue <= range.lowerBound, number.wrappedValue >= range.upperBound)
+        change = { number.wrappedValue = min(max(number.wrappedValue + $0 * step, range.lowerBound), range.upperBound) }
+    }
+    init(_ title: String, dollars: Double, step: Double, most: Double, set: @escaping (Double) -> Void) {
+        (self.title, value, isLeast, isMost) = (title, dollars.formatted(.currency(code: "USD").presentation(.narrow)), dollars <= step, dollars >= most)
+        change = { set(min(max(dollars + Double($0) * step, step), most)) }
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 4) {
+                RoundButton(symbol: "minus", name: "Less", size: 24) { change(-1) }.disabled(isLeast)
+                Text(verbatim: value).monospacedDigit().foregroundStyle(.theme(.cardForeground)).frame(minWidth: 48)
+                RoundButton(symbol: "plus", name: "More", size: 24) { change(1) }.disabled(isMost)
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(value)
+            .accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
+        }
+    }
+}
+
+extension View {
+    /// A link reads like words, not like a button.
+    func asLink() -> some View { buttonStyle(.plain).foregroundStyle(.theme(.link)).pointerStyle(.link) }
 }

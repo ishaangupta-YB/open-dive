@@ -228,6 +228,34 @@ extension Live {
             #expect(try await stage.show("done", "working").bar.frame.origin == home.origin, "and it comes home")
         }
 
+        /// The colours are the theme's own, and the choice in Settings changes every open window at once.
+        @Test func everyOpenWindowFollowsTheChoice() async throws {
+            let stage = try await StageApp("review", "bar")
+            defer { stage.stop() }
+            try await stage.show("photo", "place settings:general")
+            try await stage.comeToTheFront()
+            let window = try #require((copy(AXUIElementCreateApplication(stage.processID), "AXWindows") as? [AXUIElement])?.first { copy($0, "AXCloseButton") != nil })
+            var p = CGPoint.zero, size = CGSize.zero
+            AXValueGetValue(copy(window, "AXPosition") as! AXValue, .cgPoint, &p)
+            AXValueGetValue(copy(window, "AXSize") as! AXValue, .cgSize, &size)
+            let file = FileManager.default.temporaryDirectory.path + "/theme.png"
+            for mode in [Theme.Mode.dark, .light, .dark] {
+                let now = try await stage.show(mode.rawValue)
+                try await Task.sleep(for: .milliseconds(500))
+                let shoot = Process()
+                (shoot.executableURL, shoot.arguments) = (URL(filePath: "/usr/sbin/screencapture"), ["-x", file])
+                try shoot.run()
+                shoot.waitUntilExit()
+                let image = try #require(NSBitmapImageRep(data: Data(contentsOf: URL(filePath: file)))), scale = Double(image.pixelsWide) / Double(NSScreen.main?.frame.width ?? 1)
+                for (what, at, token) in [("the bar", CGPoint(x: now.bar.frame.minX + 6, y: now.bar.frame.midY), Theme.Token.popover), ("the question", CGPoint(x: now.question.frame.minX + 6, y: now.question.frame.midY), .popover),
+                                          ("settings", CGPoint(x: p.x + size.width - 30, y: p.y + size.height - 6), .background), ("its pages", CGPoint(x: p.x + 60, y: p.y + size.height - 20), .sidebar)] {
+                    let c = try #require(image.colorAt(x: Int(at.x * scale), y: Int(at.y * scale))?.usingColorSpace(.sRGB)), wanted = Theme.color(token, mode)
+                    let off = max(abs(c.redComponent - wanted.r), abs(c.greenComponent - wanted.g), abs(c.blueComponent - wanted.b)) * 255
+                    #expect(off <= 3, "\(what) in \(mode) is off by \(off): \(c)")
+                }
+            }
+        }
+
         /// What the monitor and the driver are told about our windows follows them around.
         @Test func ourWindowsAreKnownWhereverTheyAre() async throws {
             let stage = try await StageApp("working")

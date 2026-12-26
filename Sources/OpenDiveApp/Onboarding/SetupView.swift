@@ -211,7 +211,7 @@ private struct ModelStep: View {
                  lead: desk.provider.isLocal ? "\(desk.provider.name) has to be running, with a model that can see pictures." : "It goes into your Keychain and is never shown again. \(desk.provider.name) charges you for what you use.") {
             Card(spacing: 12) {
                 KeyRow(desk: desk, takesFocus: true) { desk.test() }
-                if !desk.provider.isLocal, !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name) ↗", destination: page).font(.second).accessibilityLabel("Get a key from \(desk.provider.name)") }
+                if !desk.provider.isLocal, !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name) ↗", destination: page).asLink().font(.second).accessibilityLabel("Get a key from \(desk.provider.name)") }
                 Line()
                 ModelPicker(desk: desk)
             }

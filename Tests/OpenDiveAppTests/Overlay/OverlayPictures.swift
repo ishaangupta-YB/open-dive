@@ -27,12 +27,12 @@ extension Live {
         }
 
         static let marks: [Mark] = [
-            Mark(id: 1, shape: .arrow, text: "Start here", frame: Rect(x: 100, y: 140, width: 90, height: 24), color: .blue),
+            Mark(id: 1, shape: .arrow, text: "Start here", frame: Rect(x: 100, y: 140, width: 90, height: 24)),
             Mark(id: 2, shape: .circle, text: "", frame: Rect(x: 300, y: 130, width: 40, height: 36), color: .red),
             Mark(id: 3, shape: .circle, text: "This total is wrong", frame: Rect(x: 420, y: 150, width: 180, height: 20), color: .yellow),
             Mark(id: 4, shape: .box, text: "The whole form", frame: Rect(x: 80, y: 280, width: 260, height: 90), color: .green),
             Mark(id: 5, shape: .underline, text: "", frame: Rect(x: 440, y: 260, width: 200, height: 18), color: .red),
-            Mark(id: 6, shape: .step, text: "Choose a file", number: 1, frame: Rect(x: 300, y: 460, width: 110, height: 24), color: .blue),
+            Mark(id: 6, shape: .step, text: "Choose a file", number: 1, frame: Rect(x: 300, y: 460, width: 110, height: 24)),
             Mark(id: 7, shape: .step, text: "Pick the colour", number: 2, frame: Rect(x: 300, y: 510, width: 110, height: 24), color: .blue),
             Mark(id: 8, shape: .step, number: 12, frame: Rect(x: 300, y: 560, width: 110, height: 24), color: .blue),
             Mark(id: 9, shape: .bubble, text: "Turning this off stops the backup. Your files stay where they are.", frame: Rect(x: 960, y: 385, width: 60, height: 24), color: .white),
@@ -56,7 +56,7 @@ extension Live {
             defer { overlay.close(); window.orderOut(nil) }
             var content = OverlayContent()
             content.marks = Self.marks
-            content.reply = .init(text: "I am filling in the form now. The address comes from your last order, please check it when I am done.", color: .blue)
+            content.reply = .init(text: "I am filling in the form now. The address comes from your last order, please check it when I am done.")
             content.cursor = .init(at: Point(x: 820, y: 560), gesture: .press, step: 1)
             overlay.show(content)
             try await Task.sleep(for: .milliseconds(900))

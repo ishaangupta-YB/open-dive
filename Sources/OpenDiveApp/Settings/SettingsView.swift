@@ -156,7 +156,7 @@ private struct ModelPage: View {
                 if let warning = desk.warning { WarningBox(warning) }
                 if !desk.hasConsent { AgreeRow(desk: desk) }
                 KeyRow(desk: desk) { desk.test() }
-                if !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name)", destination: page) }
+                if !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name)", destination: page).asLink() }
             }
             Section {
                 ModelPicker(desk: desk)
@@ -290,8 +290,8 @@ private struct LimitsPage: View {
     var body: some View {
         Form {
             Section("Every task ends after") {
-                Count("Steps", "\(model.preferences.maxSteps)") { Stepper("Steps", value: $model.preferences.maxSteps, in: 5...200, step: 5) }
-                Count("Minutes", "\(model.preferences.maxMinutes)") { Stepper("Minutes", value: $model.preferences.maxMinutes, in: 1...60) }
+                Count("Steps", $model.preferences.maxSteps, in: 5...200, step: 5)
+                Count("Minutes", $model.preferences.maxMinutes, in: 1...60, step: 1)
                 DollarRow(dollars: $model.preferences.maxTaskDollars, usual: 0.50, step: 0.25)
             }
             Section("All tasks together, until \(Brand.name) quits") {
@@ -302,23 +302,13 @@ private struct LimitsPage: View {
     }
 }
 
-/// A number with its stepper beside it, on the right like every other value.
-private struct Count<Control: View>: View {
-    let title: String, value: String
-    let stepper: Control
-    init(_ title: String, _ value: String, @ViewBuilder _ stepper: () -> Control) { (self.title, self.value, self.stepper) = (title, value, stepper()) }
-    var body: some View {
-        LabeledContent(title) { HStack(spacing: 8) { Text(value).monospacedDigit(); stepper.labelsHidden().accessibilityValue(value) } }
-    }
-}
-
 private struct DollarRow: View {
     @Binding var dollars: Double?
     let usual: Double, step: Double
     var body: some View {
         Toggle("Limit in dollars", isOn: Binding(get: { dollars != nil }, set: { dollars = $0 ? usual : nil }))
         if let now = dollars {
-            Count("Dollars", now.formatted(.currency(code: "USD").presentation(.narrow))) { Stepper("Dollars", value: Binding(get: { now }, set: { dollars = $0 }), in: step...500, step: step) }
+            Count("Dollars", dollars: now, step: step, most: 500) { dollars = $0 }
         } else { Notice("No limit. A task that goes in circles costs until its steps run out.", .caution) }
     }
 }
