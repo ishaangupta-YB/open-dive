@@ -49,9 +49,7 @@ struct HomePage: View {
         if p.consent == nil || Permissions.accessibility == .none || !Permissions.screenRecording { all.append(.init(title: "Finish the setup", hint: "Until then no task can run.", button: "Set Up…") { app.show(.setup) }) }
         if p.voiceConsent != nil, VoiceAccess.microphone == false { all.append(.init(title: "Let it hear you", hint: "macOS keeps the microphone from \(Brand.name).", button: "Permissions…") { model.page = .permissions }) }
         if p.voiceConsent != nil, let text = KeyConflict.text(for: p.talkKey) { all.append(.init(title: "The key for speaking", hint: text, button: "Voice…") { model.page = .voice }) }
-        if !isInMenuBar { all.append(.init(title: "Its icon has no room in the menu bar", hint: "Hold ⌘ and drag icons you do not need out of the menu bar, or allow \(Brand.name) in System Settings, Menu Bar.", button: "Open Settings…") {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") { NSWorkspace.shared.open(url) }
-        }) }
+        if !isInMenuBar { all.append(.init(title: "Its icon has no room in the menu bar", hint: "Hold ⌘ and drag icons you do not need out of the menu bar, or allow \(Brand.name) in System Settings, Menu Bar.", button: "Open Settings…") { Permissions.open(Permissions.Page.menuBar) }) }
         if copies.count > 1 { all.append(.init(title: "\(copies.count) other copies of \(Brand.name)", hint: "macOS may open the wrong one. This one is \(AppVersion.current.text).", button: "Show…") { model.page = .about }) }
         else if let copy = copies.first { all.append(.init(title: "Another \(Brand.name) in \(copy.place)", hint: "Version \(copy.version.text). This one is \(AppVersion.current.text).", button: "Move to Trash") { attempt { try Installation.trash(copy); copies = Installation.copies() } }) }
         return all
@@ -91,7 +89,7 @@ struct PermissionsPage: View {
                 row(.microphone, "Microphone", model.usesVoice ? "Open only while you hold the key, or after a tap." : "Only asked for once you allow voice.", now.microphone == true)
                 if VoiceAccess.needsSpeech { row(.speech, "Speech Recognition", "To turn what you say into text on this Mac.", now.speech == true) }
                 if model.preferences.talkKey == .globe {
-                    LabeledContent { if now.isFree { Allowed(text: "Free") } else { Button("Open Keyboard Settings…") { KeyConflict.openKeyboard() } } } label: {
+                    LabeledContent { if now.isFree { Allowed(text: "Free") } else { Button("Open Keyboard Settings…") { Permissions.open(.keyboard) } } } label: {
                         Explained("The fn key 🌐", now.globe.map { "macOS also \($0) when you tap it. Set “Press 🌐 key to” to “Do Nothing”." } ?? (now.isFree ? "A tap on it does nothing else." : "If a tap also shows emoji or changes the keyboard, set “Press 🌐 key to” to “Do Nothing”."))
                     }
                 }

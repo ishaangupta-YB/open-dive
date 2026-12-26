@@ -45,7 +45,7 @@ struct AppVersion: Comparable, Hashable {
             // It has started us itself, and is on its way out.
             if other.processIdentifier == expected { wait(for: other); continue }
             if let url = other.bundleURL, AppVersion(app: url) >= .current {
-                NSWorkspace.shared.open(url) // it opens its window, as if its icon had been clicked
+                Permissions.bringForward(url)
                 RunLoop.main.run(until: .now + 0.5) // the order is on its way only while we are there
                 return false
             }

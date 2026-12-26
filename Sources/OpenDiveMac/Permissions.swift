@@ -48,6 +48,16 @@ public enum Permissions {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(name)") { NSWorkspace.shared.open(url) }
     }
 
+    /// Pages of System Settings that are no permissions, but in the way of ours.
+    public enum Page: Sendable { case keyboard, menuBar }
+    @MainActor public static func open(_ page: Page) {
+        let name = switch page { case .keyboard: "Keyboard-Settings"; case .menuBar: "ControlCenter-Settings" }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.\(name).extension") { NSWorkspace.shared.open(url) }
+    }
+
+    /// Another copy of us that runs already opens its window, as if its icon had been clicked.
+    @MainActor public static func bringForward(_ app: URL) { NSWorkspace.shared.open(app) }
+
     /// Where the person can solve what keeps voice from working.
     @MainActor public static func open(_ problem: VoiceProblem) { if let url = VoiceAccess.settings(for: problem) { NSWorkspace.shared.open(url) } }
 
