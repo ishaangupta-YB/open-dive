@@ -47,12 +47,14 @@ public enum MacPrivacy {
         Pane(from: Version(15, 0), name: "Accessibility", steps: [open, on, password], sources: [guide + "mh43185/15.0/mac/15.0"]),
     ]
 
+    /// The user added the app to the lower list, which is only for sound, and wondered (2026-12-26).
+    private static let upper = "Switch on \(Brand.name) in the upper list. The lower one is only for sound."
     private static let reopen = "If macOS offers it, click Quit & Reopen. Setup goes on where it was."
     /// Seeing the screen.
     public static let screen: [Pane] = [
-        Pane(from: Version(27, 0), name: "Screen & System Audio Recording", steps: [open, on + " " + add, reopen], sources: [guide + "mchld6aa7d23/27/mac/27", research]),
-        Pane(from: Version(26, 0), name: "Screen & System Audio Recording", steps: [open, on, reopen], isSeenByUs: true, sources: [guide + "mchld6aa7d23/26/mac/26", "plan/BOARD.md #31"]),
-        Pane(from: Version(15, 0), name: "Screen & System Audio Recording", steps: [open, on, reopen], sources: [guide + "mchld6aa7d23/15.0/mac/15.0"]),
+        Pane(from: Version(27, 0), name: "Screen & System Audio Recording", steps: [open, upper + " " + add, password + " " + reopen], sources: [guide + "mchld6aa7d23/27/mac/27", research]),
+        Pane(from: Version(26, 0), name: "Screen & System Audio Recording", steps: [open, upper, password + " " + reopen], isSeenByUs: true, sources: [guide + "mchld6aa7d23/26/mac/26", "plan/BOARD.md #31"]),
+        Pane(from: Version(15, 0), name: "Screen & System Audio Recording", steps: [open, upper, password + " " + reopen], sources: [guide + "mchld6aa7d23/15.0/mac/15.0"]),
     ]
 
     /// An older or unknown version gets the nearest row.
