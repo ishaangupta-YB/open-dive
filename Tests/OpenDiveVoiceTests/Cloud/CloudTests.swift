@@ -198,7 +198,7 @@ struct OwnEars: Transcriber {
         let service = FakeService(script: Self.started + said)
         let ears = CloudEars(OwnEars(last: "Thank you, that was great."), gateway: service.gateway) { Self.choice(talks: "a/b", isAloud: true) }
         let last = try #require(try await Self.hear(ears).last)
-        #expect(last.text.isEmpty && last.answer?.text == "You're welcome!" && last.answer?.sound?.count == 48)
+        #expect(last.text.isEmpty && last.answer?.text == "You're welcome!" && last.answer?.sound?.count == 48 && last.answer?.heard == "Thank you, that was great.")
 
         // And so it reaches the person: said aloud, with nothing to do, and no complaint about words that were not heard.
         for mode in [Turn.Mode.held, .once, .open] {
@@ -213,6 +213,21 @@ struct OwnEars: Transcriber {
         var video = Turn()
         _ = video.open(.open, isAlone: false, at: .zero)
         #expect(video.hear(last, at: .seconds(1)) == [.listen])
+    }
+
+    /// It happened: "Cancel that." was answered with "Got it, I'll cancel that", and nothing was cancelled.
+    @Test func noAnswerStandsInForAnOrder() {
+        func then(_ heard: String, works: Bool) -> [Turn.Effect] {
+            var turn = Turn()
+            _ = turn.open(.held, at: .zero)
+            turn.work(works, at: .zero)
+            _ = turn.release(at: .seconds(1))
+            return turn.hear(Transcript("", isFinal: true, answer: .init(text: "Got it, I'll cancel that.", heard: heard)), at: .seconds(2))
+        }
+        for order in ["Cancel that.", "Please cancel it", "Wait, not yet.", "Undo that"] { #expect(then(order, works: false) == [.instruct(order), .close(nil)]) }
+        #expect(then("Stop.", works: true) == [.control(.stop), .close(nil)])
+        #expect(then("Not that button, the blue one.", works: true) == [.instruct("Not that button, the blue one."), .close(nil)])
+        #expect(then("Thank you", works: false) == [.answer(.init(text: "Got it, I'll cancel that.", heard: "Thank you")), .close(nil)])
     }
 
     @Test func aLineThatBreaksLosesNothing() async throws {

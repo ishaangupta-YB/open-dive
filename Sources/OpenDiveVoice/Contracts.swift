@@ -23,7 +23,9 @@ public struct Transcript: Sendable, Hashable {
     /// Said by a model that answers itself, instead of an instruction. Nothing is done then.
     public struct Answer: Sendable, Hashable {
         public var text: String, sound: Data?
-        public init(text: String, sound: Data? = nil) { (self.text, self.sound) = (text, sound) }
+        /// What this Mac understood of the question. It counts instead when an answer would not do: see `Turn`.
+        public var heard: String
+        public init(text: String, sound: Data? = nil, heard: String = "") { (self.text, self.sound, self.heard) = (text, sound, heard) }
     }
     public var answer: Answer?
     public init(_ text: String, isFinal: Bool = false, answer: Answer? = nil) { (self.text, self.isFinal, self.answer) = (text, isFinal, answer) }

@@ -149,7 +149,13 @@ public struct Turn: Sendable {
     public mutating func hear(_ transcript: Transcript, at now: Time) -> [Effect] {
         guard takesSound else { return [] }
         let new = ScreenText.clean(transcript.text)
-        if transcript.isFinal { return end(transcript.answer != nil ? "" : new.isEmpty ? text : new, transcript.answer, now) }
+        if let answer = transcript.answer, transcript.isFinal {
+            // Asked to cancel something, one model said "Got it, I'll cancel that", and nothing was cancelled. So while a task runs, and
+            // for whatever steers one, only the person's own words count.
+            let heard = ScreenText.clean(answer.heard)
+            return !heard.isEmpty && (isWorking || SpokenControl.steers(heard)) ? end(heard, nil, now) : end("", answer, now)
+        }
+        if transcript.isFinal { return end(new.isEmpty ? text : new, nil, now) }
         guard !new.isEmpty, new != text else { return [] }
         (text, changed, idle) = (new, now, now)
         return act(on: new)

@@ -9,6 +9,12 @@ public enum SpokenControl: Sendable, Hashable {
     /// among such words wins. "Don't stop" and "the bus stop" are none.
     init?(_ sentence: String) { guard let found = Self.read(sentence).control else { return nil }; self = found }
 
+    /// Whether it is about what the agent does, also with words that do not act by themselves.
+    static func steers(_ sentence: String) -> Bool {
+        let words = sentence.lowercased().split { !$0.isLetter }.map(String.init)
+        return Self(sentence) != nil || !Set(words).isDisjoint(with: ["cancel", "stop", "abort", "pause", "resume", "continue", "undo", "wait"])
+    }
+
     /// Whether the sentence says anything besides.
     static func isAlone(_ sentence: String) -> Bool { let read = Self.read(sentence); return read.control != nil && read.isAll }
 
