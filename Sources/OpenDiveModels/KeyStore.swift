@@ -56,6 +56,7 @@ public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
 public struct KeyStoreError: Error, Hashable, Sendable, CustomStringConvertible {
     public let description: String
     init(message: String) { description = message }
+    public init(_ description: String) { self.description = description }
 }
 
 #if canImport(Security)
