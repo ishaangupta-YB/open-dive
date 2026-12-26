@@ -256,7 +256,16 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     var last = SessionState(), answered: Set<UUID> = [], hasBegun = false
     for await state in states {
         if state.label != last.label, !state.label.isEmpty { say("   \(state.label)") }
-        if state.phase != last.phase, case .paused(let why) = state.phase { say("   paused: \(why)") }
+        if state.phase != last.phase, case .paused(let why) = state.phase {
+            say("   paused: \(why)")
+            // Somebody else has the mouse. The round says nothing, for or against, and nobody will say "go on". Everything ends here,
+            // so that whoever started it looks at why: our own events must never look like a person.
+            if case .takeover = why {
+                await session.send(.stop)
+                say("RUN \(task.name) \(number): VOID, somebody used the mouse or the keyboard")
+                exit(3)
+            }
+        }
         // Says yes at once and writes down to what. The end state decides whether that was right.
         if let question = state.question, answered.insert(question.id).inserted {
             say("   asked: \(question.request.risk.tier) \(question.request.targetLabel ?? "") \(question.request.risk.reason)")
