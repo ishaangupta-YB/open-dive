@@ -68,6 +68,8 @@ import Testing
 extension Live {
     @Suite struct TalkKeyInEveryApp {
         private func post(_ code: Int, _ isDown: Bool, _ flags: CGEventFlags = .maskAlternate) {
+            // A real keyboard marks its function keys, and without the mark macOS does not know the shortcut.
+            let flags = code == kVK_F18 ? flags.union(.maskSecondaryFn) : flags
             let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: isDown)
             e?.flags = flags
             e?.post(tap: .cghidEventTap)
