@@ -23,7 +23,13 @@ struct ModelSettings: Sendable, Hashable {
     /// Marks stored replies. Signed reasoning is only valid for the model and account that wrote it.
     var id: String { "\(provider.id):\(model)" }
     var limits: HistoryLimits { HistoryLimits(images: provider.maxImages, tokens: info?.screenTokens) }
-    var billing: Billing { Billing(isFree: provider.isLocal, price: info?.price) }
+    var billing: Billing { ModelCatalogue.billing(provider, model: model, info: info) }
+    /// Vultr gives a name that it does not know to its default model, and only the reply says so.
+    func isUnknown(answeredBy name: String) -> Bool {
+        let standard = "deepseek-v4.1-flash-1214"
+        return provider.id == "vultr" && name.hasPrefix(standard) && !model.hasPrefix(standard)
+    }
+
     var isClaude: Bool { info?.id.hasPrefix("claude") ?? model.lowercased().contains("claude") }
 }
 
