@@ -24,3 +24,14 @@ Every effect passes one local gate with fixed tiers:
 ## Consequences
 - Terminal automation is off. Turning it on is a deliberate later feature.
 - Labels alone can be faked by a page, so P1-D adds address, amount and position signals.
+
+## Amendment, 2026-12-26: "Never ask me"
+The user asked for a setting that never asks. `Preferences.neverAsks`, off by default, answers both "Confirm" tiers with `ApprovalMethod.standing`: sending, deleting, paying, installing and erasing then happen without a question.
+
+It does not change:
+- **The "Never" tier.** Passwords, terminals, security settings and our own windows stay closed, so the agent cannot turn the setting on for itself.
+- **Warnings of the AI service.** They are always put to the person. Google's terms forbid answering them automatically (research/notes/09).
+- **The rest of the gate.** The target is checked again, a pause or stop still counts, and nothing goes ahead while nobody could stop it.
+- **The record.** The history says ", without asking you", and the spending limits hold.
+
+The price: a page or an email that fools the model can then send, pay or delete, and nobody is asked. So the person turns it on themselves with Touch ID or their password, after reading that sentence, and the bar shows it while a task runs. Turning it off counts from the next step. The choice is stored with the other preferences, so another program running as the same user could set it; unlike a grant it has to outlast a restart.
