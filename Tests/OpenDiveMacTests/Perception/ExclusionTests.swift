@@ -34,12 +34,31 @@ extension Live { @Suite struct ExclusionTests {
         // Now behind a small window of another app, beside which it still shows.
         try await fixture.start("patch", ["0", "640", "60", "40", "plain"], in: MacDesktop())
         try await Task.sleep(for: .milliseconds(300))
+        // Windows that others left open can come forward, and what they cover is rightly not gray.
+        func isCovered() -> Bool {
+            let all = WindowServer.windows(), place = all.first { $0.id == secret.id }?.frame ?? secret.frame
+            return all.prefix { $0.id != secret.id }.contains { $0.hidesWhatIsBehind && $0.frame.intersection(place) != nil }
+        }
+        for _ in 0..<5 where isCovered() {
+            app.activate()
+            try await Task.sleep(for: .milliseconds(300))
+            NSRunningApplication(processIdentifier: fixture.processID)?.activate()
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        // On a busy Mac a window is still growing then, and the gray is as large as it was at that moment.
+        var size: Rect<ScreenSpace>?
+        _ = try await eventually("the window at rest") { () -> Bool? in
+            let last = size
+            size = WindowServer.windows().first { $0.id == secret.id }?.frame
+            try await Task.sleep(for: .milliseconds(100))
+            return size == last ? true : nil
+        }
         let s = try await perception.pictured()
         let shot = try #require(s.screenshot, "\(s.notes)")
         let c = try #require(Pixels(shot)), at = shot.viewport.toImage(secret.frame.center)
-        // Some windows are still growing when they first show.
         let grown = try #require(WindowServer.windows().first { $0.id == secret.id })
-        #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y)))")
+        let above = WindowServer.windows().prefix { $0.id != grown.id }.filter { $0.frame.intersection(grown.frame) != nil }.map { "\(NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier ?? "?") \($0.layer) \($0.frame)" }
+        #expect(try isBlotted(grown, in: shot), "\(app.bundleIdentifier ?? "") \(c.color(Int(at.x), Int(at.y))) at \(grown.frame), in front: \(above)")
         print("METRIC excluded_\(app.bundleIdentifier ?? "?") front=\(front.app.bundleID) window=\(secret.frame.size)")
     }
 
@@ -74,6 +93,10 @@ extension Live { @Suite struct ExclusionTests {
 
     /// A real administrator prompt, found by the name the window server gives and not by our own list.
     @Test func authenticationPromptsAreHidden() async throws {
+        // Something the prompt cannot be mistaken for, whatever else is on this desktop.
+        let backdrop = FixtureApp()
+        defer { backdrop.stop() }
+        try await backdrop.start("patch", ["200", "80", "880", "620"], in: MacDesktop())
         try await Task.sleep(for: .milliseconds(300)) // the windows of the last test are still closing
         let before = try await unprotectedPicture(), perception = Perception(excluded: [])
         let prompt = try TestApp("/usr/bin/osascript", ["-e", "do shell script \"true\" with administrator privileges"])

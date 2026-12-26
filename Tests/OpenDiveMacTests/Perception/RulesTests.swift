@@ -102,16 +102,24 @@ extension Live { @Suite struct RuleTests {
         _ = try await eventually("a window of Safari", within: .seconds(20)) { WindowServer.windows().contains { $0.processID == pid && $0.layer == 0 && $0.frame.size.height > 200 } ? true : nil }
         open.stop()
         if isPrivate {
-            press("New Private Window", in: "File", of: pid)
+            // A menu can be there before it does anything.
+            _ = try await eventually("a private window") { () -> Bool? in
+                let titles = (AXTree.copy(AXUIElementCreateApplication(pid), "AXWindows") as? [AXUIElement] ?? []).compactMap { AXTree.copy($0, "AXTitle") as? String }
+                if titles.contains(where: { Browser.safari.isPrivate(title: $0) }) { return true }
+                press("New Private Window", in: "File", of: pid)
+                try await Task.sleep(for: .seconds(1))
+                return nil
+            }
         } else { NSRunningApplication(processIdentifier: pid)?.activate() }
         return (pid, { quit("com.apple.Safari") })
     }
 
     /// What is on the screen of a browser must be in nobody's hands: not in front, and not beside a window in front.
     private func expectHidden(_ perception: Perception, _ pid: pid_t, isOnScreen: Bool = true) async throws {
-        let front = try await eventually("the page in front", within: .seconds(20)) { () async throws -> Snapshot? in
+        let front = try await eventually("the page in front", within: .seconds(45)) { () async throws -> Snapshot? in
             let s = try await perception.observe(.full())
-            return s.app.processID == pid && s.notes.contains { $0.contains("cannot be read, shown or used") } ? s : nil
+            guard s.app.processID == pid, s.notes.contains(where: { $0.contains("cannot be read, shown or used") }) else { throw ConformanceFailure("in front is " + s.outline(maxElements: 3)) }
+            return s
         }
         #expect(front.elements.isEmpty && front.screenshot == nil && front.app.windowTitle.isEmpty && front.app.url == nil, "\(front.outline())")
         #expect(perception.isOffLimits(front.app))
@@ -243,7 +251,11 @@ extension Live { @Suite struct RuleTests {
         let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
         defer { stop() }
         func look(_ what: String, _ isRight: @escaping (Snapshot) -> Bool) async throws -> Snapshot {
-            try await eventually(what, within: .seconds(20)) { let s = try await desktop.observe(.elements); return s.app.processID == pid && isRight(s) ? s : nil }
+            try await eventually(what, within: .seconds(20)) {
+                let s = try await desktop.observe(.elements)
+                guard s.app.processID == pid, isRight(s) else { throw ConformanceFailure(s.outline(maxElements: 60)) }
+                return s
+            }
         }
         let top = try await look("the page") { $0.elements.contains { $0.label == "Entry 0" } }
         #expect(edges(top).above.isEmpty && edges(top).below.count == 1 && edges(top).below.first?.hasPrefix("Entry") == true, "\(edges(top))")
