@@ -22,7 +22,7 @@ struct VoicePage: View {
                     if model.preferences.talkKey == .shortcut { ShortcutRow(store: model.app.preferences, title: "Shortcut for speaking", hint: "Needs ⌃, ⌥ or ⌘.", key: \.talkShortcut) }
                     if let problem = KeyConflict.text(for: model.preferences.talkKey) {
                         Notice(problem, .warning)
-                        if KeyConflict.app == nil { Button("Open Keyboard Settings…") { Permissions.open(.keyboard) } }
+                        if KeyConflict.app == nil { Button("Open Keyboard Settings…") { Permissions.open(Permissions.Page.keyboard) } }
                     }
                     Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
                     Choice("While you speak", hint: "The small sign says whether it listens, thinks or works. A click opens the bar.", selection: $model.preferences.voiceLook, [(.small, "Small sign"), (.bar, "The whole bar"), (.hidden, "Nothing")])
