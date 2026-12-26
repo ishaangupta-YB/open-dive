@@ -40,6 +40,7 @@ The live tests take over the mouse and keyboard, and need Accessibility and Scre
 | `Sources/OpenDiveMac` | Accessibility, capture, input, takeover |
 | `Sources/OpenDiveApp` | Menu bar app: bar, approvals, overlay, setup, settings |
 | `Sources/OpenDiveSession` | One session behind all windows: tasks, history, instant commands |
+| `Sources/OpenDiveVoice` | When a spoken sentence is over and what it causes. The microphone and Apple's transcription are in `OpenDiveMac/Voice` |
 | `Sources/OpenDiveTestKit` | In-memory desktop and scripted model |
 | [`research/`](research/README.md) | What Skydive does, the alternatives, models, voice, macOS, safety |
 | [`docs/adr/`](docs/adr) | Decisions and why |
