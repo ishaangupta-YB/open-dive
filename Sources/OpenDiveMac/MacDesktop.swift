@@ -156,7 +156,7 @@ public actor MacDesktop: DesktopDriver {
             guard let e = snapshot.element(id) else { throw DriverError.staleElement(id) }
             (element, isPoint) = (e, false)
             // The name in a row: beside it a drag draws a frame around rows, and moves none.
-            let place = e.role == "Row" ? snapshot.elements.first { $0.parent == e.id.index && $0.entry != nil && $0.label == e.label } ?? e : e
+            let place = snapshot.name(inRow: e) ?? e
             check.point = place.frame.flatMap { $0.size.isEmpty ? nil : $0.center }
         case .point(let p):
             (element, isPoint) = (snapshot.element(at: p), true)

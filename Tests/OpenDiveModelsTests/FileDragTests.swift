@@ -4,9 +4,9 @@ import Testing
 
 /// Dragging files: exactly the named ones, whatever is chosen on the screen.
 @Suite struct FileDragTests {
-    /// 0 Row "Images" (listed because it is chosen), 1 Images, 2 a.csv, 3 b.csv, 4 Tables, 5 Tables in the sidebar, 6 the folder on the way in a column
+    /// 0 the row of Images (there because it is chosen), 1 Images, 2 a.csv, 3 b.csv, 4 Tables, 5 Tables in the sidebar, 6 the folder on the way in a column
     private func screen(chosen: Set<Int>) -> Snapshot {
-        let names = ["Images", "Images", "a.csv", "b.csv", "Tables", "Tables", "To sort"], here = "To sort"
+        let names = ["", "Images", "a.csv", "b.csv", "Tables", "Tables", "To sort"], here = "To sort"
         let entries: [FileEntry?] = [nil, .folder(in: here), .file(in: here), .file(in: here), .folder(in: here), .sidebar, .folder(in: "ann")]
         return Snapshot(generation: 3, app: AppInfo(bundleID: "com.apple.finder", name: "Finder"), elements: names.indices.map { i in
             UIElement(id: ElementID(generation: 3, index: i), parent: i == 1 ? 0 : nil, role: i == 0 ? "Row" : "TextField", label: names[i], isSelected: chosen.contains(i), entry: entries[i])

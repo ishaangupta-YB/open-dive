@@ -215,10 +215,12 @@ enum AXTree {
         return tree
     }
 
-    /// Finder chooses rows and groups, and only what is in them has a name. The chosen row says whose it is, and the name that it
-    /// is chosen. Cells without a name, one for each column, say nothing.
+    /// Finder chooses rows and groups, and only what is in them has a name, so that is marked as chosen too. The row stays, for the
+    /// policy: it holds the kind and the size as well. It gets no name, because it has none when it is looked at again.
     private static func nameRows(_ nodes: inout [Node]) {
         for i in nodes.indices where nodes[i].isInSidebar && nodes[i].item.entry == nil && !structural.contains(nodes[i].item.role) { nodes[i].item.entry = .sidebar }
+        // The small picture before every name. Without a name of its own a model took it for a box to tick.
+        for i in nodes.indices where nodes[i].item.role == "Image" && nodes[i].item.label.isEmpty { nodes[i].isListed = false }
         for i in nodes.indices where nodes[i].item.isSelected && nodes[i].item.label.isEmpty {
             var open = nodes[i].children, name: Int?
             while name == nil, !open.isEmpty {
@@ -226,9 +228,7 @@ enum AXTree {
                 open = open.flatMap { nodes[$0].children }
             }
             if let name, nodes[i].item.role != "Cell" {
-                nodes[i].item.label = nodes[name].item.label
                 nodes[name].item.isSelected = true
-                // A row holds the size and the kind as well, which the policy reads. An icon stands for itself.
                 if nodes[i].item.role != "Row" { nodes[i].isListed = false }
             } else if nodes[i].item.role == "Cell" { nodes[i].isListed = false }
         }
