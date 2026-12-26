@@ -141,7 +141,8 @@ import Testing
         let (model, sent) = try await asked(), panel = ApprovalPanel(model), button = PressArea.Area(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
         button.area = PressArea(name: "", hint: "", model: model, reply: .approved(.click), isPressed: .constant(false))
         model.appeared()
-        let later = ProcessInfo.processInfo.systemUptime + 1
+        // Always a second after the question, however long the test took to get there.
+        var later = ProcessInfo.processInfo.systemUptime + 1
         func mouse(_ x: Double) throws -> NSEvent {
             let e = try #require(try event(at: later).cgEvent)
             e.location = CGPoint(x: x, y: NSScreen.screens[0].frame.maxY - 5)
@@ -164,6 +165,7 @@ import Testing
         #expect(sent.answers == [.approved(.click)])
         model.ask(try #require(SessionState.examples.first { $0.name == "review" }).state.question)
         model.appeared()
+        later = ProcessInfo.processInfo.systemUptime + 1
         panel.sendEvent(try key(.maskCommand))
         #expect(sent.answers.last == .approved(.keyboard) && sent.answers.count == 2)
     }

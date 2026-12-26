@@ -12,7 +12,7 @@ import OpenDiveMac
     /// While macOS asks something nothing is drawn: a bubble beside a permission box could say "click Allow", with our name on it.
     private let isMacAsking: @MainActor () -> Bool
     private(set) var isSilent = false
-    private var ear: Task<Void, Never>?
+    private var ear: Task<Void, Never>?, drag: Any?
     /// How fast the pointer travels. The driver waits as long.
     var pace = Preferences.Pace.balanced
     let onClear: @MainActor (Mark.ID) -> Void
@@ -41,7 +41,22 @@ import OpenDiveMac
         if !new.isWaiting, content.isWaiting || new.cursor != content.cursor { clearing.hide() }
         content = new
         listen()
+        watchDrag()
         draw()
+    }
+
+    /// Only while the agent drags, and only its own events: they carry its mark.
+    private func watchDrag() {
+        guard content.cursor?.gesture == .drag else { (drag, _) = (nil, drag.map(NSEvent.removeMonitor)); return }
+        guard drag == nil else { return }
+        drag = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] event in
+            guard let self, let screens, event.cgEvent.map(PersonInput.isOurs) ?? false else { return }
+            let mouse = screens.screen(Point(x: NSEvent.mouseLocation.x, y: NSEvent.mouseLocation.y))
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for panel in panels.values { panel.scene.cursor.carry(to: mouse) }
+            CATransaction.commit()
+        }
     }
 
     /// Only while there is something a model wrote or drew.

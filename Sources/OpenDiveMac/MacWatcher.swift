@@ -56,4 +56,7 @@ public enum PersonInput {
             && event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)
             && event.getIntegerValueField(.eventSourceUserData) != InputPoster.tag
     }
+
+    /// Whether the agent posted it.
+    public static func isOurs(_ event: CGEvent) -> Bool { event.getIntegerValueField(.eventSourceUserData) == InputPoster.tag }
 }

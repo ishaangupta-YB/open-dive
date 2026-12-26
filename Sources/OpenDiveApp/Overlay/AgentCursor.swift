@@ -37,6 +37,14 @@ import OpenDiveCore
         play(new.gesture, after: arrival, isStill)
     }
 
+    /// While something is dragged the arrow holds it, and goes where the system's pointer goes.
+    func carry(to place: Point<ScreenSpace>) {
+        guard last?.gesture == .drag else { return }
+        layer.removeAnimation(forKey: "go")
+        layer.position = CGPoint(place)
+        way = (Glide(from: place, to: place), CACurrentMediaTime())
+    }
+
     /// Seconds until it is there.
     private func go(to place: Point<ScreenSpace>, from home: CGPoint?, isFirst: Bool, _ pace: Preferences.Pace, _ isStill: Bool) -> Double {
         let now = CACurrentMediaTime()
