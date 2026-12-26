@@ -6,7 +6,9 @@ struct VoicePage: View {
     @Bindable var model: SettingsModel
     /// What they are about to agree to.
     @State private var wish: Wish?
-    @State private var typed = "", keyProblem: String?, hasKey = false
+    @State private var typed = ""
+    @State private var keyProblem: String?
+    @State private var hasKey = false
     @FocusState private var isTyping: Bool
     private enum Wish: Hashable { case ears(SettingsModel.Ears), mouth }
 
