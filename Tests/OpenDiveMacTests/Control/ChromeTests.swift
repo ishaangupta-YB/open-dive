@@ -15,11 +15,11 @@ extension Live {
             try await Task.sleep(for: .milliseconds(500))
             var s = try await desktop.observe(.full())
             if let png = s.screenshot?.data { try png.write(to: URL(filePath: "/tmp/chrome-\(how).png")) }
-            print("SEEN before", s.app.windowTitle, s.screenshot?.size as Any, s.elements.first { $0.isFocused }.map { "\($0.role) \($0.label) \($0.value ?? "")" } ?? "nothing focused")
+            print("SEEN before", s.app.windowTitle, s.screenshot?.data.count as Any, s.elements.first { $0.isFocused }.map { "\($0.role) \($0.label) \($0.value ?? "")" } ?? "nothing focused")
             let query = "open dive \(how) \(Int.random(in: 1000...9999))"
             if how == "set" {
                 let bar = try #require(s.elements.first { $0.label.contains("Address and search bar") })
-                try await desktop.perform(.setValue(.element(bar.id), query), in: s)
+                try await desktop.perform(.setValue(bar.id, query), in: s)
             } else { try await desktop.perform(.type(query), in: s) }
             for wait in [100, 700, 2_000] {
                 try await Task.sleep(for: .milliseconds(wait))
