@@ -6,10 +6,9 @@ import Testing
 /// Models that cost nothing: what they are called, what they count as, and what their limits mean for a person.
 @Suite struct FreeTests {
     private let gemma = "google/gemma-4-31b-it:free"
-    // Received on 2026-12-26, except the first two. The first is from https://openrouter.ai/blog/tutorials/llm-api-rate-limits, the second is
-    // our guess at the same for a day, which nobody has seen; a long wait in the header counts as the day's limit too.
+    // Received on 2026-12-26, except the first, which is from https://openrouter.ai/blog/tutorials/llm-api-rate-limits.
     private static let perMinute = #"{"error":{"message":"Rate limit exceeded: free-models-per-min. ","code":429,"metadata":{"limit_source":"openrouter_free_tier_per_minute"}}}"#
-    private static let perDay = #"{"error":{"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day","code":429,"metadata":{"limit_source":"openrouter_free_tier_per_day"}}}"#
+    private static let perDay = #"{"error":{"message":"Rate limit exceeded: free-models-per-day. Add 5 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits","code":429,"metadata":{"limit_source":"openrouter_free_tier_daily"}}}"#
     private static let crowded = #"{"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly.","provider_name":"Google AI Studio","limit_source":"upstream_provider_shared_pool"}}}"#
     private static let training = #"{"error":{"message":"No endpoints found matching your data policy (Free model training). Configure: https://openrouter.ai/settings/privacy","code":404}}"#
     private static let restricted = #"{"error":{"message":"Free tier users do not have access to this model. Buy AI Gateway Credit at https://vercel.com/d?to=x to use it, or switch to a model available on the free tier.","type":"no_providers_available"}}"#

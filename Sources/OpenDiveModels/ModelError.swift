@@ -105,7 +105,7 @@ extension ModelError {
         if status == 404 || says("model_not_found", "not a valid model", "model not found", "no endpoints found", "does not exist") { return .modelNotFound(provider: p, model: model) }
         if status == 429 || says("rate_limit") {
             guard Billing.isFree(model) else { return .rateLimited(provider: p, retryAfter: retryAfter) }
-            return .freeLimit(provider: p, retryAfter: retryAfter, isForToday: says("per-day", "per_day") || retryAfter ?? 0 > 600)
+            return .freeLimit(provider: p, retryAfter: retryAfter, isForToday: says("per-day", "free_tier_daily") || retryAfter ?? 0 > 600)
         }
         if status >= 500 || status == 408 || says("overloaded") { return .overloaded(provider: p, status: status, retryAfter: retryAfter) }
         return .badRequest(provider: p, reason: reason.isEmpty ? "error \(status)" : ScreenText.clean(reason, limit: 300))
