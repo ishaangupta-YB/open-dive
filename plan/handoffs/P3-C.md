@@ -4,10 +4,10 @@
 - **Replies (F-44):** never (default), important updates (how a task ended, a step that needs an OK, a problem), or everything it says. The newest waits, what matters cuts in, and the person is never talked over.
 - **A service**, only at Vercel's AI Gateway and only after a yes of its own (`Preferences.cloudVoice`): `Cloud/Gateway.swift` (text from sound, sound from text, a conversation), `CloudEars`, `CloudMouth`, `Conversation`. Settings > Voice; the bar shows who gets the sound.
 - This Mac always listens along: its words are shown, it hears "stop", and its text counts when the service fails, is busy or takes over 3 s. Settings says why.
-- **Speech to speech** has one tool, which hands the words to our planner. Its instruction counts only if this Mac heard about the same; its answer never counts while a task runs or for anything like "cancel that".
+- **Speech to speech** has one tool, which hands the words to our planner. Its instruction counts only if this Mac heard about the same, with the same "no" and the same grave words; its answer counts for small talk only.
 
 **Proven**
-- 15 tests on answers recorded on 2026-12-26, and live with the user's free key: `VoiceGateTests/withAServiceToo` on the Mac, key up to first action 508 ms with MAI Transcribe 2 and 620 ms with gpt-realtime-2.1 (5 rounds each).
+- Tests on answers recorded on 2026-12-26, and live with the user's free key: `VoiceGateTests/withAServiceToo` on the Mac, key up to first action 492 ms with MAI Transcribe 2 and 648 ms with gpt-realtime-2.1 (5 rounds each).
 - First sound of a reply: this Mac 145 to 170 ms at the median (target 150), the way through the sound device and back included, also right after a launch; ElevenLabs Flash 2.5 about 420 ms.
 
 **Not proven:** other keys and providers. Nothing here has called OpenAI, ElevenLabs or Google directly.

@@ -389,7 +389,7 @@
    "id": "P3-C",
    "phase": 3,
    "title": "Speaking and cloud voice",
-   "status": "todo",
+   "status": "review",
    "depends": [
     "P1-C"
    ],
@@ -415,7 +415,7 @@
    "id": "P3-D",
    "phase": 3,
    "title": "Voice bake-off",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P3-A"
    ],
