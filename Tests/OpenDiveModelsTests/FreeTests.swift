@@ -61,4 +61,22 @@ import Testing
         try await Task.sleep(for: .seconds(1))
         #expect(server.requests.count == 1, "it asked again after the stop")
     }
+
+    @Test func aFreeModelIsNotBilledAsItsPaidTwin() {
+        let usage = TokenUsage(input: 10_000, output: 100)
+        #expect(ModelCatalogue.dollars(usage, spec: "openrouter:\(gemma)") == 0 && ModelCatalogue.dollars(usage, spec: "openrouter:google/gemma-4-31b-it")! > 0)
+        #expect(ModelCatalogue.dollars(usage, spec: "openrouter:somebody/new:free") == 0)
+    }
+
+    @Test func whatIsFreeSaysSoAndWhatItCostsInstead() {
+        let router = Provider.named("openrouter")!, vercel = Provider.named("vercel")!
+        func name(_ p: Provider, _ id: String) -> String? { p.choices.first { $0.id == id }?.name }
+        #expect(name(router, gemma) == "Gemma 4 31B (free)" && name(router, "google/gemma-4-31b-it") == "Gemma 4 31B" && ModelChoice(id: "a/b:free").name == "a/b:free")
+        #expect(name(vercel, "deepseek/deepseek-v4.1-flash-1214") == "DeepSeek V4.1 Flash (in the free credit)" && name(vercel, "anthropic/claude-haiku-5.5") == "Claude Haiku 5.5")
+        #expect(name(router, "deepseek/deepseek-v4.1-flash-1214") == "DeepSeek V4.1 Flash")
+        let warning = router.warning(model: gemma)
+        #expect(warning?.contains("50 a day") == true && warning?.contains("55 days") == true)
+        for id in ["particle-ai/particle-1:free", "nvidia/nemotron-3.5-super-vl:free"] { #expect(router.warning(model: id)?.contains("train on it") == true) }
+        for provider in Provider.all { for choice in provider.choices where choice.id.hasSuffix(":free") { #expect(provider.warning(model: choice.id) != nil && choice.name.hasSuffix("(free)")) } }
+    }
 }

@@ -23,7 +23,7 @@ struct ModelSettings: Sendable, Hashable {
     /// Marks stored replies. Signed reasoning is only valid for the model and account that wrote it.
     var id: String { "\(provider.id):\(model)" }
     var limits: HistoryLimits { HistoryLimits(images: provider.maxImages, tokens: info?.screenTokens) }
-    var billing: Billing { Billing(isFree: provider.isLocal, price: info?.price) }
+    var billing: Billing { ModelCatalogue.billing(provider, model: model, info: info) }
     var isClaude: Bool { info?.id.hasPrefix("claude") ?? model.lowercased().contains("claude") }
 }
 
