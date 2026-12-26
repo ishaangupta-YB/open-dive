@@ -1,6 +1,7 @@
 import AppKit
 import OpenDiveCore
 import OpenDiveMac
+import OpenDiveSession
 
 /// What the bar itself knows: its form, the text being written and what it has to say about itself. Everything about
 /// the task comes from the session.
@@ -18,6 +19,9 @@ import OpenDiveMac
     var isWriting = false
     var notice: Notice?
     var hasKeyboard = false
+    /// What the last task did, in the order it happened.
+    private(set) var steps: [ActionRecord] = []
+
     @ObservationIgnored weak var field: NSTextField?
     @ObservationIgnored weak var panel: FloatingPanel?
     /// The bar has a new size, or was let go somewhere.
@@ -121,8 +125,21 @@ import OpenDiveMac
     }
 
     func note(_ new: SessionState) {
+        if new.ending == nil { if !steps.isEmpty { steps = [] } } else if ending != new.ending { readSteps() }
+        ending = new.ending
         if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
         if new.phase == .listening { notice = nil }
+    }
+
+    @ObservationIgnored private var ending: TaskResult?
+
+    /// The log's newest line without an app says how the task ended, and the steps before it go back to the end of the one before.
+    private func readSteps() {
+        guard let history = app.history else { return }
+        Task {
+            let all = await history.records(), mine = all.drop { !$0.app.isEmpty }.dropFirst().prefix { !$0.app.isEmpty }
+            if app.session.state.ending != nil { steps = mine.reversed() }
+        }
     }
 
     private static var now: Double { ProcessInfo.processInfo.systemUptime }

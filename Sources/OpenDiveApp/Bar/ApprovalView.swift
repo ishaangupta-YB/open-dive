@@ -80,11 +80,6 @@ import SwiftUI
     var spoken: String { "Needs your OK. \(title) \(rows[0].value) in \(place)." }
 }
 
-extension Color {
-    /// For whatever did not come from the person. The system's orange is too pale for small text on a light sheet.
-    fileprivate static let foreign = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .systemOrange : NSColor(red: 0.64, green: 0.3, blue: 0, alpha: 1) })
-}
-
 extension RiskAssessment.Detail.Origin {
     var mark: (text: String, symbol: String) {
         switch self {
@@ -104,7 +99,7 @@ struct ApprovalView: View {
     var body: some View {
         Group { if let question = model.question { content(question, QuestionText(question.request)) } }
             .onSheet()
-            .tint(Look.fill)
+            .tint(.theme(.primary))
             .focusEffectDisabled()
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { model.resized($0) }
@@ -115,8 +110,8 @@ struct ApprovalView: View {
             HStack(alignment: .top, spacing: 13) {
                 Badge(face: Face(SessionState.reviewing), size: 40)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: text.title).font(.system(size: 19, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: "\(Brand.name) needs your OK in \(text.place): \(text.reason).").font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: text.title).font(.heading).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: "\(Brand.name) needs your OK in \(text.place): \(text.reason).").font(.second).lineSpacing(1).foregroundStyle(.theme(.mutedForeground)).fixedSize(horizontal: false, vertical: true)
                 }
             }
             ScrollView {
@@ -124,29 +119,28 @@ struct ApprovalView: View {
                     if let warning = text.warning { Warning(text: warning) }
                     VStack(spacing: 0) {
                         ForEach(Array(text.rows.enumerated()), id: \.offset) { i, row in
-                            if i > 0 { Look.line.frame(height: 1).padding(.leading, 12) }
+                            if i > 0 { Line() }
                             DetailRow(row: row)
                         }
                     }
-                    .background(Look.card, in: .rect(cornerRadius: 12, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Look.line, lineWidth: 0.5) }
+                    .onCard()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(max(height, 40), Self.tallest))
-            if height > Self.tallest { Label("There is more. Scroll to read all of it.", systemImage: "arrow.down.circle.fill").font(.system(size: 12, weight: .medium)) }
+            if height > Self.tallest { Label("There is more. Scroll to read all of it.", systemImage: "arrow.down.circle.fill").font(.step) }
             if let consequence = text.consequence {
-                Label { Text(verbatim: consequence).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red) }.font(.system(size: 12.5, weight: .medium))
+                Label { Text(verbatim: consequence).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.theme(.failed)) }.font(.step)
             }
             answers(q)
             HStack(spacing: 4) {
                 Text(verbatim: model.hint).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Button { model.askForProof(remember: false) } label: { Label("Use Touch ID or Password…", systemImage: "touchid") }.buttonStyle(.plain).foregroundStyle(Look.accent).fixedSize()
+                Button { model.askForProof(remember: false) } label: { Label("Use Touch ID or Password…", systemImage: "touchid") }.buttonStyle(.plain).foregroundStyle(.theme(.link)).fixedSize()
             }
-            .font(.system(size: 11)).foregroundStyle(.secondary)
+            .font(.small).foregroundStyle(.theme(.mutedForeground))
         }
         .padding(18)
         .frame(width: Self.width)
@@ -175,11 +169,11 @@ private struct Warning: View {
     let text: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label("The AI service warns about this step", systemImage: "exclamationmark.triangle.fill").font(.system(size: 12, weight: .semibold))
-            Text(verbatim: "“\(text)”").font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+            Label("The AI service warns about this step", systemImage: "exclamationmark.triangle.fill").font(.strong)
+            Text(verbatim: "“\(text)”").font(.second).fixedSize(horizontal: false, vertical: true)
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.16), in: .rect(cornerRadius: 12, style: .continuous))
+        .foregroundStyle(.theme(.pausedInk)).background(.theme(.paused), in: .rect(cornerRadius: Theme.Radius.large, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -189,11 +183,11 @@ private struct DetailRow: View {
     let row: QuestionText.Row
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(verbatim: row.name).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(width: 84, alignment: .leading)
+            Text(verbatim: row.name).font(.second).foregroundStyle(.theme(.mutedForeground)).fixedSize(horizontal: false, vertical: true).frame(width: 84, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: row.value).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol).font(.system(size: 9, weight: .semibold)); Text(verbatim: row.origin.mark.text) }
-                    .font(.system(size: 10.5)).foregroundStyle(row.origin == .user ? Color.secondary : .foreign)
+                Text(verbatim: row.value).font(.words).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) { Image(systemName: row.origin.mark.symbol); Text(verbatim: row.origin.mark.text) }
+                    .font(.small).foregroundStyle(.theme(.mutedForeground))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -211,7 +205,7 @@ private struct Answer: View {
     @State private var isPressed = false
 
     var body: some View {
-        PillFace(isMain: isMain, height: 34, isPressed: isPressed) { Text(verbatim: title).fixedSize() }
+        WordFace(isMain: isMain, height: 30, isPressed: isPressed) { Text(verbatim: title).fixedSize() }
             .accessibilityHidden(true)
             .overlay { PressArea(name: title, hint: spokenHint, model: model, reply: reply, isPressed: $isPressed) }
     }
