@@ -50,6 +50,7 @@ final class KeyGuard: KeyVault {
         window.contentViewController = view
         (window.titlebarAppearsTransparent, window.titleVisibility, window.isReleasedWhenClosed) = (true, .hidden, false)
         window.title = Brand.name
+        window.setContentSize(view.view.fittingSize)
         // The box of macOS stands a little above the middle.
         if let area = NSScreen.main?.visibleFrame { window.setFrameOrigin(NSPoint(x: area.midX - window.frame.width / 2, y: area.minY + max(20, area.height * 0.18))) }
         window.orderFrontRegardless()
