@@ -10,6 +10,8 @@ import OpenDiveMac
         let code: Int, flag: CGEventFlags
         /// Left and right carry the same flag. This bit is only set for ours.
         let side: UInt64
+        static func == (a: Self, b: Self) -> Bool { a.code == b.code }
+        func hash(into h: inout Hasher) { h.combine(code) }
         static let globe = Kind(code: kVK_Function, flag: .maskSecondaryFn, side: CGEventFlags.maskSecondaryFn.rawValue)
         static let rightOption = Kind(code: kVK_RightOption, flag: .maskAlternate, side: 0x40)
         static let rightCommand = Kind(code: kVK_RightCommand, flag: .maskCommand, side: 0x10)

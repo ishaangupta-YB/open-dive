@@ -25,7 +25,7 @@ import OpenDiveMac
         }
     }
 
-    private let send: (SessionCommand) -> Void, isDownNow: (Key) -> Bool
+    private let send: (SessionCommand) -> Void, isDownNow: @MainActor (Key) -> Bool
     private lazy var key = GlobalShortcut(pressed: { [weak self] in self?.pressed() }, released: { [weak self] in self?.released() })
     private lazy var modifier = ModifierKey(pressed: { [weak self] in self?.pressed() }, released: { [weak self] in self?.released() }, mixed: { [weak self] in self?.cancel() })
     private lazy var escape = GlobalShortcut(pressed: { [weak self] in self?.cancel() })
@@ -33,7 +33,7 @@ import OpenDiveMac
     private var began: ContinuousClock.Instant?, wasSeen = false, watch: Timer?
 
     /// `isDown` asks the keyboard. A key pressed by a program or a macro pad is never seen there, and then only the event counts.
-    init(isDown: @escaping (Key) -> Bool = TalkKey.isDownNow, send: @escaping (SessionCommand) -> Void) { (self.send, isDownNow) = (send, isDown) }
+    init(isDown: @escaping @MainActor (Key) -> Bool = TalkKey.isDownNow, send: @escaping (SessionCommand) -> Void) { (self.send, isDownNow) = (send, isDown) }
 
     static func isDownNow(_ key: Key) -> Bool {
         switch key {
