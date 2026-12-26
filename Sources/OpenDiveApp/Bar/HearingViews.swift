@@ -33,7 +33,7 @@ struct HearingStatus: View {
         let words = ScreenText.clean(hearing?.text ?? understood ?? ""), hint = hearing.map(Self.hint) ?? "One moment"
         HStack(spacing: 12) {
             Group { if let hearing { VoiceMeter(level: hearing.level) } else { ProgressView().controlSize(.small) } }
-                .frame(width: 40, height: 30).background(.theme(.listening).opacity(hearing == nil ? 0.35 : 1), in: .capsule)
+                .frame(width: 40, height: 30).background(Color.theme(.listening).opacity(hearing == nil ? 0.35 : 1), in: .capsule)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: words.isEmpty ? hearing == nil ? "Understanding" : "Listening" : words).font(.strong).lineLimit(4).truncationMode(.head)
                 Text(verbatim: hint).font(.second).foregroundStyle(.theme(.mutedForeground))
