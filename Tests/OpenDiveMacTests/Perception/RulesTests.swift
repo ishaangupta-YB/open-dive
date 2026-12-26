@@ -81,7 +81,9 @@ extension Live { @Suite struct RuleTests {
     /// Presses an item of a menu of an app, which a test may do.
     private func press(_ item: String, in menu: String, of pid: pid_t) {
         func kids(_ e: AXUIElement) -> [AXUIElement] { AXTree.copy(e, "AXChildren") as? [AXUIElement] ?? [] }
-        for bar in kids(AXTree.element(AXUIElementCreateApplication(pid), "AXMenuBar")!) where AXTree.copy(bar, "AXTitle") as? String == menu {
+        // An app that is still starting has none yet, and the caller tries again.
+        guard let menus = AXTree.element(AXUIElementCreateApplication(pid), "AXMenuBar") else { return }
+        for bar in kids(menus) where AXTree.copy(bar, "AXTitle") as? String == menu {
             for found in kids(bar).flatMap(kids) where (AXTree.copy(found, "AXTitle") as? String)?.hasPrefix(item) == true { AXUIElementPerformAction(found, "AXPress" as CFString); return }
         }
     }
