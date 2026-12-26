@@ -2,6 +2,8 @@ import AppKit
 import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
+import OpenDiveSession
+import OpenDiveVoice
 import OpenDiveTestKit
 import Synchronization
 import Testing
