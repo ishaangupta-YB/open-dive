@@ -149,12 +149,13 @@ class Mac:
     def copy(self):
         if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout: sys.exit("commit first: the Mac gets the current commit")
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        count = subprocess.run(["git", "rev-list", "--count", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip() # make-app.sh numbers its builds with it
         folder = self.folder()
         source = subprocess.run(["git", "archive", "--format=tar.gz", "HEAD"], cwd=ROOT, capture_output=True, check=True).stdout
         self.sh("mkdir -p " + folder)
         self.put(source, folder + ".tgz")
         # Keeps .build, so only what changed is compiled again. mutate.sh applies its patches with git.
-        self.sh(f"rm -rf {folder}.new && mkdir -p {folder}.new && tar xzf {folder}.tgz -C {folder}.new && rsync -rlpc --delete --exclude .build --exclude .git --exclude dist {folder}.new/ {folder}/"
+        self.sh(f"rm -rf {folder}.new && mkdir -p {folder}.new && tar xzf {folder}.tgz -C {folder}.new && echo '{count} {commit}' > {folder}.new/BUILT_FROM && rsync -rlpc --delete --exclude .build --exclude .git --exclude dist {folder}.new/ {folder}/"
                 f" && rm -rf {folder}.new {folder}.tgz && cd {folder} && ([ -d .git ] || git init -q)")
         return commit
 

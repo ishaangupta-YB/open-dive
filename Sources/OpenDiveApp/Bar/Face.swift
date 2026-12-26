@@ -123,7 +123,7 @@ struct Badge: View {
 
 /// The turning part of the ring. A layer, so that the window server turns it: SwiftUI would draw every step of it here,
 /// for as long as a task runs.
-private struct Arc: NSViewRepresentable {
+struct Arc: NSViewRepresentable {
     let isStill: Bool, width: Double
     func makeNSView(context: Context) -> Turning { Turning(width) }
     func updateNSView(_ view: Turning, context: Context) { view.isStill = isStill }

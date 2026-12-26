@@ -151,7 +151,7 @@ struct ApprovalView: View {
             Answer(title: "Don’t Allow", model: model, spokenHint: "Nothing is done.", reply: .denied)
             Spacer(minLength: 0)
             if q.mayRemember {
-                Answer(title: "Always Allow", model: model, spokenHint: "Asks for Touch ID or your password. The same kind of step to the same people is then not asked again for up to a day.", reply: .approved(.click, remember: true))
+                Answer(title: "Always Allow in This Session", model: model, spokenHint: "Asks for Touch ID or your password. The same kind of step to the same people is then not asked again until you quit.", reply: .approved(.click, remember: true))
                     .help("Not asked again for the same kind of step in this app and to the same people, for up to a day")
             }
             Answer(title: "Allow Once", model: model, isMain: true, spokenHint: "Asks for Touch ID or your password.", reply: .approved(.click))

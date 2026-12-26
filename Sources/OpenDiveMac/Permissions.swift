@@ -27,11 +27,13 @@ public enum Permissions {
     // MARK: Asking for them
 
     /// `OpenDiveModels.MacPrivacy` knows what macOS calls them.
-    public enum Pane: Sendable, Hashable { case control, screen }
+    public enum Pane: Sendable, Hashable { case control, screen, microphone, speech }
 
     /// Puts up the question of macOS and the app on its list. Never both together: macOS shows one question and drops the other.
     @MainActor public static func ask(for pane: Pane, again: Bool = false) {
         switch pane {
+        case .microphone: Task { _ = await VoiceAccess.askForMicrophone() }
+        case .speech: Task { _ = await VoiceAccess.askForSpeech() }
         case .control: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         case .screen:
             guard !CGRequestScreenCaptureAccess(), again else { return }
@@ -42,7 +44,7 @@ public enum Permissions {
 
     /// Both links work on macOS 15 to 27.3, whatever the pane is called there.
     @MainActor public static func open(_ pane: Pane) {
-        let name = switch pane { case .control: "Privacy_Accessibility"; case .screen: "Privacy_ScreenCapture" }
+        let name = switch pane { case .control: "Privacy_Accessibility"; case .screen: "Privacy_ScreenCapture"; case .microphone: "Privacy_Microphone"; case .speech: "Privacy_SpeechRecognition" }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(name)") { NSWorkspace.shared.open(url) }
     }
 
@@ -90,10 +92,11 @@ public enum Permissions {
     }
 
     /// Some permissions only count for a new process. The new one is started before this one ends.
-    @MainActor public static func relaunch() {
+    @MainActor public static func relaunch(from place: URL = Bundle.main.bundleURL) {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
+        config.arguments = ["--successor-of", "\(getpid())"] // or the new one would find us running, and leave
+        NSWorkspace.shared.openApplication(at: place, configuration: config) { _, error in
             if error == nil { DispatchQueue.main.async { NSApp.terminate(nil) } }
         }
     }

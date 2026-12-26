@@ -4,12 +4,22 @@ import OpenDiveModels
 import SwiftUI
 
 extension SettingsPage {
-    var title: String { switch self { case .general: "General"; case .model: "Model"; case .voice: "Voice"; case .privacy: "Privacy"; case .limits: "Limits"; case .history: "History" } }
-    var symbol: String { switch self { case .general: "gearshape"; case .model: "brain"; case .voice: "waveform"; case .privacy: "hand.raised"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
+    var title: String {
+        switch self { case .home: Brand.name; case .general: "General"; case .model: "Model"; case .voice: "Voice"; case .permissions: "Permissions"; case .privacy: "Privacy"; case .limits: "Approvals and limits"; case .history: "History"; case .about: "About" }
+    }
+    /// In the list there is less room.
+    var name: String { switch self { case .home: "Home"; case .limits: "Approvals"; default: title } }
+    var symbol: String {
+        switch self {
+        case .home: "house"; case .general: "gearshape"; case .model: "brain"; case .voice: "waveform"; case .permissions: "checkmark.shield"; case .privacy: "eye.slash"; case .limits: "hand.raised"
+        case .history: "clock.arrow.circlepath"; case .about: "info.circle"
+        }
+    }
 }
 
 struct SettingsView: View {
     @Bindable var model: SettingsModel
+    @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
         HStack(spacing: 0) {
@@ -18,17 +28,21 @@ struct SettingsView: View {
                 Text(model.page.title).font(.title).foregroundStyle(.theme(.foreground)).padding(.leading, 26).padding(.top, 18).accessibilityAddTraits(.isHeader)
                 Group {
                     switch model.page {
+                    case .home: HomePage(model: model)
                     case .general: GeneralPage(model: model)
                     case .model: ModelPage(model: model)
                     case .voice: VoicePage(model: model)
+                    case .permissions: PermissionsPage(model: model)
                     case .privacy: PrivacyPage(model: model)
                     case .limits: LimitsPage(model: model)
                     case .history: HistoryPage(model: model)
+                    case .about: AboutPage()
                     }
                 }
-                .formStyle(ThemedForm()).id(model.page)
+                .formStyle(ThemedForm()).id(model.page).transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .identity))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(.theme(.background))
+            .animation(isStill ? nil : Look.soft, value: model.page)
         }
         .frame(minWidth: 640, minHeight: 420)
         .foregroundStyle(.theme(.foreground)).tint(.theme(.link)).ignoresSafeArea()
@@ -58,7 +72,7 @@ private struct SidebarRow: View {
         Button { choose(page) } label: {
             HStack(spacing: 9) {
                 Image(systemName: page.symbol).font(.system(size: 13, weight: .medium)).frame(width: 18).accessibilityHidden(true)
-                Text(page.title).font(.system(size: 13, weight: .medium))
+                Text(page.name).font(.system(size: 13, weight: .medium))
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.theme(isChosen ? .sidebarAccentForeground : .sidebarForeground))
@@ -97,7 +111,8 @@ private struct GeneralPage: View {
             Section {
                 LabeledContent("Appearance") { Segments(title: "Appearance", items: [(.system, "System"), (.light, "Light"), (.dark, "Dark")], selection: $model.preferences.appearance) }
                 ShortcutRow(store: model.app.preferences)
-                Choice("Bar", selection: $model.preferences.barPlace, [(.left, "Left"), (.center, "Middle"), (.right, "Right")])
+                Choice("Bar", hint: "At the top of the screen.", selection: $model.preferences.barPlace, [(.left, "Left"), (.center, "Middle"), (.right, "Right")])
+                Choice("Answers", hint: "Where a card shows what \(Brand.name) says.", selection: $model.preferences.replyPlace, [(.bottomRight, "Lower right"), (.bottomLeft, "Lower left"), (.hidden, "Nowhere")])
             }
             Section {
                 Choice("Action speed", hint: "How fast the pointer moves and text appears. The model does not think faster.", selection: $model.preferences.pace, Preferences.Pace.allCases.map { ($0, $0.name) })
@@ -116,9 +131,6 @@ private struct GeneralPage: View {
                 LabeledContent {
                     Button("Forget") { model.app.session.send(.forget); hasForgotten = true }.accessibilityLabel("Forget what was said in this session")
                 } label: { Explained("Memory of this session", hasForgotten ? "Forgotten. The next task starts fresh." : "Helps with “now do the same for…”.") }
-                LabeledContent {
-                    Button("Open Setup…") { model.app.show(.setup) }
-                } label: { Explained("Permissions", "What macOS allows, step by step.") }
             }
         }
     }
@@ -287,6 +299,12 @@ private struct LimitsPage: View {
     @State private var isSure = false
     var body: some View {
         Form {
+            Section("When does it ask you?") {
+                ForEach(Preferences.Approvals.allCases, id: \.self) { mode in ApprovalRow(mode: mode, isChosen: model.preferences.approvals == mode) { choose(mode) } }
+                if model.preferences.neverAsks, model.usesVoice { Notice("Voice is on as well. Whatever is said near this Mac could do it too.", .warning) }
+                Hint("In all three it asks when the AI service itself warns about a step. Passwords, terminals and security settings stay off limits.")
+            }
+            .disabled(model.isProving)
             Section("Every task ends after") {
                 Count("Steps", $model.preferences.maxSteps, in: 5...200, step: 5)
                 Count("Minutes", $model.preferences.maxMinutes, in: 1...60, step: 1)
@@ -296,19 +314,42 @@ private struct LimitsPage: View {
                 DollarRow(dollars: $model.preferences.maxSessionDollars, usual: 5, step: 1)
                 Hint("Counted from the list prices of your provider. A model whose price is unknown ends a task that has a limit in dollars. Set a limit with your provider too.")
             }
-            Section("Questions") {
-                Toggle(isOn: Binding(get: { model.preferences.neverAsks }, set: { if $0 { isSure = true } else { model.askAgain() } })) {
-                    Explained("Never ask me", "Sends, pays, installs and deletes without a question. A page or email that fools the model could do that too.")
-                }
-                .disabled(model.isProving)
-                if model.preferences.neverAsks, model.usesVoice { Notice("Voice is on as well. Whatever is said near this Mac could do it too.", .warning) }
-                Hint("Still asks when the AI service itself warns about a step. Passwords, terminals and security settings stay off limits.")
-            }
         }
-        .alert("Never ask before a risky step?", isPresented: $isSure) {
-            Button("Never Ask", role: .destructive) { Task { await model.neverAskAgain() } }
+        .alert("Let it work on its own?", isPresented: $isSure) {
+            Button("Never Ask Me", role: .destructive) { Task { await model.neverAskAgain() } }
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
         } message: { Text("\(Brand.name) will send, pay, install and delete without a question. macOS asks for Touch ID or your password first.") }
+    }
+
+    private func choose(_ mode: Preferences.Approvals) { if mode == .never { if !model.preferences.neverAsks { isSure = true } } else { model.preferences.approvals = mode } }
+}
+
+extension Preferences.Approvals {
+    var name: String { switch self { case .everything: "Ask about every risky step"; case .important: "Ask only about what matters"; case .never: "Autonomous" } }
+    var hint: String {
+        switch self {
+        case .everything: "Also when it is not clear what a button does. Safest, and slow with small models."
+        case .important: "Sending, paying, deleting, installing, sharing, uploading, signing in. Searching, clicking and typing just happen."
+        case .never: "Never asks. It sends, pays and deletes by itself. A page or email that fools the model could do that too."
+        }
+    }
+}
+
+private struct ApprovalRow: View {
+    let mode: Preferences.Approvals, isChosen: Bool, choose: () -> Void
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: 12) {
+                Image(systemName: isChosen ? "largecircle.fill.circle" : "circle").font(.system(size: 16)).foregroundStyle(.theme(isChosen ? .primary : .mutedForeground)).contentTransition(.symbolEffect(.replace))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: mode.name).font(.words)
+                    Text(verbatim: mode.hint).font(.second).foregroundStyle(.theme(.mutedForeground)).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
