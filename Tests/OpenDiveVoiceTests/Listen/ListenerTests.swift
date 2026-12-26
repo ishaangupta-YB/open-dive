@@ -7,18 +7,20 @@ import Testing
 
 /// A listener with scripted parts, and everything it has said.
 final class Ears: Sendable {
-    let voice: ScriptedVoice, listener: Listener
+    let voice: ScriptedVoice, listener: Listener, time = ScriptedTime()
     private let seen = Mutex<[VoiceEvent]>([]), over = Mutex(false)
 
-    static var quick: Turn.Timing {
+    /// Only the limits a test is about count. The scripted parts are as slow as the machine they run on.
+    static func patient(_ change: (inout Turn.Timing) -> Void = { _ in }) -> Turn.Timing {
         var t = Turn.Timing()
-        (t.pause, t.unfinished, t.settled, t.noisy, t.final, t.echo) = (.milliseconds(100), .milliseconds(200), .milliseconds(60), .milliseconds(400), .milliseconds(200), .milliseconds(100))
+        (t.final, t.silent, t.idle, t.idleInNoise) = (.seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
+        change(&t)
         return t
     }
 
-    init(_ voice: ScriptedVoice, timing: Turn.Timing = quick, prepare: @escaping @Sendable () async throws -> Void = {}) {
+    init(_ voice: ScriptedVoice, timing: Turn.Timing = patient(), prepare: @escaping @Sendable () async throws -> Void = {}) {
         self.voice = voice
-        listener = Listener(voice.parts(prepare: prepare), timing: timing)
+        listener = Listener(voice.parts(prepare: prepare), timing: timing, time: { [time] in time.now })
     }
 
     var events: [VoiceEvent] { seen.withLock { $0 } }
@@ -35,22 +37,22 @@ final class Ears: Sendable {
         }
     }
 
-    /// With a quiet room meanwhile, as from any real microphone.
-    func until(_ what: Comment? = nil, at place: SourceLocation = #_sourceLocation, _ holds: () -> Bool) async {
-        let end = ContinuousClock.now + .seconds(8)
+    /// With a quiet room meanwhile, as from any real microphone. Time stands still, or passes a little with each look.
+    func until(_ what: Comment? = nil, passing: Duration = .zero, at place: SourceLocation = #_sourceLocation, _ holds: () -> Bool) async {
+        let end = ContinuousClock.now + .seconds(50)
         while !holds() {
             guard ContinuousClock.now < end else { Issue.record(what ?? "never happened: \(self.events)", sourceLocation: place); return }
+            time.pass(passing)
             voice.sound()
             try? await Task.sleep(for: .milliseconds(5))
         }
     }
-    func quiet(_ time: Duration) async {
-        let end = ContinuousClock.now + time
-        while ContinuousClock.now < end { voice.sound(); try? await Task.sleep(for: .milliseconds(5)) }
-    }
 }
 
-@Suite(.timeLimit(.minutes(1))) struct ListenerTests {
+/// How much time passes with each look, when a sentence shall come to its end.
+let step = Duration.milliseconds(100)
+
+@Suite(.timeLimit(.minutes(2))) struct ListenerTests {
     @Test func soundBecomesPartialTextAndThenOneInstruction() async {
         let ears = Ears(ScriptedVoice { $0 == 1 ? "Open Notes." : "" })
         await ears.open()
@@ -59,7 +61,7 @@ final class Ears: Sendable {
         ears.voice.understand("open")
         await ears.until { ears.hearings.contains { $0.text == "open" } }
         ears.voice.understand("open notes")
-        await ears.until { ears.said == ["Open Notes."] }
+        await ears.until(passing: step) { ears.said == ["Open Notes."] }
         #expect(ears.voice.isOver(1) && ears.hearings.contains { $0.level > 0.3 } && !ears.voice.sounds(of: 1).isEmpty)
         // It goes on listening, for the next one.
         await ears.until { ears.voice.sentence == 2 && ears.hearings.last?.text == "" }
@@ -99,7 +101,7 @@ final class Ears: Sendable {
         await ears.until { asked.load(ordering: .relaxed) }
         let began = ContinuousClock.now
         await ears.listener.close(upTo: 1)
-        #expect(ContinuousClock.now - began < .milliseconds(100))
+        #expect(ContinuousClock.now - began < .seconds(5), "it would hang for an hour")
         await ears.until { ears.isOver }
         #expect(ears.voice.openings == 0 && ears.events.isEmpty)
     }
@@ -112,19 +114,19 @@ final class Ears: Sendable {
         ears.voice.understand("stop")
         await ears.until { ears.events.contains(.control(.stop)) }
         #expect(!ears.voice.isOver(1), "it did not wait for the end")
-        await ears.until { ears.voice.sentence == 2 }
+        await ears.until(passing: step) { ears.voice.sentence == 2 }
         #expect(ears.said.isEmpty && ears.events.count { $0 == .control(.stop) } == 1)
     }
 
     /// Words said while the last word on the sentence before is awaited are not lost.
     @Test func theNextSentenceMayBeginBeforeTheLastIsUnderstood() async {
-        let ears = Ears(ScriptedVoice { $0 == 1 ? nil : "" })
+        let ears = Ears(ScriptedVoice { $0 == 1 ? nil : "" }, timing: Ears.patient { $0.final = .seconds(1) })
         await ears.open()
         await ears.until { ears.voice.sentence == 1 }
         ears.voice.understand("open notes")
-        await ears.until { ears.voice.isOver(1) }
+        await ears.until(passing: step) { ears.voice.isOver(1) }
         for _ in 0..<5 { ears.voice.sound(loud: true) }
-        await ears.until { ears.said == ["open notes"] && ears.voice.sentence == 2 }
+        await ears.until(passing: step) { ears.said == ["open notes"] && ears.voice.sentence == 2 }
         await ears.until { ears.voice.sounds(of: 2).count { $0.samples[0] > 0.1 } == 5 }
         #expect(!ears.voice.sounds(of: 1).contains { $0.samples[0] > 0.1 })
     }
@@ -144,21 +146,21 @@ final class Ears: Sendable {
 
     /// S-23: played through the speakers or said by us, it reaches no transcriber and is no instruction.
     @Test func ourOwnVoiceIsNeverAnInstruction() async {
-        let ears = Ears(ScriptedVoice(speech: .milliseconds(200)) { _ in "Delete the file." })
+        let ears = Ears(ScriptedVoice { _ in "Delete the file." })
         await ears.open()
         await ears.until { ears.voice.sentence == 1 }
         for round in 1...10 {
             let sentence = ears.voice.sentence
             await ears.listener.speak("Shall I delete the file?")
-            #expect(ears.voice.spoken.count <= round)
-            await ears.until { ears.voice.isSpeaking }
-            while ears.voice.isSpeaking {
+            await ears.until { ears.voice.spoken.count == round }
+            for _ in 0..<15 {
                 ears.voice.sound(loud: true)
                 ears.voice.understand("delete the file", isFinal: Bool.random())
                 try? await Task.sleep(for: .milliseconds(5))
             }
+            ears.voice.endSpeech()
             ears.voice.sound(loud: true) // the echo
-            await ears.until { ears.voice.sentence == sentence + 1 }
+            await ears.until(passing: step) { ears.voice.sentence == sentence + 1 }
             #expect(!ears.voice.sounds(of: sentence + 1).contains { $0.samples[0] > 0.1 })
         }
         #expect(ears.said.isEmpty && ears.voice.spoken.count == 10)
@@ -173,7 +175,7 @@ final class Ears: Sendable {
         await ears.listener.close(upTo: 1)
         await ears.until { !ears.voice.isSpeaking }
         await ears.open(2)
-        await ears.until { ears.voice.sentence == 2 }
+        await ears.until(passing: step) { ears.voice.sentence == 2 }
         ears.voice.understand("open")
         await ears.until { ears.hearings.last?.text == "open" }
         await ears.listener.speak("Another one")
@@ -204,18 +206,17 @@ final class Ears: Sendable {
 
     /// A meter needs few updates, and a real microphone sends a hundred sounds a second.
     @Test func theMeterIsNotUpdatedMoreThanFifteenTimesASecond() async {
-        let ears = Ears(ScriptedVoice(), timing: Turn.Timing())
+        let ears = Ears(ScriptedVoice())
         await ears.open()
         await ears.until { ears.voice.sentence == 1 }
-        let began = ContinuousClock.now, before = ears.hearings.count
-        while ContinuousClock.now - began < .seconds(1) {
-            // Louder and quieter all the time, as speech is.
-            let size = Float(0.01 + 0.2 * abs(sin((ContinuousClock.now - began) / .milliseconds(230))))
-            for _ in 0..<2 { ears.voice.sound(Sound(samples: (0..<160).map { $0.isMultiple(of: 2) ? size : -size })) }
-            try? await Task.sleep(for: .milliseconds(5))
+        // Louder and quieter all the time, as speech is.
+        for i in 0..<300 {
+            ears.time.pass(.milliseconds(10))
+            let size = Float(0.01 + 0.2 * abs(sin(Double(i) / 23))), heard = ears.voice.sounds(of: 1).count
+            ears.voice.sound(Sound(samples: (0..<160).map { $0.isMultiple(of: 2) ? size : -size }))
+            while ears.voice.sounds(of: 1).count == heard { await Task.yield() }
         }
-        let updates = Double(ears.hearings.count - before) / ((ContinuousClock.now - began) / .seconds(1))
-        #expect(updates <= 15.5 && updates > 5, "\(updates)")
+        #expect((21...45).contains(ears.hearings.count), "\(ears.hearings.count) in three seconds")
     }
 }
 

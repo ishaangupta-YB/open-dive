@@ -1,6 +1,14 @@
 import OpenDiveVoice
 import Synchronization
 
+/// A clock for listening that stands still until a test lets time pass. However slow the machine is, nothing is over too early.
+public final class ScriptedTime: Sendable {
+    private let time = Mutex(Duration.seconds(1_000))
+    public init() {}
+    public var now: Duration { time.withLock { $0 } }
+    public func pass(_ duration: Duration) { time.withLock { $0 += duration } }
+}
+
 /// A microphone, a transcriber and a speaker that do what a test says, and count what was asked of them.
 public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
     private struct State {
@@ -11,9 +19,8 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
     private let state = Mutex(State())
     /// What the transcriber says when the sound of a sentence ends. Nil says nothing and leaves the sentence open.
     private let last: @Sendable (_ sentence: Int) -> String?
-    private let speech: Duration
 
-    public init(speech: Duration = .seconds(60), last: @escaping @Sendable (Int) -> String? = { _ in "" }) { self.last = last; self.speech = speech }
+    public init(last: @escaping @Sendable (Int) -> String? = { _ in "" }) { self.last = last }
 
     public func parts(prepare: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, source: self, transcriber: self, speaker: self) }
 
@@ -81,7 +88,9 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
 
     public func speak(_ text: String) async {
         state.withLock { $0.spoken.append(text); $0.isSpeaking = true }
-        try? await Task.sleep(for: speech)
+        while isSpeaking, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(2)) }
         state.withLock { $0.isSpeaking = false }
     }
+    /// It speaks until a test has heard enough.
+    public func endSpeech() { state.withLock { $0.isSpeaking = false } }
 }

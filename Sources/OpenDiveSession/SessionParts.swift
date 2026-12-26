@@ -47,6 +47,6 @@ struct SessionTiming: Sendable {
     /// And how often once it has kept still for `markChecks` looks: a look costs the other app some work too.
     var markCheckAtRest: Duration = .seconds(1), markChecks = 12
     var minute: Duration = .seconds(60)
-    var voice = Turn.Timing()
+    var voice = Turn.Timing(), voiceTime = Listener.uptime
     var settle: Duration = RunLimits().settle, settlePoll = RunLimits().settlePoll, rest = RunLimits().rest
 }
