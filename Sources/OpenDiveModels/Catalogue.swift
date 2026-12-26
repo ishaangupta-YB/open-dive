@@ -39,7 +39,8 @@ public struct ModelInfo: Sendable, Hashable {
 
 /// Models we know something about, and the only place with prices. Any other model works too: strict
 /// trust, unknown price, calibrated before first use.
-/// Prices checked 2026-12-24 against each vendor's page (research/notes/04-cloud-models.md).
+/// Prices checked 2026-12-24 against each vendor's page (research/notes/04-cloud-models.md), those of Gemma, Particle and Qwen 4
+/// 2026-12-26 against the lists of OpenRouter and Vercel.
 public enum ModelCatalogue {
     public static let all: [ModelInfo] = [
         ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", speed: .fastest, trust: .standard, effort: "none",
@@ -61,15 +62,22 @@ public enum ModelCatalogue {
         ModelInfo(id: "deepseek-flash", name: "DeepSeek V4.1 Flash", speed: .fastest, trust: .strict, effort: "none",
                   price: Price(0.15, cached: 0.003, 0.60, peakHours: [1, 2, 3, 6, 7, 8, 9]), points: .imagePixels),
         ModelInfo(id: "qwen3-8-27b", name: "Qwen 3.8 27B", speed: .fastest, trust: .strict, effort: "none", price: Price(0.80, cached: 0.80, 4)),
+        ModelInfo(id: "gemma-4-31b-it", name: "Gemma 4 31B", speed: .fastest, trust: .strict, effort: "none", price: Price(0.14, cached: 0.14, 0.40), points: .normalized(max: 1000)),
+        ModelInfo(id: "particle-1", name: "Particle-1", speed: .fastest, trust: .strict, effort: "none", price: Price(0.07, cached: 0.07, 0.50), points: .imagePixels),
+        ModelInfo(id: "qwen4-35b-a3b", name: "Qwen 4 35B", speed: .fastest, trust: .strict, effort: "none", price: Price(0.06, cached: 0.03, 0.36), points: .imagePixels),
     ]
 
     private static let aliases = ["deepseek-v4-1-flash-1214": "deepseek-flash", "deepseek-v4-1-flash": "deepseek-flash"]
+
+    static func billing(_ provider: Provider, model: String, info: ModelInfo?) -> Billing {
+        Billing(isFree: provider.isLocal || Billing.isFree(model), price: info?.price)
+    }
 
     /// What a request of this size costs. Nil when the price is unknown.
     public static func dollars(_ usage: TokenUsage, spec: String) -> Double? {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2, let provider = Provider.named(parts[0]) else { return nil }
-        return Billing(isFree: provider.isLocal, price: info(for: parts[1])?.price).dollars(usage)
+        return billing(provider, model: parts[1], info: info(for: parts[1])).dollars(usage)
     }
 
     /// Finds a model by any provider's name for it, such as `anthropic/claude-haiku-5.5`.

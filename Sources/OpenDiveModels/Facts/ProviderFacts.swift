@@ -122,11 +122,21 @@ extension Provider {
 
     public func facts(model: String) -> ProviderFacts { isLocal && !isOnThisMac(model: model) ? .ollamaCloud : facts }
 
+    /// https://openrouter.ai/docs/api_reference/limits. One of our own test tasks took six requests on average.
+    private static let freeAtOpenRouter = "You get 20 requests a minute and 50 a day, or 1,000 a day once you have bought $10 of credit. A task takes about six. "
+
     /// The warning for this provider and model together.
     public func warning(model: String) -> String? {
         if isLocal { return facts(model: model).warning }
-        if model.hasSuffix(":free") { return "This model is free. The company behind a free model may keep what you send and train on it." }
-        return facts.warning
+        guard Billing.isFree(model) else { return facts.warning }
+        return switch (id, model) {
+        // What OpenRouter's pages of the two models say about their data, read on 2026-12-26.
+        case ("openrouter", "google/gemma-4-31b-it:free"):
+            "This model is free, and often too busy to answer. " + Self.freeAtOpenRouter + "OpenRouter says that Google, which runs it, does not train on what you send, but keeps it for 55 days."
+        case ("openrouter", "particle-ai/particle-1:free"):
+            "This model is free, and slow. " + Self.freeAtOpenRouter + "OpenRouter says that its maker keeps what you send and may train on it. Close what must stay private first."
+        default: "This model is free. The company behind a free model may keep what you send and train on it. It may also be busy, or stop for the day."
+        }
     }
 
     /// Whether we have seen this route work ourselves (plan/handoffs/P1-C.md). Until the person's own test has passed, the

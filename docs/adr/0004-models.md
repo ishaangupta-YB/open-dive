@@ -28,6 +28,21 @@
 
 Reasons to distrust that: this was built and judged by a Claude model, and the prompt was adjusted while watching Haiku. Repeat with a larger, unseen set before release.
 
+### Free and open models, 2026-12-26
+Same tasks, one run each, on a desktop in our own container instead of Daytona (where the scripted solutions solve 59 of all 63 tasks). Not to be compared closely with the table above.
+
+| Model and route | Right | First action, median | What stops it |
+|---|---|---|---|
+| **DeepSeek V4.1 Flash, Vercel's free credit** | 39 of 40 | 0.9 s | $5 a month; the 40 tasks cost $0.14 |
+| Qwen 4 35B, Vercel's free credit | 20 of 21 | 1.3 s | the same, and a limit per minute that ended 1 more task |
+| Gemma 4 31B, OpenRouter, paid | 16 of 16, 1 more was ended by our spending limit | 0.6 s | nothing: $0.0017 a task |
+| Gemma 4 31B, OpenRouter, free | no answer | | busy in all of 12 tries over 40 minutes |
+| Particle-1, OpenRouter, free | the live test passed | 6 to 11 s with waiting | 50 requests a day; trains on what it gets |
+| Nemotron 3.5 Super VL | no: never pointed at what only the picture shows | | NVIDIA asks not to send personal data to the free one |
+| DeepSeek V4.1 Flash, Sandbase, free | the live test passed | 10 s with waiting | "overloaded" most of the time; no word about data |
+
+**Free: DeepSeek through Vercel's monthly credit.** The default stays Haiku: a free account ends in the middle of a month, and Vercel leaves out Claude, GPT and Gemini. Models that cost nothing by themselves are for trying.
+
 **Llama:** the Llama family has been superseded by Meta's Muse models, and Llama 4's licence excludes EU-based users from its vision features. Any model Ollama or llama.cpp can serve still works.
 
 **Diffusion models: no.**
