@@ -167,19 +167,22 @@ extension Live {
             #expect(!stage.commands.dropFirst(count).contains("resume"))
         }
 
-        @Test func commandDSaysThatVoiceIsNotThere() async throws {
+        @Test func commandDAsksOnceAndThenListens() async throws {
             let stage = try await StageApp("idle", "bar")
             defer { stage.stop() }
             try await stage.show("write")
             Program.key(kVK_ANSI_D, .maskCommand)
-            try await stage.waitForCommand("use(OpenDiveCore.SessionState.Input.voice)")
+            try await Task.sleep(for: .milliseconds(200))
             try await stage.show("where")
-            #expect(stage.elements.contains { $0.value.contains("Voice is not here yet") })
+            #expect(stage.elements.contains { $0.value.contains("The sound stays here") })
+            #expect(!stage.commands.contains { $0.contains("voice") }, "not before they agree")
+            Program.click(try stage.center("Allow Voice"))
+            try await stage.waitForCommand("use(OpenDiveCore.SessionState.Input.voice)")
+            // While it listens the same key goes back to typing.
+            try await stage.show("listening")
+            try await stage.show("write")
             Program.key(kVK_ANSI_D, .maskCommand)
             try await stage.waitForCommand("use(OpenDiveCore.SessionState.Input.typing)")
-            try await stage.show("where")
-            #expect(!stage.elements.contains { $0.value.contains("Voice is not here yet") })
-            #expect(!stage.elements.contains { $0.label.contains("Listening") }, "it never claims to listen")
         }
 
         /// F-04 for VoiceOver: what an accessibility client hears for every state, and that a change is announced.

@@ -46,6 +46,9 @@ public enum Permissions {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(name)") { NSWorkspace.shared.open(url) }
     }
 
+    /// Where the person can solve what keeps voice from working.
+    @MainActor public static func open(_ problem: VoiceProblem) { if let url = VoiceAccess.settings(for: problem) { NSWorkspace.shared.open(url) } }
+
     /// Says when it is worth looking again: when macOS reports that a switch was moved, and once a second for the rest, because
     /// it reports nothing about the screen. Ends with whoever listens, so nothing polls while nobody waits.
     public static func changes() -> AsyncStream<Void> {

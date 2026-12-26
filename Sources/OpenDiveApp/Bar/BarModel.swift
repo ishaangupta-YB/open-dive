@@ -97,11 +97,22 @@ import OpenDiveMac
         panel?.giveKeyboardBack()
     }
 
+    /// The microphone, or back to the keyboard. Before the first time the person has to agree.
     func switchInput() {
-        wantsVoice.toggle()
-        app.session.send(.use(wantsVoice ? .voice : .typing))
-        notice = wantsVoice ? Notice(text: "Voice is not here yet. It comes with a later version, and nothing is listening now.") : nil
-        if !wantsVoice { write() }
+        guard state.input == .typing else {
+            app.session.send(.use(.typing))
+            return write()
+        }
+        guard app.preferences.value.voiceConsent != nil else {
+            notice = Notice(text: VoiceProblem.notAgreed.text, button: ("Allow Voice", { [weak self] in
+                self?.app.preferences.value.voiceConsent = Date()
+                self?.notice = nil
+                self?.app.session.send(.use(.voice))
+            }))
+            return
+        }
+        notice = nil
+        app.session.send(.use(.voice))
     }
 
     func note(_ new: SessionState) {
