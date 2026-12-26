@@ -249,9 +249,10 @@ extension Live {
                 let image = try #require(NSBitmapImageRep(data: Data(contentsOf: URL(filePath: file)))), scale = Double(image.pixelsWide) / Double(NSScreen.main?.frame.width ?? 1)
                 for (what, at, token) in [("the bar", CGPoint(x: now.bar.frame.minX + 6, y: now.bar.frame.midY), Theme.Token.popover), ("the question", CGPoint(x: now.question.frame.minX + 6, y: now.question.frame.midY), .popover),
                                           ("settings", CGPoint(x: p.x + size.width - 30, y: p.y + size.height - 6), .background), ("its pages", CGPoint(x: p.x + 60, y: p.y + size.height - 20), .sidebar)] {
-                    let c = try #require(image.colorAt(x: Int(at.x * scale), y: Int(at.y * scale))?.usingColorSpace(.sRGB)), wanted = Theme.color(token, mode)
+                    // As it was drawn: turning it out of the profile of a virtual display adds an error of its own.
+                    let c = try #require(image.colorAt(x: Int(at.x * scale), y: Int(at.y * scale))), wanted = Theme.color(token, mode)
                     let off = max(abs(c.redComponent - wanted.r), abs(c.greenComponent - wanted.g), abs(c.blueComponent - wanted.b)) * 255
-                    #expect(off <= 3, "\(what) in \(mode) is off by \(off): \(c)")
+                    #expect(off <= 2, "\(what) in \(mode) is off by \(off): \(c)")
                 }
             }
         }
