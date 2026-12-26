@@ -164,7 +164,7 @@ extension Live {
                 var n = 0
                 for x in 0..<60 { for y in 0..<60 {
                     guard let c = image.colorAt(x: Int((question.minX + 14 + Double(x)) * scale), y: Int((question.minY + 14 + Double(y)) * scale))?.usingColorSpace(.deviceRGB) else { continue }
-                    if c.redComponent > c.greenComponent + 0.25, c.blueComponent > c.greenComponent + 0.25 { n += 1 }
+                    if c.blueComponent > max(c.redComponent, c.greenComponent) + 0.25, abs(c.redComponent - c.greenComponent) < 0.15 { n += 1 }
                 } }
                 return n
             }
