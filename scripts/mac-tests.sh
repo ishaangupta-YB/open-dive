@@ -22,7 +22,11 @@ limit="${HANG_AFTER:-$(wants full && echo 2400 || echo 1200)}"
 guard=$!
 # The app's tests after the others: both use the one mouse, and each target only takes turns with itself.
 # In between the screen is cleared again: folders the driver's tests opened come up over our windows as soon as another app quits.
-script -q test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests # line by line; the log decides, below
+# Before both what needs no screen, and the speech model, which takes the whole processor while it loads: beside them typing
+# stops halfway and a stop takes longer than it may.
+script -q test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests --skip OpenDiveMacTests # line by line; the log decides, below
+script -aq test.log swift test --skip-build --filter "OpenDiveMacTests.VoiceTests.*($filter)"
+script -aq test.log swift test --skip-build --filter "OpenDiveMacTests.*($filter)" --skip OpenDiveMacTests.VoiceTests
 .build/tidy
 script -aq test.log swift test --skip-build --filter "OpenDiveAppTests.*($filter)"
 pkill -P "$guard"; kill "$guard" 2>/dev/null
