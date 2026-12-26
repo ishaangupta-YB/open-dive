@@ -185,13 +185,20 @@ extension Live.FinderTests {
         for (name, key) in [("a.txt", "c"), ("Images", "")] {
             let s = try await now()
             #expect(await why(.click(.element(try file(name, s, in: folder).id)), s, desktop) == nil)
-            if !key.isEmpty { #expect(await why(.key(.character("c"), modifiers: .command), try await now(), desktop) == nil) }
+            if !key.isEmpty {
+                let old = NSPasteboard.general.changeCount
+                #expect(await why(.key(.character("c"), modifiers: .command), try await now(), desktop) == nil)
+                print("METRIC copied \(old) to \(NSPasteboard.general.changeCount)")
+            }
         }
         #expect(await why(.key(.down, modifiers: .command), try await now(), desktop) == nil)
         for _ in 0..<100 where try await now().app.windowTitle != "Images" { try await Task.sleep(for: .milliseconds(20)) }
         let s = try await now()
         print("METRIC paste into \(s.app.windowTitle), focus \(s.elements.first(where: \.isFocused).map { "\($0.role) \($0.label)" } ?? "none")")
-        #expect(await why(.key(.character("v"), modifiers: [.command, .option]), s, desktop) == nil)
+        let before = NSPasteboard.general.changeCount, types = NSPasteboard.general.types?.map(\.rawValue) ?? []
+        let failed = await why(.key(.character("v"), modifiers: [.command, .option]), s, desktop)
+        print("METRIC paste \(view): \(failed ?? "done"), clipboard \(before) \(types)")
+        #expect(failed == nil)
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Images/a.txt").path))
         try await show(.icons, in: desktop)
     }
