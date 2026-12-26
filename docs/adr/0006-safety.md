@@ -35,3 +35,5 @@ It does not change:
 - **The record.** The history says ", without asking you", and the spending limits hold.
 
 The price: a page or an email that fools the model can then send, pay or delete, and nobody is asked. So the person turns it on themselves with Touch ID or their password, after reading that sentence, and the bar shows it while a task runs. Turning it off counts from the next step. The choice is stored with the other preferences, so another program running as the same user could set it; unlike a grant it has to outlast a restart.
+
+**Tried in the real app on a Mac:** it is off at first. "Never Ask" in the alert brings the box of macOS; Cancel there leaves the switch off, stores nothing, and Settings comes back to the front. Everything after a yes is covered by tests in which the proof is answered for. **Not tried:** a real fingerprint or password, because the test Mac's password is not known, and the setting on real mail, payments or files.
