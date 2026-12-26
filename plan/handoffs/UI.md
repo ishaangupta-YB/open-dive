@@ -17,7 +17,7 @@
 **Surprises**
 - Two tests spoiled whole runs on the Mac. `LogTests` ended the process with an Objective-C exception, so everything after it never ran; `ConsentTests` left the bar on the screen, over what later tests click. If many tests fail with "never happened: the press", look at the screen first: `scripts/mac.py <id> screen shot.png`.
 - `scripts/mac.py` refuses to copy while there are untracked files, also those of agents in `.claude/worktrees`. Put that folder into `.git/info/exclude`.
-- About 100 ms after the password box of macOS has answered, macOS brings up the app that was in front before ours, and refuses our `NSApp.activate()`. `SettingsModel.comeBack` waits for that moment, and the window then orders itself to the front.
+- About 100 ms after the password box of macOS has answered, macOS brings up the app that was in front before ours, and refuses our `NSApp.activate()`. `SettingsModel.comeBack` waits for that moment, and the window then orders itself to the front. The other app raises its own window later still (Finder more than Safari), so it does that four times within 0.8 s.
 - After a new field in `Preferences`, the Mac kept an old object file of `RulesTests`, and the test process died in `swift_retain`. `swift test` then waits for a dead process, which looks like a hang. A new crash report in `~/Library/Logs/DiagnosticReports` gives it away; `rm -rf .build` cures it.
 
 **Next agent**
