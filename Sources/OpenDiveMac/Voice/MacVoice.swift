@@ -119,9 +119,9 @@ private final class Mouth: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sen
 
     func say(_ text: String, _ mine: UUID, _ done: CheckedContinuation<Void, Never>) {
         hush()
-        let utterance = AVSpeechUtterance(string: text), id = ObjectIdentifier(utterance)
+        nonisolated(unsafe) let utterance = AVSpeechUtterance(string: text)
+        let id = ObjectIdentifier(utterance)
         now.withLock { $0 = (mine, id, done) }
-        nonisolated(unsafe) let utterance = utterance
         queue.async { if self.now.withLock({ $0?.utterance == id }) { self.synthesizer.speak(utterance) } }
     }
 
