@@ -137,4 +137,41 @@ extension Live.FinderTests {
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Documents/a.txt").path))
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "a.txt").path))
     }
+
+    /// Found by the gate: right after a folder was made and named, one file was "a control" without a name.
+    @Test(arguments: [1, 2]) func noNameIsMissingWhileFoldersAreMade(view: Int) async throws {
+        let names = ["beach 2.png", "beach.png", "budget.csv", "letter copy.txt", "letter.txt", "logo.png", "notes.txt", "setup.zip"]
+        let folder = try folder(["Old letters"], names), desktop = MacDesktop()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await open(folder, in: desktop)
+        try await show(View(rawValue: view)!, in: desktop)
+        var looks = 0, missing: [String] = []
+        func watch(_ time: Duration) async throws {
+            let end = ContinuousClock.now + time
+            while ContinuousClock.now < end {
+                for detail in [ObservationDetail.elements, .full()] {
+                    let s = try await desktop.observe(detail)
+                    looks += 1
+                    for e in s.elements where e.label.isEmpty && !e.isFocused && !["Row", "DisclosureTriangle", "Button", "Group"].contains(e.role) { missing.append("\(looks) \(detail == .elements ? "elements" : "full") \(e)") }
+                    let lost = names.filter { name in !s.elements.contains { $0.label == name && $0.entry != nil } }
+                    if !lost.isEmpty { missing.append("\(looks) lost \(lost) partial=\(s.isPartial)") }
+                }
+            }
+        }
+        for name in ["Images", "Documents", "Tables"] {
+            _ = try await desktop.attempt { _ in .key(.character("n"), modifiers: [.command, .shift]) }
+            try await watch(.milliseconds(900))
+            _ = try await desktop.attempt { _ in .type(name) }
+            _ = try await desktop.attempt { _ in .key(.enter) }
+            try await watch(.milliseconds(1200))
+        }
+        for (i, name) in ["beach 2.png", "beach.png", "logo.png"].enumerated() {
+            let now = try await desktop.observe(.elements)
+            _ = await why(.click(.element(try file(name, now, in: folder).id), modifiers: i == 0 ? [] : .command), now, desktop)
+            try await watch(.milliseconds(300))
+        }
+        for line in missing.prefix(12) { print("METRIC missing: \(line.prefix(600))") }
+        #expect(missing.isEmpty, "\(missing.count) in \(looks) looks")
+        try await show(.icons, in: desktop)
+    }
 }
