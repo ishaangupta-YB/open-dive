@@ -130,6 +130,7 @@ import OpenDiveSession
 
     /// The talk key is down. What was being typed stays.
     func listenWithKey() {
+        isKeyDown = true
         notice = nil
         beQuiet()
     }
@@ -141,6 +142,13 @@ import OpenDiveSession
         app.session.send(.use(.voice))
         panel?.giveKeyboardBack()
     }
+
+    /// Nobody may be heard without seeing it, so until then the sign stays, whatever else happens.
+    func keyCameUp() {
+        isKeyDown = false
+        if isQuiet { leaveSoon(state) }
+    }
+    @ObservationIgnored private var isKeyDown = false
 
     private func beQuiet() {
         leaving?.cancel()
@@ -163,7 +171,7 @@ import OpenDiveSession
     /// A sign that came with the voice goes by itself, once there is nothing more to it.
     private func leaveSoon(_ now: SessionState) {
         leaving?.cancel()
-        guard !now.hasTask, now.input == .typing, now.understanding == nil, now.phase == .idle, !hasKeyboard, notice == nil else { return }
+        guard !isKeyDown, !now.hasTask, now.input == .typing, now.understanding == nil, now.phase == .idle, !hasKeyboard, notice == nil else { return }
         // Without an ending, what was said begins in a moment.
         let wait: Duration = switch now.ending { case .completed?: .seconds(3); case .stopped?: .seconds(1.6); case nil where now.voiceProblem != nil: .seconds(2); case nil: .milliseconds(500); default: .seconds(8) }
         leaving = Task { [weak self] in

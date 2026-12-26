@@ -147,28 +147,40 @@ extension Live {
         @Test func thePartFollowsTheSession() async throws {
             let engine = ScriptedSession(), app = AppContext(session: Session(engine), preferences: PreferenceStore(UserDefaults(suiteName: UUID().uuidString)!), keys: KeyStore())
             app.launch([OverlayPart.self])
-            let overlay = try #require((app.parts[0] as? OverlayPart)?.overlay)
-            defer { overlay.close() }
-            let shown = { () -> [Mark.ID] in overlay.layout.items.map { $0.id } }
+            let part = try #require(app.parts[0] as? OverlayPart), overlay = try #require(part.overlay), card = try #require(part.card)
+            defer { overlay.close(); card.panel.close() }
+            /// The marks, and whether the card with the words is there.
+            func shows(_ marks: [Mark.ID], words: Bool) -> Bool? { overlay.layout.items.map(\.id) == marks && card.panel.isThere == words ? true : nil }
             engine.change { $0.phase = .working; $0.reply = "Hello"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
-            try await eventually("both") { shown() == [1, 0] ? true : nil }
+            try await eventually("both") { shows([1], words: true) }
+            let area = try #require(NSScreen.main?.visibleFrame)
+            #expect(card.panel.frame.maxX > area.maxX - 30 && card.panel.frame.minY < area.minY + 30, "in the lower right corner")
+            #expect(card.panel.ignoresMouseEvents, "the agent may click there")
+            // It goes out of the way of what the agent does.
+            engine.change { $0.cursor = .init(at: Point(x: card.panel.frame.midX, y: (NSScreen.screens[0].frame.maxY - card.panel.frame.midY))) }
+            try await eventually("the other corner") { card.panel.frame.minX < area.minX + 30 ? true : nil }
             let question = try #require(SessionState.examples.first { $0.name == "review" }?.state.question)
             engine.change { $0.phase = .review; $0.question = question }
-            try await eventually("our question alone") { shown() == [] ? true : nil }
+            try await eventually("our question alone") { shows([], words: false) }
             engine.change { $0.phase = .working; $0.question = nil }
-            try await eventually("both again") { shown() == [1, 0] ? true : nil }
+            try await eventually("both again") { shows([1], words: true) }
             overlay.onClear(1)
-            overlay.onClear(OverlayLayout.replyID)
+            card.onClose()
             try await eventually("the command") { engine.commands == [.erase(1)] ? true : nil }
-            #expect(shown() == [1], "clearing the reply is nobody else's business")
+            #expect(shows([1], words: false) == true, "clearing the reply is nobody else's business")
             engine.change { $0.reply = "Hello again" }
             engine.change { $0.marks = [] }
-            try await eventually("nothing") { shown() == [] ? true : nil }
+            try await eventually("nothing") { shows([], words: false) }
             engine.change { $0.reply = "" }
             try await Task.sleep(for: .milliseconds(100))
             engine.change { $0.reply = "Next" }
-            try await eventually("the next reply") { shown() == [0] ? true : nil }
-            try await eventually("it to leave by itself", within: .seconds(8)) { shown() == [] ? true : nil }
+            try await eventually("the next reply") { shows([], words: true) }
+            try await eventually("it to leave by itself", within: .seconds(8)) { shows([], words: false) }
+            // They want no card at all.
+            app.preferences.value.replyPlace = .hidden
+            engine.change { $0.reply = "Next, and more" }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(!card.panel.isThere)
         }
 
         @Test func nothingTravelsWithReducedMotion() throws {

@@ -60,12 +60,14 @@ import Testing
         model.listenWithKey()
         model.note(state { ($0.input, $0.phase, $0.hearing) = (.voice, .listening, .init(mode: .held)) })
         model.note(state { _ in }) // nothing was said
+        #expect(model.form == .small)
+        model.keyCameUp()
         #expect(model.form == .small, "what was said may begin in a moment")
-        try await Task.sleep(for: .milliseconds(700))
+        for _ in 0..<300 where model.form != .hidden { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.form == .hidden && !model.isQuiet)
         // A task that begins in time keeps it.
         model.listenWithKey()
-        model.note(state { _ in })
+        model.keyCameUp()
         try await Task.sleep(for: .milliseconds(100))
         model.note(state { ($0.phase, $0.instruction) = (.working, "open Notes") })
         try await Task.sleep(for: .milliseconds(700))
