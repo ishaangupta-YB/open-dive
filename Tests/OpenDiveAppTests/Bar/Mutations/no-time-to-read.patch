@@ -1,6 +1,6 @@
 # tests: hardwareCanAnswer|onlyHardwareAndOnlyAfterAMoment
 diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
-index 25170b7..1c21295 100644
+index f27e2c4..f9596d9 100644
 --- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
 +++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
 @@ -8,7 +8,7 @@ import OpenDiveMac
@@ -11,4 +11,4 @@ index 25170b7..1c21295 100644
 +    static let deaf = 0.0
      private(set) var question: SessionState.Question?
      private(set) var isReady = false
-     /// What is needed for a yes, or why the last try did nothing.
+     /// Why the last try did nothing.

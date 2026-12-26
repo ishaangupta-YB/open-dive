@@ -1,0 +1,14 @@
+# tests: hardwareCanAnswer
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+index f27e2c4..3d6211b 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+@@ -111,7 +111,7 @@ final class ApprovalPanel: FloatingPanel {
+     }
+ 
+     /// Any program that may use accessibility can put it somewhere else.
+-    @objc private func moved() { if model.readyAt != nil { model.appeared() } }
++    @objc private func moved() {  }
+ 
+     override func sendEvent(_ event: NSEvent) { if event.type != .keyDown || !takes(event) { super.sendEvent(event) } }
+     /// ⌘ keys come here first, and others when nothing in the window wanted them.

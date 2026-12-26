@@ -27,7 +27,7 @@ extension StageApp {
             if let hit = lines.dropFirst(from).first(where: { $0.hasPrefix(prefix) }) { return hit }
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw StageFailure(description: "no answer to \"\(line)\", only \(lines.suffix(45))")
+        throw StageFailure(description: "no answer to \"\(line)\", only \(lines.suffix(5))")
     }
 
     func windows() async throws -> Windows { Windows(try await ask("where", "where")) }

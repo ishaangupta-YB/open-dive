@@ -1,13 +1,13 @@
 # tests: nobodySeesItAndOurAgentCannotTouchIt
 diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
-index 25170b7..238a555 100644
+index f27e2c4..b5786f0 100644
 --- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
 +++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
-@@ -88,7 +88,6 @@ final class ApprovalPanel: FloatingPanel {
+@@ -104,7 +104,6 @@ final class ApprovalPanel: FloatingPanel {
          super.init("\(Brand.name) needs your OK")
          level = NSWindow.Level(Self.level.rawValue + 1)
          // Other programs get no picture of it. Ours leaves out all our windows.
 -        sharingType = .none
          contentView = FirstClickView(rootView: ApprovalView(model: model))
          model.closed = { [weak self] in self?.orderOut(nil) }
-     }
+         NotificationCenter.default.addObserver(self, selector: #selector(moved), name: NSWindow.didMoveNotification, object: self)

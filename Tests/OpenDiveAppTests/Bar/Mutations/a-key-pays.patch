@@ -1,14 +1,14 @@
 # tests: hardwareCanAnswer
 diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
-index 25170b7..c1c1ebe 100644
+index f27e2c4..0191856 100644
 --- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
 +++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
-@@ -27,7 +27,7 @@ import OpenDiveMac
+@@ -37,7 +37,7 @@ import OpenDiveMac
  
      init(send: @escaping (SessionState.Question.ID, ApprovalAnswer) -> Void) { self.send = send }
  
--    var allowsKeyboard: Bool { question?.request.risk.tier == .confirm }
-+    var allowsKeyboard: Bool { question != nil }
+-    var allowsKeyboard: Bool { question?.request.risk.tier == .confirm && !isWrittenIn }
++    var allowsKeyboard: Bool { question != nil && !isWrittenIn }
  
      func ask(_ new: SessionState.Question?) {
          asking?.cancel()

@@ -1,0 +1,14 @@
+# tests: aLongQuestion
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalView.swift b/Sources/OpenDiveApp/Bar/ApprovalView.swift
+index 9e9ef6d..f5c57f6 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalView.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalView.swift
+@@ -129,7 +129,7 @@ struct ApprovalView: View {
+             }
+             .scrollBounceBehavior(.basedOnSize)
+             .frame(height: min(max(height, 40), Self.tallest))
+-            if height > Self.tallest { Label("There is more. Scroll to read all of it.", systemImage: "arrow.down.circle.fill").font(.system(size: 12, weight: .medium)) }
++            if height < 0 { Label("There is more. Scroll to read all of it.", systemImage: "arrow.down.circle.fill").font(.system(size: 12, weight: .medium)) }
+             if let consequence = text.consequence {
+                 Label { Text(verbatim: consequence).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red) }.font(.system(size: 12, weight: .medium))
+             }

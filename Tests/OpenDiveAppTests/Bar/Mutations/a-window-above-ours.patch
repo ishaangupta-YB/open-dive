@@ -1,0 +1,14 @@
+# tests: ourWindowsAre|clicksOnOurOwn
+diff --git a/Sources/OpenDiveMac/MacWatcher.swift b/Sources/OpenDiveMac/MacWatcher.swift
+index 0fdbe30..21c6762 100644
+--- a/Sources/OpenDiveMac/MacWatcher.swift
++++ b/Sources/OpenDiveMac/MacWatcher.swift
+@@ -40,7 +40,7 @@ public final class OwnWindows: Sendable {
+         let ours = state.withLock { $0.windows }, p = Point<ScreenSpace>(x: p.x, y: p.y)
+         guard !ours.isEmpty else { return false }
+         // Above everything there are see-through sheets as large as the screen: the pointer, the Dock, other overlays.
+-        return WindowServer.windows().first { $0.frame.contains(p) && (ours.contains($0.id) || $0.hidesWhatIsBehind) }.map { ours.contains($0.id) } ?? false
++        return WindowServer.windows().first { $0.frame.contains(p) && ours.contains($0.id) }.map { ours.contains($0.id) } ?? false
+     }
+ }
+ 

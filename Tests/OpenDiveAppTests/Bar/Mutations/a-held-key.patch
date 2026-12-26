@@ -1,0 +1,14 @@
+# tests: onlyAWholeClick
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+index f27e2c4..101831a 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+@@ -120,7 +120,7 @@ final class ApprovalPanel: FloatingPanel {
+     /// True when the key goes no further: it answered, or it did not come from the person. Return alone does nothing,
+     /// because it may have been meant for the app in front.
+     private func takes(_ event: NSEvent) -> Bool {
+-        guard !event.isARepeat, model.accepts(event) else { return true }
++        guard model.accepts(event) else { return true }
+         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+         switch (Int(event.keyCode), modifiers) {
+         case (kVK_Escape, []): model.answer(.denied)
