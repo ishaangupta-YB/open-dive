@@ -43,8 +43,8 @@ import OpenDiveVoice
     /// The bar, the card and the questions are no windows of this kind: they come and go by themselves.
     private var hasWindow: Bool { NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) } }
 
-    /// Our own window would lie over what the agent works on, and would be the app in front. Its icon brings it back.
-    private static func stepBack() { if NSApp.isActive { NSApp.hide(nil) } }
+    /// Our own window would lie over what the agent works on, and nobody can click through it. Our icon brings it back.
+    private static func stepBack() { NSApp.hide(nil) }
 
     /// The icon in the Dock was clicked, or the app was opened again in Finder.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
