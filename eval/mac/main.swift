@@ -254,11 +254,15 @@ try FileManager.default.createDirectory(at: root, withIntermediateDirectories: t
 try shell("/usr/bin/pkill", "-f", "eval/mac/form.py") // one left over from a run that was cut off
 let server = try shell("/usr/bin/python3", URL(filePath: #filePath).deletingLastPathComponent().appending(path: "form.py").path, "\(port)", saved.path, wait: false)
 var failed = 0
-for task in tasks + [spreadsheet] where arguments[0].split(separator: ",").contains(Substring(task.name)) {
-    var passed = 0
-    for n in 1...runs { if try await run(task, n, model: arguments[2], key: key, root: root) { passed += 1 } }
-    say("GATE \(task.name): \(passed) of \(runs)")
-    if passed < runs { failed = 1 }
+// Round by round, so that a run that is cut short says the same about every task.
+let chosen = (tasks + [spreadsheet]).filter { arguments[0].split(separator: ",").contains(Substring($0.name)) }
+var passed: [String: Int] = [:]
+for n in 1...runs {
+    for task in chosen { if try await run(task, n, model: arguments[2], key: key, root: root) { passed[task.name, default: 0] += 1 } }
+}
+for task in chosen {
+    say("GATE \(task.name): \(passed[task.name] ?? 0) of \(runs)")
+    if passed[task.name] ?? 0 < runs { failed = 1 }
 }
 server.terminate()
 try shell("/usr/bin/pkill", "-f", office.path) // nothing of ours stays open for whoever is next
