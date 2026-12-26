@@ -21,6 +21,26 @@ What the user met on their MacBook with test build 81df99a, 2026-12-26. Their ve
 | 13 | An About page | | A | Name, logo, version, build, commit. "Developed by ishaangupta1201", with a link to https://www.linkedin.com/in/ishaangupta1201 |
 | 14 | Sorting in Finder | rows in Finder's list have no names in the outline (`plan/README.md`) | C | 10 of 10 on the Mac, and never "done" when it is not |
 
+## What became of it (A)
+
+Seen in the installed app, started from Finder on the rented Mac (macOS 27), unless it says otherwise.
+
+- [x] **1** (c3ec411, 7d1a9de): in the Dock and in ⌘Tab, with menus of its own. A window opens at the start and by a click in the Dock; it says that the app runs, how to speak and type, and what is missing. It makes room when a task begins.
+- [x] **2** (c3ec411): the picture was a thin outline, and macOS puts new items to the far left, where the notch hides them first. Now a filled tile, asking for the far right. If it has no room, the window says so. **Not seen on a Mac with a notch.**
+- [x] **3** (4df176f, dfd7b91 and the commit "only the key itself says that fn is down"): fn, right ⌥, right ⌘ or a shortcut. macOS can hand out a key listener that hears nothing, so the state of the key is asked for as well. **Pressed by a program only; a real fn key is the user's to try.**
+- [x] **4** (4e9021d): nothing said after a press is thrown away. See `handoffs/P3-B.md`, also for what was wrong in our own measurements.
+- [x] **5**: ten orders in a row by voice, held and tapped, with a silent program keeping the sound output open: eight opened their app at once. "Open Maps" took this Mac over ten seconds, and "Open TextEdit" then reached a task that was still running. **Orders that need a model were tried by typing, because the picture permission for the app itself was not there yet.**
+- [x] **6** (c3ec411, c3485cb), **7** (same, fc6b780): filmed and looked at. **8** (c3ec411, 42501a4): only the newest words, and out of the way of the agent's pointer.
+- [x] **9** (windows: c3ec411), **11**, **13** (c3ec411, eae6d83).
+- [x] **12** (d7b73b4): an older copy steps aside, a newer one takes over, the same build from another place steps aside; tried with the real app. `make-dmg.sh` refuses a version twice.
+
+Found on the way, by using the app instead of testing its parts:
+
+- **The model was blind.** From the moment our pointer showed, its picture was plain grey: what covers private windows covered our own overlay, which is as large as the screen. True for every build before 0.2.0 (5d627c4, 431b01c).
+- **Chrome's address bar** did not take our text for typed, so Return did nothing (ec4b8a3).
+- **Google's own search field** still asked before Return (9e0183d).
+- **After an update** macOS asks for the Keychain password. The app waited for that before it opened anything, and would have asked for every request to a model (258e2d9).
+
 ## 10, in detail (B)
 - [x] A request that is too long is sent again with fewer old screens, instead of ending the task (441982c)
 - [x] A look at the screen that fails once is tried again; only a lost permission ends the task at once
