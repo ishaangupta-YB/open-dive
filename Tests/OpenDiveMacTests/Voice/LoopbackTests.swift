@@ -149,6 +149,8 @@ import Testing
         defer { listening.cancel() }
         try await Task.sleep(for: .seconds(1))
         let own = SystemSpeaker()
+        own.warmUp() // as at a launch
+        try await Task.sleep(for: .seconds(4))
         var speakers: [(String, any Speaker, Int)] = [("this Mac", own, 12)]
         if let key { speakers.append((Gateway.speaks, CloudMouth(own) { CloudChoice(voice: .init(provider: Gateway.provider, speaks: Gateway.speaks), key: key) }, 5)) }
         for (name, speaker, rounds) in speakers {
