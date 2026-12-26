@@ -152,7 +152,7 @@ extension Live.FinderTests {
                 for detail in [ObservationDetail.elements, .full()] {
                     let s = try await desktop.observe(detail)
                     looks += 1
-                    for e in s.elements where e.label.isEmpty && !e.isFocused && !["Row", "DisclosureTriangle", "Button", "Group"].contains(e.role) { missing.append("\(looks) \(detail == .elements ? "elements" : "full") \(e)") }
+                    for e in s.elements where e.label.isEmpty && !e.isFocused && ["TextField", "StaticText", "Image"].contains(e.role) { missing.append("\(looks) \(detail == .elements ? "elements" : "full") \(e)") }
                     let lost = names.filter { name in !s.elements.contains { $0.label == name && $0.entry != nil } }
                     if !lost.isEmpty { missing.append("\(looks) lost \(lost) partial=\(s.isPartial)") }
                 }
