@@ -454,7 +454,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func decide(_ request: ApprovalRequest, _ id: UUID) async -> ApprovalAnswer {
         guard let job = current(id), let approver = job.approver else { return .denied }
-        job.asked = request
+        (job.asked, job.wentUnasked) = (request, false)
+        // Read anew each time, so that turning it off counts from the next step on. A warning of the AI service is always asked about.
+        if request.warning == nil, await parts.preferences().neverAsks { return await goAhead(id) }
         let answer = await approver.approve(request)
         if await approver.hasGivenUp, current(id) != nil {
             let question = "You said no three times. What would you like me to do instead?"
@@ -462,6 +464,16 @@ public actor LiveSession: SessionEngine, ActionHistory {
             await end(job, .stalled("you said no three times"))
         }
         return answer
+    }
+
+    /// The answer of somebody who chose never to be asked. As with a spoken or clicked yes, not while a pause is on its way,
+    /// and not when nobody could stop what follows.
+    private func goAhead(_ id: UUID) async -> ApprovalAnswer {
+        while current(id)?.hold != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(2)) }
+        guard let job = current(id), !Task.isCancelled else { return .denied }
+        guard parts.watcher.isWatching else { await hold(.interrupted); return .denied }
+        job.wentUnasked = true
+        return .approved(.standing)
     }
 
     private func ask(_ request: ApprovalRequest, _ id: UUID) async -> ApprovalAnswer {
@@ -587,7 +599,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
                                 approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
                                 onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) })
-        let notes = [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : [])
+        let notes = [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)
         job.runner = runner
         // What came in while there was no runner yet.
@@ -732,7 +744,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             let label = job.step?.label ?? job.asked?.targetLabel, app = job.step?.app.name ?? job.asked?.app.name ?? ""
             let words = Words.done(action, on: label)
             if outcome == .verified { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
-            note(ActionRecord(app: app, step: words, outcome: Words.outcome(outcome) + (job.asked != nil && job.step != nil ? ", after you agreed" : ""),
+            note(ActionRecord(app: app, step: words, outcome: Words.outcome(outcome) + (job.asked == nil || job.step == nil ? "" : job.wentUnasked ? ", without asking you" : ", after you agreed"),
                               instruction: job.said.joined(separator: " / ")), for: job)
             (job.step, job.asked) = (nil, nil)
         case .show(let drawing, let screen):

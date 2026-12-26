@@ -150,11 +150,11 @@ import Testing
     // MARK: Approval
 
     @Test func onlyARealClickOrTouchIDApprovesThePhysicalTier() async {
-        for method in [ApprovalMethod.voice, .keyboard, .grant, .click, .touchID] {
+        for method in [ApprovalMethod.voice, .keyboard, .grant, .click, .touchID, .standing] {
             for (label, physical) in [("Pay $40", true), ("Send", false)] {
                 let desk = await Self.desk(label)
                 _ = await Self.runner(desk, Self.click(label), approver: FakeApprover { _ in .approved(method) }).run("x")
-                let allowed = !physical || method == .click || method == .touchID
+                let allowed = !physical || method == .click || method == .touchID || method == .standing
                 #expect(await desk.performed.count == (allowed ? 1 : 0), "\(label) by \(method)")
             }
         }

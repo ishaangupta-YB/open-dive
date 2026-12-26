@@ -79,7 +79,7 @@ Then look at it: a recording of a long way, a short hop, a redirect halfway and 
 - Linux and Mac tests pass, and the gate is no worse: the calmer pointer costs up to 0.16 s a step, so measure the median.
 
 ## "Always allow"
-The user asked again to give the app full "always allow" permission. Read together with their earlier go-ahead for their Daytona Mac, this means: on **that** Mac the app may have every macOS permission, and "Always Allow" may be used in the app's own questions during tests. It is **not** a reason to take the question before sending, paying or erasing out of the app that people install (ADR-0006), nor to change its limits. A setting that never asks would be a new feature: only if the user says so.
+The user asked again to give the app full "always allow" permission. Read together with their earlier go-ahead for their Daytona Mac, this means: on **that** Mac the app may have every macOS permission, and "Always Allow" may be used in the app's own questions during tests. It is **not** a reason to take the question before sending, paying or erasing out of the app that people install (ADR-0006), nor to change its limits. The user has since asked for a setting that never asks: ADR-0006, amendment, and board #94 and #95. It is off until a person turns it on.
 
 ## Keeping the context small
 This file is the memory of this work: tick a step here, with its commit, as soon as it is done, so that nothing is lost when the conversation is compacted.
