@@ -717,6 +717,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
             }
         case .text(let text): change { $0.reply += text }
+        case .approaching(let place): change { $0.cursor = .init(at: place.center, step: $0.steps + 1) }
         case .acting(let step):
             job.step = step
             job.lastTier = step.tier

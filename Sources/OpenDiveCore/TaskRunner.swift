@@ -54,6 +54,8 @@ public enum RunnerEvent: Sendable, Hashable {
     case text(String)
     /// The model asked for something impossible. Nothing was done.
     case rejected(String)
+    /// The pointer sets off for where the next step will be. Nothing is decided yet.
+    case approaching(Rect<ScreenSpace>)
     case acting(Step)
     /// To draw for the person. Targets belong to the snapshot.
     case show(Drawing, on: Snapshot)
@@ -353,6 +355,12 @@ public actor TaskRunner {
 
     /// `isFault` when a failure says something about the model, and not about the person, the rules or a restless screen.
     private func step(_ action: Action, warning: String?, plan: inout Plan) async throws -> (StepOutcome, isFault: Bool) {
+        // Before everything is checked, not after: a list may sort itself anew while the pointer is on its way.
+        if let place = action.target.flatMap({ plan.screen.element(for: $0) })?.frame ?? action.place {
+            emit(.approaching(place))
+            try await work.run { [driver] in try await driver.approach(place) }
+            try Task.checkCancellation()
+        }
         let ready: Gate.Cleared
         switch try await gate.clear(action, warning: warning, plan: plan, for: context) {
         case .stopped(let outcome): if case .refused = outcome { return (outcome, false) } else { return (outcome, true) }

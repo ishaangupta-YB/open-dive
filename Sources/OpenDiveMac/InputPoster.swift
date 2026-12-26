@@ -97,22 +97,11 @@ final class InputPoster: Sendable {
     /// Where the agent's pointer on the overlay went last. The first way begins at the person's.
     private let lastPlace = Mutex<CGPoint?>(nil)
 
-    /// Waits for as long as the pointer on the overlay takes to get there, and takes the system's along when it will be needed.
-    /// Seeing where the agent goes is what a slower pace is for. At the fast one it is simply there.
-    func arrive(at p: CGPoint, byHand: Bool, isolation: isolated (any Actor)? = #isolation) async throws {
-        let pace = pace.withLock { $0 }, mouse = CGEvent(source: nil)?.location ?? p
-        let from = lastPlace.withLock { last in defer { last = p }; return last ?? mouse }
-        guard pace != .fast else { return }
-        let goal = Point<ScreenSpace>(x: p.x, y: p.y), seconds = Glide.duration(hypot(p.x - from.x, p.y - from.y), pace)
-        guard byHand, hypot(p.x - mouse.x, p.y - mouse.y) > 8 else { return try await Task.sleep(for: .seconds(seconds)) }
-        let glide = Glide(from: Point(x: mouse.x, y: mouse.y), to: goal, pace: pace), clock = ContinuousClock(), start = clock.now
-        let whole = Duration.seconds(max(seconds, glide.duration))
-        // By the clock and not by counting, or a busy Mac would make it crawl. The last step belongs to the action, which checks first.
-        while case let past = clock.now - start, past < whole {
-            let place = glide.place(at: past / whole)
-            try post([Self.mouse(.mouseMoved, CGPoint(x: place.x, y: place.y))], to: .session, check: {})
-            try await Task.sleep(for: .milliseconds(8))
-        }
+    /// Waits for as long as the pointer on the overlay takes to get there. The system's own comes along only with the event
+    /// that needs it, after every check. At the fast pace nobody waits.
+    func arrive(at p: CGPoint, isolation: isolated (any Actor)? = #isolation) async throws {
+        let from = lastPlace.withLock { last in defer { last = p }; return last ?? CGEvent(source: nil)?.location ?? p }, pace = pace.withLock { $0 }
+        if pace != .fast { try await Task.sleep(for: .seconds(Glide.duration(hypot(p.x - from.x, p.y - from.y), pace))) }
     }
 
     /// Moves there and waits for the pointer to arrive, so that hover states and tracking areas see it first.
