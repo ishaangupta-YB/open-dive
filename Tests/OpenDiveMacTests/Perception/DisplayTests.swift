@@ -80,6 +80,7 @@ extension Live { @Suite struct DisplayTests {
         }
         let without = try await ScreenStream.start(.init(display: display.id, area: display.frame, limits: .standard, apps: [fixture.processID], windows: []))
         defer { without.stop() }
-        #expect(leak(in: try await without.snapshot()) == nil, "a private app shows in it")
+        let hidden = try await without.snapshot(), leaked = leak(in: hidden).map(hidden.viewport.toScreen)
+        #expect(leaked == nil, "a private app shows in it")
     }
 } }
