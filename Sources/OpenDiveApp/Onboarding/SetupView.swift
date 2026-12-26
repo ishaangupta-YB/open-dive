@@ -76,6 +76,7 @@ private struct Backdrop: View {
 /// How far it is. Every piece leads to its step, once that can be done.
 private struct Steps: View {
     let model: SetupModel
+    @Environment(\.accessibilityReduceMotion) private var isStill
     var body: some View {
         HStack(spacing: 5) {
             ForEach(SetupStep.allCases) { step in
@@ -90,7 +91,7 @@ private struct Steps: View {
                 .accessibilityAddTraits(isNow ? .isSelected : [])
             }
         }
-        .animation(Look.change, value: model.step)
+        .animation(isStill ? nil : Look.change, value: model.step)
     }
 }
 
@@ -159,6 +160,7 @@ private struct Bullets: View {
 /// The switch as it looks in System Settings, so that nobody has to search for it.
 private struct SwitchPicture: View {
     let pane: String, isOn: Bool
+    @Environment(\.accessibilityReduceMotion) private var isStill
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 5) {
@@ -171,7 +173,7 @@ private struct SwitchPicture: View {
                 Spacer()
                 Capsule().fill(isOn ? AnyShapeStyle(Look.fill) : AnyShapeStyle(.primary.opacity(0.18))).frame(width: 36, height: 21)
                     .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 1.5, y: 1).padding(2) }
-                    .animation(.snappy(duration: 0.3), value: isOn)
+                    .animation(isStill ? nil : .snappy(duration: 0.3), value: isOn)
             }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("In System Settings, Privacy & Security, \(pane), the switch beside \(Brand.name)").accessibilityValue(isOn ? "on" : "off")
