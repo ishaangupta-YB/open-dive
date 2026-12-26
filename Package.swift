@@ -3,6 +3,11 @@ import PackageDescription
 
 // Platform-independent targets build and test on Linux, where most build agents run.
 // Anything that imports AppKit, ScreenCaptureKit or AVFoundation goes in a macOS-only target.
+#if os(macOS)
+let macOnly: [Target.Dependency] = ["OpenDiveMac"]
+#else
+let macOnly: [Target.Dependency] = []
+#endif
 var targets: [Target] = [
     .target(name: "OpenDiveCore"),
     // In-memory desktop, scripted model and the driver conformance suite, shared by every test target.
@@ -21,6 +26,8 @@ var targets: [Target] = [
     .target(name: "OpenDiveEval", dependencies: ["OpenDiveCore"]),
     .testTarget(name: "OpenDiveEvalTests", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveTestKit"]),
     .executableTarget(name: "OpenDiveEvalCLI", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveModels"]),
+    // The voice bake-off: the same recordings for every engine. On a Mac also with the one of macOS. Never shipped.
+    .executableTarget(name: "OpenDiveVoiceBench", dependencies: ["OpenDiveCore", "OpenDiveVoice"] + macOnly, path: "eval/voice", exclude: ["commands.json", "speak.sh"]),
 ]
 var products: [Product] = [
     .library(name: "OpenDiveCore", targets: ["OpenDiveCore"]),
