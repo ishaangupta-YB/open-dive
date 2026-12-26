@@ -10,7 +10,7 @@ import Testing
     @MainActor final class Desk {
         var isDown = false, sent: [SessionCommand] = []
         lazy var key = TalkKey(isDown: { [unowned self] _ in isDown }) { [unowned self] in sent.append($0) }
-        init() { _ = key.set(.init(key: .function(17), modifiers: .option)) }
+        init() { _ = key.set(.shortcut(.init(key: .function(17), modifiers: .option))) }
         func press() { isDown = true; key.pressed(); key.look() }
         func hold() async { try? await Task.sleep(for: TalkKey.tap + .milliseconds(30)) }
     }
@@ -62,6 +62,60 @@ import Testing
         desk.press()
         #expect(desk.key.set(nil))
         #expect(desk.sent.suffix(2) == [.talk, .use(.typing)] && !desk.key.isDown)
+    }
+}
+
+/// fn, right ⌥ and right ⌘ are no shortcuts: macOS only says that the modifiers changed.
+@MainActor @Suite struct ModifierKeyTests {
+    @MainActor final class Desk {
+        var seen: [String] = []
+        lazy var key = ModifierKey(pressed: { [unowned self] in seen.append("down") }, released: { [unowned self] in seen.append("up") }, mixed: { [unowned self] in seen.append("mixed") })
+        init(_ kind: ModifierKey.Kind) { key.set(kind) }
+        func change(_ code: Int, _ flags: CGEventFlags) { key.changed(Int64(code), flags) }
+    }
+
+    @Test func fnDownAndUp() {
+        let desk = Desk(.globe)
+        desk.change(kVK_Function, .maskSecondaryFn)
+        desk.change(kVK_Function, .maskSecondaryFn) // said twice
+        desk.change(kVK_Function, [])
+        #expect(desk.seen == ["down", "up"])
+        // With caps lock on it is still alone.
+        desk.change(kVK_Function, [.maskSecondaryFn, .maskAlphaShift])
+        desk.change(kVK_Function, .maskAlphaShift)
+        #expect(desk.seen.count == 4)
+    }
+
+    /// fn⌃← moves a window. Nobody wants to speak then.
+    @Test func withAnotherModifierItIsNotForUs() {
+        let desk = Desk(.globe)
+        desk.change(kVK_Control, .maskControl)
+        desk.change(kVK_Function, [.maskControl, .maskSecondaryFn])
+        desk.change(kVK_Function, .maskControl)
+        #expect(desk.seen.isEmpty)
+        desk.change(kVK_Function, .maskSecondaryFn)
+        desk.change(kVK_Control, [.maskControl, .maskSecondaryFn])
+        desk.change(kVK_Function, .maskControl)
+        #expect(desk.seen == ["down", "mixed"])
+    }
+
+    @Test func onlyTheRightOneCounts() {
+        let desk = Desk(.rightOption), left = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | 0x20), right = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | 0x40)
+        desk.change(kVK_Option, left)
+        desk.change(kVK_Option, [])
+        #expect(desk.seen.isEmpty)
+        desk.change(kVK_RightOption, right)
+        desk.change(kVK_RightOption, [])
+        #expect(desk.seen == ["down", "up"])
+    }
+
+    @Test func whoElseUsesTheKey() {
+        #expect(KeyConflict.text(for: .globe, app: nil, globe: nil) == nil)
+        #expect(KeyConflict.text(for: .globe, app: nil, globe: KeyConflict.name(2))?.contains("Do Nothing") == true)
+        #expect(KeyConflict.name(0) == nil && KeyConflict.name(nil) == nil)
+        #expect(KeyConflict.text(for: .rightOption, app: nil, globe: KeyConflict.name(2)) == nil)
+        #expect(KeyConflict.text(for: .rightOption, app: "Wispr Flow", globe: nil)?.contains("Wispr Flow") == true)
+        #expect(KeyConflict.text(for: .shortcut, app: "Wispr Flow", globe: nil) == nil)
     }
 }
 
@@ -127,6 +181,45 @@ extension Live {
             post(kVK_F18, true); post(kVK_F18, false)
             try await Task.sleep(for: .milliseconds(200))
             #expect(!stage.commands.dropFirst(count).contains("talk"))
+        }
+
+        /// The key they get without choosing one.
+        @Test func fnWorksOverAnotherApp() async throws {
+            let stage = try await StageApp("idle"), other = try await OtherApp()
+            defer { stage.stop(); other.stop() }
+            func fn(_ isDown: Bool) {
+                let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Function), keyDown: isDown)
+                e?.type = .flagsChanged
+                e?.flags = isDown ? .maskSecondaryFn : []
+                e?.post(tap: .cghidEventTap)
+            }
+            let before = focus()
+            stage.tell("talk fn")
+            try await stage.wait(for: "talk fn")
+            try await Task.sleep(for: .milliseconds(300))
+            fn(true)
+            try await stage.waitForCommand("talk")
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(focus().app == before.app && focus().element == before.element && keyboardOwner() == other.processID)
+            fn(false)
+            try await stage.waitForCommand("finishSpeaking")
+            var count = stage.commands.count
+            fn(true); fn(false)
+            try await stage.waitForCommand("letGoOfKey", after: count)
+            // fn and an arrow is "page down", and not for us.
+            count = stage.commands.count
+            fn(true)
+            try await stage.waitForCommand("talk", after: count)
+            post(kVK_DownArrow, true, [.maskSecondaryFn, .maskNumericPad]); post(kVK_DownArrow, false, [.maskSecondaryFn, .maskNumericPad])
+            try await stage.waitForCommand("use(OpenDiveCore.SessionState.Input.typing)", after: count)
+            fn(false)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(!stage.commands.dropFirst(count).contains("finishSpeaking"))
+            // An arrow alone carries the flag of fn as well.
+            count = stage.commands.count
+            post(kVK_DownArrow, true, [.maskSecondaryFn, .maskNumericPad]); post(kVK_DownArrow, false, [])
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(stage.commands.count == count)
         }
     }
 }

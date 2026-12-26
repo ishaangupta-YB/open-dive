@@ -43,6 +43,7 @@ private let desktop = MacDesktop()
     case "dark", "light", "system": app.preferences.value.appearance = .init(rawValue: line)! // as Settings does it
     case "talk": // agrees to voice, with a key that nobody else has
         app.preferences.value.talkShortcut = .init(key: .function(18), modifiers: .option)
+        app.preferences.value.talkKey = rest == "fn" ? .globe : .shortcut
         app.preferences.value.voiceConsent = rest == "off" ? nil : .now
         say("talk \(rest)")
     case "unasked": app.preferences.value.neverAsks = rest == "on"

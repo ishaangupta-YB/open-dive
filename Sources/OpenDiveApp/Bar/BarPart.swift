@@ -13,7 +13,7 @@ final class BarPart: AppPart {
     private(set) lazy var talk = TalkKey { [weak self] in self?.speak($0) }
     /// Where the bar is now. It leaves the place the person chose while the agent works beneath it.
     private var place = Preferences.BarPlace.center
-    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, lastTalk: Preferences.Shortcut?, asked: SessionState.Question?
+    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, lastTalk: TalkKey.Key?, asked: SessionState.Question?
 
     init(_ app: AppContext) {
         self.app = app
@@ -75,9 +75,18 @@ final class BarPart: AppPart {
 
     /// The talk key. The bar shows that it listens, and leaves the keyboard where it is.
     private func speak(_ command: SessionCommand) {
+        guard app.preferences.value.voiceConsent != nil else { return offerVoice(command) }
         if command == .talk { model.listenWithKey() }
         app.session.send(command)
     }
+
+    /// Who holds the key and may not be heard yet is told so, until they say no to it once.
+    private func offerVoice(_ command: SessionCommand) {
+        guard command == .finishSpeaking, app.preferences.value.consent != nil, !app.preferences.defaults.bool(forKey: Self.refused) else { return }
+        model.form = .full
+        model.switchInput { [app] in app.preferences.defaults.set(true, forKey: Self.refused) }
+    }
+    private static let told = "toldAboutKey", refused = "refusedVoice"
 
     @objc private func closeMicrophone() {
         talk.cancel()
@@ -85,12 +94,16 @@ final class BarPart: AppPart {
     }
 
     private func obey(_ preferences: Preferences) {
-        // Until they agree to voice, the key belongs to the other apps.
-        let key = preferences.voiceConsent == nil ? nil : preferences.talkShortcut
-        if key != lastTalk {
-            lastTalk = key
-            let works = talk.set(key), problem = key.flatMap { ShortcutCheck.problem(with: $0, current: $0) }
-            if let key, !works || problem != nil || key == preferences.shortcut {
+        // Until they agree to voice, a shortcut belongs to the other apps. fn is taken from nobody, and holding it asks them.
+        let new = TalkKey.Key(preferences), talks: TalkKey.Key? = if preferences.voiceConsent == nil, case .shortcut = new { nil } else { new }
+        if talks != lastTalk {
+            lastTalk = talks
+            let works = talk.set(talks)
+            if preferences.voiceConsent != nil, let text = KeyConflict.text(for: preferences.talkKey), app.preferences.defaults.string(forKey: Self.told) != text {
+                app.preferences.defaults.set(text, forKey: Self.told) // once is enough, Settings has it too
+                model.notice = .init(text: text, button: ("Change Key…", { [app] in app.show(.settings(.voice)) }))
+            }
+            if case .shortcut(let key)? = talks, case let problem = ShortcutCheck.problem(with: key, current: key), !works || problem != nil || key == preferences.shortcut {
                 var notice = BarModel.Notice(text: "\(ShortcutCheck.text(key)) is the key for speaking, but there is a problem. \((key == preferences.shortcut ? .bar : problem ?? .taken).text)")
                 if let other = ShortcutCheck.suggestion(besides: preferences.shortcut, key) { notice.button = ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.talkShortcut = other }) }
                 model.notice = notice

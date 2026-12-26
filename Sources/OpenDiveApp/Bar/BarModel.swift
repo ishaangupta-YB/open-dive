@@ -10,6 +10,8 @@ import OpenDiveSession
     struct Notice {
         var text: String
         var button: (title: String, act: @MainActor () -> Void)?
+        /// They closed it without the button.
+        var refused: @MainActor () -> Void = {}
     }
 
     let app: AppContext
@@ -102,7 +104,7 @@ import OpenDiveSession
     }
 
     /// The microphone, or back to the keyboard. Before the first time the person has to agree.
-    func switchInput() {
+    func switchInput(refused: @escaping @MainActor () -> Void = {}) {
         guard state.input == .typing else {
             app.session.send(.use(.typing))
             return write()
@@ -111,7 +113,7 @@ import OpenDiveSession
             notice = Notice(text: VoiceProblem.notAgreed.text, button: ("Allow Voice", { [weak self] in
                 self?.app.preferences.value.agreeToVoice()
                 self?.listen()
-            }))
+            }), refused: refused)
             return
         }
         listen()
