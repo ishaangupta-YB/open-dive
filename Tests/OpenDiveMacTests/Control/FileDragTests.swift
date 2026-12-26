@@ -43,7 +43,7 @@ extension Live.FinderTests {
         try await show(.icons, in: desktop)
     }
 
-    @Test(arguments: [1, 2, 3, 1, 1]) func theChosenOnesTravelAndNothingElse(view: Int) async throws {
+    @Test(arguments: [1, 2, 3]) func theChosenOnesTravelAndNothingElse(view: Int) async throws {
         let folder = try folder(["Documents", "Images"], ["a.txt", "a copy.txt", "b.txt", "c.png"]), desktop = MacDesktop()
         defer { try? FileManager.default.removeItem(at: folder) }
         func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: path).path) }
