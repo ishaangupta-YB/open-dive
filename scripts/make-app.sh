@@ -21,9 +21,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleVersion</key><string>${BUILD_NUMBER:-1}</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>To hear what you ask for. Audio is only used while listening is on.</string>
+<key>NSMicrophoneUsageDescription</key><string>To hear what you ask for. The sound stays on this Mac, is not kept, and is only used while listening is on.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>To turn what you say into text. This happens on this Mac. The sound is never sent to Apple or anybody else.</string>
 </dict></plist>
 PLIST
-codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
+# The hardened runtime keeps the microphone from an app that does not say it uses one, whatever the person allowed.
+ENTITLEMENTS="$(mktemp)"; trap 'rm -f "$ENTITLEMENTS"' EXIT
+cat > "$ENTITLEMENTS" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.device.audio-input</key><true/></dict></plist>
+PLIST
+codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 echo "$APP"
