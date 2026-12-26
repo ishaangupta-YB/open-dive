@@ -24,7 +24,7 @@ import Testing
         func perform(_ action: Action, in snapshot: Snapshot) async throws {
             try await base.perform(action, in: snapshot)
             guard case .drag = action else { return }
-            await base.configure { d in d.items.removeAll { $0.label == "b.csv" } }
+            await base.configure { d in d.items.removeFirst() }
             moves.withLock { m in m += next.withLock { $0 } }
         }
         func releaseAll() async { await base.releaseAll() }
@@ -74,12 +74,13 @@ import Testing
 
     @Test func everyNewStateIsAskedAboutOnce() async {
         let driver = Movers(Self.desk(), next: [Self.right])
-        let (_, model, history) = await Self.run(driver, [Self.drag, Self.finish, { _ in
-            driver.moves.withLock { $0.append(Self.along) }
-            return [.finished(summary: "All files are sorted.")]
-        }, Self.finish])
+        // The note comes, then another drag moves something else.
+        let (_, model, history) = await Self.run(driver, [Self.drag, Self.finish, { h in
+            driver.next.withLock { $0 = [Self.along] }
+            return [.action(.drag(from: h.find("Images"), to: h.find("Tables")))]
+        }, Self.finish, Self.finish])
         #expect(Self.notes(history).count == 2)
-        #expect(model.calls.count == 4)
+        #expect(model.calls.count == 5)
     }
 
     @Test func anEarlierTaskIsNotAskedAbout() async {
