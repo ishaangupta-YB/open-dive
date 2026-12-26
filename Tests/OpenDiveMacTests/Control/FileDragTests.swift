@@ -22,7 +22,7 @@ extension Live.FinderTests {
         try #require(s.elements.first { $0.label == name && $0.role != "Row" && [.file(in: place.lastPathComponent), .folder(in: place.lastPathComponent)].contains($0.entry) }, "\(name) in \(s.outline())")
     }
     private func why(_ action: Action, _ s: Snapshot, _ desktop: MacDesktop) async -> String? {
-        do { try await desktop.perform(action, in: s); return nil } catch { return "\(error)" }
+        do { try await desktop.perform(action, in: s); return nil } catch { print("METRIC refused: \(error)"); return "\(error)" }
     }
 
     @Test func everyViewNamesFilesAndFolders() async throws {
@@ -43,7 +43,7 @@ extension Live.FinderTests {
         try await show(.icons, in: desktop)
     }
 
-    @Test(arguments: [1, 2, 3]) func theChosenOnesTravelAndNothingElse(view: Int) async throws {
+    @Test(arguments: [1, 2, 3, 1, 1]) func theChosenOnesTravelAndNothingElse(view: Int) async throws {
         let folder = try folder(["Documents", "Images"], ["a.txt", "a copy.txt", "b.txt", "c.png"]), desktop = MacDesktop()
         defer { try? FileManager.default.removeItem(at: folder) }
         func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: path).path) }
