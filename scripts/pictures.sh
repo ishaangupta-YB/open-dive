@@ -17,5 +17,13 @@ for mode in light dark; do
   for state in "${states[@]}"; do tell "$state" 0.8; name="${state//,/}"; shoot "${name// /-}-$mode"; done
   tell working; tell write; tell "text And tell Ann that I will bring the slides" 0.7; shoot "writing-$mode"; tell minimise 0.7; shoot "small-$mode"; tell write; tell "text "; tell idle; tell working; tell write
 done
+# The small sign for each state, and the card in the corner with it.
+for mode in light dark; do
+  tell $mode; tell idle; tell sign 0.8
+  for state in listening understanding working "paused by the person" review done stalled "nothing heard"; do
+    tell "$state" 1; tell sign 1; name="sign-${state// /-}-$mode"
+    screencapture -x -R 480,20,320,90 "$out/$name.png"; screencapture -x -R 900,440,380,290 "$out/card-${name#sign-}.png"
+  done
+done
 exec 3>&-; kill $stage; rm "$pipe"; tail -3 "$out/said.txt"
 tar czf "$out.tgz" -C "$out" .

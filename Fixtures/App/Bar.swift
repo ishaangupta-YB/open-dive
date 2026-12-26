@@ -50,7 +50,10 @@ private let desktop = MacDesktop()
     case "cover":
         app.preferences.value.shortcut = .init(key: .function(19), modifiers: .control) // the usual one is for the bar under test
         cover()
-    case "photo": part.question.sharingType = .readOnly
+    case "photo":
+        part.question.sharingType = .readOnly
+        app.parts.compactMap { $0 as? OverlayPart }.first?.card?.panel.sharingType = .readOnly
+    case "sign": part.model.listenWithKey() // the small one, as while the key is down
     case "right": app.preferences.value.barPlace = .right
     case "proof": part.approval.prove = { reason in say("asked for proof: \(reason)"); return line == "proof yes" }
     case "hardware": say(words.count == 3 && press(words[1], words[2], in: part.question) ? "pressed" : "nothing to press")
