@@ -45,7 +45,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         self.onChange = onChange
         folder = PrivateFolder(url: parts.folder)
         log = ActionLog(folder: folder)
-        ears = parts.voice.map { Listener($0, timing: timing.voice) }
+        ears = parts.voice.map { Listener($0, timing: timing.voice, time: timing.voiceTime) }
     }
 
     deinit {
