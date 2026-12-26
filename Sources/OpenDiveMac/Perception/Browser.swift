@@ -30,7 +30,7 @@ enum Browser: String, CaseIterable {
                 // "Page, Private Browsing" and "Page — Private Browsing", but not a page that is about it.
                 return ",،、，—–-".contains(before) || word.hasPrefix("con ")
             }
-        case _ where isChromium:
+        case .chrome, .chromium, .edge, .brave, .arc, .vivaldi, .opera:
             guard let last = title.last, ")）]".contains(last), let start = title.lastIndex(where: { "(（[".contains($0) }) else { return false }
             let word = title[start...].trimmingCharacters(in: Self.wrapping)
             return Self.chromiumWords.contains(word) || word.hasPrefix("private")
