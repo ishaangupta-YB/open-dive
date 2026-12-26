@@ -1,3 +1,4 @@
+import Foundation
 import OpenDiveCore
 import Testing
 @testable import OpenDiveModels
@@ -44,5 +45,18 @@ import Testing
         for args in [["id": "e2", "to": "e4", "with": "e5"], ["id": "e2", "to": "e4", "with": "e4"], ["id": "e1", "to": "e1"], ["id": "e2", "to": "e4", "with": "e99"]] as [JSON] {
             guard case .reject? = decode(args, chosen: []).first else { Issue.record("accepted \(args)"); continue }
         }
+    }
+
+    /// Off by one row, a letter went among the downloads.
+    @Test func filesAreNotDraggedByCoordinates() {
+        let viewport = Viewport(screen: Rect(x: 0, y: 0, width: 100, height: 100), image: Size(width: 100, height: 100))!
+        var s = screen(chosen: [])
+        s.screenshot = Screenshot(data: Data([1]), mimeType: "image/png", viewport: viewport)
+        s.elements[2].frame = Rect(x: 0, y: 40, width: 50, height: 20)
+        s.elements[4].frame = Rect(x: 0, y: 80, width: 50, height: 20)
+        func drag(_ y: Double) -> [Decision] { ToolDecoder(screen: s, convention: .imagePixels).decode { try $0.ours("drag", ["from_x": 10, "from_y": .double(y), "to_x": 10, "to_y": 90]) ?? [] } }
+        guard case .reject(let why)? = drag(50).first else { Issue.record("dragged a file by a point"); return }
+        #expect(why.contains("e2") && why.contains("e4"))
+        guard case .action? = drag(10).first else { Issue.record("refused to drag something else"); return }
     }
 }

@@ -96,7 +96,17 @@ struct ToolDecoder {
 
     /// Decodes with `body`, turning anything it throws into a rejection.
     func decode(_ body: (ToolDecoder) throws -> [Decision]) -> [Decision] {
-        do { return try body(self) } catch { return [.reject((error as? Problem)?.why ?? "\(error)")] }
+        do { return try body(self).map(byName) } catch { return [.reject((error as? Problem)?.why ?? "\(error)")] }
+    }
+
+    /// A row is twenty points high. A model that dragged files by coordinates was off by one, and put a letter among the downloads.
+    private func byName(_ decision: Decision) -> Decision {
+        guard case .action(.drag(let from, let to)) = decision, let screen, let file = screen.file(at: from) else { return decision }
+        guard case .element = from, case .element = to else {
+            let onto = screen.element(for: to).map { ", and its end is on e\(screen.number(of: $0))" } ?? ""
+            return .reject("files are not dragged by coordinates. The start is on e\(screen.number(of: file))\(onto). Use drag_element with the ids you mean")
+        }
+        return decision
     }
 
     /// One of our own tools, or nil if the name is not ours.
