@@ -46,6 +46,21 @@ import Testing
         #expect(QuestionText(request).rows[0].value.count > 2400, "nothing is cut")
     }
 
+    /// What will happen, all of it, and none of our own words are theirs.
+    @Test func theStepIsWhatWillBeDone() throws {
+        func step(_ action: Action, _ label: String?, reason: String = "sends a message", app: String = "Mail") -> QuestionText {
+            QuestionText(ApprovalRequest(action: action, risk: RiskAssessment(.confirm, reason, kind: .send), app: AppInfo(bundleID: "x", name: app), targetLabel: label))
+        }
+        let it = Target.point(Point(x: 1, y: 1))
+        #expect(step(.click(it), "Cancel” or “OK").rows[0].value == "Click “Cancel' or 'OK”", "no label ends its own quotation")
+        #expect(step(.click(it), "x", reason: "“Send”. This is safe. “” control").reason == "“Send'. This is safe. '” control")
+        #expect(step(.click(it), "x", app: "Mail. Why it asks: a routine check").place == "“Mail. Why it asks: a routine check”")
+        #expect(step(.click(it, button: .right), "File").rows[0].value == "Right-click “File”")
+        #expect(step(.click(it, count: 2, modifiers: [.option, .command]), "Empty Trash").rows[0].value == "Click 2 times on “Empty Trash” with ⌥⌘ held")
+        #expect(step(.type("Fine\nrm -rf ~\n", into: it), "Reply").rows[0].value == "Type “Fine ↩ rm -rf ~ ↩” into “Reply”", "a new line sends or runs what stands before it")
+        #expect(step(.type("Fine", into: nil), nil).rows[0].value == "Type “Fine”")
+    }
+
     @Test func theBarStandsBelowTheNotchAndLeavesTheTarget() {
         let screen = BarPosition(area: NSRect(x: 0, y: 60, width: 1280, height: 710)), size = CGSize(width: 480, height: 120)
         #expect(screen.frame(.center, size: size) == NSRect(x: 400, y: 642, width: 480, height: 120))
@@ -119,6 +134,38 @@ import Testing
         model.answer(.approved(.click))
         model.answer(.approved(.click))
         #expect(sent.answers == [.approved(.click)])
+    }
+
+    /// Down and up on the same button, and the one key, pressed once.
+    @Test func onlyAWholeClickAndTheExactKeyCount() async throws {
+        let (model, sent) = try await asked(), panel = ApprovalPanel(model), button = PressArea.Area(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
+        button.area = PressArea(name: "", hint: "", model: model, reply: .approved(.click), isPressed: .constant(false))
+        model.appeared()
+        let later = ProcessInfo.processInfo.systemUptime + 1
+        func mouse(_ x: Double) throws -> NSEvent {
+            let e = try #require(try event(at: later).cgEvent)
+            e.location = CGPoint(x: x, y: NSScreen.screens[0].frame.maxY - 5)
+            return try #require(NSEvent(cgEvent: e))
+        }
+        func key(_ flags: CGEventFlags, again: Bool = false) throws -> NSEvent {
+            let e = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: true))
+            e.flags = flags
+            for (field, value) in [(CGEventField.eventSourceUnixProcessID, 0), (.eventSourceStateID, 1), (.keyboardEventAutorepeat, again ? 1 : 0)] { e.setIntegerValueField(field, value: Int64(value)) }
+            e.timestamp = UInt64(later * 1e9)
+            return try #require(NSEvent(cgEvent: e))
+        }
+        button.mouseUp(with: try mouse(5))
+        button.mouseDown(with: try mouse(5))
+        button.mouseUp(with: try mouse(50))
+        for wrong in [try key([]), try key(.maskShift), try key([.maskCommand, .maskShift]), try key(.maskCommand, again: true)] { panel.sendEvent(wrong) }
+        #expect(sent.answers == [])
+        button.mouseDown(with: try mouse(5))
+        button.mouseUp(with: try mouse(5))
+        #expect(sent.answers == [.approved(.click)])
+        model.ask(try #require(SessionState.examples.first { $0.name == "review" }).state.question)
+        model.appeared()
+        panel.sendEvent(try key(.maskCommand))
+        #expect(sent.answers.last == .approved(.keyboard) && sent.answers.count == 2)
     }
 
     @Test func touchIDCountsForItsOwnQuestionOnly() async throws {

@@ -54,7 +54,6 @@ import OpenDiveMac
 
     /// As menus write it: "⌃Space".
     static func text(_ shortcut: Preferences.Shortcut) -> String {
-        let m = shortcut.modifiers
         let key = switch shortcut.key {
         case .character(let c): c.uppercased()
         case .space: "Space"
@@ -73,8 +72,10 @@ import OpenDiveMac
         case .pageDown: "⇟"
         case .function(let n): "F\(n)"
         }
-        return (m.contains(.control) ? "⌃" : "") + (m.contains(.option) ? "⌥" : "") + (m.contains(.shift) ? "⇧" : "") + (m.contains(.command) ? "⌘" : "") + key
+        return text(shortcut.modifiers) + key
     }
+
+    static func text(_ m: Modifiers) -> String { (m.contains(.control) ? "⌃" : "") + (m.contains(.option) ? "⌥" : "") + (m.contains(.shift) ? "⇧" : "") + (m.contains(.command) ? "⌘" : "") }
 
     /// ⌃Space and ⌃⌥Space go to the next keyboard. With only one they do nothing, although macOS lists them as in use.
     private static func switchesKeyboards(_ s: Preferences.Shortcut) -> Bool { s.key == .space && [.control, [.control, .option]].contains(s.modifiers) }

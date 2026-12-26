@@ -127,7 +127,7 @@ struct RequestField: NSViewRepresentable {
     let placeholder: String
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(wrappingLabelWithString: "")
+        let field = Field(wrappingLabelWithString: "")
         (field.isEditable, field.isSelectable, field.drawsBackground, field.isBordered) = (true, true, false, false)
         (field.focusRingType, field.maximumNumberOfLines) = (.none, 6)
         field.font = .systemFont(ofSize: 15)
@@ -146,6 +146,14 @@ struct RequestField: NSViewRepresentable {
         let width = proposal.width.map { $0.isFinite ? $0 : 300 } ?? 300
         guard width > 0 else { return nil }
         return CGSize(width: width, height: min(120, field.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000)).height ?? 20))
+    }
+
+    /// The bar draws a new field when the state changes. Whoever is writing goes on in it.
+    final class Field: NSTextField {
+        override func viewDidMoveToWindow() {
+            guard let window, window.isKeyWindow, window.makeFirstResponder(self) else { return }
+            currentEditor()?.selectedRange = NSRange(location: stringValue.utf16.count, length: 0)
+        }
     }
 
     func makeCoordinator() -> Keys { Keys(model) }

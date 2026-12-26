@@ -24,8 +24,8 @@ import SwiftUI
         case .terms: "Agree to these terms?"
         case .none, .captcha, .ownWindow, .unknown: "Go on with this step?"
         }
-        place = ScreenText.clean(q.app.name, limit: 60)
-        reason = ScreenText.clean(q.risk.reason)
+        place = "“\(Self.inner(ScreenText.clean(q.app.name, limit: 60)))”"
+        reason = Self.quotedOnce(ScreenText.clean(q.risk.reason))
         rows = [Self.step(q)] + q.risk.details.map { Row(name: Self.name($0.name), value: ScreenText.clean($0.value), origin: $0.origin) }
         warning = q.warning.map { ScreenText.clean($0) }
         consequence = q.risk.consequence.map { ScreenText.clean($0) }
@@ -33,20 +33,33 @@ import SwiftUI
 
     /// What will be done if they say yes.
     private static func step(_ q: ApprovalRequest) -> Row {
-        let on = ScreenText.clean(q.targetLabel ?? ""), target = on.isEmpty ? "a place without a name" : "“\(on)”"
+        let on = Self.inner(ScreenText.clean(q.targetLabel ?? "")), target = on.isEmpty ? "a place without a name" : "“\(on)”"
+        // A new line sends or runs what stands before it, so it has to be seen.
+        func typed(_ s: String) -> String { "“\(Self.inner(ScreenText.clean(s.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: " ↩ "))))”" }
         let (what, origin): (String, RiskAssessment.Detail.Origin) = switch q.action {
-        case .click(_, _, let count, _): (count > 1 ? "Click \(count) times on \(target)" : "Click \(target)", .screen)
+        case .click(_, let button, let count, let modifiers):
+            ((button == .left ? "Click" : "\(button.rawValue.capitalized)-click") + (count > 1 ? " \(count) times on " : " ") + target + (modifiers.isEmpty ? "" : " with \(ShortcutCheck.text(modifiers)) held"), .screen)
         case .hover: ("Point at \(target)", .screen)
         case .drag: ("Drag \(target)", .screen)
         case .scroll: ("Scroll \(target)", .screen)
-        case .type(let text, _): ("Type “\(ScreenText.clean(text))”", .model)
-        case .setValue(_, let text): ("Set \(target) to “\(ScreenText.clean(text))”", .model)
+        case .type(let text, _): ("Type \(typed(text))" + (on.isEmpty ? "" : " into \(target)"), .model)
+        case .setValue(_, let text): ("Set \(target) to \(typed(text))", .model)
         case .key(let key, let modifiers): ("Press \(ShortcutCheck.text(.init(key: key, modifiers: modifiers)))" + (on.isEmpty ? "" : " in \(target)"), .model)
         case .openApp(let name): ("Open “\(ScreenText.clean(name))”", .model)
         case .openURL(let url): ("Open \(ScreenText.clean(url.absoluteString))", .model)
         case .wait: ("Wait", .model)
         }
         return Row(name: "Step", value: what, origin: origin)
+    }
+
+    /// So that nothing ends the quotation it stands in and goes on in our words.
+    private static func inner(_ s: String) -> String { String(s.map { "“”„‟«»".contains($0) ? "'" : $0 }) }
+
+    /// A reason is ours, and quotes one label.
+    private static func quotedOnce(_ s: String) -> String {
+        guard let from = s.firstIndex(of: "“"), let to = s.lastIndex(of: "”"), from < to else { return s }
+        let start = s.index(after: from)
+        return s[..<start] + inner(String(s[start..<to])) + s[to...]
     }
 
     private static func name(_ s: String) -> String {
@@ -217,17 +230,18 @@ struct PressArea: NSViewRepresentable {
 
     final class Area: NSView {
         var area: PressArea?
-        private var isDown = false
+        /// The question it was pressed on. This view stays when the next one comes, and a release alone is no answer to that.
+        private var pressedOn: SessionState.Question?
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { set(area?.model.accepts(event) ?? false) }
+        override func mouseDown(with event: NSEvent) { press(area.flatMap { $0.model.accepts(event) ? $0.model.question : nil }) }
         override func mouseUp(with event: NSEvent) {
-            let wasDown = isDown
-            set(false)
-            guard wasDown, let area, area.model.accepts(event), bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            let question = pressedOn
+            press(nil)
+            guard let question, let area, area.model.question == question, area.model.accepts(event), bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
             area.model.answer(area.reply)
         }
-        private func set(_ down: Bool) { isDown = down; area?.isPressed = down }
+        private func press(_ question: SessionState.Question?) { pressedOn = question; area?.isPressed = question != nil }
 
         nonisolated override func accessibilityPerformPress() -> Bool {
             Task { @MainActor in

@@ -27,7 +27,7 @@ extension StageApp {
             if let hit = lines.dropFirst(from).first(where: { $0.hasPrefix(prefix) }) { return hit }
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw StageFailure(description: "no answer to \"\(line)\", only \(lines.suffix(5))")
+        throw StageFailure(description: "no answer to \"\(line)\", only \(lines.suffix(45))")
     }
 
     func windows() async throws -> Windows { Windows(try await ask("where", "where")) }
@@ -73,6 +73,14 @@ extension StageApp {
         AXValueGetValue(copy(e.ref, "AXPosition") as! AXValue, .cgPoint, &p)
         AXValueGetValue(copy(e.ref, "AXSize") as! AXValue, .cgSize, &size)
         return CGPoint(x: p.x + size.width / 2, y: p.y + size.height / 2)
+    }
+
+    /// Settings is an ordinary window, and an app without a Dock icon does not come to the front by itself.
+    func comeToTheFront() async throws {
+        for _ in 0..<100 where focus().app != processID {
+            AXUIElementSetAttributeValue(AXUIElementCreateApplication(processID), "AXFrontmost" as CFString, kCFBooleanTrue)
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     func press(_ label: String) throws -> AXError {
@@ -132,6 +140,8 @@ enum Program {
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down)
             e?.flags = flags
+            e?.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+            e?.setIntegerValueField(.eventSourceStateID, value: 1)
             if let pid { e?.postToPid(pid) } else { e?.post(tap: .cghidEventTap) }
         }
     }
