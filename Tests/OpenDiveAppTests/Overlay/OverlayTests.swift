@@ -64,8 +64,11 @@ extension Live {
             seen.paintMagenta()
             let open = try await eventually("magenta on the screen") { let m = try await picture().magenta; return m > 0.9 ? m : nil }
             // Even so the driver leaves it out, because it is ours.
+            var covered = 0.0
             func driver() async throws -> Double {
-                try await eventually("a screenshot", within: .seconds(20)) { try await desktop.observe(.full()).screenshot.flatMap { NSBitmapImageRep(data: $0.data)?.cgImage }.map { Pixels($0).magenta } }
+                let picture = try await eventually("a screenshot", within: .seconds(20)) { try await desktop.observe(.full()).screenshot.flatMap { NSBitmapImageRep(data: $0.data)?.cgImage }.map(Pixels.init) }
+                covered = max(covered, picture.covered)
+                return picture.magenta
             }
             let ours = try await driver()
             seen.close()
@@ -79,6 +82,8 @@ extension Live {
             let normal = try await driver()
             print("METRIC overlay_in_pictures shared=\(open) shared_in_driver=\(ours) others=\(others) driver=\(normal)")
             #expect(ours < 0.001 && normal < 0.001)
+            // It happened until 0.2.0: the overlay was left out, and then covered in grey like a private window, so the model saw nothing.
+            #expect(covered < 0.05, "the model sees \(covered) of the screen in grey")
             #expect(others < 0.001, "another program's picture shows it")
         }
 

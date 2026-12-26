@@ -97,6 +97,12 @@ struct Pixels {
 
     func isRed(_ x: Int, _ y: Int) -> Bool { let i = (y * width + x) * 4; return bytes[i] > 150 && bytes[i + 1] < 90 && bytes[i + 2] < 90 }
 
+    /// The share that has the very grey with which the driver covers what is private.
+    var covered: Double {
+        let hits = stride(from: 0, to: bytes.count, by: 4).count { i in (0..<3).allSatisfy { abs(Int(bytes[i + $0]) - 128) < 3 } }
+        return Double(hits) / Double(width * height)
+    }
+
     /// The share of the picture that is magenta, which nothing on a Mac is.
     var magenta: Double {
         let hits = stride(from: 0, to: bytes.count, by: 4).count { bytes[$0] > 180 && bytes[$0 + 1] < 90 && bytes[$0 + 2] > 180 }
