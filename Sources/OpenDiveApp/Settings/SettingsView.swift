@@ -109,7 +109,7 @@ private struct GeneralPage: View {
                     ShortcutRow(store: model.app.preferences, title: "Hold to speak", hint: "Speak while you hold it, in any app. A tap listens without it.", key: \.talkShortcut)
                     Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
                 }
-                if model.usesVoice { Toggle(isOn: $model.preferences.speaksReplies) { Explained("Answer aloud", "Says how a task ended, while it listens.") } }
+                Choice("Answer aloud", hint: "Important updates are how a task ended, and a step that needs your OK.", selection: $model.preferences.replies, [(.off, "Never"), (.updates, "Important updates"), (.full, "Everything it says")])
             }
             Section("Instructions for every task") {
                 TextEditor(text: $model.preferences.instructions).font(.words).frame(height: 92).scrollContentBackground(.hidden)

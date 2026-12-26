@@ -17,6 +17,25 @@ public struct Preferences: Sendable, Hashable, Codable {
     public enum Resume: String, Sendable, Hashable, Codable, CaseIterable { case automatic, ask }
     public enum BarPlace: String, Sendable, Hashable, Codable, CaseIterable { case left, center, right }
 
+    /// What is said aloud (F-44). Updates are how a task ended, and a step that needs the person.
+    public enum Replies: String, Sendable, Hashable, Codable, CaseIterable { case off, updates, full }
+
+    /// Speech that leaves this Mac, and to whom (F-52). They agreed to exactly this provider.
+    public struct CloudVoice: Sendable, Hashable, Codable {
+        /// `Provider.id`.
+        public var provider: String
+        public var date: Date
+        /// The model that writes down what they say. Nil: this Mac does.
+        public var hears: String?
+        /// Or one that listens and answers itself, and hands on what is to be done.
+        public var talks: String?
+        /// The model that reads replies aloud. Nil: this Mac does.
+        public var speaks: String?
+        public init(provider: String, date: Date = Date(), hears: String? = nil, talks: String? = nil, speaks: String? = nil) {
+            (self.provider, self.date, self.hears, self.talks, self.speaks) = (provider, date, hears, talks, speaks)
+        }
+    }
+
     /// Light or dark, whatever the Mac does, or the same as the Mac.
     public enum Appearance: String, Sendable, Hashable, Codable, CaseIterable { case system, light, dark }
 
@@ -32,8 +51,9 @@ public struct Preferences: Sendable, Hashable, Codable {
     public var talkShortcut = Shortcut(key: .space, modifiers: .option)
     /// After a tap on that key, or on the microphone, it listens until it is told to stop. Otherwise for one sentence.
     public var keepsListening = false
-    /// Says how a task ended aloud, while listening is on.
-    public var speaksReplies = false
+    public var replies = Replies.off
+    /// Nil as long as they have not agreed that sound may leave this Mac.
+    public var cloudVoice: CloudVoice?
     /// `provider:model`, as `ModelFactory` reads it.
     public var model = "openrouter:anthropic/claude-haiku-5.5"
     /// Takes over when the first one fails twice. Nil means never.
@@ -82,7 +102,10 @@ public struct Preferences: Sendable, Hashable, Codable {
         readOptional(.voiceConsent, into: &voiceConsent)
         read(.talkShortcut, into: &talkShortcut)
         read(.keepsListening, into: &keepsListening)
-        read(.speaksReplies, into: &speaksReplies)
+        // Until December 2026 this was a yes or a no.
+        if (try? c.decodeIfPresent(Bool.self, forKey: .speaksReplies)) == true { replies = .updates }
+        read(.replies, into: &replies)
+        readOptional(.cloudVoice, into: &cloudVoice)
         read(.model, into: &model)
         readOptional(.strongerModel, into: &strongerModel)
         read(.instructions, into: &instructions)
@@ -110,7 +133,8 @@ public struct Preferences: Sendable, Hashable, Codable {
         try c.encode(voiceConsent, forKey: .voiceConsent)
         try c.encode(talkShortcut, forKey: .talkShortcut)
         try c.encode(keepsListening, forKey: .keepsListening)
-        try c.encode(speaksReplies, forKey: .speaksReplies)
+        try c.encode(replies, forKey: .replies)
+        try c.encode(cloudVoice, forKey: .cloudVoice)
         try c.encode(model, forKey: .model)
         try c.encode(strongerModel, forKey: .strongerModel)
         try c.encode(instructions, forKey: .instructions)
@@ -133,7 +157,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, talkShortcut, keepsListening, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, display
+        case consent, voiceConsent, talkShortcut, keepsListening, speaksReplies, replies, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

@@ -113,6 +113,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if job == nil { nextInQueue() }
         case .dequeue(let id): change { $0.queue.removeAll { $0.id == id } }
         case .stop:
+            hush()
             deafen()
             await stop()
         case .pause: await hold(.asked)
@@ -123,6 +124,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .letGoOfKey: await letGoOfKey()
         case .use(.typing):
             takenBack += 1
+            hush()
             deafen()
             if let job, job.isEarly { await end(job, .stopped) }
             await ears?.close(upTo: openings)
@@ -169,6 +171,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func say(_ text: String, showsOnly: Bool, isSpoken: Bool = false, doneEarly: String? = nil) async {
         guard let text = Self.instruction(text) else { return }
+        hush() // they have moved on
         if let job, job.isEarly { await end(job, .stopped) } // typed meanwhile, and that is what counts
         if let job { await correct(job, text, showsOnly: showsOnly, isSpoken: isSpoken) } else { start(text, showsOnly: showsOnly, isSpoken: isSpoken, doneEarly: doneEarly) }
     }
@@ -263,7 +266,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             default: break
             }
         }
-        if case .completed(let text) = result, listening != nil, job.preferences.speaksReplies, let ears { Task { await ears.speak(Words.aloud(text)) } }
+        if job.preferences.replies != .off, let words = Words.aloud(result) { speak(words) }
     }
 
     /// Only after a task that went well: after a stop or a failure the person decides whether to go on.
@@ -323,6 +326,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.isHeldByKey = false
         if job.hold == .takeover { await letGo(job) }
     }
+
+    private func speak(_ words: String, waits: Bool = false) {
+        if let ears { Task { await ears.speak(words, waits: waits) } }
+    }
+    private func hush() { if let ears { Task(priority: .high) { await ears.hush() } } }
 
     /// From here on nothing counts that was said. The sound system is told, and may take its time.
     private func deafen(_ problem: VoiceProblem? = nil) {
@@ -503,6 +511,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard let job = current(id) else { return }
         switch signal {
         case .stop:
+            hush()
             deafen()
             await stop()
         // While a question is open nothing happens on the desktop, and to answer it they have to move the mouse.
@@ -570,6 +579,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
                     $0.phase = .review
                     $0.question = question
                 }
+                if job.preferences.replies != .off { speak(Words.aloud(request)) }
             }
         } onCancel: { Task { await self.withdraw(id, question.id) } }
     }
@@ -805,9 +815,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 if !job.hasAsked { $0.label = Self.looking }
                 if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
             }
-        case .text(let text): change { $0.reply += text }
+        case .text(let text):
+            change { $0.reply += text }
+            job.unspoken += text
         case .approaching(let place): change { $0.cursor = .init(at: place.center, step: $0.steps + 1) }
         case .acting(let step):
+            // What it says before it does something. The last words of a task are its ending.
+            if job.preferences.replies == .full, !job.unspoken.allSatisfy(\.isWhitespace) { speak(Words.aloud(job.unspoken), waits: true) }
+            job.unspoken = ""
             job.step = step
             job.lastTier = step.tier
             job.appID = step.app.bundleID
@@ -858,6 +873,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func fail(_ job: Job, _ problem: Problem) {
         deafen() // nothing can go on until they have done something
+        if job.preferences.replies != .off { speak(Words.aloud(problem.text)) }
         if job.runner != nil { remember(job, ending: "Failed: \(problem.text)") }
         change {
             $0.phase = .failed(problem.text)
