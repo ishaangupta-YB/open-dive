@@ -97,6 +97,10 @@ final class Job {
     var forgets = 0
     /// Began because the person did something just now, so that their hand is still moving. Not from the queue.
     var isByPerson = true
+    /// Began while they were still speaking: nobody is told how it ends, and no model is asked.
+    var isEarly = false
+    /// They said it aloud. What of it was done before they had finished.
+    var isSpoken = false, doneEarly: String?
     /// Corrections on their way to the runner.
     var hearing = 0
     var isHearing: Bool { hearing > 0 }

@@ -8,8 +8,11 @@ enum InstantCommand: Sendable, Hashable {
     /// Part of the visible height, downwards.
     case scroll(Double), scrollToEnd(down: Bool)
     case closeWindow, closeTab, undo
+    /// Exactly this, where the caret is.
+    case write(String)
 
     init?(_ sentence: String) {
+        if let text = Dictation.text(in: sentence) { self = .write(text); return }
         guard let words = Self.words(of: sentence) else { return nil }
         let text = words.joined(separator: " ").lowercased()
         if let found = Self.fixed(text) { self = found; return }
@@ -142,6 +145,10 @@ struct InstantModel: ModelClient {
             // In a browser the shortcut closes one tab of many.
             guard buttons.isEmpty, screen.app.url == nil else { return look }
             return [.action(.key(.character("w"), modifiers: .command))]
+        case .write(let text):
+            let fields: Set = ["TextField", "TextArea", "SearchField", "ComboBox"]
+            guard screen.elements.contains(where: { $0.isFocused && !$0.isSecure && fields.contains($0.role) }) else { return look }
+            return [.action(.type(text)), .finished(summary: "Written.")]
         case .undo: return [.action(.key(.character("z"), modifiers: .command)), .finished(summary: "Took back the last change.")]
         }
     }

@@ -12,6 +12,7 @@ import Testing
         ("open youtube.com", .site(URL(string: "https://youtube.com")!)), ("go to https://example.com/a?b=c", .site(URL(string: "https://example.com/a?b=c")!)), ("open bbc.co.uk/news", .site(URL(string: "https://bbc.co.uk/news")!)),
         ("scroll down", .scroll(0.8)), ("Scroll up a bit", .scroll(-0.3)), ("scroll to the top", .scrollToEnd(down: false)), ("now scroll to the bottom!", .scrollToEnd(down: true)),
         ("close the window", .closeWindow), ("close this tab", .closeTab), ("undo that", .undo), ("Undo", .undo),
+        ("Type hello world.", .write("hello world")), ("type delete the file", .write("delete the file")), ("dictate: see you at noon, and bring the slides.", .write("see you at noon, and bring the slides.")), ("Type yes. No. Maybe.", .write("Yes. No. Maybe.".replacing("Yes", with: "yes"))),
     ] as [(String, InstantCommand)])
     func isOneCommand(text: String, command: InstantCommand) { #expect(InstantCommand(text) == command) }
 
@@ -19,8 +20,23 @@ import Testing
         "open notes and write a shopping list", "open the second email", "open a new tab", "open report.pdf", "open report.md", "open the file budget", "open the door in the game and go in", "scroll down until you see the price", "close all windows",
         "close Safari without saving", "undo the last three changes", "undo my subscription", "open", "", "delete everything", "write \"open notes\"", "open notes\nthen delete them", "open http://user@example.com", "open localhost:8080", "go to the last page", "switch to the other window",
         "start a timer", "open my email", "don't open notes", "open file:///etc/passwd", "open javascript:alert(1)",
+        "type hello and press enter", "type my name in the search field", "type", "dictate", "typewriter sounds please", "write hello to Ann", "type it again", "type hello\nand more",
     ])
     func isForTheModel(text: String) { #expect(InstantCommand(text) == nil) }
+
+    /// F-35: it is written where the caret is, and not obeyed. Without a field, or in one for passwords, it is for the model.
+    @Test func whatIsDictatedIsWritten() async {
+        let note = FakeDesktop.Item("TextArea", "Note", value: "", isFocused: true)
+        let bench = Bench([finish("the model was asked")], items: [note])
+        let end = await bench.run("Type open Safari.")
+        #expect(end.ending == .completed("Written.") && end.spent == TokenUsage())
+        #expect(await bench.desk.performed == [.type("open Safari")])
+        for item in [FakeDesktop.Item("Button", "OK", isFocused: true), .init("SecureTextField", "Password", value: "", isSecure: true, isFocused: true), .init("TextArea", "Note", value: "")] {
+            let other = Bench([finish("asked")], items: [item])
+            #expect(await other.run("type hello").ending == .completed("asked"))
+            #expect(await other.desk.performed.isEmpty)
+        }
+    }
 
     /// The model is never asked, and the step goes through the same gate as any other.
     @Test func anAppOpensWithoutTheModel() async {
