@@ -142,6 +142,29 @@ import Testing
         await listener.close(upTo: 1)
     }
 
+    /// F-44: how long until a reply is heard. The way through the sound device and the microphone is part of it.
+    @Test func aReplyBeginsAtOnce() async throws {
+        let microphone = Microphone(), heard = Mutex<ContinuousClock.Instant?>(nil), key = ProcessInfo.processInfo.environment["VERCEL_API_KEY"]
+        let listening = Task { for try await sound in microphone.listen(.held) where sound.samples.contains(where: { abs($0) > 0.02 }) { heard.withLock { $0 = $0 ?? .now } } }
+        defer { listening.cancel() }
+        try await Task.sleep(for: .seconds(1))
+        let own = SystemSpeaker()
+        var speakers: [(String, any Speaker, Int)] = [("this Mac", own, 12)]
+        if let key { speakers.append((Gateway.speaks, CloudMouth(own) { CloudChoice(voice: .init(provider: Gateway.provider, speaks: Gateway.speaks), key: key) }, 5)) }
+        for (name, speaker, rounds) in speakers {
+            var waits: [Double] = []
+            for round in 0..<rounds {
+                heard.withLock { $0 = nil }
+                let began = ContinuousClock.now
+                await speaker.speak("I told Ann that Tuesday works, number \(round).")
+                waits.append(heard.withLock { $0 }.map { Self.ms($0 - began) } ?? .nan)
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            print("METRIC loop_first_sound_ms \(name): first=\(waits[0]) p50=\(Self.percentile(Array(waits.dropFirst()), 0.5)) max=\(waits.dropFirst().max() ?? 0) n=\(rounds)")
+            #expect(!waits.contains { $0.isNaN })
+        }
+    }
+
     /// A video may stop the agent, which only holds it back. A person has to be able to over music.
     @Test func stopIsHeardOverAnotherApp() async throws {
         let listener = Listener(try await Self.parts()), log = Log(), stop = try Self.recording("Stop!")
