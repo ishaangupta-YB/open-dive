@@ -14,6 +14,7 @@ enum Browser: String, CaseIterable {
     }
 
     /// Quotes, brackets and the marks that set the direction of writing.
+    var isChromium: Bool { switch self { case .chrome, .chromium, .edge, .brave, .arc, .vivaldi, .opera: true; default: false } }
     private static let wrapping = CharacterSet(charactersIn: " \u{200E}\u{200F}\u{2068}\u{2069}\"“”„‘’()（）「」[]")
 
     func isPrivate(title: String) -> Bool {
@@ -29,7 +30,7 @@ enum Browser: String, CaseIterable {
                 // "Page, Private Browsing" and "Page — Private Browsing", but not a page that is about it.
                 return ",،、，—–-".contains(before) || word.hasPrefix("con ")
             }
-        case .chrome, .chromium, .edge, .brave, .arc, .vivaldi, .opera:
+        case _ where isChromium:
             guard let last = title.last, ")）]".contains(last), let start = title.lastIndex(where: { "(（[".contains($0) }) else { return false }
             let word = title[start...].trimmingCharacters(in: Self.wrapping)
             return Self.chromiumWords.contains(word) || word.hasPrefix("private")

@@ -47,7 +47,8 @@ final class OverlayPart: AppPart {
         let face = state.phase == .idle ? state.ending.map(Face.init) : nil, isInBar = face != nil && bar?.model.form == .full
         let text = face.flatMap { state.ending == .stopped ? nil : $0.title } ?? reply?.text
         let shown = isInBar ? nil : timer.show(text.map { .init(text: $0, color: nil) })
-        let words = shown?.text ?? (card?.isRead ?? false ? text : nil)
+        // A long task says many things. Only the newest is news, and the bar and the history have the rest.
+        let words = (shown?.text ?? (card?.isRead ?? false ? text : nil)).map { face == nil ? OverlayLayout.newest($0) : $0 }
         card?.show(words.map(Face.lines), face, at: app.preferences.value.replyPlace, canClose: !state.hasTask, cursor: state.hasTask ? state.cursor?.at : nil)
     }
     private var bar: BarPart? { app.parts.lazy.compactMap { $0 as? BarPart }.first }

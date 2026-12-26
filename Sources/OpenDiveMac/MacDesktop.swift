@@ -199,7 +199,11 @@ public actor MacDesktop: DesktopDriver {
     /// `atEnd` when we gave the field the focus: the click that did so left the caret in the middle.
     private static func entry(for check: TargetCheck, atEnd: Bool = false) -> Entry {
         guard let field = check.element else { return .keys }
-        guard field.isInWebPage else { return field.canSet("AXSelectedText") ? .insertion : .keys }
+        guard field.isInWebPage else {
+            // The address bar of Chrome shows a text put in this way, but does not take it for typed: it suggests nothing, and Return
+            // does nothing (Chrome 150, 2026-12-26).
+            return field.canSet("AXSelectedText") && Browser(rawValue: check.app.bundleID)?.isChromium != true ? .insertion : .keys
+        }
         // Chromium may show a value set this way without telling the page. A text area may be a rich editor, which has none.
         guard check.role == "TextField", field.canSet("AXValue"), AXTree.copy(field, "ChromeAXNodeId") == nil,
               let value = AXTree.copy(field, "AXValue") as? NSString else { return .keys }
