@@ -43,7 +43,7 @@ struct SoftSign: View {
             PointerShape().fill(.theme(level == nil ? .agent : .listening)).frame(width: arrow, height: arrow).offset(x: arrow * 0.04, y: arrow * 0.04)
                 .transition(.scale(scale: 0.5).combined(with: .opacity))
         } else {
-            Image(systemName: face.symbol).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(face.role.map(Color.theme) ?? .theme(.mutedForeground))
+            Image(systemName: face.symbol).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(face.role == .done ? .theme(.link) : face.role.map(Color.theme) ?? .theme(.mutedForeground)) // the colour of done is a ground, too dark for a sign
                 .contentTransition(.symbolEffect(.replace)).transition(.scale(scale: 0.5).combined(with: .opacity))
         }
     }
