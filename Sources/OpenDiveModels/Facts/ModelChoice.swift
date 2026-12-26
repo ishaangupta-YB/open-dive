@@ -16,7 +16,7 @@ public struct ModelChoice: Sendable, Hashable, Identifiable {
 
 extension Provider {
     /// The first is what a new key starts with. Spelling checked on 2026-12-26 against the public model lists of OpenRouter,
-    /// Vercel and Sandbase, and for the others against research/notes/04-cloud-models.md.
+    /// Vercel, Sandbase and Vultr, and for the others against research/notes/04-cloud-models.md.
     public var choices: [ModelChoice] {
         let gateway = ["anthropic/claude-haiku-5.5", "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash-1214", "google/gemini-3.5-flash-lite", "anthropic/claude-sonnet-5.6",
                        "openai/gpt-6.1-terra", "google/gemini-helium", "anthropic/claude-opus-5.6", "openai/gpt-6.2-sol", "google/gemini-4-carbon"]
@@ -29,6 +29,7 @@ extension Provider {
         case "openrouter": gateway + ["google/gemma-4-31b-it", "google/gemma-4-31b-it:free", "particle-ai/particle-1:free"]
         case "vercel": gateway + ["alibaba/qwen4-35b-a3b"]
         case "sandbase": gateway
+        case "vultr": ["deepseek-v4.1-flash-1214:free", "deepseek-v4.1-flash-1214", "qwen4-35b-a3b"]
         case "sandbase-anthropic": ["anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.6", "anthropic/claude-opus-5.6"]
         case "sandbase-openai": ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "openai/gpt-6.2-sol"]
         case "sandbase-gemini": ["google/gemini-3.5-flash-lite", "google/gemini-helium", "google/gemini-4-carbon"]

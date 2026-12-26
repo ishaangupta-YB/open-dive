@@ -40,7 +40,7 @@ public struct ModelInfo: Sendable, Hashable {
 /// Models we know something about, and the only place with prices. Any other model works too: strict
 /// trust, unknown price, calibrated before first use.
 /// Prices checked 2026-12-24 against each vendor's page (research/notes/04-cloud-models.md), those of Gemma, Particle and Qwen 4
-/// 2026-12-26 against the lists of OpenRouter and Vercel.
+/// 2026-12-26 against the lists of OpenRouter, Vercel and Vultr.
 public enum ModelCatalogue {
     public static let all: [ModelInfo] = [
         ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", speed: .fastest, trust: .standard, effort: "none",
@@ -69,8 +69,11 @@ public enum ModelCatalogue {
 
     private static let aliases = ["deepseek-v4-1-flash-1214": "deepseek-flash", "deepseek-v4-1-flash": "deepseek-flash"]
 
+    /// Where a provider charges something else than the maker and does not say in its reply what a request cost.
+    private static let ownPrices = ["vultr:deepseek-flash": Price(0.15, cached: 0.06, 0.60)] // https://api.vultrinference.com/docs/models.md
+
     static func billing(_ provider: Provider, model: String, info: ModelInfo?) -> Billing {
-        Billing(isFree: provider.isLocal || Billing.isFree(model), price: info?.price)
+        Billing(isFree: provider.isLocal || Billing.isFree(model), price: info.flatMap { ownPrices["\(provider.id):\($0.id)"] ?? $0.price })
     }
 
     /// What a request of this size costs. Nil when the price is unknown.

@@ -3,7 +3,7 @@
 **Status:** Accepted. Default model decided by the bake-off below, 2026-12-24 · **Evidence:** research/notes/04, 05
 
 ## Decision
-**Adapters:** OpenAI Responses, Anthropic Messages, Gemini, and one OpenAI-compatible adapter covering DeepSeek, Vercel AI Gateway, OpenRouter, Groq, Ollama, LM Studio and llama.cpp. Each owns its image size, coordinate convention, caching and retries.
+**Adapters:** OpenAI Responses, Anthropic Messages, Gemini, and one OpenAI-compatible adapter covering DeepSeek, Vercel AI Gateway, OpenRouter, Groq, Vultr, Ollama, LM Studio and llama.cpp. Each owns its image size, coordinate convention, caching and retries.
 
 | Role | Start with | Cost per 10-step task (computed, not measured) |
 |---|---|---|
@@ -41,7 +41,7 @@ Same tasks, one run each, on a desktop in our own container instead of Daytona (
 | Nemotron 3.5 Super VL | no: never pointed at what only the picture shows | | NVIDIA asks not to send personal data to the free one |
 | DeepSeek V4.1 Flash, Sandbase, free | the live test passed | 10 s with waiting | "overloaded" most of the time; no word about data |
 
-**Free: DeepSeek through Vercel's monthly credit.** The default stays Haiku: a free account ends in the middle of a month, and Vercel leaves out Claude, GPT and Gemini. Models that cost nothing by themselves are for trying.
+**Free: DeepSeek through Vercel's monthly credit.** The default stays Haiku: a free account ends in the middle of a month, and Vercel leaves out Claude, GPT and Gemini. Models that cost nothing by themselves are for trying. Vultr has a free DeepSeek with 30 requests a minute, no daily limit named and no training, which would be the better one; nobody has tried it with a key.
 
 **Llama:** the Llama family has been superseded by Meta's Muse models, and Llama 4's licence excludes EU-based users from its vision features. Any model Ollama or llama.cpp can serve still works.
 
