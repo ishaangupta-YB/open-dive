@@ -25,6 +25,12 @@ import OpenDiveSession
         set { app.preferences.value = newValue }
     }
 
+    /// Taking the yes back closes the microphone at once.
+    var usesVoice: Bool {
+        get { preferences.voiceConsent != nil }
+        set { preferences.voiceConsent = newValue ? .now : nil }
+    }
+
     // MARK: Hidden things
 
     /// False when what was typed is no site.

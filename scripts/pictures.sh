@@ -3,7 +3,7 @@
 # started on, as <folder>/<state>-<light|dark>.png. For somebody to look at: no test knows whether a window is beautiful.
 cd "$(dirname "$0")/.." || exit 2
 out="$1"; rm -rf "$out"; mkdir -p "$out"
-IFS=';' read -ra states <<< "${2:-idle;listening;working;working, with a queue;paused by the person;paused on request;done;stalled;error;review;review, a payment}"
+IFS=';' read -ra states <<< "${2:-idle;listening;listening, with words;no microphone;working, listening;working;working, with a queue;paused by the person;paused on request;done;stalled;error;review;review, a payment}"
 swift build --product OpenDiveStage || exit 1
 . ./scripts/with-screen.sh
 pipe="$out/lines"; mkfifo "$pipe"
