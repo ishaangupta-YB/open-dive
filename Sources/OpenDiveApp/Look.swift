@@ -31,7 +31,9 @@ struct AppMark: View {
     var size = 64.0
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).fill(Look.brand)
-            .overlay { Circle().stroke(.white.opacity(0.28), lineWidth: size * 0.035).frame(width: size * 0.62).offset(x: -size * 0.11, y: -size * 0.11) }
+            // The ripple of a click, around the tip.
+            .overlay { Circle().stroke(.white.opacity(0.18), lineWidth: size * 0.03).frame(width: size * 0.66).offset(x: -size * 0.11, y: -size * 0.11) }
+            .overlay { Circle().stroke(.white.opacity(0.4), lineWidth: size * 0.03).frame(width: size * 0.38).offset(x: -size * 0.11, y: -size * 0.11) }
             .overlay { PointerShape().fill(.white).shadow(color: .black.opacity(0.22), radius: size * 0.05, y: size * 0.03).frame(width: size * 0.46, height: size * 0.46).offset(x: size * 0.06, y: size * 0.06) }
             .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
             .frame(width: size, height: size)
