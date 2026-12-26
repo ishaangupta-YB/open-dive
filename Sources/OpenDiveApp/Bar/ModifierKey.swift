@@ -124,7 +124,7 @@ import OpenDiveMac
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
             CFMachPortInvalidate(port)
             // It may be the one that is just calling.
-            nonisolated(unsafe) let box = box
+            let box = box
             DispatchQueue.main.async { box.release() }
         }
     }
