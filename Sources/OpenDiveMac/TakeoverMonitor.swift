@@ -58,7 +58,8 @@ public final class TakeoverMonitor: Sendable {
             let now = state.withLock { s in s.loop = CFRunLoopGetCurrent(); return State(port: s.port, access: s.access) }
             guard now.access != nil else { return } // stopped before it began
             let port = now.port
-            if let port { CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes) }
+            // There is no source any more when `stop` came in between, and adding none ends the app.
+            if let port, let source = CFMachPortCreateRunLoopSource(nil, port, 0) { CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes) }
             let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), port == nil ? 0.03 : 0.25, 0, 0) { [weak self] _ in self?.tick() }
             CFRunLoopAddTimer(CFRunLoopGetCurrent(), timer, .commonModes)
             CFRunLoopRun()
@@ -133,8 +134,10 @@ public final class TakeoverMonitor: Sendable {
 
     private func tick() {
         let (ticks, hasTap, isRunning) = state.withLock { s in s.ticks += 1; return (s.ticks, s.port != nil, s.access != nil) }
+        // A loop forgets a stop that came before it ran.
+        guard isRunning else { return CFRunLoopStop(CFRunLoopGetCurrent()) }
         if hasTap || ticks % 8 == 1 { watch() }
-        guard !hasTap, isRunning else { return }
+        guard !hasTap else { return }
         // Keys we send go straight to an app and never show here.
         let isDown = CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_Escape))
         let signal: TakeoverDetector.Signal? = state.withLock { s in

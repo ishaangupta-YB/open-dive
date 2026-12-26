@@ -1,0 +1,14 @@
+# tests: aNewStart|thePersonAlways
+diff --git a/Sources/OpenDiveMac/TakeoverMonitor.swift b/Sources/OpenDiveMac/TakeoverMonitor.swift
+index b82ce1a..f97c2f4 100644
+--- a/Sources/OpenDiveMac/TakeoverMonitor.swift
++++ b/Sources/OpenDiveMac/TakeoverMonitor.swift
+@@ -70,7 +70,7 @@ public final class TakeoverMonitor: Sendable {
+     }
+ 
+     private func makeTap() -> CFMachPort? {
+-        let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
++        let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+                                     .scrollWheel, .keyDown, .flagsChanged]
+         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+         return CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask,

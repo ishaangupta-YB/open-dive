@@ -1,0 +1,14 @@
+# tests: whatWasMeant|hardwareCanAnswer
+diff --git a/Sources/OpenDiveApp/Bar/BarPart.swift b/Sources/OpenDiveApp/Bar/BarPart.swift
+index db8191c..120fdf3 100644
+--- a/Sources/OpenDiveApp/Bar/BarPart.swift
++++ b/Sources/OpenDiveApp/Bar/BarPart.swift
+@@ -94,7 +94,7 @@ final class BarPart: AppPart {
+         // What begins or ends while the bar is away has to be seen.
+         if model.form == .hidden, state.hasTask && !old.hasTask || state.ending != nil && old.ending == nil { model.form = .full }
+         if model.form == .small, !state.hasTask { model.form = .full }
+-        if asked != state.question { // all of it: what they said yes to is what they read
++        if asked?.id != state.question?.id { // all of it: what they said yes to is what they read
+             asked = state.question
+             approval.ask(state.question)
+         }
