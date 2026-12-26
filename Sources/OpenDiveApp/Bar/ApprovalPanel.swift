@@ -88,7 +88,7 @@ import OpenDiveMac
         }
     }
 
-    private static func askTheOwner(_ reason: String) async -> Bool {
+    static func askTheOwner(_ reason: String) async -> Bool {
         let context = LAContext()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { done in context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in done.resume(returning: ok) } }

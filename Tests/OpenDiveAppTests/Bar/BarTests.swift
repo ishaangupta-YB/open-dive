@@ -228,6 +228,26 @@ extension Live {
             #expect(try await stage.show("done", "working").bar.frame.origin == home.origin, "and it comes home")
         }
 
+        /// Who chose never to be asked sees it for as long as a task runs, in both forms of the bar, and only then.
+        @Test func notAskingIsAlwaysInSight() async throws {
+            let stage = try await StageApp("working", "bar")
+            defer { stage.stop() }
+            func says() -> Bool { stage.elements.contains { ($0.label + $0.value).contains("Not asking before risky steps") } }
+            try await stage.show("working")
+            #expect(!says())
+            for mode in ["light", "dark"] {
+                try await stage.show(mode, "unasked on")
+                #expect(says(), "\(mode)")
+                try await stage.show("minimise")
+                #expect(says(), "the small bar in \(mode)")
+                try await stage.show("write")
+            }
+            try await stage.show("unasked off")
+            #expect(!says(), "at once, in the middle of the task")
+            try await stage.show("unasked on", "idle")
+            #expect(!says(), "nothing runs")
+        }
+
         /// The colours are the theme's own, and the choice in Settings changes every open window at once.
         @Test func everyOpenWindowFollowsTheChoice() async throws {
             let stage = try await StageApp("review", "bar")

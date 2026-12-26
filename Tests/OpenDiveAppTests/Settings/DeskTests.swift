@@ -140,3 +140,23 @@ extension Live { @MainActor @Suite struct ShortcutTests {
         #expect(store.value.shortcut == .init(key: .character("k"), modifiers: [.control, .option, .shift]))
     }
 } }
+
+/// "Never ask me", which only the owner of the Mac may turn on.
+@MainActor @Suite struct NeverAskTests {
+    @Test func onlyTheOwnerTurnsItOnAndAnybodyTurnsItOff() async throws {
+        let suite = "never-\(UUID().uuidString)", store = PreferenceStore(UserDefaults(suiteName: suite)!)
+        let app = AppContext(session: Session(ScriptedSession()), preferences: store, keys: KeyStore(vault: MemoryVault())), model = SettingsModel(app)
+        var asked: [String] = [], isOwner = false
+        model.prove = { asked.append($0); return isOwner }
+        #expect(!model.preferences.neverAsks, "it has to be off until somebody wants it")
+        await model.neverAskAgain()
+        #expect(!model.preferences.neverAsks && asked.count == 1 && asked[0].contains("without asking you"), "refused or cancelled")
+        isOwner = true
+        await model.neverAskAgain()
+        #expect(model.preferences.neverAsks && asked.count == 2)
+        // After a restart.
+        #expect(PreferenceStore(UserDefaults(suiteName: suite)!).value.neverAsks)
+        model.askAgain()
+        #expect(!model.preferences.neverAsks && asked.count == 2 && !PreferenceStore(UserDefaults(suiteName: suite)!).value.neverAsks)
+    }
+}

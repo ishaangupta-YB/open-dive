@@ -42,7 +42,7 @@ struct BarView: View {
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
             if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending, steps: model.steps) { model.dismiss() } }
             if !state.queue.isEmpty { QueueRows(queue: state.queue, start: state.hasTask ? nil : { model.app.session.send(.resume) }) { model.app.session.send(.dequeue($0)) } }
-            if state.hasTask || state.isRecording { Footer(state: state) }
+            if state.hasTask || state.isRecording { Footer(state: state, isUnasked: model.app.preferences.value.neverAsks) }
         }
         .frame(width: Self.width)
     }
@@ -82,6 +82,7 @@ struct BarView: View {
                 .font(.strong).lineLimit(1).frame(maxWidth: 260).fixedSize(horizontal: true, vertical: false).allowsHitTesting(false)
             if let to = state.sendingTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help(Footer.sending(to)).accessibilityLabel(Footer.sending(to)) }
             if state.isRecording { RecordingBadge(isSmall: true) }
+            if state.hasTask, model.app.preferences.value.neverAsks { UnaskedBadge(isSmall: true) }
             if let hearing = state.hearing { VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)).accessibilityHidden(false).accessibilityLabel("Listening") }
             if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 24) { model.app.session.send(.stop) } }
             RoundButton(symbol: "chevron.down", name: "Show more", size: 24) { model.form = .full }
@@ -305,7 +306,7 @@ private struct QueueRows: View {
 
 /// Who receives the screen now (S-29), what the task has cost, and whether it is being recorded (S-31).
 private struct Footer: View {
-    let state: SessionState
+    let state: SessionState, isUnasked: Bool
     static func sending(_ to: String) -> String { "Your screen goes to \(ScreenText.clean(to, limit: 40))" }
 
     var body: some View {
@@ -313,6 +314,7 @@ private struct Footer: View {
             if state.hasTask {
                 if let to = state.sendingTo { Label(Self.sending(to), systemImage: "eye.fill").foregroundStyle(.theme(.popoverForeground)) } else { Label("Nothing is being sent", systemImage: "eye.slash") }
                 Spacer(minLength: 8)
+                if isUnasked { UnaskedBadge().padding(.trailing, 5) }
                 if state.isRecording { RecordingBadge().padding(.trailing, 5) }
                 Text(verbatim: "\(state.steps) \(state.steps == 1 ? "step" : "steps")")
                 Text(verbatim: "·").accessibilityHidden(true)
@@ -327,6 +329,18 @@ private struct Footer: View {
 
 private struct TightLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View { HStack(spacing: 5) { configuration.icon; configuration.title } }
+}
+
+/// They chose never to be asked, and should not forget it while something runs.
+private struct UnaskedBadge: View {
+    var isSmall = false
+    var body: some View {
+        HStack(spacing: 5) { Image(systemName: "hand.raised.slash.fill"); if !isSmall { Text("Not asking") } }
+            .font(.small).foregroundStyle(.theme(.pausedInk))
+            .padding(.horizontal, isSmall ? 5 : 7).padding(.vertical, 2).background(.theme(.paused), in: .rect(cornerRadius: Theme.Radius.small)).fixedSize()
+            .help("Risky steps happen without a question. Change it in Settings.")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Not asking before risky steps")
+    }
 }
 
 private struct RecordingBadge: View {

@@ -101,14 +101,14 @@ final class BarPart: AppPart {
             approval.ask(state.question)
         }
         avoid(state.phase == .working ? state.cursor?.at : nil)
-        if Face(old).name != Face(state).name || state.ending != nil && old.ending != state.ending { announce(state) }
+        if Face(old).name != Face(state).name || state.ending != nil && old.ending != state.ending { announce(state, begins: state.hasTask && !old.hasTask) }
     }
 
     /// VoiceOver says it when the state changes, wherever the person is.
-    private func announce(_ state: SessionState) {
+    private func announce(_ state: SessionState, begins: Bool = false) {
         let text = if let question = state.question { QuestionText(question.request).spoken + " Press \(ShortcutCheck.text(app.preferences.value.shortcut)) to go there." }
             else if state.phase == .idle, let ending = state.ending { Face(ending).spoken } else { Face(state).spoken }
-        NSAccessibility.post(element: bar, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        NSAccessibility.post(element: bar, notification: .announcementRequested, userInfo: [.announcement: begins && app.preferences.value.neverAsks ? text + ". Not asking before risky steps" : text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     // MARK: Windows
