@@ -52,6 +52,24 @@ import Testing
         #expect(Self.list.proof(of: Self.list.elements[3]).facts.map(\.id.index) == [3, 2])
     }
 
+    /// Found by the gate: every drop on a folder in Finder's list view was called off.
+    @Test func aTriangleThatTurnsIntoAGroupIsTheSameRow() {
+        func e(_ i: Int, _ role: String, _ label: String, y: Double) -> UIElement { UIElement(id: ElementID(generation: 1, index: i), role: role, label: label, frame: Rect(x: Double(i % 3) * 60, y: y, width: 50, height: 18)) }
+        let s = Snapshot(generation: 1, app: AppInfo(bundleID: "a", name: "A"), elements: [
+            e(0, "DisclosureTriangle", "", y: 0), e(1, "TextField", "", y: 0), e(2, "StaticText", "Folder", y: 0), e(4, "TextField", "", y: 40)])
+        let proof = s.proof(of: s.elements[1])
+        func failure(_ role: String, _ label: String = "", text: String = "Folder") -> Proof.Failure? {
+            proof.failure { id in
+                var look = Look(s.elements[id.index])
+                if id.index == 0 { (look.role, look.label) = (role, label) }
+                if id.index == 2 { look.label = text }
+                return look
+            }
+        }
+        #expect(proof.facts.count == 3 && failure("DisclosureTriangle") == nil && failure("Group") == nil)
+        #expect(failure("Button") == .otherRow && failure("Group", "Delete") == .otherRow && failure("Group", text: "Other") == .otherRow)
+    }
+
     @Test func aClockBesideItMayRunOn() {
         let s = Self.screen(["3 minutes ago", "3 minutes ago"]), proof = s.proof(of: s.elements[1])
         func look(_ text: String) -> (ElementID) -> Look? { { id in var l = Look(s.elements[id.index]); if id.index == 0 { l.label = text }; return l } }
