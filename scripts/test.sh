@@ -18,8 +18,13 @@ if [ -z "$filter" ]; then
   filter='TaskRunnerTests|LimitTests' run OpenDiveCoreTests
   run OpenDiveCoreTests --skip 'TaskRunnerTests|LimitTests'
 else run OpenDiveCoreTests; fi
-others=()
-for r in "$bin"/*-test-runner; do n="$(basename "$r" -test-runner)"; [ "$n" = OpenDiveCoreTests ] || { others+=("$n"); run "$n" & }; done
+others=(); alone='stopWorksWhateverHangs|instantMeansInstant'; skip=()
+if [ -z "$filter" ]; then filter="$alone" run OpenDiveSessionTests; skip=(--skip "$alone"); fi
+for r in "$bin"/*-test-runner; do
+  n="$(basename "$r" -test-runner)"; [ "$n" = OpenDiveCoreTests ] && continue
+  others+=("$n")
+  if [ "$n" = OpenDiveSessionTests ]; then run "$n" "${skip[@]}" & else run "$n" & fi
+done
 wait
 flock -u 9
 for n in OpenDiveCoreTests "${others[@]}"; do
