@@ -23,9 +23,11 @@
 | A field's value is not part of the driver's last look | In a list the name of a file is the value of a field without a label. The runner compares it a moment before, the driver then only the rest of the row and the place |
 | CPU while a mark follows something | 2.9%. At rest 0.5%, below the 1% that was asked for |
 | "Show me" (F-23) with a real model | not shown |
+| Unread by anybody else | The fixes the reviewers made themselves |
 | Direct calls to OpenAI, Anthropic, Google, DeepSeek, Ollama | not tried (#29). Everything ran through OpenRouter, Vercel and Sandbase |
 | macOS 15, 27.0, 27.3, Intel, Touch ID, a notch, two displays | not seen |
 | A program with an active event tap can approve a question (S-18) | It can blank the sender of its own click. Such a program already needs Accessibility. Decide: accept it, or take only Touch ID or the password for payments while one is running. `P2-A-review.md` has four smaller decisions as well |
+| Something hidden in the middle of a task | A private window or a site behind in an earlier picture can be sent again until the task ends (`P2-C-review.md`) |
 | Signing | ad hoc, so macOS forgets the permissions with every new build. Phase 5 |
 | Signing in with a ChatGPT plan | not built. ADR-0004 allows it only through OpenAI's official way; Claude logins never |
 
