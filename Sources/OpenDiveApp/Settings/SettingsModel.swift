@@ -42,7 +42,9 @@ import OpenDiveSession
         guard !isProving, !preferences.neverAsks else { return }
         isProving = true
         defer { isProving = false }
-        if await prove("let \(Brand.name) send, pay, install and delete without asking you") { preferences.neverAsks = true }
+        if await prove("send, pay, install and delete without asking you") { preferences.neverAsks = true }
+        // The box of macOS puts whatever app was in front before us. They want to see what became of it.
+        app.show(.settings(.limits))
     }
     /// Counts from the next step on, also in the middle of a task.
     func askAgain() { preferences.neverAsks = false }
