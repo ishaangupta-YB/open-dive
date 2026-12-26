@@ -22,8 +22,13 @@ public struct Paint: Sendable, Hashable {
     public var ink: RGB
 
     public static let light = RGB(0xFFFFFF), dark = RGB(0x15181D)
-    /// The agent's cursor, whatever colour marks have.
-    public static let agent = Paint(fill: RGB(0x00796B), ink: light)
+    /// The agent itself, whatever colour marks have: its pointer, its sign in the bar, the app's icon.
+    public static let agent = Agent()
+    public struct Agent: Sendable, Hashable {
+        public let fill = RGB(0x1463F3), ink = light
+        /// Where light falls on it.
+        public let glow = RGB(0x38B6FF)
+    }
 }
 
 extension Mark.Color {

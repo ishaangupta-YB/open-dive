@@ -32,11 +32,12 @@ import OpenDiveCore
             drawn = [:]
         }
         self.scale = scale
+        cursor.layer.sharpen(scale)
     }
 
     func layer(of id: Mark.ID) -> CALayer? { drawn[id]?.layer }
 
-    func show(_ layout: OverlayLayout, _ hand: SessionState.Cursor?, isWaiting: Bool, isStill: Bool) {
+    func show(_ layout: OverlayLayout, _ hand: SessionState.Cursor?, from home: CGPoint? = nil, pace: Preferences.Pace = .balanced, isWaiting: Bool, isStill: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -54,6 +55,7 @@ import OpenDiveCore
                 continue
             }
             let new = picture(of: shape)
+            new.sharpen(scale)
             new.position = origin
             if let old {
                 // Words that grow or turn to another side must not blink, but may still be on their way.
@@ -65,7 +67,7 @@ import OpenDiveCore
             }
             drawn[item.id] = Drawn(layer: new, item: shape, origin: origin)
         }
-        cursor.show(hand, isWaiting: isWaiting, isStill: isStill)
+        cursor.show(hand, from: home, pace: pace, isWaiting: isWaiting, isStill: isStill)
     }
 
     // MARK: Movement
@@ -163,6 +165,14 @@ extension OverlayLayout.Item {
 
 extension CGRect { init(_ r: Rect<ScreenSpace>) { self.init(x: r.minX, y: r.minY, width: r.size.width, height: r.size.height) } }
 extension CGPoint { init(_ p: Point<ScreenSpace>) { self.init(x: p.x, y: p.y) } }
+
+extension CALayer {
+    /// Layers of our own know nothing of the display they are on, and would be drawn for one without Retina.
+    fileprivate func sharpen(_ scale: Double) {
+        contentsScale = scale
+        for part in (sublayers ?? []) + [mask].compactMap({ $0 }) { part.sharpen(scale) }
+    }
+}
 
 extension CAAnimation {
     static func fade(from: Float, to: Float, _ duration: Double) -> CAAnimation {

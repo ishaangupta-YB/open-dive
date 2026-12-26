@@ -94,18 +94,29 @@ final class InputPoster: Sendable {
 
     // MARK: Mouse
 
+    /// Where the agent's pointer on the overlay went last. The first way begins at the person's.
+    private let lastPlace = Mutex<CGPoint?>(nil)
+
+    /// Waits for as long as the pointer on the overlay takes to get there, and takes the system's along when it will be needed.
+    /// Seeing where the agent goes is what a slower pace is for. At the fast one it is simply there.
+    func arrive(at p: CGPoint, byHand: Bool, isolation: isolated (any Actor)? = #isolation) async throws {
+        let pace = pace.withLock { $0 }, mouse = CGEvent(source: nil)?.location ?? p
+        let from = lastPlace.withLock { last in defer { last = p }; return last ?? mouse }
+        guard pace != .fast else { return }
+        let goal = Point<ScreenSpace>(x: p.x, y: p.y), seconds = Glide.duration(hypot(p.x - from.x, p.y - from.y), pace)
+        guard byHand, hypot(p.x - mouse.x, p.y - mouse.y) > 8 else { return try await Task.sleep(for: .seconds(seconds)) }
+        let glide = Glide(from: Point(x: mouse.x, y: mouse.y), to: goal, pace: pace), clock = ContinuousClock(), start = clock.now
+        let whole = Duration.seconds(max(seconds, glide.duration))
+        // By the clock and not by counting, or a busy Mac would make it crawl. The last step belongs to the action, which checks first.
+        while case let past = clock.now - start, past < whole {
+            let place = glide.place(at: past / whole)
+            try post([Self.mouse(.mouseMoved, CGPoint(x: place.x, y: place.y))], to: .session, check: {})
+            try await Task.sleep(for: .milliseconds(8))
+        }
+    }
+
     /// Moves there and waits for the pointer to arrive, so that hover states and tracking areas see it first.
     func move(to p: CGPoint, isolation: isolated (any Actor)? = #isolation, check: Check) async throws {
-        // Seeing where the pointer goes is what a slower pace is for. At the fast one it is simply there.
-        let glide = pace.withLock { $0 }.glide
-        if glide > 0, let from = CGEvent(source: nil)?.location, hypot(p.x - from.x, p.y - from.y) > 8 {
-            let steps = Int(glide / 0.016)
-            for i in 1..<steps {
-                let t = Double(i) / Double(steps), eased = t * t * (3 - 2 * t)
-                try post([Self.mouse(.mouseMoved, CGPoint(x: from.x + (p.x - from.x) * eased, y: from.y + (p.y - from.y) * eased))], to: .session, check: {})
-                try await Task.sleep(for: .milliseconds(16))
-            }
-        }
         try post([Self.mouse(.mouseMoved, p)], to: .session, check: check)
         for _ in 0..<20 {
             try await Task.sleep(for: .milliseconds(4))
@@ -263,8 +274,6 @@ final class InputPoster: Sendable {
 }
 
 extension Preferences.Pace {
-    /// Seconds the pointer takes to a new place.
-    fileprivate var glide: Double { switch self { case .deliberate: 0.35; case .balanced: 0.12; case .fast: 0 } }
     /// Between two pieces of text of up to 16 characters.
     var typing: Duration { switch self { case .deliberate: .milliseconds(60); case .balanced, .fast: .milliseconds(8) } }
 }
