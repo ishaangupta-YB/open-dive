@@ -97,7 +97,7 @@ public actor MacDesktop: DesktopDriver {
         case .drag(let from, let to):
             try needFullAccess("dragging")
             let a = try await self.check(from, in: snapshot, access), b = try await self.check(to, in: snapshot, access)
-            let files = try await FileDrag(from: from, to: to, in: snapshot) { try await self.perception.handle($0).ref }
+            let files = try await FileDrag(from: from, to: to, in: snapshot) { [perception] in try await perception.handle($0).ref }
             if let files { moves.willMove(files.items) }
             try await input.drag(from: point(a), to: point(b), onControl: Self.controlRoles.contains(a.role), lift: {
                 try a.readyToClick()
