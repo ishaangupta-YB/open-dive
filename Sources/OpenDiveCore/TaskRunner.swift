@@ -270,6 +270,7 @@ public actor TaskRunner {
         var allVerified = true
         var acted = false
         var looked = false
+        var hasDragged = false
         var hasShown = false
         var summary: String?
         var record: Int?, steps: [String] = []
@@ -309,6 +310,7 @@ public actor TaskRunner {
                 actions += 1
                 acted = true
                 lastTurnActed = true
+                if case .drag = action { hasDragged = true }
                 steps.append(action.signature(on: planned))
                 let outcome: StepOutcome, isFault: Bool
                 do { (outcome, isFault) = try await step(action, warning: warning, plan: &plan) } catch {
@@ -349,8 +351,8 @@ public actor TaskRunner {
                     history.append(.note(doubt))
                     return .next
                 }
-                // Not what the model saw in this turn, because a drag may have come after it.
-                let moves = try await work.run { [driver] in try await driver.observePatiently(.elements) }.moves.filter { $0.id > known }
+                // What the model saw in this turn, unless a drag came after it.
+                let moves = !hasDragged ? planned.moves : try await work.run { [driver] in try await driver.observePatiently(.elements) }.moves.filter { $0.id > known }
                 guard let question = ledger.question(moves) else { return .done(.completed(summary)) }
                 history.append(.note(question))
                 return .next
