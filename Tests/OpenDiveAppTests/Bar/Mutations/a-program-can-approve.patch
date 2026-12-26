@@ -1,11 +1,11 @@
 # tests: noProgramCanAnswer|onlyHardwareAndOnlyAfterAMoment
 diff --git a/Sources/OpenDiveMac/MacWatcher.swift b/Sources/OpenDiveMac/MacWatcher.swift
-index a5bf8d2..3c01b1d 100644
+index 0fdbe30..e389662 100644
 --- a/Sources/OpenDiveMac/MacWatcher.swift
 +++ b/Sources/OpenDiveMac/MacWatcher.swift
-@@ -49,8 +49,8 @@ public enum PersonInput {
-     /// every event a program posts, whatever the program claimed, and leaves it empty for hardware. So this also
-     /// refuses other programs, screen sharing and remote desktops, not only our own events.
+@@ -52,8 +52,8 @@ public enum PersonInput {
+     /// One hole: a program with an active event tap, which needs Accessibility, may change events in flight and so blank
+     /// the field in one of its own. Nothing in the event shows it, and the counters of `CGEventSource` count it as real.
      public static func isHardware(_ event: CGEvent) -> Bool {
 -        event.getIntegerValueField(.eventSourceUnixProcessID) == 0
 -            && event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)

@@ -1,0 +1,14 @@
+# tests: onlyAWholeClick
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+index f27e2c4..3d32b86 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+@@ -124,7 +124,7 @@ final class ApprovalPanel: FloatingPanel {
+         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+         switch (Int(event.keyCode), modifiers) {
+         case (kVK_Escape, []): model.answer(.denied)
+-        case (kVK_Return, .command) where model.allowsKeyboard: model.answer(.approved(.keyboard))
++        case (kVK_Return, [.command]), (kVK_Return, [.command, .shift]) where model.allowsKeyboard: model.answer(.approved(.keyboard))
+         default:
+             if modifiers.isDisjoint(with: [.command, .control]), event.characters?.first.map({ $0.isLetter || $0.isNumber }) ?? false { model.wrote() }
+             return false

@@ -1,0 +1,14 @@
+# tests: onlyAWholeClick
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalView.swift b/Sources/OpenDiveApp/Bar/ApprovalView.swift
+index 9e9ef6d..457ca61 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalView.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalView.swift
+@@ -238,7 +238,7 @@ struct PressArea: NSViewRepresentable {
+         override func mouseUp(with event: NSEvent) {
+             let question = pressedOn
+             press(nil)
+-            guard let question, let area, area.model.question == question, area.model.accepts(event), bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
++            guard let question, let area, area.model.question == question, area.model.accepts(event)  else { return }
+             area.model.answer(area.reply)
+         }
+         private func press(_ question: SessionState.Question?) { pressedOn = question; area?.isPressed = question != nil }

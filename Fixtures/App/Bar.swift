@@ -46,12 +46,6 @@ private let desktop = MacDesktop()
     case "right": app.preferences.value.barPlace = .right
     case "proof": part.approval.prove = { reason in say("asked for proof: \(reason)"); return line == "proof yes" }
     case "hardware": say(words.count == 3 && press(words[1], words[2], in: part.question) ? "pressed" : "nothing to press")
-    case "spy":
-        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .keyDown]) { e in
-            let c = e.cgEvent
-            say("saw \(e.type.rawValue) window \(e.windowNumber) at \(e.locationInWindow) pid \(c?.getIntegerValueField(.eventSourceUnixProcessID) ?? -1) state \(c?.getIntegerValueField(.eventSourceStateID) ?? -1) late \(ProcessInfo.processInfo.systemUptime - e.timestamp)")
-            return e
-        }
     case "key":
         let parts = rest.split(separator: " ")
         send(key: UInt16(parts[0])!, command: parts.count > 1) { NSApp.sendEvent($0) }
