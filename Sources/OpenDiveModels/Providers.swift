@@ -38,6 +38,8 @@ public struct Provider: Sendable, Hashable {
         Provider(id: "openrouter", name: "OpenRouter", format: .chat, url: "https://openrouter.ai/api/v1/chat/completions", keys: ["OPENROUTER_API_KEY"], thinking: .reasoning),
         Provider(id: "vercel", name: "Vercel AI Gateway", format: .chat, url: "https://ai-gateway.vercel.sh/v1/chat/completions", keys: ["AI_GATEWAY_API_KEY", "VERCEL_API_KEY"], thinking: .reasoning),
         Provider(id: "groq", name: "Groq", format: .chat, url: "https://api.groq.com/openai/v1/chat/completions", keys: ["GROQ_API_KEY"], thinking: .reasoningEffort, maxImages: 3),
+        // Not `VULTR_API_KEY`: that one opens the whole account, and this service does not take it.
+        Provider(id: "vultr", name: "Vultr", format: .chat, url: "https://api.vultrinference.com/v1/chat/completions", keys: ["VULTR_INFERENCE_API_KEY"], thinking: .reasoning),
         Provider(id: "sandbase", name: "Sandbase", format: .chat, url: "https://api.sandbase.ai/v1/chat/completions", keys: ["SANDBASE_API_KEY"], thinking: .reasoningEffort),
         Provider(id: "sandbase-anthropic", name: "Sandbase", format: .anthropic, url: "https://api.sandbase.ai/v1/messages", keys: ["SANDBASE_API_KEY"]),
         Provider(id: "sandbase-openai", name: "Sandbase", format: .openAI, url: "https://api.sandbase.ai/v1/responses", keys: ["SANDBASE_API_KEY"]),

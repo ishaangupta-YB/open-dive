@@ -9,7 +9,8 @@ import Testing
 
 extension Live {
     @MainActor @Suite struct OverlayTests {
-        init() { _ = NSApplication.shared }
+        /// An app that an earlier test started may still open its bar, over what is clicked here.
+        init() { for window in NSApplication.shared.windows { window.orderOut(nil) } }
 
         static let mark = Mark(id: 1, shape: .box, text: "Here", frame: Rect(x: 300, y: 300, width: 200, height: 60))
         static func content(_ marks: [Mark] = [mark], cursor: CGPoint? = nil, step: Int = 0) -> OverlayContent {

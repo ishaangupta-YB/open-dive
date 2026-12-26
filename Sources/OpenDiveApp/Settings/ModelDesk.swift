@@ -67,7 +67,7 @@ import OpenDiveModels
         guard id != provider.id, let new = Provider.named(id) else { return }
         stop()
         preferences.value.model = "\(ModelSpec(provider: id, model: new.choices.first?.id ?? ""))"
-        preferences.value.strongerModel = new.strongestChoice.map { "\(ModelSpec(provider: id, model: $0.id))" }
+        preferences.value.strongerModel = new.helper(for: new.choices.first?.id ?? "").map { "\(ModelSpec(provider: id, model: $0.id))" }
         problem = nil // it was about the other provider's key
         findKey()
     }
@@ -77,6 +77,7 @@ import OpenDiveModels
         guard model != spec.model else { return }
         stop()
         preferences.value.model = "\(ModelSpec(provider: provider.id, model: model))"
+        if provider.strongestChoice != nil, provider.helper(for: model) == nil { preferences.value.strongerModel = nil }
     }
 
     /// Of the same provider only, because consent names one. Nil for never.
