@@ -13,6 +13,8 @@ import OpenDiveMac
     private let isMacAsking: @MainActor () -> Bool
     private(set) var isSilent = false
     private var ear: Task<Void, Never>?
+    /// How fast the pointer travels. The driver waits as long.
+    var pace = Preferences.Pace.balanced
     let onClear: @MainActor (Mark.ID) -> Void
     private let clearing: Clearing
     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
@@ -78,7 +80,8 @@ import OpenDiveMac
         let ours = NSApp?.windows.filter { $0.isVisible && !($0 is OverlayPanel) && !($0 is ClearPanel) }.map { screens.screen(Rect(window: $0.frame)) } ?? []
         layout = OverlayLayout(marks: content.marks, reply: content.reply, cursor: content.cursor?.at, on: screens, keepClear: ours, after: layout, measure: Words.size)
         let isStill = reducesMotion()
-        for panel in panels.values { panel.scene.show(layout, content.cursor, isWaiting: content.isWaiting, isStill: isStill) }
+        let mouse = NSEvent.mouseLocation, home = CGPoint(screens.screen(Point(x: mouse.x, y: mouse.y)))
+        for panel in panels.values { panel.scene.show(layout, content.cursor, from: home, pace: pace, isWaiting: content.isWaiting, isStill: isStill) }
         if content.isEmpty {
             // Once everything has faded.
             Task { [weak self] in

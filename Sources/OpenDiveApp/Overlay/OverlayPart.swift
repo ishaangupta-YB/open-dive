@@ -25,6 +25,7 @@ final class OverlayPart: AppPart {
         if state.reply.isEmpty { timer.reset() }
         var content = OverlayContent(state)
         content.reply = timer.show(content.reply)
+        overlay?.pace = app.preferences.value.pace
         overlay?.show(content)
         wake?.cancel()
         wake = timer.next().map { end in

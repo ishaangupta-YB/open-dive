@@ -1,18 +1,18 @@
 import AppKit
 import OpenDiveCore
 
-/// The agent's words on the overlay. All of them carry its ring, and whole sentences its name as well: they come from a
+/// The agent's words on the overlay. All of them carry its arrow, and whole sentences its name as well: they come from a
 /// model, and must not be taken for something we ask. They are plain text, never a button or a link.
 @MainActor enum Words {
     private static let widest = 280.0, caption = 17.0, disc = 24.0
-    private struct Look { var font: NSFont, x: Double, y: Double, ring: Double, hasCaption = false, hasDisc = false }
+    private struct Look { var font: NSFont, x: Double, y: Double, sign: Double, hasCaption = false, hasDisc = false }
 
     private static func look(_ style: OverlayLayout.Style) -> Look {
         switch style {
-        case .reply, .bubble: Look(font: .systemFont(ofSize: 13.5), x: 13, y: 9, ring: 0, hasCaption: true)
-        case .label: Look(font: .systemFont(ofSize: 13, weight: .semibold), x: 10, y: 5, ring: 15)
-        case .badge: Look(font: .monospacedDigitSystemFont(ofSize: 16, weight: .bold), x: 12, y: 6, ring: 17)
-        case .step: Look(font: .systemFont(ofSize: 13, weight: .semibold), x: 4, y: 4, ring: 0, hasDisc: true)
+        case .reply, .bubble: Look(font: .systemFont(ofSize: 13.5), x: 13, y: 9, sign: 0, hasCaption: true)
+        case .label: Look(font: .systemFont(ofSize: 13, weight: .semibold), x: 10, y: 5, sign: 15)
+        case .badge: Look(font: .monospacedDigitSystemFont(ofSize: 16, weight: .bold), x: 12, y: 6, sign: 17)
+        case .step: Look(font: .systemFont(ofSize: 13, weight: .semibold), x: 4, y: 4, sign: 0, hasDisc: true)
         }
     }
 
@@ -23,7 +23,7 @@ import OpenDiveCore
             return Size(width: look.x + disc + 7 + words.width + 11, height: max(disc, words.height) + 2 * look.y)
         }
         let least = look.hasCaption ? name.size().width + 15 : 0
-        return Size(width: max(words.width, least) + look.ring + 2 * look.x, height: words.height + 2 * look.y + (look.hasCaption ? caption : 0))
+        return Size(width: max(words.width, least) + look.sign + 2 * look.x, height: words.height + 2 * look.y + (look.hasCaption ? caption : 0))
     }
 
     /// Everything inside a box of that size, measured from its upper left corner.
@@ -38,14 +38,14 @@ import OpenDiveCore
             x += disc + 7
             y = (box.height - words.height) / 2
         } else if look.hasCaption {
-            out.append(ring(CGPoint(x: x + 5, y: y + 6.5), 4.2, ink))
+            out.append(sign(CGPoint(x: x + 5, y: y + 6.5), 11, ink))
             let name = NSMutableAttributedString(attributedString: name)
             name.addAttribute(.foregroundColor, value: ink, range: NSRange(location: 0, length: name.length))
             out.append(line(name, CGRect(x: x + 15, y: y - 0.5, width: name.size().width + 2, height: 14), scale))
             y += caption
         } else {
-            out.append(ring(CGPoint(x: x + look.ring / 2 - 2.5, y: box.height / 2), look.ring * 0.31, ink))
-            x += look.ring
+            out.append(sign(CGPoint(x: x + look.sign / 2 - 2.5, y: box.height / 2), look.sign * 0.75, ink))
+            x += look.sign
         }
         if !text.isEmpty { out.append(line(string(text, look, ink), CGRect(x: x, y: y, width: words.width, height: words.height), scale)) }
         return out
@@ -74,11 +74,9 @@ import OpenDiveCore
         return layer
     }
 
-    private static func ring(_ center: CGPoint, _ radius: Double, _ ink: NSColor) -> CALayer {
-        let path = CGMutablePath()
-        path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
-        let layer = shape(path, stroke: ink, width: 1.8), dot = radius * 0.32
-        layer.addSublayer(shape(CGPath(ellipseIn: CGRect(x: center.x - dot, y: center.y - dot, width: 2 * dot, height: 2 * dot), transform: nil), fill: ink))
+    private static func sign(_ center: CGPoint, _ size: Double, _ ink: NSColor) -> CALayer {
+        let layer = shape(Pointer.path(size), fill: ink)
+        layer.position = CGPoint(x: center.x - size * 0.45, y: center.y - size * 0.45)
         return layer
     }
 
