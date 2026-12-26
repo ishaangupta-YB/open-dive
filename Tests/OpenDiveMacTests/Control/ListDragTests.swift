@@ -15,12 +15,14 @@ extension Live.FinderTests {
         try await open(folder, in: desktop)
         #expect(try await desktop.attempt { _ in .key(.character("2"), modifiers: .command) } == nil)
         try await Task.sleep(for: .milliseconds(900))
-        let s = try await desktop.sees("a.txt")
-        for e in s.elements where ["a.txt", "b.txt", "Images"].contains(e.label) || e.role == "Row" { print("METRIC list \(e.id) \(e.role) \(e.label)=\(e.value ?? "nil") parent=\(e.parent ?? -1) \(e.frame.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.size.width))x\(Int($0.size.height))" } ?? "-")") }
+        /// In a list the name is what a text field holds, and the row around it has none.
+        func entry(_ name: String, _ s: Snapshot) throws -> UIElement { try #require(s.elements.first { $0.label == name || $0.value == name }, "\(name) in \(s.outline())") }
         for name in ["a.txt", "b.txt"] {
-            _ = try await desktop.sees(name)
-            let error = try await desktop.attempt { .drag(from: .element(try $0.id(name)), to: .element(try $0.id("Images"))) }
-            print("METRIC list drag \(name): \(String(describing: error))")
+            let s = try await desktop.observe(.elements), from = try entry(name, s), to = try entry("Images", s)
+            print("METRIC list from \(from.role) \(from.label)=\(from.value ?? "nil") \(from.frame!) to \(to.role) \(to.label)=\(to.value ?? "nil") \(to.frame!) enabled=\(to.isEnabled) row=\(s.neighbours(of: to).map { "\($0.role) \($0.label)=\($0.value ?? "nil")" })")
+            var why = "none"
+            do { try await desktop.perform(.drag(from: .element(from.id), to: .element(to.id)), in: s) } catch { why = "\(error)" }
+            print("METRIC list drag \(name): \(why)")
             try await Task.sleep(for: .milliseconds(700))
             #expect(files.fileExists(atPath: folder.appending(path: "Images/\(name)").path), "\(name) did not arrive")
         }
