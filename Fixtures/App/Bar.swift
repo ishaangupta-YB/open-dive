@@ -32,7 +32,7 @@ private let desktop = MacDesktop()
     case "where":
         func tell(_ w: NSWindow) -> String {
             let f = w.frame, top = NSScreen.screens[0].frame.maxY - f.maxY
-            return "\(Int(f.minX)) \(Int(top)) \(Int(f.width)) \(Int(f.height)) \(w.isKeyWindow ? "key" : "-") \(w.isVisible ? "shown" : "-")"
+            return "\(Int(f.minX)) \(Int(top)) \(Int(f.width)) \(Int(f.height)) \(w.isKeyWindow ? "key" : "-") \((w as? FloatingPanel)?.isThere ?? w.isVisible ? "shown" : "-")"
         }
         say("where bar \(tell(part.bar)) question \(tell(part.question)) front \(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)")
     case "write": part.model.write()

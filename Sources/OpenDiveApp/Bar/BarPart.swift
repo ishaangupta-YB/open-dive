@@ -76,7 +76,7 @@ final class BarPart: AppPart {
     /// The talk key. The bar shows that it listens, and leaves the keyboard where it is.
     private func speak(_ command: SessionCommand) {
         guard app.preferences.value.voiceConsent != nil else { return offerVoice(command) }
-        if command == .talk { model.listenWithKey() }
+        if command == .talk { model.listenWithKey() } else { model.keyCameUp() }
         app.session.send(command)
     }
 

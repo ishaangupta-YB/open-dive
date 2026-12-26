@@ -18,7 +18,7 @@ extension Live {
                 #expect(question.isShown && !question.hasKeyboard)
                 #expect(focus().app == other.processID && keyboardOwner() == other.processID, "it takes nothing from the person")
                 try await Task.sleep(for: .milliseconds(700))
-                for button in ["Allow Once", "Don’t Allow"] + (example == "review" ? ["Always Allow"] : []) {
+                for button in ["Allow Once", "Don’t Allow"] + (example == "review" ? ["Always Allow in This Session"] : []) {
                     let p = try stage.center(button)
                     #expect(owner(at: p) == stage.processID, "the click does reach the window")
                     Program.click(p)
@@ -47,7 +47,7 @@ extension Live {
             let stage = try await StageApp("review")
             defer { stage.stop() }
             try await stage.show("proof no", "review")
-            for (button, what) in [("Allow Once", "allow this step"), ("Always Allow", "always allow this kind of step")] {
+            for (button, what) in [("Allow Once", "allow this step"), ("Always Allow in This Session", "always allow this kind of step")] {
                 let count = stage.lines.count
                 _ = try stage.press(button)
                 try await Task.sleep(for: .milliseconds(300))
@@ -55,7 +55,7 @@ extension Live {
             }
             #expect(stage.commands.filter { $0.hasPrefix("answer") } == [])
             try await stage.show("proof yes")
-            _ = try stage.press("Always Allow")
+            _ = try stage.press("Always Allow in This Session")
             try await stage.waitForCommand("answer")
             #expect(stage.commands.last?.contains("approved(OpenDiveCore.ApprovalMethod.touchID, remember: true)") ?? false, "\(stage.commands)")
         }
@@ -72,7 +72,7 @@ extension Live {
 
         /// The event is made inside the app, where nobody can put the truth over it: no Mac without a person has hardware.
         @Test func hardwareCanAnswer() async throws {
-            for (example, line, answer) in [("review", "hardware click Allow Once", "approved(OpenDiveCore.ApprovalMethod.click, remember: false)"), ("review", "hardware click Always Allow", "ApprovalMethod.click, remember: true)"),
+            for (example, line, answer) in [("review", "hardware click Allow Once", "approved(OpenDiveCore.ApprovalMethod.click, remember: false)"), ("review", "hardware click Always Allow in This Session", "ApprovalMethod.click, remember: true)"),
                                             ("review", "hardware click Don’t Allow", "denied"), ("review", "hardware key 36 command", "ApprovalMethod.keyboard, remember: false)"), ("review", "hardware key 53", "denied"),
                                             ("review, a payment", "hardware click Allow Once", "ApprovalMethod.click, remember: false)")] {
                 let stage = try await StageApp(example)
@@ -105,7 +105,7 @@ extension Live {
             try await Task.sleep(for: .milliseconds(700))
             _ = try await stage.ask("hardware click Allow Once", "pressed")
             try await stage.waitForCommand("answer")
-            #expect(!stage.elements.contains { $0.label == "Always Allow" })
+            #expect(!stage.elements.contains { $0.label == "Always Allow in This Session" })
         }
 
         /// A press and its release belong to one question, and a key to the window it was typed in.
@@ -148,7 +148,7 @@ extension Live {
             let frame = try await stage.show("long").question.frame
             #expect(NSScreen.screens[0].frame.contains(frame))
             #expect(stage.elements.contains { $0.label.contains("Sentence number 40 of") } && stage.elements.contains { ($0.label + $0.value).contains("There is more") })
-            for button in ["Allow Once", "Always Allow", "Don’t Allow"] { #expect(frame.contains(try stage.center(button))) }
+            for button in ["Allow Once", "Always Allow in This Session", "Don’t Allow"] { #expect(frame.contains(try stage.center(button))) }
             try await stage.show("review, a payment")
             #expect(stage.elements.contains { ($0.label + $0.value).contains("The page asked for this step.") } && !stage.elements.contains { ($0.label + $0.value).contains("There is more") })
         }
