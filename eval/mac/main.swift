@@ -37,10 +37,16 @@ func say(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").ut
     for window in get(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] { visit(window) }
 }
 
+func attribute(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
+func elements(of app: NSRunningApplication) -> [AXUIElement] {
+    func all(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 14 ? [e] : [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) } }
+    return all(AXUIElementCreateApplication(app.processIdentifier))
+}
+
 struct GateTask: Sendable {
     var name: String, instruction: String
     /// Puts everything back to the start and opens what the person would have open.
-    var prepare: @Sendable (URL) throws -> Void
+    var prepare: @Sendable (URL) async throws -> Void
     /// What is wrong with the end state. Empty means done.
     var problems: @Sendable (URL) throws -> [String]
 }
@@ -76,12 +82,20 @@ let tasks = [
              }),
     // The first example that setup offers.
     GateTask(name: "calc", instruction: "Open Calculator and work out 18% of 249",
-             prepare: { _ in try shell("/usr/bin/pkill", "-x", "Calculator") },
+             prepare: { _ in
+                 // It opens with whatever stood there last, and that may be the answer.
+                 try shell("/usr/bin/open", "-g", "-a", "Calculator")
+                 for _ in 0..<12 {
+                     try await Task.sleep(for: .milliseconds(250))
+                     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.calculator").first else { continue }
+                     let clear = elements(of: app).first { e in ["AXDescription", "AXTitle"].contains { (attribute(e, $0) as? String)?.hasSuffix("Clear") == true } }
+                     if let clear { AXUIElementPerformAction(clear, "AXPress" as CFString) }
+                 }
+                 try shell("/usr/bin/pkill", "-x", "Calculator")
+             },
              problems: { _ in
-                 func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
-                 func all(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 14 ? [e] : [e] + (get(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) } }
                  guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.calculator").first else { return ["Calculator is not open"] }
-                 let shown = all(AXUIElementCreateApplication(app.processIdentifier)).flatMap { e in ["AXValue", "AXDescription"].compactMap { get(e, $0) as? String } }
+                 let shown = elements(of: app).flatMap { e in ["AXValue", "AXDescription"].compactMap { attribute(e, $0) as? String } }
                  return shown.contains { $0.contains("44.82") } ? [] : ["shown: \(shown.filter { $0.contains(where: \.isNumber) }.prefix(20))"]
              }),
     GateTask(name: "form", instruction: "Fill in the form in Safari and save it: full name Ruth Okafor, email ruth@northwind.example, phone 555-0142, company Northwind, country Portugal, and as notes \"Prefers mornings\".",
@@ -158,7 +172,7 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
     for _ in 0..<4 { await closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
-    try task.prepare(root)
+    try await task.prepare(root)
     try await Task.sleep(for: .seconds(2))
     let provider = Provider.named(String(spec.split(separator: ":")[0]))!
     var preferences = Preferences()
