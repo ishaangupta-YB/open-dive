@@ -41,7 +41,7 @@ P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session
 
 **Gate:** a new user finishes a first task within 3 minutes. The sorting, form-filling and spreadsheet tasks from the Skydive reviews pass 10 of 10.
 
-**Built and measured, but this gate is not met.** On 2026-12-26 the three tasks ran seven times each on the Mac (Claude Haiku 5.5 through OpenRouter, which had credit for no more): form 7 of 7, pivot 6 of 7, sorting 5 of 7. In the sorting runs that failed, the model dropped files on a folder of the same name in Finder's sidebar, or dragged a folder along that was still selected. It said so both times or was asked first, but that is not 10 of 10. Rows in Finder's list have no names in the outline ("a control"), which is where to begin. Three of the seven rounds ran after the runner was changed so that the pointer arrives before the last check.
+**Built and measured, but this gate is not met.** On 2026-12-26 the three tasks ran seven times each on the Mac (Claude Haiku 5.5 through OpenRouter, which had credit for no more): form 7 of 7, pivot 6 of 7, sorting 5 of 7. In one sorting run it dropped a file on Documents in Finder's sidebar instead of the folder of that name in the list, after a question, and said at the end that the file was missing. In the other it dragged the folder Images along into Tables and **reported success**: the check of the summary did not notice. Rows in Finder's list have no names in the outline ("a control"), which is where to begin. Three of the seven rounds ran after the runner was changed so that the pointer arrives before the last check.
 
 | Gate | Measured (macOS 26.6.2, Daytona, Claude Haiku 5.5) | |
 |---|---|---|
