@@ -20,11 +20,11 @@ struct Face: Equatable {
     var spoken: String { [name, title, hint].filter { !$0.isEmpty }.joined(separator: ". ") }
 
     init(_ state: SessionState) {
-        self.init(symbol: "cursorarrow.rays", outline: .none, tint: .accentColor, name: "Ready")
+        self.init(symbol: "cursorarrow.rays", outline: .none, tint: Look.accent, name: "Ready")
         switch state.phase {
         case .idle: break
         case .listening: self.init(symbol: "waveform", outline: .capsule, tint: .pink, name: "Listening", title: "Say what you need")
-        case .working: self.init(symbol: "cursorarrow", outline: .ring, tint: .accentColor, name: "Working", title: Self.clean(state.label.isEmpty ? "Thinking" : state.label))
+        case .working: self.init(symbol: "cursorarrow", outline: .ring, tint: Look.accent, name: "Working", title: Self.clean(state.label.isEmpty ? "Thinking" : state.label))
         case .paused(let why):
             self.init(symbol: "pause.fill", outline: .square, tint: .orange, name: "Paused")
             (title, hint) = switch why {
@@ -68,35 +68,41 @@ struct Face: Equatable {
     }
 }
 
+/// A filled shape with a white symbol, except for the agent's own arrow, which stands free or in the turning ring.
 struct Badge: View {
     let face: Face
-    var size = 32.0
+    var size = 30.0
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
         ZStack {
             outline
-            Image(systemName: face.symbol)
-                .font(.system(size: size * (face.outline == .none ? 0.62 : face.outline == .triangle ? 0.36 : 0.44), weight: .semibold))
-                .offset(y: face.outline == .triangle ? size * 0.09 : 0)
+            if face.symbol.hasPrefix("cursorarrow") {
+                let arrow = size * (face.outline == .ring ? 0.42 : 0.74)
+                PointerShape().fill(Look.brand).frame(width: arrow, height: arrow).offset(x: arrow * 0.04, y: arrow * 0.04)
+            } else {
+                Image(systemName: face.symbol)
+                    .font(.system(size: size * (face.outline == .none ? 0.66 : face.outline == .triangle ? 0.38 : 0.44), weight: .bold))
+                    .foregroundStyle(face.outline == .none ? AnyShapeStyle(face.tint) : AnyShapeStyle(.white))
+                    .offset(y: face.outline == .triangle ? size * 0.09 : 0)
+            }
         }
-        .foregroundStyle(face.tint)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
     @ViewBuilder private var outline: some View {
-        let fill = face.tint.opacity(0.18)
+        let fill = face.tint.gradient
         switch face.outline {
         case .none: EmptyView()
         case .capsule: Capsule().fill(fill).frame(height: size * 0.72)
         case .circle: Circle().fill(fill)
-        case .square: RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(fill)
+        case .square: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(fill)
         case .octagon: Corners(count: 8, turned: .pi / 8).fill(fill)
         case .triangle: Image(systemName: "triangle.fill").resizable().scaledToFit().foregroundStyle(fill)
         case .ring:
-            Circle().stroke(fill, lineWidth: 3).padding(1.5)
-            Arc(isStill: isStill)
+            Circle().stroke(Look.accent.opacity(0.2), lineWidth: size * 0.085).padding(size * 0.0425)
+            Arc(isStill: isStill, width: size * 0.085)
         }
     }
 }
@@ -104,18 +110,18 @@ struct Badge: View {
 /// The turning part of the ring. A layer, so that the window server turns it: SwiftUI would draw every step of it here,
 /// for as long as a task runs.
 private struct Arc: NSViewRepresentable {
-    let isStill: Bool
-    func makeNSView(context: Context) -> Turning { Turning() }
+    let isStill: Bool, width: Double
+    func makeNSView(context: Context) -> Turning { Turning(width) }
     func updateNSView(_ view: Turning, context: Context) { view.isStill = isStill }
 
     final class Turning: NSView {
         var isStill = false { didSet { if isStill != oldValue { turn() } } }
         private let arc = CAShapeLayer()
 
-        init() {
+        init(_ width: Double) {
             super.init(frame: .zero)
             wantsLayer = true
-            (arc.fillColor, arc.lineWidth, arc.lineCap) = (nil, 3, .round)
+            (arc.fillColor, arc.lineWidth, arc.lineCap) = (nil, width, .round)
             layer?.addSublayer(arc)
         }
         required init?(coder: NSCoder) { nil }
@@ -123,11 +129,14 @@ private struct Arc: NSViewRepresentable {
         override func layout() {
             super.layout()
             arc.frame = bounds
-            arc.path = CGPath(ellipseIn: bounds.insetBy(dx: 1.5, dy: 1.5), transform: nil)
+            arc.path = CGPath(ellipseIn: bounds.insetBy(dx: arc.lineWidth / 2, dy: arc.lineWidth / 2), transform: nil)
             arc.strokeEnd = 0.3
             viewDidChangeEffectiveAppearance()
         }
-        override func viewDidChangeEffectiveAppearance() { effectiveAppearance.performAsCurrentDrawingAppearance { arc.strokeColor = NSColor.controlAccentColor.cgColor } }
+        override func viewDidChangeEffectiveAppearance() {
+            arc.strokeColor = NSColor(effectiveAppearance.isDark ? Paint.agent.glow : Paint.agent.fill).cgColor
+            arc.contentsScale = window?.backingScaleFactor ?? 2
+        }
         // Animations are lost when a view leaves its window.
         override func viewDidMoveToWindow() { turn() }
 
