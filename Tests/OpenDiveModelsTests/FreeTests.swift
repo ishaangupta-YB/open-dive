@@ -80,3 +80,13 @@ import Testing
         for provider in Provider.all { for choice in provider.choices where choice.id.hasSuffix(":free") { #expect(provider.warning(model: choice.id) != nil && choice.name.hasSuffix("(free)")) } }
     }
 }
+
+@Suite struct FreeHelperTests {
+    @Test func aFreeModelIsNeverHelpedByOneThatCosts() throws {
+        let vercel = try #require(Provider.named("vercel")), router = try #require(Provider.named("openrouter")), vultr = try #require(Provider.named("vultr"))
+        #expect(vercel.helper(for: "deepseek/deepseek-v4.1-flash-1214") == nil && router.helper(for: "google/gemma-4-31b-it:free") == nil && vultr.helper(for: vultr.choices[0].id) == nil)
+        #expect(router.helper(for: "anthropic/claude-haiku-5.5") == router.strongestChoice && router.strongestChoice != nil)
+        // The same model costs with a provider that gives no credit.
+        #expect(router.helper(for: "deepseek/deepseek-v4.1-flash-1214") != nil)
+    }
+}
