@@ -70,12 +70,13 @@ struct FileDrag: Sendable {
 
     /// After a click on one of several chosen files Finder waits whether it becomes a double click, and only then lets go of the others.
     /// Whoever drags before that takes them along.
-    static func waitUntilAlone(_ file: AXUIElement) async throws {
-        guard let url = AXTree.copy(file, "AXURL") as? URL else { return }
-        for _ in 0..<40 {
-            if chosen(around: file) == [url] { return }
+    static func isAlone(_ file: AXUIElement) async throws -> Bool {
+        guard let url = AXTree.copy(file, "AXURL") as? URL else { return true }
+        for _ in 0..<25 {
+            if chosen(around: file) == [url] { return true }
             try await Task.sleep(for: .milliseconds(50))
         }
+        return false
     }
 
     private static func chosen(around file: AXUIElement) -> Set<URL> {
