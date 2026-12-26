@@ -2,7 +2,7 @@ import Foundation
 import OpenDiveCore
 
 /// Why a model could not be used, in words for the person. Never contains a key.
-public enum ModelError: Error, Hashable, Sendable {
+public enum ModelError: ModelFailure, Hashable, Sendable {
     case missingKey(provider: String, variable: String)
     case badKey(provider: String)
     case noCredit(provider: String)
@@ -32,6 +32,14 @@ public enum ModelError: Error, Hashable, Sendable {
     var isRetryable: Bool {
         switch self {
         case .rateLimited, .freeLimit(_, _, isForToday: false), .overloaded, .dropped, .timedOut, .unreachable(_, isLocal: false): true
+        default: false
+        }
+    }
+
+    /// Down, busy or unwilling. Not when the person has to do something, or when nothing gets out at all.
+    public var mayWorkElsewhere: Bool {
+        switch self {
+        case .rateLimited, .freeLimit, .overloaded, .dropped, .timedOut, .unreachable, .modelNotFound, .declined, .badRequest, .tooLong: true
         default: false
         }
     }
