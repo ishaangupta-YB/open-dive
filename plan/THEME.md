@@ -91,7 +91,7 @@ This file is the memory of this work: tick a step here, with its commit, as soon
 - [x] Foundation: colours, logo, preference, glide
 - [x] 1 Look, 2 States, 3 Windows: acae5f4, 9f5b79d · [x] 4 Light and dark, 5 Words, 6 Pointer: 9f5b79d · [x] tests for the exact colours and for jumps of the pointer: 57aa7d5
 - [x] 7 Icon: seen in Finder, and as the logo in the bar's menu. Not looked at: the permission lists of System Settings, the About box, an Icon Composer icon
-- [x] 8 Finish: full Mac run 733 of 739, the other six repaired or passed when run again. Real tasks with DeepSeek V4.1 Flash (Vercel) 6 of 6 (Calculator 11 to 24 s, form 9 to 17 s). The gate's median step was not measured again
+- [x] 8 Finish: full Mac run 735 of 739. Two tests asked for the wrong thing and were corrected, two that measure time passed when run again. Real tasks with DeepSeek V4.1 Flash (Vercel) 6 of 6 (Calculator 11 to 24 s, form 9 to 17 s). The gate's median step was not measured again
 
 ## Notes from the session that does it
 - The Daytona Mac is the user's `mac-max`; its id is with the user and in the lead's conversation, not here. Its password is not known. `scripts/make-identity.sh` has run there. Our app can be started as a child of `~/od/OpenDiveTests.app`, and then has all permissions.
