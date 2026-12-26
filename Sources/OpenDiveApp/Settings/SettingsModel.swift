@@ -43,7 +43,14 @@ import OpenDiveSession
         isProving = true
         defer { isProving = false }
         if await prove("send, pay, install and delete without asking you") { preferences.neverAsks = true }
-        // The box of macOS puts whatever app was in front before us. They want to see what became of it.
+        await comeBack()
+    }
+    /// Once the box of macOS is gone, macOS brings up whatever app was in front before us, about 100 ms after the answer.
+    /// The owner wants to see what became of the switch, so wait for that and then come forward again.
+    private func comeBack() async {
+        let box = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let end = ContinuousClock.now + .seconds(1)
+        while !NSApp.isActive, NSWorkspace.shared.frontmostApplication?.processIdentifier == box, .now < end { try? await Task.sleep(for: .milliseconds(30)) }
         app.show(.settings(.limits))
     }
     /// Counts from the next step on, also in the middle of a task.

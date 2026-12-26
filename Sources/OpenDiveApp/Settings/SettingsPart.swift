@@ -18,6 +18,8 @@ final class SettingsPart: AppPart {
         model.page = page
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // macOS may refuse to make us the active app. The window still has to be seen.
+        window.orderFrontRegardless()
         // Otherwise the first page wears the focus ring, as if somebody had come by keyboard.
         window.makeFirstResponder(nil)
         return true
