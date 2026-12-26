@@ -97,7 +97,7 @@ import OpenDiveMac
     /// Listens on the main thread and never delays anybody. Nil when macOS does not allow it.
     private final class Tap {
         private let port: CFMachPort, source: CFRunLoopSource, box: Unmanaged<Box>
-        private final class Box {
+        private final class Box: @unchecked Sendable { // used on the main thread only
             var port: CFMachPort?
             let hear: @MainActor (CGEventType, CGEvent) -> Void
             init(_ hear: @escaping @MainActor (CGEventType, CGEvent) -> Void) { self.hear = hear }
@@ -124,7 +124,7 @@ import OpenDiveMac
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
             CFMachPortInvalidate(port)
             // It may be the one that is just calling.
-            let box = box
+            nonisolated(unsafe) let box = box
             DispatchQueue.main.async { box.release() }
         }
     }
