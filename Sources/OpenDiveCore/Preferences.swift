@@ -46,6 +46,9 @@ public struct Preferences: Sendable, Hashable, Codable {
     /// Hosts such as "bank.example". Their subdomains count too.
     public var excludedSites: Set<String> = []
     public var hidesPrivateBrowsing = true
+    /// Sends, pays, installs and deletes without a question. What is never done stays so, and a warning of the AI service is still
+    /// put to the person. Off unless they turn it on themselves, with Touch ID or their password.
+    public var neverAsks = false
     /// The name of the display to work on. Nil means wherever the window in front is.
     public var display: String?
     public var maxSteps = 40
@@ -85,6 +88,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         read(.excludedApps, into: &excludedApps)
         read(.excludedSites, into: &excludedSites)
         read(.hidesPrivateBrowsing, into: &hidesPrivateBrowsing)
+        read(.neverAsks, into: &neverAsks)
         readOptional(.display, into: &display)
         read(.maxSteps, into: &maxSteps)
         read(.maxMinutes, into: &maxMinutes)
@@ -110,6 +114,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         try c.encode(excludedApps, forKey: .excludedApps)
         try c.encode(excludedSites, forKey: .excludedSites)
         try c.encode(hidesPrivateBrowsing, forKey: .hidesPrivateBrowsing)
+        try c.encode(neverAsks, forKey: .neverAsks)
         try c.encode(display, forKey: .display)
         try c.encode(maxSteps, forKey: .maxSteps)
         try c.encode(maxMinutes, forKey: .maxMinutes)
@@ -120,7 +125,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, display
+        case consent, voiceConsent, speaksReplies, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

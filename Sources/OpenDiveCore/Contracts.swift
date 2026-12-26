@@ -194,7 +194,7 @@ public enum ApprovalAnswer: Sendable, Hashable {
     case approved(ApprovalMethod, remember: Bool = false)
 }
 
-/// How the person said yes. The runner accepts only `click` and `touchID` for the physical tier.
+/// How the person said yes. For the physical tier the runner accepts only `click`, `touchID` and `standing`.
 public enum ApprovalMethod: String, Sendable, Hashable, Codable {
     case voice, keyboard
     /// A click from hardware. Synthetic events must be ignored by whoever reports this.
@@ -202,6 +202,8 @@ public enum ApprovalMethod: String, Sendable, Hashable, Codable {
     case touchID
     /// An earlier "always allow" that still applies.
     case grant
+    /// They chose in Settings never to be asked (`Preferences.neverAsks`). Only the session may say this, after reading that choice.
+    case standing
 }
 
 public struct ApprovalRequest: Sendable, Hashable {

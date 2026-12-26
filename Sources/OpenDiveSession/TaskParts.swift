@@ -20,6 +20,8 @@ final class SessionPolicy: ActionPolicy {
     }
 
     static let doNote = "Now the user wants it done, and no longer only shown."
+    /// The prompt says that a person confirms every risky step, which is not so then.
+    static let unaskedNote = "The user has chosen not to be asked before a step. Nobody checks what you send, pay, delete, install or share before it happens, so do it only if the user's own words call for exactly that. If you are unsure of the recipient, the amount or what will be lost, finish and say what you need to know."
     static let showNote = "The user wants to be shown, not to have it done. Change nothing: no clicks, no typing, no scrolling, no opening. Point things out with the draw tool on what is on the screen now, explain in a few words, and finish."
 }
 
@@ -82,6 +84,8 @@ final class Job {
     /// The step between its beginning and its outcome, and what was asked about it.
     var step: RunnerEvent.Step?
     var asked: ApprovalRequest?
+    /// It was not put to the person, because they chose never to be asked.
+    var wentUnasked = false
     var lastTier = RiskTier.run
     /// The app the agent was working in.
     var appID: String?
