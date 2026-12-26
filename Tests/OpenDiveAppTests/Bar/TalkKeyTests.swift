@@ -112,20 +112,34 @@ import Testing
     /// It happened in the finished app: macOS gave out a listener that never heard anything, and the key was dead.
     @Test func aListenerThatHearsNothingIsNoticed() {
         let desk = Desk(.globe)
-        desk.key.look([], typed: 7)
-        desk.key.look(.maskSecondaryFn, typed: 7)
-        desk.key.look(.maskSecondaryFn, typed: 7)
+        desk.key.look(false, [], typed: 7)
+        desk.key.look(true, .maskSecondaryFn, typed: 7)
+        desk.key.look(true, .maskSecondaryFn, typed: 7)
         #expect(desk.seen == ["down"])
-        desk.key.look([], typed: 7)
+        desk.key.look(false, [], typed: 7)
         #expect(desk.seen == ["down", "up"])
-        // An arrow has the flag too, and is a key that was typed.
-        desk.key.look(.maskSecondaryFn, typed: 8)
-        desk.key.look([], typed: 8)
+        // After an arrow key from the agent the flag of fn stays set, and nobody holds it.
+        for _ in 0..<5 { desk.key.look(false, .maskSecondaryFn, typed: 8) }
         #expect(desk.seen.count == 2)
-        // fn and then an arrow.
-        desk.key.look(.maskSecondaryFn, typed: 8)
-        desk.key.look(.maskSecondaryFn, typed: 9)
-        #expect(desk.seen.suffix(2) == ["down", "mixed"])
+        // fn and then an arrow: not for us, and not when the arrow is over either, for as long as fn stays down.
+        desk.key.look(true, .maskSecondaryFn, typed: 8)
+        for _ in 0..<5 { desk.key.look(true, .maskSecondaryFn, typed: 9) }
+        #expect(desk.seen.suffix(2) == ["down", "mixed"] && desk.seen.count == 4)
+        desk.key.look(false, [], typed: 9)
+        desk.key.look(true, .maskSecondaryFn, typed: 9)
+        #expect(desk.seen.last == "down" && desk.seen.count == 5)
+    }
+
+    /// ⌃ was there first and is let go first: the rest is no press of its own.
+    @Test func whatBeganAsAShortcutStaysOne() {
+        let desk = Desk(.globe)
+        desk.change(kVK_Function, [.maskControl, .maskSecondaryFn])
+        desk.change(kVK_Control, .maskSecondaryFn)
+        for _ in 0..<3 { desk.key.look(true, .maskSecondaryFn, typed: 1) }
+        #expect(desk.seen.isEmpty)
+        desk.change(kVK_Function, [])
+        desk.change(kVK_Function, .maskSecondaryFn)
+        #expect(desk.seen == ["down"])
     }
 
     @Test func whoElseUsesTheKey() {
@@ -236,8 +250,9 @@ extension Live {
             #expect(!stage.commands.dropFirst(count).contains("finishSpeaking"))
             // An arrow alone carries the flag of fn as well.
             count = stage.commands.count
-            post(kVK_DownArrow, true, [.maskSecondaryFn, .maskNumericPad]); post(kVK_DownArrow, false, [])
-            try await Task.sleep(for: .milliseconds(300))
+            // As the agent sends it: the flag is still there afterwards.
+            post(kVK_DownArrow, true, [.maskSecondaryFn, .maskNumericPad]); post(kVK_DownArrow, false, [.maskSecondaryFn, .maskNumericPad])
+            try await Task.sleep(for: .milliseconds(700))
             #expect(stage.commands.count == count)
         }
     }
