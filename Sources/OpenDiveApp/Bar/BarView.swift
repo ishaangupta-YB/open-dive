@@ -39,7 +39,7 @@ struct BarView: View {
             if let problem = state.voiceProblem, model.notice == nil {
                 NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
             }
-            if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
+            if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { notice.refused(); model.notice = nil } }
             if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending, steps: model.steps) { model.dismiss() } }
             if !state.queue.isEmpty { QueueRows(queue: state.queue, start: state.hasTask ? nil : { model.app.session.send(.resume) }) { model.app.session.send(.dequeue($0)) } }
             if state.hasTask || state.isRecording { Footer(state: state, isUnasked: model.app.preferences.value.neverAsks) }
@@ -147,7 +147,7 @@ private struct Controls: View {
                 RoundButton(symbol: "keyboard", name: "Type instead (⌘D)") { model.switchInput() }
             } else {
                 if state.phase == .idle, model.hasWords { SendButton(model: model) }
-                RoundButton(symbol: "mic.fill", name: model.app.preferences.value.voiceConsent == nil ? "Speak instead (⌘D)" : "Speak instead (⌘D), or hold \(ShortcutCheck.text(model.app.preferences.value.talkShortcut))") { model.switchInput() }
+                RoundButton(symbol: "mic.fill", name: model.app.preferences.value.voiceConsent == nil ? "Speak instead (⌘D)" : "Speak instead (⌘D), or hold \(model.app.preferences.value.talkKeyName)") { model.switchInput() }
             }
             more
         }
