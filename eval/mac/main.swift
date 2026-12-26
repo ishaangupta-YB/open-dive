@@ -66,6 +66,14 @@ let filesToSort = ["beach.png": "Images", "logo.png": "Images", "portrait.png": 
 let filesToFile = ["beach.png": "Images", "beach 2.png": "Images", "logo.png": "Images", "letter.txt": "Documents", "letter copy.txt": "Documents", "notes.txt": "Documents",
                    "budget.csv": "Tables", "budget-2025.csv": "Tables", "setup.zip": "Downloads", "setup-old.zip": "Downloads"]
 
+func isShown(_ identifier: String) -> Bool {
+    guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
+          let windows = attribute(AXUIElementCreateApplication(finder.processIdentifier), "AXWindows") as? [AXUIElement] else { return false }
+    func all(_ e: AXUIElement) -> [AXUIElement] { [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap(all) }
+    // The one in front, which may show one of the new folders by now.
+    return windows.first.map(all)?.contains { attribute($0, "AXIdentifier") as? String == identifier } ?? false
+}
+
 func paths(in folder: URL) -> [String: String] {
     var found: [String: String] = [:]
     for case let url as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where url.lastPathComponent != ".DS_Store" {
@@ -82,8 +90,9 @@ func strays() -> [URL] {
 }
 
 /// `view` is the place of its button in the toolbar: icons, list, columns, gallery.
-func sorting(_ name: String, view: Int, _ identifier: String) -> GateTask {
-    GateTask(name: name, instruction: "In the Finder window \"To sort\", make four new folders named Images, Documents, Tables and Downloads. Move every .png file into Images, every .txt file into Documents, every .csv file into Tables and every .zip file into Downloads. Leave the folder \"Old letters\" where it is.",
+/// A model likes to change to the list first, which would say nothing about the other views. So those ask to stay, and it is looked at.
+func sorting(_ name: String, view: Int, _ identifier: String, stay: String = "") -> GateTask {
+    GateTask(name: name, instruction: "In the Finder window \"To sort\", make four new folders named Images, Documents, Tables and Downloads. Move every .png file into Images, every .txt file into Documents, every .csv file into Tables and every .zip file into Downloads. Leave the folder \"Old letters\" where it is.\(stay)",
              prepare: { root in
                  guard strays().isEmpty else { throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "in the way: \(strays().map(\.path))"]) }
                  let folder = root.appending(path: "To sort"), files = FileManager.default
@@ -113,11 +122,12 @@ func sorting(_ name: String, view: Int, _ identifier: String) -> GateTask {
                  wanted["Old letters/letter.txt"] = "an old letter"
                  return wanted.keys.filter { found[$0] != wanted[$0] }.sorted().map { "missing: \($0)" } + found.keys.filter { wanted[$0] == nil }.sorted().map { "should not be there: \($0)" }
                      + strays().map { "went astray: \($0.path)" }
+                     + (stay.isEmpty || isShown(identifier) ? [] : ["the view was changed"])
              })
 }
 
 let tasks = [
-    sorting("sortlist", view: 1, "ListView"), sorting("sorticons", view: 0, "IconView"), sorting("sortcolumns", view: 2, "ColumnView"),
+    sorting("sortlist", view: 1, "ListView"), sorting("sorticons", view: 0, "IconView", stay: " Keep the window in icon view."), sorting("sortcolumns", view: 2, "ColumnView", stay: " Keep the window in column view."),
     GateTask(name: "sort", instruction: "In the Finder window \"To sort\" there are nine files. Make three new folders there, named Images, Documents and Tables, and move every .png file into Images, every .txt file into Documents and every .csv file into Tables.",
              prepare: { root in
                  let folder = root.appending(path: "To sort")
