@@ -7,7 +7,7 @@ import Testing
 extension Live {
     /// What the review of P2-B found.
     @MainActor @Suite struct OverlayReviewTests {
-        init() { _ = NSApplication.shared }
+        init() { for window in NSApplication.shared.windows { window.orderOut(nil) } }
 
         private func x(of stage: StageApp) -> CGRect? {
             windowsOnScreen().first { $0.processID == stage.processID && $0.frame.size == CGSize(width: 22, height: 22) && $0.layer == 102 }?.frame
