@@ -37,7 +37,7 @@ import Testing
         let transcriber = try await Self.ready.value
         print("METRIC voice engine: \(transcriber.engine!)")
         for text in ["Open Notes and write a shopping list.", "Reply to Ann that Tuesday works."] {
-            let sounds = try Self.speech(text), ended = Mutex(ContinuousClock.now)
+            let sounds = try Self.speech(text), ended = Shared(ContinuousClock.now)
             let (stream, feed) = AsyncStream.makeStream(of: Sound.self)
             Task {
                 // As fast as it is spoken, with half a second of quiet after it.
@@ -72,6 +72,12 @@ import Testing
         #expect(ContinuousClock.now - began < .milliseconds(200))
     }
 
+    final class Shared<Value: Sendable>: Sendable {
+        private let value: Mutex<Value>
+        init(_ value: Value) { self.value = Mutex(value) }
+        func withLock<R: Sendable>(_ body: (inout Value) -> R) -> R { value.withLock { v in body(&v) } }
+    }
+
     /// Plays into the scripted microphone, at the speed of speech, and a quiet room in between.
     final class Player: Sendable {
         private let left = Mutex<[Sound]>([]), running = Mutex<Task<Void, Never>?>(nil)
@@ -88,7 +94,7 @@ import Testing
     @Test func theListenerHearsARecordingLikeAPerson() async throws {
         let transcriber = try await Self.ready.value, microphone = ScriptedVoice()
         let listener = Listener(VoiceParts(source: microphone, transcriber: transcriber, speaker: microphone))
-        let events = await listener.open(1), seen = Mutex<[VoiceEvent]>([]), player = Player()
+        let events = await listener.open(1), seen = Shared<[VoiceEvent]>([]), player = Player()
         let reader = Task { for await event in events { seen.withLock { $0.append(event) } } }
         player.start(into: microphone)
         defer { reader.cancel(); player.stop() }
