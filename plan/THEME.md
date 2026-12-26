@@ -90,3 +90,9 @@ This file is the memory of this work: tick a step here, with its commit, as soon
 ## Progress
 - [x] Foundation: colours, logo, preference, glide
 - [ ] 1 Look · [ ] 2 States · [ ] 3 Windows · [ ] 4 Light and dark · [ ] 5 Words · [ ] 6 Pointer · [ ] 7 Icon · [ ] 8 Finish
+
+## Notes from the session that does it
+- The Daytona Mac is the user's `mac-max`; its id is with the user and in the lead's conversation, not here. Its password is not known. `scripts/make-identity.sh` has run there. Our app can be started as a child of `~/od/OpenDiveTests.app`, and then has all permissions.
+- Look at the screen before believing a red test: a person at the Mac, windows from an earlier run and a notification have each cost hours.
+- Pictures: `scripts/pictures.sh <folder>` for the bar, `WindowPictures` and `OverlayPictures` for the rest, `aFilmOfThePointer` for the pointer.
+- Open besides the theme: sorting in Finder 5 of 7 (`plan/README.md`), no real microphone yet (`plan/handoffs/P3-A.md`), nobody has reviewed this phase.
