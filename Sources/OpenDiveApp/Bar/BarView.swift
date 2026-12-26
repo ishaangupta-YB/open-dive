@@ -1,4 +1,5 @@
 import OpenDiveCore
+import OpenDiveMac
 import SwiftUI
 
 struct BarView: View {
