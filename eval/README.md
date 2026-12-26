@@ -27,3 +27,12 @@ Results go to `eval/results/`: `.jsonl` holds the plan and one line per run, `.j
 Add it to `Sources/OpenDiveEval/Tasks.swift` with a solution and at least one plausible mistake, then run `swift test` and `e solutions --tasks <id>`. Quote exact text in the instruction and name one thing only. Never change a task because a model fails it, unless the instruction was ambiguous or the page hides the result; write down which.
 
 Daytona allows this account 10 GiB of sandboxes at once, which is why `--parallel` stops at 6 of 1 GiB each.
+
+## Voice
+`eval/voice` puts the same recordings into every engine and compares the words, after research/notes/06. Recordings are made on a Mac and stay out of the repository.
+
+```sh
+eval/voice/speak.sh /tmp/speech                                                     # on a Mac: 40 commands in five voices
+swift run OpenDiveVoiceBench /tmp/speech mac,hears:microsoft/mai-transcribe-2 clean,10    # "mac" only on a Mac, services with VERCEL_API_KEY
+```
+First results: [`voice-2026-12-26.md`](results/voice-2026-12-26.md).

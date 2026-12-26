@@ -2,7 +2,7 @@
 
 An open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. Use it with your own API key or a local model. It aims to match what OpenAI's Skydive can do. The name is provisional.
 
-**Status: Phase 3 of 5, for testing.** There is a command bar, a pointer of the agent's own, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. You can switch the questions off in Settings > Limits; a page or email that fools the model could then send or pay too. Voice has begun: speech becomes text on the Mac itself, tried so far with recorded speech and not with a microphone. It is not signed by Apple. See the [build plan](plan/README.md).
+**Status: Phase 3 of 5, for testing.** There is a command bar, a pointer of the agent's own, setup and settings. It carries out typed instructions on a Mac, asks before risky steps and stops at once. You can switch the questions off in Settings > Limits; a page or email that fools the model could then send or pay too. Hold ⌥Space and speak: the Mac itself turns speech into text, and the sound does not leave it unless you choose a service. That is tested with a pretended microphone and not yet with a real one. It is not signed by Apple. See the [build plan](plan/README.md).
 
 ![The command bar in light and dark](docs/screens/bar.png)
 
@@ -46,10 +46,9 @@ The live tests take over the mouse and keyboard, and need Accessibility and Scre
 | `Sources/OpenDiveModels` | OpenAI, Anthropic, Gemini and OpenAI-compatible adapters, keys, prices |
 | `Sources/OpenDiveEval`, `OpenDiveRemote` | 63 tasks checked by code, run on Daytona desktops: [`eval/`](eval/README.md) |
 | `Sources/OpenDiveMac` | Accessibility, capture, input, takeover |
-| `Sources/OpenDiveVoice` | When a spoken sentence is over and what follows from it. No Apple frameworks |
 | `Sources/OpenDiveApp` | Menu bar app: bar, approvals, overlay, setup, settings |
 | `Sources/OpenDiveSession` | One session behind all windows: tasks, history, instant commands |
-| `Sources/OpenDiveVoice` | When a spoken sentence is over and what it causes. The microphone and Apple's transcription are in `OpenDiveMac/Voice` |
+| `Sources/OpenDiveVoice` | When a spoken sentence is over and what it causes, and the voice service. The microphone and Apple's transcription are in `OpenDiveMac/Voice` |
 | `Sources/OpenDiveTestKit` | In-memory desktop and scripted model |
 | [`research/`](research/README.md) | What Skydive does, the alternatives, models, voice, macOS, safety |
 | [`docs/adr/`](docs/adr) | Decisions and why |

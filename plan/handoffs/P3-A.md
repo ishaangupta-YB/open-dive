@@ -1,28 +1,24 @@
-# P3-A handoff (with the first part of P3-B): voice from the microphone to a task
+# P3-A handoff: listening
 
 **Built**
-- `Sources/OpenDiveVoice` (no Apple framework): `Contracts.swift` (`AudioSource`, `Transcriber`, `Speaker`, `VoiceParts`), `Turn/Turn.swift` (when a sentence is over and what follows, a value without a clock), `Turn/SpokenControl.swift` ("stop", "wait"), `Listen/Listener.swift` (runs the three parts). `ScriptedVoice` in the test kit plays all three.
-- `Sources/OpenDiveMac/Voice`: `Microphone` (AVAudioEngine), `AppleTranscriber`, `SystemSpeaker`, `VoiceAccess`. macOS 26: `SpeechTranscriber`, else `DictationTranscriber`. macOS 15, or neither there: `SFSpeechRecognizer` with `requiresOnDeviceRecognition`.
-- `LiveSession`: `.use(.voice)`, `.use(.typing)`, `.finishSpeaking` (letting go of a key; nothing sends it yet). State: `hearing`, `voiceProblem`, `input`. Consent: `Preferences.voiceConsent`, asked again every 250 ms while it listens. Replies aloud: `speaksReplies`, off.
+- `Sources/OpenDiveVoice` (no Apple framework): `Contracts.swift` (`AudioSource`, `Transcriber`, `Speaker`, `VoiceParts`), `Turn/Turn.swift` (when a sentence is over and what follows, a value without a clock), `Listen/Listener.swift` (runs the parts). `ScriptedVoice` in the test kit plays all of them.
+- `Sources/OpenDiveMac/Voice`: `Microphone` (AVAudioEngine, with macOS's voice processing where no key is held), `AppleTranscriber`, `Loudspeaker` (which apps play), `MacVoice` (puts them together).
+- `Sources/OpenDiveApp/Bar/TalkKey.swift`: hold ⌥Space, let go, and it acts. A tap listens for one sentence, or until it is turned off (`Preferences.keepsListening`). `BarPart` closes the microphone when the Mac sleeps, locks or changes user. Settings > Voice.
 
-**Rules it keeps:** one sentence, at most one instruction. Only "stop" and "wait" act before the end, and only while a task runs. After "stop" nothing of that sentence counts; after "wait" the rest is a correction. A spoken yes approves nothing, a no refuses. While we speak, and 0.6 s after, no sound reaches the transcriber. It closes after 15 s without a word (60 s in noise), but not while a task runs.
+**Rules it keeps:** one sentence is at most one instruction. Only "stop" and "wait" act before the end. After "stop" nothing of that sentence counts; after "wait" the rest is a correction. A spoken yes approves nothing, a no refuses. **Half a sentence is none:** when the last word does not come in 5 s, or the engine breaks off, nothing is done and the bar says so. Sound is taken up to the moment the key comes up, however late it arrives (`Sound.end`). The microphone opens before the model is loaded, and what is said waits.
 
 **Proven**
-- `scripts/test.sh`: 36 tests in `OpenDiveVoiceTests` and 16 in `OpenDiveSessionTests/VoiceTests`, among them 400 random orders of events. 21 faults planted by hand, all found, four of them only after a better test.
-- On the Daytona Mac (`VoiceTests`), with sentences read by `say` in place of the microphone, through `DictationTranscriber`: words right, 7 to 9 partials, last word 30 to 66 ms after the end of the sound, instruction 0.82 to 0.90 s after the last sound (0.8 s of it is the pause), "stop" after 0.25 to 0.54 s (four runs). That is a virtual M4, two sentences, one clean voice.
+- Linux: `OpenDiveVoiceTests` (70 tests) and `OpenDiveSessionTests/VoiceTests`. 23 faults planted by hand, all found, three only after a better test.
+- On the Daytona Mac through the real microphone code, with a sound device that plays into its own microphone (`scripts/mac.py <id> ears`, then `hear LoopbackTests`): key up to instruction 111 to 119 ms at the median (target 130), key down to open microphone 165 ms, 18 or 19 of 20 sentences right to the word. `TalkKeyInEveryApp`: the key over another app types nothing there and closes on Escape, lock and a yes taken back.
 
 **Not proven, and why**
-- A real microphone, echo, a video on the speakers (S-23 in a room), headsets coming and going: the Mac has no microphone. There is **no echo cancellation**: only our own voice is kept out. What a video or another person says while it listens is an instruction.
-- `SpeechTranscriber`: not available on a virtual Mac. `SFSpeechRecognizer`: Dictation is off there, so it only answered "disabled", which is now said in words. So **macOS 15 has never understood a word**.
-- The questions of macOS for microphone and speech recognition, and the latency gate (p50 130 ms on real hardware). Core ML fallback and Parakeet: not built, Apple's engines come first.
-- F-08 (preparing from partial speech), F-35, S-25: not built.
+- A real microphone, headsets that come and go, macOS 15 (its recognizer has never understood a word here: Dictation is off on that Mac), `SpeechTranscriber` (not on a virtual Mac), the questions of macOS inside the finished app. The user has `plan/VOICE-TEST.md` for that.
+- "Detects when Core ML fell back to the CPU": not built. It belongs to Parakeet, and Apple's engines came first (ADR-0005, amendment).
 
 **Surprises**
-- The first sentence after a start waited 20 s for the model. `prepare` now transcribes a moment of silence before it says that it listens; 22 ms when the model is there. Until then `input` is `.voice` and `hearing` is nil.
-- The analyzers of macOS 26 worked in a program that never asked for speech recognition. Only the old recognizer needs that permission.
+- macOS knows a function key as a shortcut only when the event says `fn`, as real keyboards do.
+- Under load the engine takes over 1.5 s for the last word. A shorter limit once turned "Rename the folder to Holiday Pictures" into "Rename the folder".
+- The permission for speech recognition says that Apple gets the sound. We set `requiresOnDeviceRecognition`, but macOS shows that text all the same, on macOS 15 only.
 - With the hardened runtime the microphone needs the entitlement `com.apple.security.device.audio-input`: `make-app.sh`.
 
-**Next agent**
-- Do not start P3-B's gate without a physical Mac. First try `setVoiceProcessingEnabled(true)` on the input node.
-- Escape while the bar does not have the keyboard and no task runs reaches nobody: the takeover monitor runs only during a task. ⌘D and the button work, and it closes by itself.
-- `Turn.Timing` holds every number worth tuning.
+**Next agent:** `Turn.Timing` holds every number worth tuning. Escape while an open microphone (not the key) listens and no task runs reaches nobody; the key, ⌘D, the button and 15 s of quiet close it.
