@@ -4,7 +4,7 @@
 - `Sources/OpenDiveApp/Look.swift`: our colour, the app's sign, buttons, cards, key hints. Every window takes them from there. `Paint.agent` in Core is the colour itself.
 - `Overlay/AgentCursor.swift`: the agent's cursor is a pointer with a white rim, a little larger than the system's. It sets off from the person's own pointer, leans into its way, dips and sends out a ripple on a press, and carries a small sign while it types, scrolls or drags. While the model thinks its glow breathes.
 - `Sources/OpenDiveCore/Marks/Glide.swift`: the way from one place to the next, for the overlay and the driver alike. Starts and ends with no speed and bends when it is sent elsewhere halfway.
-- `MacDesktop.arrive`: a press waits until the pointer has arrived (0.14 to 0.55 s at the balanced pace, nothing at the fast one), and only then checks its target. Before, the press came first and the pointer after it.
+- `MacDesktop.arrive`: a press waits until the pointer has arrived (0.24 to 0.75 s at the balanced pace, nothing at the fast one), and only then checks its target. Before, the press came first and the pointer after it.
 - `Bar/`: one headline a state, a send button, key hints, and a window that grows and shrinks softly. It still steps aside at once. The question before a risky step never moves by itself: a button that slides under the pointer catches a click.
 - `Onboarding/SetupView.swift`: one thing at a time, with a picture of the switch to look for in System Settings.
 - `Bar/HearingViews.swift`: what the microphone hears.

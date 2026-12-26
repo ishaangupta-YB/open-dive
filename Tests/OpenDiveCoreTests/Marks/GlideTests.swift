@@ -47,7 +47,7 @@ import Testing
         #expect(Glide.duration(30, .balanced) < Glide.duration(300, .balanced) && Glide.duration(300, .balanced) < Glide.duration(1_500, .balanced))
         for way in [10.0, 300, 3_000, 30_000] {
             #expect(Glide.duration(way, .fast) < Glide.duration(way, .balanced) && Glide.duration(way, .balanced) < Glide.duration(way, .deliberate))
-            #expect(Glide.duration(way, .balanced) >= 0.14 && Glide.duration(way, .balanced) <= 0.55)
+            #expect(Glide.duration(way, .balanced) >= 0.24 && Glide.duration(way, .balanced) <= 0.75)
         }
     }
 }
