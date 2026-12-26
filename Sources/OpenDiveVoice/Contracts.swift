@@ -3,7 +3,9 @@ import OpenDiveCore
 /// A moment of sound, one channel.
 public struct Sound: Sendable, Hashable {
     public var samples: [Float], rate: Double
-    public init(samples: [Float], rate: Double = 16_000) { self.samples = samples; self.rate = rate }
+    /// When its last sample was recorded, on the clock of `Listener.uptime`. Nil: just now.
+    public var end: Duration?
+    public init(samples: [Float], rate: Double = 16_000, end: Duration? = nil) { (self.samples, self.rate, self.end) = (samples, rate, end) }
 }
 
 public protocol AudioSource: Sendable {
@@ -31,12 +33,16 @@ public protocol Speaker: Sendable {
 
 /// What listening is made of. The Mac fills it in with Apple's parts, tests with scripted ones.
 public struct VoiceParts: Sendable {
-    /// Asks for what is missing and makes ready what the first sentence needs. May wait for the person, and is cancelled
+    /// Asks for what is missing. May wait for the person, and is cancelled
     /// when they change their mind. Throws a `VoiceProblem`.
     public var prepare: @Sendable () async throws -> Void
+    /// Gets the speech model into memory. The microphone is open meanwhile, and what it hears waits.
+    public var load: @Sendable () async throws -> Void
+    /// The same ahead of time, without asking anybody anything.
+    public var warmUp: @Sendable () async -> Void
     public var source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker
-    public init(prepare: @escaping @Sendable () async throws -> Void = {}, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
-        self.prepare = prepare
+    public init(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}, warmUp: @escaping @Sendable () async -> Void = {}, source: any AudioSource, transcriber: any Transcriber, speaker: any Speaker) {
+        (self.prepare, self.load, self.warmUp) = (prepare, load, warmUp)
         self.source = source
         self.transcriber = transcriber
         self.speaker = speaker

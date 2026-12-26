@@ -18,9 +18,9 @@ final class Ears: Sendable {
         return t
     }
 
-    init(_ voice: ScriptedVoice, timing: Turn.Timing = patient(), prepare: @escaping @Sendable () async throws -> Void = {}) {
+    init(_ voice: ScriptedVoice, timing: Turn.Timing = patient(), prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}) {
         self.voice = voice
-        listener = Listener(voice.parts(prepare: prepare), timing: timing, time: { [time] in time.now })
+        listener = Listener(voice.parts(prepare: prepare, load: load), timing: timing, time: { [time] in time.now })
     }
 
     var events: [VoiceEvent] { seen.withLock { $0 } }
@@ -28,9 +28,9 @@ final class Ears: Sendable {
     var hearings: [SessionState.Hearing] { events.compactMap { if case .hearing(let h) = $0 { h } else { nil } } }
     var isOver: Bool { over.withLock { $0 } }
 
-    func open(_ id: Int = 1) async {
+    func open(_ id: Int = 1, _ mode: Turn.Mode = .open) async {
         over.withLock { $0 = false }
-        let events = await listener.open(id)
+        let events = await listener.open(id, mode)
         Task { [self] in
             for await event in events { seen.withLock { $0.append(event) } }
             over.withLock { $0 = true }
@@ -139,9 +139,64 @@ let step = Duration.milliseconds(100)
         ears.voice.understand("un")
         await ears.until { ears.hearings.last?.text == "un" }
         await ears.listener.finish(1)
-        #expect(!ears.voice.isOpen)
+        // The last piece was recorded before that, and is still on its way.
+        #expect(ears.voice.isOpen)
+        ears.voice.sound(Sound(samples: Array(repeating: 0.7, count: 320)))
+        while ears.voice.isOpen { await Task.yield() }
         await ears.until { ears.isOver }
-        #expect(ears.events.suffix(2) == [.said("Undo."), .closed(nil)])
+        #expect(ears.events.suffix(3) == [.understanding("un"), .said("Undo."), .closed(nil)])
+        #expect(ears.voice.sounds(of: 1).last?.samples.first == 0.7)
+    }
+
+    /// S-24: a microphone that gives nothing any more is closed all the same.
+    @Test func lettingGoClosesAlsoWithoutAnotherSound() async throws {
+        let ears = Ears(ScriptedVoice { _ in "" })
+        await ears.open()
+        await ears.until { ears.voice.sentence == 1 }
+        await ears.listener.finish(1)
+        ears.time.pass(.milliseconds(200))
+        let end = ContinuousClock.now + .seconds(20)
+        while ears.voice.isOpen, .now < end { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!ears.voice.isOpen)
+    }
+
+    @Test func aHeldKeyIsOneSentenceHoweverLongThePauses() async {
+        let ears = Ears(ScriptedVoice { _ in "Write to Ann that Tuesday works." })
+        await ears.open(1, .held)
+        await ears.until { ears.voice.sentence == 1 }
+        ears.voice.understand("write to ann")
+        await ears.until { ears.hearings.last?.text == "write to ann" && ears.hearings.last?.mode == .held }
+        for _ in 0..<20 { ears.time.pass(.seconds(1)); try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(ears.voice.sentence == 1 && !ears.voice.isOver(1) && ears.said.isEmpty)
+        await ears.listener.finish(1)
+        await ears.until { ears.isOver }
+        #expect(ears.said == ["Write to Ann that Tuesday works."] && ears.voice.openings == 1 && !ears.voice.isOpen)
+        // The mode can change while it is open.
+        await ears.open(2, .held)
+        await ears.until { ears.voice.sentence == 2 }
+        await ears.listener.change(2, to: .once)
+        await ears.until { ears.hearings.last?.mode == .once }
+    }
+
+    /// Whoever takes the key speaks at once, and the model may still be on its way into memory.
+    @Test func nothingSaidBeforeTheModelIsLoadedIsLost() async {
+        let isLoaded = Mutex(false), voice = ScriptedVoice { _ in "Open Notes." }
+        let ears = Ears(voice, load: { while !isLoaded.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(2)) } })
+        await ears.open(1, .held)
+        await ears.until { ears.hearings.last?.isReady == false }
+        #expect(voice.isOpen && voice.sentence == 0)
+        // All of it was recorded before they let go, however late it comes.
+        for _ in 0..<7 { voice.sound(Sound(samples: Array(repeating: 0.7, count: 320), end: ears.time.now - .milliseconds(1))) }
+        await ears.listener.finish(1)
+        await ears.until { !voice.isOpen }
+        isLoaded.withLock { $0 = true }
+        await ears.until { ears.isOver }
+        #expect(ears.said == ["Open Notes."] && voice.sounds(of: 1).count { $0.samples[0] == 0.7 } == 7)
+        // And one that cannot be loaded says why.
+        let none = Ears(ScriptedVoice(), load: { throw VoiceProblem.speechOff })
+        await none.open(1, .held)
+        await none.until { none.isOver }
+        #expect(none.events.last == .closed(.speechOff) && !none.voice.isOpen)
     }
 
     /// S-23: played through the speakers or said by us, it reaches no transcriber and is no instruction.

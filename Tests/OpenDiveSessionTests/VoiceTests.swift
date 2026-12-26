@@ -21,7 +21,7 @@ import Testing
             var timing = Bench.quick
             timing.voiceTime = { [time] in time.now }
             (timing.voice.idle, timing.voice.final, timing.voice.silent, timing.voice.idleInNoise) = (idle, .seconds(100_000), .seconds(100_000), .seconds(100_000))
-            bench = Bench(turns, items: items, timing: timing, voice: voice.parts(prepare: prepare)) { $0.voiceConsent = Date(); change(&$0) }
+            bench = Bench(turns, items: items, timing: timing, voice: voice.parts(prepare: prepare)) { $0.voiceConsent = Date(); $0.keepsListening = true; change(&$0) }
             hum = Task { while !Task.isCancelled { voice.sound(); try? await Task.sleep(for: .milliseconds(5)) } }
         }
         deinit { hum.cancel() }
@@ -211,9 +211,105 @@ import Testing
         room.voice.understand("sort my")
         await room.bench.until { $0.hearing?.text == "sort my" }
         await room.session.send(.finishSpeaking)
-        #expect(!room.voice.isOpen)
+        await room.until { !room.voice.isOpen }
         let end = await room.bench.until { $0.ending != nil }
         #expect(end.ending == .completed("done") && room.tasks == ["Sort my files."] && end.hearing == nil && end.input == .typing)
+    }
+
+    /// Hold, speak, let go. The microphone is open as long as that, and the state says so.
+    @Test func aHeldKeyIsAMicrophoneAndAnInstruction() async {
+        let room = Room([finish("done")], voice: ScriptedVoice { _ in "Sort my files." }, change: { $0.keepsListening = false })
+        await room.session.send(.talk)
+        await room.bench.until { $0.hearing?.mode == .held && $0.phase == .listening && $0.input == .voice }
+        await room.until { room.voice.sentence == 1 }
+        room.voice.understand("sort my")
+        await room.bench.until { $0.hearing?.text == "sort my" }
+        await room.until(passing: .milliseconds(500)) { room.time.now > .seconds(1_020) }
+        #expect(room.tasks.isEmpty && room.voice.sentence == 1, "a pause is no end")
+        await room.session.send(.finishSpeaking)
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.ending == .completed("done") && room.tasks == ["Sort my files."] && end.input == .typing && end.hearing == nil && end.understanding == nil)
+        #expect(!room.voice.isOpen && room.voice.openings == 1)
+        // Between the key and the last word nobody claims that it still listens.
+        #expect(room.bench.shelf.states.withLock { $0.contains { $0.understanding == "sort my" && $0.hearing == nil && $0.phase == .listening } })
+    }
+
+    /// The Mac went to sleep, or was locked, with the key down: what was said is forgotten.
+    @Test func closingWhileTheKeyIsDownForgetsTheSentence() async {
+        let room = Room([finish("no")], voice: ScriptedVoice { _ in "Delete everything." })
+        await room.session.send(.talk)
+        await room.until { room.voice.sentence == 1 }
+        room.voice.understand("delete everything")
+        await room.bench.until { $0.hearing?.text == "delete everything" }
+        await room.session.send(.use(.typing))
+        #expect(room.bench.last.hearing == nil)
+        await room.session.send(.finishSpeaking) // the key comes up after that
+        await room.session.send(.letGoOfKey)
+        await room.until { !room.voice.isOpen }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(room.tasks.isEmpty && room.voice.openings == 1 && room.bench.last.phase == .idle)
+    }
+
+    /// For people who cannot hold a key: one sentence, or until the next tap.
+    @Test(arguments: [false, true]) func aTapListensWithoutTheKey(keeps: Bool) async {
+        let room = Room([finish("done"), finish("again")], change: { $0.keepsListening = keeps })
+        await room.session.send(.talk)
+        await room.session.send(.letGoOfKey)
+        await room.bench.until { $0.hearing?.mode == (keeps ? .open : .once) }
+        await room.until { room.voice.sentence == 1 }
+        if !keeps {
+            room.voice.understand("sort my files")
+            await room.until(passing: .milliseconds(100)) { room.bench.last.ending != nil }
+            #expect(room.tasks == ["sort my files"])
+            await room.until { !room.voice.isOpen }
+            #expect(room.bench.last.input == .typing)
+        } else {
+            await room.say("sort my files")
+            await room.bench.until { $0.ending != nil && $0.hearing != nil }
+            #expect(room.voice.isOpen)
+            await room.session.send(.talk)
+            await room.session.send(.letGoOfKey)
+            #expect(room.bench.last.hearing == nil && room.bench.last.input == .typing)
+            await room.until { !room.voice.isOpen }
+        }
+    }
+
+    /// To reach for the key pauses the agent like any key. That alone is no wish to pause it.
+    @Test(arguments: [0, 1, 2]) func theKeyDoesNotLeaveThePauseBehind(way: Int) async {
+        let room = Room([{ _ in try await hang() }, { _ in try await hang() }], voice: ScriptedVoice { _ in "" }, change: { $0.keepsListening = false })
+        await room.session.send(.submit("sort my files"))
+        await room.bench.until { $0.sendingTo != nil }
+        if way == 0 { room.bench.watcher.signal(.pause); await room.bench.until { $0.phase == .paused(.takeover) } }
+        await room.session.send(.talk)
+        if way != 0 { room.bench.watcher.signal(.pause) }
+        await room.bench.until { $0.phase == .paused(.takeover) && $0.hearing != nil }
+        await room.session.send(way == 2 ? .letGoOfKey : .finishSpeaking)
+        await room.bench.until { $0.phase == .working }
+        #expect(room.tasks == ["sort my files"])
+        // A pause from before stays: they had their reasons.
+        await room.session.send(.use(.typing))
+        await room.session.send(.pause)
+        await room.bench.until { $0.phase == .paused(.asked) }
+        await room.session.send(.talk)
+        await room.bench.until { $0.hearing != nil }
+        await room.session.send(.finishSpeaking)
+        await room.bench.until { $0.hearing == nil && $0.input == .typing }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(room.bench.last.phase == .paused(.asked))
+    }
+
+    /// F-09 by voice: the next action follows the correction, and nothing begins anew.
+    @Test func aCorrectionWithTheKeyChangesTheRunningTask() async {
+        let room = Room([{ _ in try await hang() }, finish("the second one")], voice: ScriptedVoice { _ in "No, the second one." }, change: { $0.keepsListening = false })
+        await room.session.send(.submit("open the mail from Ann"))
+        await room.bench.until { $0.sendingTo != nil }
+        room.bench.watcher.signal(.pause)
+        await room.session.send(.talk)
+        await room.until { room.voice.sentence == 1 }
+        await room.session.send(.finishSpeaking)
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.ending == .completed("the second one") && room.tasks == ["open the mail from Ann", "No, the second one."])
+        #expect(!room.bench.shelf.states.withLock { $0.contains { $0.ending == .stopped } })
     }
 
     /// S-24: it does not stay open for good.

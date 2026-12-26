@@ -22,7 +22,7 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
 
     public init(last: @escaping @Sendable (Int) -> String? = { _ in "" }) { self.last = last }
 
-    public func parts(prepare: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, source: self, transcriber: self, speaker: self) }
+    public func parts(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, load: load, source: self, transcriber: self, speaker: self) }
 
     // MARK: Microphone
 

@@ -7,6 +7,7 @@ import OpenDiveCore
 /// after, is ever one (S-23).
 public struct Turn: Sendable {
     public typealias Time = Duration
+    public typealias Mode = SessionState.Hearing.Mode
 
     public struct Timing: Sendable {
         /// A sentence is over after this much quiet. Longer when it ends with a word such as "and".
@@ -21,6 +22,12 @@ public struct Turn: Sendable {
         public var idle: Duration = .seconds(15), idleInNoise: Duration = .seconds(60)
         /// An open microphone gives sound all the time. If not, something is wrong with it.
         public var silent: Duration = .seconds(4)
+        /// Nobody holds a key for this long. It is stuck, or something lies on it.
+        public var held: Duration = .seconds(120)
+        /// Who holds the key speaks at once. Only what the loudspeaker had left is kept out.
+        public var heldEcho: Duration = .milliseconds(150)
+        /// How long the end of a sentence may wait for the speech model.
+        public var loading: Duration = .seconds(10)
         public init() {}
     }
 
@@ -40,17 +47,20 @@ public struct Turn: Sendable {
     public private(set) var isOpen = false
     /// What was understood of the sentence so far.
     public private(set) var text = ""
+    public private(set) var mode = Mode.open
+    /// The person said that this is all. The microphone is closed, and nothing follows.
+    public private(set) var isLast = false
+    /// Whether the transcriber is there. Until then sound waits for it, and no silence means anything.
+    public private(set) var isReady = true
     private let timing: Timing
     private var isWorking = false, isSpeaking = false
     /// After our own words, until the echo is gone.
     private var deafUntil: Time?
     /// The sound of the sentence has ended, and the last word on it is awaited.
     private var finishing: Time?
-    /// The person said that this is all. Nothing follows.
-    private var isLast = false
     /// What this sentence has already caused.
     private var acted: SpokenControl?
-    private var began: Time = .zero, changed: Time = .zero, loud: Time?, sound: Time = .zero, idle: Time = .zero
+    private var opened: Time = .zero, began: Time = .zero, changed: Time = .zero, loud: Time?, sound: Time = .zero, idle: Time = .zero
     private var failures = 0
 
     public init(_ timing: Timing = Timing()) { self.timing = timing }
@@ -60,11 +70,25 @@ public struct Turn: Sendable {
 
     // MARK: What the person does
 
-    public mutating func open(at now: Time) -> [Effect] {
+    public mutating func open(_ mode: Mode = .open, isReady: Bool = true, at now: Time) -> [Effect] {
         guard !isOpen else { return [] }
-        (isOpen, isLast, loud, sound, idle, failures) = (true, false, nil, now, now, 0)
-        if let until = deafUntil, now >= until { deafUntil = nil }
+        (isOpen, isLast, loud, opened, sound, idle, failures) = (true, false, nil, now, now, now, 0)
+        (self.mode, self.isReady) = (mode, isReady)
+        if let until = deafUntil { deafUntil = now >= until ? nil : mode == .held ? min(until, now + timing.heldEcho) : until }
         return isSpeaking || deafUntil != nil ? [] : begin(now)
+    }
+
+    /// The key went down, or came up again at once. The sentence goes on.
+    public mutating func change(to mode: Mode, at now: Time) {
+        guard isOpen, !isLast, mode != self.mode else { return }
+        (self.mode, idle, opened) = (mode, now, now)
+    }
+
+    /// The transcriber has begun to work through what was said so far.
+    public mutating func ready(at now: Time) {
+        guard isOpen, !isReady else { return }
+        (isReady, idle, changed) = (true, now, now)
+        if finishing != nil { finishing = now }
     }
 
     /// At once, and whatever was said so far is forgotten.
@@ -76,7 +100,8 @@ public struct Turn: Sendable {
     public mutating func release(at now: Time) -> [Effect] {
         guard isOpen, !isLast else { return [] }
         isLast = true
-        guard takesSound, !text.isEmpty || finishing != nil || loud.map({ $0 >= began }) ?? false else { close(); return [.close(nil)] }
+        // Who held a key meant to speak, however softly.
+        guard takesSound, mode == .held || !text.isEmpty || finishing != nil || loud.map({ $0 >= began }) ?? false else { close(); return [.close(nil)] }
         return finish(now)
     }
 
@@ -113,7 +138,7 @@ public struct Turn: Sendable {
     }
 
     /// We do not talk over the person.
-    public func maySpeak(at now: Time) -> Bool { !isOpen || text.isEmpty && finishing == nil && loud.map { now - $0 >= timing.settled } ?? true }
+    public func maySpeak(at now: Time) -> Bool { !isOpen || mode != .held && text.isEmpty && finishing == nil && loud.map { now - $0 >= timing.settled } ?? true }
 
     /// Called often, because most of this is about nothing happening.
     public mutating func tick(at now: Time) -> [Effect] {
@@ -123,10 +148,16 @@ public struct Turn: Sendable {
         }
         guard isOpen else { return [] }
         if !isLast, now - sound >= timing.silent { close(); return [.close(.silent)] }
+        if mode == .held, !isLast, now - opened >= timing.held { close(); return [.close(.tooLong)] }
         guard takesSound else { return [] }
+        guard isReady else {
+            if let finishing, now - finishing >= timing.loading { close(); return [.close(.notReady)] }
+            return []
+        }
         if let finishing { return now - finishing >= timing.final ? end(text, now) : [] }
+        guard mode != .held else { return [] } // the key says when
         guard text.isEmpty else { return isOver(now) ? finish(now) : [] }
-        if !isWorking, now - max(idle, loud ?? idle) >= timing.idle || now - idle >= timing.idleInNoise { close(); return [.close(nil)] }
+        if !isWorking || mode == .once, now - max(idle, loud ?? idle) >= timing.idle || now - idle >= timing.idleInNoise { close(); return [.close(nil)] }
         return []
     }
 
@@ -170,9 +201,10 @@ public struct Turn: Sendable {
         if !text.isEmpty, isMeant { effects.append(.instruct(text)) }
         // A transcriber that gives up at once every time would be started forever.
         failures = text.isEmpty && finishing == nil && now - began < .seconds(1) ? failures + 1 : 0
-        if isLast || failures >= 3 {
+        if isLast || failures >= 3 || mode == .once && !text.isEmpty {
+            let problem: VoiceProblem? = failures >= 3 ? .failed("speech cannot be turned into text at the moment") : mode == .held && text.isEmpty ? .nothingHeard : nil
             close()
-            return effects + [.close(failures >= 3 ? .failed("speech cannot be turned into text at the moment") : nil)]
+            return effects + [.close(problem)]
         }
         return effects + begin(now)
     }

@@ -32,6 +32,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private let ears: Listener?
     /// The opening of the microphone that counts, from the moment it was asked for. Nil when nothing may be heard.
     private var listening: Int?, openings = 0
+    /// Set while the talk key is down: whether it found the microphone open.
+    private var keyFoundOpen: Bool?
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
     /// What the driver was last told to hide.
@@ -85,6 +87,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard lock != nil else { return }
         try? log.deleteOld(keeping: preferences.logDays)
         if job == nil { change { $0.isRecording = preferences.recordsForDebugging } }
+        if preferences.voiceConsent != nil, let ears { Task(priority: .utility) { await ears.warmUp() } }
     }
 
     private func takeControl() throws {
@@ -113,11 +116,15 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .resume: await resume()
         case .answer(let id, let answer): await self.answer(id, answer)
         case .use(.voice): await listen()
+        case .talk: await press()
+        case .letGoOfKey: await letGoOfKey()
         case .use(.typing):
             takenBack += 1
             deafen()
             await ears?.close(upTo: openings)
-        case .finishSpeaking: if let listening { await ears?.finish(listening) }
+        case .finishSpeaking:
+            keyFoundOpen = nil
+            if let listening { await ears?.finish(listening) }
         case .erase(let id):
             tracker.erase(id)
             showMarks()
@@ -135,7 +142,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func wipe() {
         change {
-            $0.phase = $0.hearing == nil ? .idle : .listening
+            $0.phase = $0.hearing == nil && $0.understanding == nil ? .idle : .listening
             $0.ending = nil
             $0.reply = ""
         }
@@ -255,33 +262,64 @@ public actor LiveSession: SessionEngine, ActionHistory {
     // MARK: Voice
 
     /// Opens the microphone. What went before is off the bar, so that it can say that it listens.
-    private func listen() async {
+    private func listen(isHeld: Bool = false) async {
         guard listening == nil else { return }
         openings += 1
         let mine = openings
         listening = mine
         if job == nil { wipe() }
-        change { ($0.input, $0.voiceProblem) = (.voice, nil) }
+        change { ($0.input, $0.voiceProblem, $0.understanding) = (.voice, nil, nil) }
         guard let ears else { return deafen(.failed("this version has no voice")) }
         let preferences = await parts.preferences()
         guard listening == mine else { return }
         guard preferences.voiceConsent != nil else { return deafen(.notAgreed) }
-        let events = await ears.open(mine)
+        let events = await ears.open(mine, isHeld ? .held : Self.mode(preferences))
         Task { [weak self] in for await event in events { await self?.heard(event, mine) } }
         Task { [weak self, pause = timing.quietCheck] in
             repeat { try? await Task.sleep(for: pause) } while await self?.mayStillHear(mine) ?? false
         }
     }
 
+    /// Without the key.
+    private static func mode(_ preferences: Preferences) -> SessionState.Hearing.Mode { preferences.keepsListening ? .open : .once }
+
+    /// While the key is down everything said is meant for us, also what began before.
+    private func press() async {
+        guard keyFoundOpen == nil else { return }
+        keyFoundOpen = listening != nil
+        // To reach for the key paused the agent, and that is all it meant.
+        if let job, job.hold == .takeover, ContinuousClock.now - job.heldAt < timing.reach { job.isHeldByKey = true }
+        if let listening { await ears?.change(listening, to: .held) } else { await listen(isHeld: true) }
+    }
+
+    /// A tap: listening begins without the key, or ends.
+    private func letGoOfKey() async {
+        guard let wasOpen = keyFoundOpen else { return }
+        keyFoundOpen = nil
+        guard !wasOpen else { return await send(.use(.typing)) }
+        let preferences = await parts.preferences()
+        if let listening { await ears?.change(listening, to: Self.mode(preferences)) }
+        await goOnAfterKey()
+    }
+
+    /// Nothing was said that would have ended the pause.
+    private func goOnAfterKey() async {
+        await spoken?.value
+        guard let job, job.isHeldByKey else { return }
+        job.isHeldByKey = false
+        if job.hold == .takeover { await letGo(job) }
+    }
+
     /// From here on nothing counts that was said. The sound system is told, and may take its time.
     private func deafen(_ problem: VoiceProblem? = nil) {
         guard listening != nil else { return }
-        listening = nil
+        (listening, keyFoundOpen) = (nil, nil)
         change {
-            ($0.input, $0.hearing, $0.voiceProblem) = (.typing, nil, problem)
+            ($0.input, $0.hearing, $0.understanding, $0.voiceProblem) = (.typing, nil, nil, problem)
             if $0.phase == .listening { $0.phase = .idle }
         }
         if let ears { Task(priority: .high) { [openings] in await ears.close(upTo: openings) } }
+        if job?.isHeldByKey ?? false { Task { await goOnAfterKey() } }
     }
 
     /// They can take their yes back while it is open.
@@ -301,6 +339,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 $0.hearing = hearing
                 // How the last task ended stays on show until the person says something new.
                 if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
+            }
+        case .understanding(let text):
+            change {
+                ($0.hearing, $0.understanding) = (nil, text)
+                if $0.phase == .idle, $0.ending == nil || !text.isEmpty { $0.phase = .listening }
             }
         case .control(.stop): Task(priority: .high) { await stop() }
         case .control(.pause): Task(priority: .high) { await hold(.asked) }
@@ -331,7 +374,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func hold(_ why: SessionState.Pause) async {
         guard let job else { return }
         // What the person asked for is not undone by their moving the mouse.
-        if job.hold == nil || why != .takeover { job.hold = why }
+        if job.hold == nil || why != .takeover { (job.hold, job.heldAt) = (why, .now) }
         await align(job)
         if why == .takeover, self.job === job, job.preferences.resume == .automatic { goOnWhenQuiet(job) }
     }
@@ -436,6 +479,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .pause:
             let sees = parts.watcher.isWatching
             if sees, ContinuousClock.now < ignoresHandUntil { return }
+            if keyFoundOpen != nil, job.hold == nil { job.isHeldByKey = true }
             await hold(sees ? .takeover : .interrupted)
         }
     }

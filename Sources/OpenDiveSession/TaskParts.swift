@@ -84,6 +84,8 @@ final class Job {
     /// The step between its beginning and its outcome, and what was asked about it.
     var step: RunnerEvent.Step?
     var asked: ApprovalRequest?
+    /// When the pause began, and whether it is only there because they reached for the talk key.
+    var heldAt = ContinuousClock.now, isHeldByKey = false
     /// It was not put to the person, because they chose never to be asked.
     var wentUnasked = false
     var lastTier = RiskTier.run

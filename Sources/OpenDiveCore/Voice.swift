@@ -9,6 +9,12 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
     case noMicrophone
     /// It is open, but no sound arrives.
     case silent
+    /// The key was held, and there was no word in it.
+    case nothingHeard
+    /// The key was held for so long that it is more likely stuck.
+    case tooLong
+    /// The speech model did not come in time.
+    case notReady
     /// This Mac cannot turn speech in this language into text by itself. Then it is not done at all, and never elsewhere.
     case noModel(language: String)
     case failed(String)
@@ -21,6 +27,9 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
         case .speechOff: "macOS does not let \(Brand.name) turn speech into text. Turn it on in System Settings, under Privacy & Security, Speech Recognition."
         case .noMicrophone: "This Mac has no microphone. Connect one, or choose one in System Settings, under Sound, Input."
         case .silent: "No sound arrives from the microphone. Check which one is chosen in System Settings, under Sound, Input."
+        case .nothingHeard: "No words were heard. Hold the key while you speak, and let go when you are done."
+        case .tooLong: "The key was down for more than two minutes, so nothing was done with what was heard. Say it again in shorter parts."
+        case .notReady: "Speech recognition is still getting ready, so nothing was done. Try again in a moment."
         case .noModel(let language): "This Mac cannot turn speech in \(language) into text by itself, and the sound is never sent anywhere else. Turn on Dictation for this language in System Settings, under Keyboard, and try again."
         case .failed(let why): "Listening stopped: \(why). Try again, or type."
         }

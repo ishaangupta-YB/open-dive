@@ -4,6 +4,8 @@ import Synchronization
 public enum VoiceEvent: Sendable, Hashable {
     /// The microphone is open. Comes with every change of the text, and otherwise at most 15 times a second.
     case hearing(SessionState.Hearing)
+    /// The microphone is closed, and this is understood so far. The sentence follows in a moment, if there was one.
+    case understanding(String)
     /// A sentence is over.
     case said(String)
     case control(SpokenControl)
@@ -21,12 +23,15 @@ public actor Listener {
     /// Counts up with every opening, so that nothing from an earlier one is heard late.
     private var opening = 0, closed = 0, sentence = 0
     private var out: AsyncStream<VoiceEvent>.Continuation?
+    private var mode = Turn.Mode.open, loader: Task<Void, any Error>?
+    /// They have let go of the key. What was said before is still on its way from the microphone.
+    private var released: Duration?
     private var microphone: Task<Void, Never>?, ticker: Task<Void, Never>?, scribe: Task<Void, Never>?
     private var sound: AsyncStream<Sound>.Continuation?
     /// What was said while the last word on the sentence before was awaited.
     private var early: [Sound] = []
     private var voice: Task<Void, Never>?, utterance = 0
-    private var level = 0.0, isHeard = false, shown: SessionState.Hearing?, shownAt = Duration.zero
+    private var level = 0.0, isHeard = false, shown: VoiceEvent?, shownAt = Duration.zero
 
     /// `time` is any clock that only goes forward. A test has one of its own, so that a busy machine ends no sentence.
     public init(_ parts: VoiceParts, timing: Turn.Timing = Turn.Timing(), time: @escaping @Sendable () -> Duration = Listener.uptime) {
@@ -44,15 +49,17 @@ public actor Listener {
     /// Told from anywhere and at once: whether a task runs that could be stopped.
     public nonisolated func work(_ isWorking: Bool) { self.isWorking.store(isWorking, ordering: .relaxed) }
 
+    /// Makes ready what the first sentence needs, so that nobody waits for it.
+    public nonisolated func warmUp() async { await parts.warmUp() }
+
     // MARK: Opening and closing
 
     /// Whoever opens gives a number that goes up. One that was already closed does not open: the person was faster.
-    public func open(_ id: Int) -> AsyncStream<VoiceEvent> {
+    public func open(_ id: Int, _ mode: Turn.Mode = .open) -> AsyncStream<VoiceEvent> {
         let (events, out) = AsyncStream.makeStream(of: VoiceEvent.self)
         guard id > closed, id > opening else { out.finish(); return events }
         end()
-        opening = id
-        self.out = out
+        (opening, self.mode, self.out) = (id, mode, out)
         if voice != nil { hush() }
         microphone = Task { [weak self, parts] in
             do {
@@ -73,15 +80,31 @@ public actor Listener {
         end()
     }
 
-    /// The person has said everything.
-    public func finish(_ id: Int) { release(id) }
+    /// The person has said everything. The microphone closes with the piece of sound that reaches up to now, since
+    /// their last word is in it.
+    public func finish(_ id: Int) {
+        guard isOpen(id), turn.isOpen, turn.takesSound, !turn.isLast else { return release(id) }
+        if released == nil { released = now }
+    }
+
+    /// It stays open for longer or shorter than was said when it was opened.
+    public func change(_ id: Int, to mode: Turn.Mode) {
+        guard isOpen(id) else { return }
+        self.mode = mode
+        turn.change(to: mode, at: now)
+        show()
+    }
 
     private func isOpen(_ id: Int) -> Bool { id == opening && id > closed && out != nil }
 
     private func begin(_ id: Int) -> Bool {
         guard isOpen(id) else { return false }
         (loudness, level, isHeard, shown) = (Loudness(), 0, false, nil)
-        carryOut(turn.open(at: now))
+        loader = Task { [weak self, parts] in
+            try await parts.load()
+            await self?.ready(id)
+        }
+        carryOut(turn.open(mode, isReady: false, at: now))
         ticker = Task { [weak self] in
             while (try? await Task.sleep(for: .milliseconds(50))) != nil, await self?.tick(id) ?? false {}
         }
@@ -90,7 +113,8 @@ public actor Listener {
 
     private func end(_ last: VoiceEvent? = nil) {
         for task in [microphone, ticker, scribe] { task?.cancel() }
-        (microphone, ticker, scribe) = (nil, nil, nil)
+        loader?.cancel()
+        (microphone, ticker, scribe, loader, released) = (nil, nil, nil, nil, nil)
         sound?.finish()
         (sound, early) = (nil, [])
         sentence += 1
@@ -104,7 +128,15 @@ public actor Listener {
         guard isOpen(id) else { return }
         guard turn.isOpen else { return end(.closed(nil)) } // before it had begun
         microphone?.cancel()
+        released = nil
         carryOut(turn.release(at: now))
+        show()
+    }
+
+    private func ready(_ id: Int) {
+        guard isOpen(id) else { return }
+        turn.ready(at: now)
+        show()
     }
 
     private func fail(_ error: any Error, _ id: Int) {
@@ -123,12 +155,13 @@ public actor Listener {
             if let sound { sound.yield(new) } else { early.append(new) }
         }
         isHeard = true
-        show()
+        if let released, new.end ?? now >= released { release(id) } else { show() }
     }
 
     private func tick(_ id: Int) -> Bool {
         guard isOpen(id) else { return false }
         turn.work(isWorking.load(ordering: .relaxed), at: now)
+        if let released, now - released >= .milliseconds(150) { release(id) }
         carryOut(turn.tick(at: now))
         show()
         return isOpen(id)
@@ -142,12 +175,17 @@ public actor Listener {
     }
 
     private func show() {
-        guard isHeard, out != nil, turn.isOpen else { return }
-        let new = SessionState.Hearing(text: turn.text, level: level)
-        guard new.text != shown?.text || now - shownAt >= .milliseconds(70) else { return }
+        guard isHeard || turn.isLast, out != nil, turn.isOpen else { return }
+        let hearing = SessionState.Hearing(text: turn.text, level: level, mode: turn.mode, isReady: turn.isReady)
+        let new = turn.isLast ? VoiceEvent.understanding(turn.text) : .hearing(hearing)
+        // Only the level alone may wait for its turn.
+        if case .hearing(var old)? = shown, now - shownAt < .milliseconds(70) {
+            old.level = level
+            if new == .hearing(old) { return }
+        }
         defer { (shown, shownAt, level) = (new, now, 0) }
         guard new != shown else { return }
-        out?.yield(.hearing(new))
+        out?.yield(new)
     }
 
     private func carryOut(_ effects: [Turn.Effect]) {
@@ -175,8 +213,9 @@ public actor Listener {
         let (stream, sound) = AsyncStream.makeStream(of: Sound.self)
         for sound_ in early { sound.yield(sound_) }
         (self.sound, early) = (sound, [])
-        scribe = Task { [weak self, transcriber = parts.transcriber, sentence, opening] in
+        scribe = Task { [weak self, transcriber = parts.transcriber, loader, sentence, opening] in
             do {
+                try await loader?.value
                 for try await transcript in transcriber.transcribe(stream) { await self?.heard(transcript, sentence) }
                 // Ended without a last word: what was understood is all there is.
                 await self?.heard(Transcript("", isFinal: true), sentence)
