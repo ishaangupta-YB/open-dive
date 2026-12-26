@@ -20,7 +20,7 @@ struct SoftSign: View {
             // What the voice does. It lies behind, so that it seems to come out from under the button.
             Circle().fill(.theme(.listening)).opacity(hears ? 0.16 + 0.24 * loud : 0).scaleEffect(hears ? 1 + 0.20 * loud : 0.8)
             Circle()
-                .fill(Color.theme(.popover)
+                .fill(Color.theme(isDark ? .secondary : .popover) // something black casts no shadow anybody sees
                     .shadow(.inner(color: hears ? shade : light, radius: depth, x: depth * 0.6, y: depth * 0.6))
                     .shadow(.inner(color: hears ? light : shade.opacity(0.5), radius: depth, x: -depth * 0.6, y: -depth * 0.6)))
                 .padding(size * 0.07)
