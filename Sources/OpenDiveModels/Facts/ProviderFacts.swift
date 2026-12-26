@@ -46,6 +46,15 @@ public struct ProviderFacts: Sendable, Hashable {
     private static let ollama = "https://ollama.com/privacy", lmStudio = "https://lmstudio.ai/docs/app/offline"
     private static let llama = "https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/server/README.md"
 
+    /// Not in `all`, because it is no provider of its own: Ollama passes the models named "…cloud" on.
+    fileprivate static let ollamaCloud: ProviderFacts = {
+        var facts = ProviderFacts([], place: "Ollama's servers, or a company that runs the model for them",
+                                  retention: known("Not kept beyond the time a request takes.", ollama), training: known("Not used for training.", ollama),
+                                  region: unknown("The page does not say in which country.", ollama), warning: "This is a cloud model. Ollama sends your screen to its own servers to run it.")
+        facts.checked = "2026-12-26"
+        return facts
+    }()
+
     public static let all: [ProviderFacts] = [
         ProviderFacts(["openai"], place: "OpenAI's servers",
                       retention: known("Up to 30 days, in logs that watch for abuse. Longer if the law asks for it.", "https://developers.openai.com/api/docs/guides/your-data"),
@@ -98,9 +107,24 @@ extension Provider {
     /// Whether the screen stays here with this model. A local server can pass a model on to its maker's cloud.
     public func isOnThisMac(model: String) -> Bool { isLocal && !(id == "ollama" && model.lowercased().hasSuffix("cloud")) }
 
+    /// Who gets the screen, which is what a person agrees to. A yes to a program on this Mac is none to its maker's cloud.
+    public struct Receiver: Sendable, Hashable {
+        /// What `Preferences.Consent` names: `Provider.id`, or one of its own for the cloud.
+        public var id: String
+        public var name: String
+        public var isOnThisMac: Bool
+    }
+
+    public func receiver(model: String) -> Receiver {
+        let isHere = isOnThisMac(model: model)
+        return isLocal && !isHere ? Receiver(id: id + "-cloud", name: name + " Cloud", isOnThisMac: false) : Receiver(id: id, name: name, isOnThisMac: isHere)
+    }
+
+    public func facts(model: String) -> ProviderFacts { isLocal && !isOnThisMac(model: model) ? .ollamaCloud : facts }
+
     /// The warning for this provider and model together.
     public func warning(model: String) -> String? {
-        if isLocal, !isOnThisMac(model: model) { return "This is a cloud model. Ollama sends your screen to its own servers to run it." }
+        if isLocal { return facts(model: model).warning }
         if model.hasSuffix(":free") { return "This model is free. The company behind a free model may keep what you send and train on it." }
         return facts.warning
     }

@@ -68,4 +68,18 @@ import Testing
             #expect(changes == (name == nil ? [nil] : [nil, name, nil, name, nil]))
         }
     }
+
+    /// Ollama passes a cloud model on to its own servers. The yes was to "nothing leaves this Mac".
+    @Test func aYesToThisMacIsNoYesToTheCloud() async {
+        for (consent, isAllowed) in [("ollama", false), ("ollama-cloud", true)] {
+            let bench = Bench(items: Self.page) { $0.model = "ollama:qwen3-vl:235b-cloud"; $0.consent = .init(provider: consent) }
+            let receiver = Mutex<String?>(nil)
+            _ = bench.model([{ [weak bench] _ in receiver.withLock { $0 = bench?.last.sendingTo }; return [.finished(summary: "ok")] }])
+            let end = await bench.run("write"), looks = await bench.desk.observations
+            if isAllowed { #expect(end.ending == .completed("ok") && receiver.withLock { $0 } == "Ollama Cloud") } else {
+                guard case .failed(let why) = end.phase else { Issue.record("\(end)"); continue }
+                #expect(why.contains("Ollama Cloud") && !why.contains("this Mac") && looks == 0)
+            }
+        }
+    }
 }
