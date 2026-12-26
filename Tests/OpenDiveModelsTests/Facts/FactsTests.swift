@@ -38,6 +38,16 @@ import Testing
         #expect(!Provider.named("openai")!.isOnThisMac(model: "gpt-6-luna"))
     }
 
+    /// Who the person says yes to. The same program can keep the screen here or send it away.
+    @Test func aCloudModelHasItsOwnReceiverAndFacts() {
+        let ollama = Provider.named("ollama")!, here = ollama.receiver(model: "qwen3-vl:8b"), cloud = ollama.receiver(model: "qwen3-vl:235b-cloud")
+        #expect(here.id == "ollama" && here.isOnThisMac && cloud.id != here.id && !cloud.isOnThisMac && Provider.named(cloud.id) == nil)
+        #expect(ollama.facts(model: "qwen3-vl:8b") == ollama.facts)
+        let facts = ollama.facts(model: "qwen3-vl:235b-cloud")
+        #expect(![facts.place, facts.retention.text, facts.region.text].contains { $0.contains("this Mac") } && facts.checked != nil)
+        for provider in Provider.all where !provider.isLocal { #expect(provider.receiver(model: "x:cloud").id == provider.id && provider.facts(model: "x:cloud") == provider.facts) }
+    }
+
     /// Board #29: these were never called directly.
     @Test func whatNobodyHasTriedIsNotCalledVerified() {
         for id in ["openai", "anthropic", "gemini", "deepseek", "groq", "ollama", "lmstudio", "llamacpp"] { #expect(!Provider.named(id)!.isVerifiedByUs, "\(id)") }
