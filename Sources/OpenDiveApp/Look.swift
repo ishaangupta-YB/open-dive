@@ -36,6 +36,13 @@ enum Look {
     static let soft = Animation.spring(duration: 0.38, bounce: 0.18)
 }
 
+extension AnyTransition {
+    /// One word in the place of another: the old one is gone before the new one can be read, or they lie over each other.
+    @MainActor static func inTurn(_ other: AnyTransition = .identity) -> AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: other).animation(.easeOut(duration: 0.2).delay(0.09)), removal: .opacity.animation(.easeOut(duration: 0.08)))
+    }
+}
+
 // MARK: Signs
 
 /// The agent's pointer as a shape.

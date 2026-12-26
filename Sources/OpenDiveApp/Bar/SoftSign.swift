@@ -41,10 +41,10 @@ struct SoftSign: View {
         if face.symbol.hasPrefix("cursorarrow") || face.outline == .capsule {
             let arrow = size * 0.40
             PointerShape().fill(.theme(level == nil ? .agent : .listening)).frame(width: arrow, height: arrow).offset(x: arrow * 0.04, y: arrow * 0.04)
-                .transition(.scale(scale: 0.5).combined(with: .opacity))
+                .transition(.inTurn(.scale(scale: 0.5)))
         } else {
             Image(systemName: face.symbol).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(face.role == .done ? .theme(.link) : face.role.map(Color.theme) ?? .theme(.mutedForeground)) // the colour of done is a ground, too dark for a sign
-                .contentTransition(.symbolEffect(.replace)).transition(.scale(scale: 0.5).combined(with: .opacity))
+                .id(face.symbol).transition(.inTurn(.scale(scale: 0.5)))
         }
     }
 }
@@ -80,7 +80,7 @@ struct SignView: View {
         let isOpening = state.phase == .idle && state.ending == nil && state.voiceProblem == nil && state.hearing == nil && state.understanding == nil && !isLate, sign = SignWord(state)
         HStack(spacing: 9) {
             SoftSign(face: sign.face, level: sign.level, isBusy: sign.isBusy || isOpening)
-            if !isOpening { Text(verbatim: sign.word).font(.strong).lineLimit(1).fixedSize().contentTransition(.opacity).id(sign.word).transition(.opacity) }
+            if !isOpening { ZStack(alignment: .leading) { Text(verbatim: sign.word).font(.strong).lineLimit(1).fixedSize().id(sign.word).transition(.inTurn()) } }
             if state.isRecording { Image(systemName: "record.circle").font(.system(size: 12)).foregroundStyle(.theme(.failed)).help("Recording for debugging").accessibilityLabel("Recording for debugging") }
             if state.hasTask, model.app.preferences.value.neverAsks { Image(systemName: "hand.raised.slash.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help("Not asking before risky steps").accessibilityLabel("Not asking before risky steps") }
             if state.hearing?.goesTo ?? state.sendingTo != nil { Image(systemName: "eye.fill").font(.system(size: 10)).foregroundStyle(.theme(.mutedForeground)).help(sends).accessibilityLabel(sends) }
@@ -98,9 +98,9 @@ struct SignView: View {
 
     /// One is enough here: the way out, or on.
     @ViewBuilder private var button: some View {
-        if case .paused = state.phase, state.hearing == nil { RoundButton(symbol: "play.fill", name: "Resume", ink: .theme(.agent), size: 26) { model.app.session.send(.resume) } }
-        if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 26) { model.app.session.send(.stop) } } else if state.input == .voice {
-            RoundButton(symbol: "xmark", name: "Do not listen", size: 26) { model.app.session.send(.use(.typing)) }
+        if case .paused = state.phase, state.hearing == nil { RoundButton(symbol: "play.fill", name: "Resume", ink: .theme(.agent), size: 26) { model.app.session.send(.resume) }.transition(.inTurn()) }
+        if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 26) { model.app.session.send(.stop) }.transition(.inTurn()) } else if state.input == .voice {
+            RoundButton(symbol: "xmark", name: "Do not listen", size: 26) { model.app.session.send(.use(.typing)) }.transition(.inTurn())
         }
     }
 }
