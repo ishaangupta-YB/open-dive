@@ -24,6 +24,13 @@ import Testing
         #expect(new.warning(model: "x")?.contains("We do not know what Brand New does") == true && !new.isVerifiedByUs)
     }
 
+    /// The page about the companies behind OpenRouter says itself that it does not speak of OpenRouter's own rules.
+    @Test func whatOpenRouterKeepsIsQuotedFromItsOwnRules() {
+        let facts = Provider.named("openrouter")!.facts
+        #expect(facts.retention.source.lastPathComponent == "data-collection" && facts.training.source.lastPathComponent == "data-collection")
+        #expect(facts.retention.text.contains("Safety Retention"))
+    }
+
     @Test func whoTrainsOnTheScreenIsMarked() {
         #expect(Provider.named("gemini")!.warning(model: "gemini-helium")?.contains("With a free key, people at Google may read") == true)
         #expect(Provider.named("deepseek")!.warning(model: "deepseek-flash")?.contains("may train on what you send") == true)
