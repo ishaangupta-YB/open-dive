@@ -94,7 +94,8 @@ import OpenDiveCore
     }
 
     static func install(_ context: AppContext) {
-        guard let app = NSApp, app.mainMenu == nil else { return }
+        // An app in the Dock already has a menu from macOS, with nothing in it but Quit.
+        guard let app = NSApp, target == nil else { return }
         let target = Target(context), main = NSMenu()
         self.target = target
         func menu(_ title: String, _ items: [(title: String, action: Selector, key: String, ours: Bool)?]) -> NSMenu {
