@@ -79,7 +79,7 @@ struct Gate: Sendable {
             guard case .approved(let method, _) = try await work.run({ [approver] in await approver.approve(request) }) else {
                 return .stopped(.refused("the user did not approve"))
             }
-            if risk.tier == .confirmPhysically, method != .click, method != .touchID {
+            if risk.tier == .confirmPhysically, method != .click, method != .touchID, method != .standing {
                 return .stopped(.refused("this needs a real click or Touch ID from the user"))
             }
         }
