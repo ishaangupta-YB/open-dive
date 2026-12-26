@@ -20,7 +20,7 @@ import Testing
         "open notes and write a shopping list", "open the second email", "open a new tab", "open report.pdf", "open report.md", "open the file budget", "open the door in the game and go in", "scroll down until you see the price", "close all windows",
         "close Safari without saving", "undo the last three changes", "undo my subscription", "open", "", "delete everything", "write \"open notes\"", "open notes\nthen delete them", "open http://user@example.com", "open localhost:8080", "go to the last page", "switch to the other window",
         "start a timer", "open my email", "don't open notes", "open file:///etc/passwd", "open javascript:alert(1)",
-        "type hello and press enter", "type my name in the search field", "type", "dictate", "typewriter sounds please", "write hello to Ann", "type it again", "type hello\nand more",
+        "type hello and press enter", "type bread and butter", "type my name in the search field", "type", "dictate", "typewriter sounds please", "write hello to Ann", "type it again", "type hello\nand more",
     ])
     func isForTheModel(text: String) { #expect(InstantCommand(text) == nil) }
 
