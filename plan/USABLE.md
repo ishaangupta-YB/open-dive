@@ -1,0 +1,33 @@
+# Make it usable
+
+What the user met on their MacBook with test build 81df99a, 2026-12-26. Their verdict: not usable; voice "never worked for once". Typing worked. This comes before every other phase. Tick a line with its commit.
+
+**Owners:** **A** = the session on `claude/practical-davinci-2w9vg1` (windows, overlay, voice on the Mac, scripts). **B** = the session on `claude/beautiful-cray-9l26jd` (Core policy and runner, Models, Session). **C** = the Finder session. Nobody edits files of another owner; ask with a message.
+
+| | What they said | Cause, where known | Owner | Done when |
+|---|---|---|---|---|
+| 1 | No Dock icon, not in ⌘Tab, "I can't even see whether this app is running" | `LSUIElement` and `.accessory`, on purpose. Wrong | A | A normal app: Dock, ⌘Tab, a menu of its own. Clicking the Dock icon opens a window. The bar still never takes the focus from the app that is worked on |
+| 2 | No icon in the menu bar | Not known. A full menu bar hides new items behind the notch, or the picture is not drawn | A | Seen in a screenshot of the installed app, light and dark. The state shows in it |
+| 3 | ⌥Space does nothing. Wants **fn**, as Wispr Flow | Other apps like that shortcut too | A | `Preferences.talkKey`, `globe` by default: hold fn, speak, let go; a tap listens for one sentence. Keycode 63 and `flagsChanged`; arrow and function keys carry the same flag and are no fn. Another key while fn is down cancels. Says in words when macOS uses the key itself (System Settings > Keyboard > "Press 🌐 key to") or another dictation app is running. Right ⌥, right ⌘ and a shortcut of their own as choices |
+| 4 | "Another app is playing sound" all the time, and it is not true | `Loudspeaker.look` asks whether an app has its output *running*. Browsers and dictation apps keep it running in silence | A | **Never throws away what a person says after they pressed a key or the microphone, held or tapped.** For the microphone that stays open: echo cancellation decides, and that message goes. Test with an app that holds its output open in silence. S-23 stays measured for the open microphone |
+| 5 | "Voice never worked for once" | 3 and 4 together, perhaps more | A | The installed app, started from Finder, does ten spoken orders in a row through BlackHole with a real model, with silent output running in another app |
+| 6 | The bar is far too large while speaking | | A | `voiceLook`: `small` by default, a small soft (neumorphic) sign with the logo: listening (moves with the voice), thinking, working, done, needs you. No text field, no transcript. A click opens the bar. `bar` and `hidden` as choices. A question always shows |
+| 7 | No animations, "looks so ugly" | | A | Opening, closing, growing and changing state with soft springs, 60 fps, still with Reduce Motion. A film of each looked at |
+| 8 | Text beside the pointer covers things | `OverlayLayout` puts the reply near the cursor | A | `replyPlace`: a card in the lower right corner by default, or left, or hidden. Marks that point at something stay where they point |
+| 9 | Asks at every step, even while searching in Chrome | Models of `strict` trust (DeepSeek, Qwen, Gemma) ask before every "Next" or unnamed button, and never offer "Always Allow" | B rules, A windows | `Preferences.approvals`: `important` by default, `everything`, `never` ("Autonomous"). "Always Allow" becomes "Always Allow in This Session" and is offered whenever `mayRemember`. Settings and the bar's menu show the three; `never` still needs Touch ID once |
+| 10 | The agent has to keep context, memory and cache, survive errors, and never loop | | B | See the list below |
+| 11 | A Permissions page | | A | Settings > Permissions: each permission, why, whether it is given (live), and a button to the right pane. Accessibility, Screen Recording, Microphone, Speech where needed |
+| 12 | Versions, and never two of the same | | A | One `VERSION` file and a build number that only grows. Two different builds can never carry the same version: the script refuses. Starting a second copy brings the first to the front, or a newer one replaces it. Other copies on the Mac are named, with an offer to move them to the Trash |
+| 13 | An About page | | A | Name, logo, version, build, commit. "Developed by ishaangupta1201", with a link to https://www.linkedin.com/in/ishaangupta1201 |
+| 14 | Sorting in Finder | rows in Finder's list have no names in the outline (`plan/README.md`) | C | 10 of 10 on the Mac, and never "done" when it is not |
+
+## 10, in detail (B)
+- [ ] A request that is too long is sent again with fewer old screens, instead of ending the task
+- [ ] A look at the screen that fails once is tried again; only a lost permission ends the task at once
+- [ ] The same step again and again is noticed, also while the screen changes by itself
+- [ ] The model that helps out also takes over when the first provider fails for good
+- [ ] The cache is measured live, not assumed
+- [ ] What was said and done in earlier tasks is kept well enough for "now the same for Bob"
+
+## The end
+A merges B and C, runs everything on Linux and the Mac, installs the app from the `.dmg` like a user, and tries every line of the table there. Then the `.dmg` goes to GitHub.

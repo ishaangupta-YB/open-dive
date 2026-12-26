@@ -36,6 +36,23 @@ public struct Preferences: Sendable, Hashable, Codable {
         }
     }
 
+    /// How much is asked before a step. What is never done stays so in all of them, and a warning of the AI service is always asked about.
+    public enum Approvals: String, Sendable, Hashable, Codable, CaseIterable {
+        /// Every step that is risky, or of which nobody can say what it does.
+        case everything
+        /// Only what sends, pays, deletes, installs, shares, uploads, signs or opens an account. The rest just happens.
+        case important
+        /// Nothing: it works on its own. Turned on by the person only, with Touch ID or their password.
+        case never
+    }
+
+    /// What is held to speak. macOS reports the first three only as modifiers going down and up, so they are no `Shortcut`.
+    public enum TalkKey: String, Sendable, Hashable, Codable, CaseIterable { case globe, rightOption, rightCommand, shortcut }
+    /// Where the agent's words stand. Never beside the pointer: there they cover what it works on.
+    public enum ReplyPlace: String, Sendable, Hashable, Codable, CaseIterable { case bottomRight, bottomLeft, hidden }
+    /// What is shown while somebody speaks and while a spoken task runs: a small sign with the state, the whole bar, or nothing.
+    public enum VoiceLook: String, Sendable, Hashable, Codable, CaseIterable { case small, bar, hidden }
+
     /// Light or dark, whatever the Mac does, or the same as the Mac.
     public enum Appearance: String, Sendable, Hashable, Codable, CaseIterable { case system, light, dark }
 
@@ -48,6 +65,8 @@ public struct Preferences: Sendable, Hashable, Codable {
     /// When they agreed that the microphone may be used. The first yes was about the screen and did not cover sound.
     public var voiceConsent: Date?
     /// Hold to speak, from any app.
+    public var talkKey = TalkKey.globe
+    /// Counts when `talkKey` is `shortcut`.
     public var talkShortcut = Shortcut(key: .space, modifiers: .option)
     /// After a tap on that key, or on the microphone, it listens until it is told to stop. Otherwise for one sentence.
     public var keepsListening = false
@@ -64,15 +83,20 @@ public struct Preferences: Sendable, Hashable, Codable {
     public var resume = Resume.ask
     public var shortcut = Shortcut(key: .space, modifiers: .control)
     public var barPlace = BarPlace.center
+    public var replyPlace = ReplyPlace.bottomRight
+    public var voiceLook = VoiceLook.small
     public var appearance = Appearance.system
     /// Bundle IDs, on top of the ones that are never read.
     public var excludedApps: Set<String> = []
     /// Hosts such as "bank.example". Their subdomains count too.
     public var excludedSites: Set<String> = []
     public var hidesPrivateBrowsing = true
-    /// Sends, pays, installs and deletes without a question. What is never done stays so, and a warning of the AI service is still
-    /// put to the person. Off unless they turn it on themselves, with Touch ID or their password.
-    public var neverAsks = false
+    public var approvals = Approvals.important
+    /// The last of the three.
+    public var neverAsks: Bool {
+        get { approvals == .never }
+        set { if newValue != neverAsks { approvals = newValue ? .never : .important } }
+    }
     /// The name of the display to work on. Nil means wherever the window in front is.
     public var display: String?
     public var maxSteps = 40
@@ -108,6 +132,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         }
         readOptional(.consent, into: &consent)
         readOptional(.voiceConsent, into: &voiceConsent)
+        read(.talkKey, into: &talkKey)
         read(.talkShortcut, into: &talkShortcut)
         read(.keepsListening, into: &keepsListening)
         // Until December 2026 this was a yes or a no.
@@ -121,11 +146,15 @@ public struct Preferences: Sendable, Hashable, Codable {
         read(.resume, into: &resume)
         read(.shortcut, into: &shortcut)
         read(.barPlace, into: &barPlace)
+        read(.replyPlace, into: &replyPlace)
+        read(.voiceLook, into: &voiceLook)
         read(.appearance, into: &appearance)
         read(.excludedApps, into: &excludedApps)
         read(.excludedSites, into: &excludedSites)
         read(.hidesPrivateBrowsing, into: &hidesPrivateBrowsing)
+        // Before there were three, it was yes or no.
         read(.neverAsks, into: &neverAsks)
+        read(.approvals, into: &approvals)
         readOptional(.display, into: &display)
         read(.maxSteps, into: &maxSteps)
         read(.maxMinutes, into: &maxMinutes)
@@ -139,6 +168,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(consent, forKey: .consent)
         try c.encode(voiceConsent, forKey: .voiceConsent)
+        try c.encode(talkKey, forKey: .talkKey)
         try c.encode(talkShortcut, forKey: .talkShortcut)
         try c.encode(keepsListening, forKey: .keepsListening)
         try c.encode(replies, forKey: .replies)
@@ -150,11 +180,13 @@ public struct Preferences: Sendable, Hashable, Codable {
         try c.encode(resume, forKey: .resume)
         try c.encode(shortcut, forKey: .shortcut)
         try c.encode(barPlace, forKey: .barPlace)
+        try c.encode(replyPlace, forKey: .replyPlace)
+        try c.encode(voiceLook, forKey: .voiceLook)
         try c.encode(appearance, forKey: .appearance)
         try c.encode(excludedApps, forKey: .excludedApps)
         try c.encode(excludedSites, forKey: .excludedSites)
         try c.encode(hidesPrivateBrowsing, forKey: .hidesPrivateBrowsing)
-        try c.encode(neverAsks, forKey: .neverAsks)
+        try c.encode(approvals, forKey: .approvals)
         try c.encode(display, forKey: .display)
         try c.encode(maxSteps, forKey: .maxSteps)
         try c.encode(maxMinutes, forKey: .maxMinutes)
@@ -165,7 +197,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, talkShortcut, keepsListening, speaksReplies, replies, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, display
+        case consent, voiceConsent, talkKey, talkShortcut, keepsListening, speaksReplies, replies, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, replyPlace, voiceLook, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, approvals, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }
