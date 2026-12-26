@@ -25,6 +25,7 @@ public struct MacVoice: Sendable {
             guard await AVCaptureDevice.requestAccess(for: .audio) else { throw VoiceProblem.microphoneOff }
             try await orElsewhere { try await transcriber.choose() }
         }, load: { try await orElsewhere { try await transcriber.prepare() } }, warmUp: {
+            speaker.warmUp()
             // Only what needs neither a question nor the microphone.
             guard VoiceAccess.microphone == true, (try? await transcriber.choose(mayAsk: false)) != nil else { return }
             try? await transcriber.prepare()
@@ -57,6 +58,9 @@ public enum VoiceAccess {
 public final class SystemSpeaker: Speaker {
     private let mouth = Mouth()
     public init() {}
+
+    /// macOS loads a voice when it first speaks, which takes two seconds. Into nowhere, so that nobody hears it.
+    public func warmUp() { mouth.warmUp() }
 
     public func play(_ sound: Data) async -> Bool {
         guard let player = Player(sound) else { return false }
@@ -108,6 +112,8 @@ private final class Mouth: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sen
     private let queue = DispatchQueue(label: "speaker", qos: .userInitiated)
     private lazy var synthesizer = { let s = AVSpeechSynthesizer(); s.delegate = self; return s }()
     private let now = Mutex<(utterance: ObjectIdentifier, done: CheckedContinuation<Void, Never>)?>(nil)
+
+    func warmUp() { queue.async { self.synthesizer.write(AVSpeechUtterance(string: "Ready")) { _ in } } }
 
     func say(_ utterance: AVSpeechUtterance, _ done: CheckedContinuation<Void, Never>) {
         hush()

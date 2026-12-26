@@ -90,7 +90,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard lock != nil else { return }
         try? log.deleteOld(keeping: preferences.logDays)
         if job == nil { change { $0.isRecording = preferences.recordsForDebugging } }
-        if preferences.voiceConsent != nil, let ears { Task(priority: .utility) { await ears.warmUp() } }
+        if preferences.voiceConsent != nil || preferences.replies != .off, let ears { Task(priority: .utility) { await ears.warmUp() } }
     }
 
     private func takeControl() throws {
