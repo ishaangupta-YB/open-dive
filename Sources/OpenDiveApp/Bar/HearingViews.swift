@@ -6,7 +6,7 @@ import SwiftUI
 struct VoiceMeter: View {
     /// From 0 to 1.
     let level: Double
-    var height = 18.0, color = Color.white
+    var height = 18.0, color = Color.theme(.listeningInk)
     @Environment(\.accessibilityReduceMotion) private var isStill
     private static let shares = [0.45, 0.8, 1, 0.7, 0.4]
 
@@ -30,10 +30,10 @@ struct HearingStatus: View {
     var body: some View {
         let isEmpty = hearing.text.isEmpty
         HStack(spacing: 12) {
-            VoiceMeter(level: hearing.level).frame(width: 40, height: 30).background(Color.pink.gradient, in: .capsule)
+            VoiceMeter(level: hearing.level).frame(width: 40, height: 30).background(.theme(.listening), in: .capsule)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: isEmpty ? "Listening" : ScreenText.clean(hearing.text)).font(.system(size: 14, weight: .semibold)).lineLimit(4).truncationMode(.head)
-                Text(verbatim: isEmpty ? "Say what you need" : "It begins when you stop speaking").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(verbatim: isEmpty ? "Listening" : ScreenText.clean(hearing.text)).font(.strong).lineLimit(4).truncationMode(.head)
+                Text(verbatim: isEmpty ? "Say what you need" : "It begins when you stop speaking").font(.second).foregroundStyle(.theme(.mutedForeground))
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -50,14 +50,14 @@ struct HearingRow: View {
     let hearing: SessionState.Hearing, close: () -> Void
     var body: some View {
         HStack(spacing: 9) {
-            VoiceMeter(level: hearing.level, height: 13, color: .pink).frame(width: 18)
+            VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)).frame(width: 18)
             Text(verbatim: hearing.text.isEmpty ? "Listening. Say “stop”, or what to do differently" : ScreenText.clean(hearing.text))
-                .font(.system(size: 12.5, weight: hearing.text.isEmpty ? .regular : .medium)).foregroundStyle(hearing.text.isEmpty ? .secondary : .primary).lineLimit(2).truncationMode(.head)
+                .font(hearing.text.isEmpty ? .second : .step).foregroundStyle(.theme(hearing.text.isEmpty ? .mutedForeground : .foreground)).lineLimit(2).truncationMode(.head)
             Spacer(minLength: 0)
             RoundButton(symbol: "mic.slash.fill", name: "Stop listening (⌘D)", size: 22, act: close)
         }
         .padding(.leading, 12).padding(.trailing, 7).padding(.vertical, 7)
-        .background(.pink.opacity(0.1), in: .rect(cornerRadius: 11, style: .continuous))
+        .onCard()
         .padding(.horizontal, 14).padding(.bottom, 11)
     }
 }
@@ -68,12 +68,12 @@ struct GettingReadyRow: View {
     var body: some View {
         HStack(spacing: 9) {
             ProgressView().controlSize(.small).accessibilityHidden(true)
-            Text("Getting ready to listen").font(.system(size: 12.5)).foregroundStyle(.secondary)
+            Text("Getting ready to listen").font(.second).foregroundStyle(.theme(.mutedForeground))
             Spacer(minLength: 0)
             RoundButton(symbol: "xmark", name: "Do not listen (⌘D)", size: 22, act: close)
         }
         .padding(.leading, 12).padding(.trailing, 7).padding(.vertical, 7)
-        .background(Look.card, in: .rect(cornerRadius: 11, style: .continuous))
+        .onCard()
         .padding(.horizontal, 14).padding(.bottom, 11)
     }
 }

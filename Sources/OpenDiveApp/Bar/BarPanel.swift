@@ -73,41 +73,20 @@ final class FirstClickView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The blurred, rounded sheet both windows are drawn on. AppKit's, because it also follows Reduce Transparency and
-/// Increase Contrast, and stays bright while another app is in front.
-struct Sheet: NSViewRepresentable {
-    static let corner = 20.0
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        (view.material, view.blendingMode, view.state) = (.popover, .behindWindow, .active)
-        let r = Self.corner, mask = NSImage(size: NSSize(width: 2 * r + 1, height: 2 * r + 1), flipped: false) { NSBezierPath(roundedRect: $0, xRadius: r, yRadius: r).fill(); return true }
-        mask.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
-        mask.resizingMode = .stretch
-        view.maskImage = mask
-        return view
-    }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
-
+/// What both windows are drawn on: one flat colour with a line around it. Nothing shines through, so words are as easy
+/// to read over a white page as over a film.
 private struct OnSheet: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var isSolid
     func body(content: Content) -> some View {
-        let isDark = scheme == .dark, shape = RoundedRectangle(cornerRadius: Sheet.corner, style: .circular)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.extraLarge, style: .continuous)
         content
+            .foregroundStyle(.theme(.popoverForeground))
             .clipShape(shape)
-            // The blur alone lets a white page shine through until light text is hard to read.
-            .background { shape.fill((isDark ? Color(red: 0.105, green: 0.11, blue: 0.125) : .white).opacity(isSolid ? 1 : isDark ? 0.8 : 0.76)) }
-            .background { Sheet() }
-            // Light falls on the upper edge, and a fine line holds the sheet together on ground of its own colour.
-            .overlay { shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(isDark ? 0.22 : 0.9), .white.opacity(isDark ? 0.05 : 0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
-            .overlay { shape.strokeBorder(.black.opacity(isDark ? 0.35 : 0.13), lineWidth: 0.5).allowsHitTesting(false) }
+            .background { shape.fill(.theme(.popover)) }
+            .overlay { shape.strokeBorder(.theme(.border), lineWidth: 1).allowsHitTesting(false) }
     }
 }
 
-extension View {
-    func onSheet() -> some View { modifier(OnSheet()) }
-}
+extension View { func onSheet() -> some View { modifier(OnSheet()) } }
 
 /// Where the bar stands: at the top, below the menu bar and the notch, on the left, in the middle or on the right.
 struct BarPosition {
@@ -173,7 +152,7 @@ struct RequestField: NSViewRepresentable {
         let field = Field(wrappingLabelWithString: "")
         (field.isEditable, field.isSelectable, field.drawsBackground, field.isBordered) = (true, true, false, false)
         (field.focusRingType, field.maximumNumberOfLines) = (.none, 6)
-        field.font = .systemFont(ofSize: 15.5)
+        (field.font, field.textColor) = (.systemFont(ofSize: 14), .theme(.popoverForeground))
         field.delegate = context.coordinator
         field.setAccessibilityLabel("Your request")
         model.field = field
@@ -182,7 +161,7 @@ struct RequestField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         if field.stringValue != model.text { field.stringValue = model.text }
-        field.placeholderString = placeholder
+        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.theme(.mutedForeground)])
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView field: NSTextField, context: Context) -> CGSize? {
@@ -196,6 +175,15 @@ struct RequestField: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             guard let window, window.isKeyWindow, window.makeFirstResponder(self) else { return }
             currentEditor()?.selectedRange = NSRange(location: stringValue.utf16.count, length: 0)
+        }
+        /// The caret and what is selected, in our colours and not the system's.
+        override func becomeFirstResponder() -> Bool {
+            guard super.becomeFirstResponder() else { return false }
+            if let editor = currentEditor() as? NSTextView {
+                editor.insertionPointColor = .theme(.ring)
+                editor.selectedTextAttributes = [.backgroundColor: NSColor.theme(.accent), .foregroundColor: NSColor.theme(.accentForeground)]
+            }
+            return true
         }
     }
 

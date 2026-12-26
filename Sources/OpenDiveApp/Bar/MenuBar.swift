@@ -18,17 +18,23 @@ import OpenDiveCore
     private func draw(_ state: SessionState) {
         let face = Face(state), words = "\(Brand.name): \(face.name)" + (state.isRecording ? ", recording for debugging" : "")
         let symbol = state.isRecording ? "record.circle" : face.outline == .triangle ? "exclamationmark.triangle" : face.outline == .ring ? "cursorarrow.motionlines" : face.symbol
-        // At rest it is the agent's own arrow, else whatever is going on.
-        item.button?.image = symbol.hasPrefix("cursorarrow") && face.outline == .none ? Self.arrow(words) : NSImage(systemSymbolName: symbol, accessibilityDescription: words)
+        // At rest it is the logo, else whatever is going on.
+        item.button?.image = symbol.hasPrefix("cursorarrow") && face.outline == .none ? Self.logo(words) : NSImage(systemSymbolName: symbol, accessibilityDescription: words)
         item.button?.toolTip = words
     }
 
-    private static func arrow(_ words: String) -> NSImage {
+    private static func logo(_ words: String) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.translateBy(x: 2.5, y: 2.5)
-            context.addPath(Pointer.path(14))
-            context.fillPath()
+            // The logo in one colour: the water is the gap between its two halves.
+            for isBelow in [false, true] {
+                context.saveGState()
+                context.addPath(LogoShape.water(18, isBelow: isBelow, by: isBelow ? 0.035 : -0.035))
+                context.clip()
+                context.addPath(LogoShape.pointer(18))
+                context.fillPath()
+                context.restoreGState()
+            }
             return true
         }
         image.isTemplate = true

@@ -1,5 +1,6 @@
 import OpenDiveCore
 import OpenDiveMac
+import OpenDiveSession
 import SwiftUI
 
 struct BarView: View {
@@ -17,7 +18,7 @@ struct BarView: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background { DragArea { model.app.preferences.value.barPlace = model.dropped() } }
             .onSheet()
-            .tint(Look.fill)
+            .tint(.theme(.primary))
     }
 
     // MARK: Forms
@@ -39,7 +40,7 @@ struct BarView: View {
                 NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
             }
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { model.notice = nil } }
-            if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending) { model.dismiss() } }
+            if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending, steps: model.steps) { model.dismiss() } }
             if !state.queue.isEmpty { QueueRows(queue: state.queue, start: state.hasTask ? nil : { model.app.session.send(.resume) }) { model.app.session.send(.dequeue($0)) } }
             if state.hasTask || state.isRecording { Footer(state: state) }
         }
@@ -66,8 +67,7 @@ struct BarView: View {
                 if model.hasWords { SendButton(model: model, size: 22) }
             }
             .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 7)
-            .background(Look.card, in: .rect(cornerRadius: 11, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(model.hasKeyboard ? AnyShapeStyle(Look.accent.opacity(0.6)) : AnyShapeStyle(Look.line), lineWidth: model.hasKeyboard ? 1.5 : 0.5).allowsHitTesting(false) }
+            .onField(isFocused: model.hasKeyboard)
             if state.hasTask { HStack(spacing: 14) { KeyHint(key: "↩", does: "Tell it now"); KeyHint(key: "⌘ ↩", does: "Do it afterwards") }.padding(.leading, 4).padding(.top, 2) }
         }
         .padding(.horizontal, 14).padding(.bottom, 12)
@@ -79,11 +79,11 @@ struct BarView: View {
             let face = Face(state)
             Badge(face: face, size: 20)
             Text(verbatim: state.phase == .working ? "\(face.name): \(face.title)" : face.name)
-                .font(.system(size: 13, weight: .medium)).lineLimit(1).frame(maxWidth: 260).fixedSize(horizontal: true, vertical: false).allowsHitTesting(false)
-            if let to = state.sendingTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.secondary).help(Footer.sending(to)).accessibilityLabel(Footer.sending(to)) }
+                .font(.strong).lineLimit(1).frame(maxWidth: 260).fixedSize(horizontal: true, vertical: false).allowsHitTesting(false)
+            if let to = state.sendingTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help(Footer.sending(to)).accessibilityLabel(Footer.sending(to)) }
             if state.isRecording { RecordingBadge(isSmall: true) }
-            if let hearing = state.hearing { VoiceMeter(level: hearing.level, height: 13, color: .pink).accessibilityHidden(false).accessibilityLabel("Listening") }
-            if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", tint: .red, size: 24) { model.app.session.send(.stop) } }
+            if let hearing = state.hearing { VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)).accessibilityHidden(false).accessibilityLabel("Listening") }
+            if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 24) { model.app.session.send(.stop) } }
             RoundButton(symbol: "chevron.down", name: "Show more", size: 24) { model.form = .full }
         }
         .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 7)
@@ -102,8 +102,8 @@ private struct Status: View {
         HStack(spacing: 12) {
             Badge(face: face)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).font(.system(size: 14, weight: .semibold)).lineLimit(3).help(title)
-                if !detail.isEmpty { Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(3).help(detail) }
+                Text(verbatim: title).font(.strong).lineLimit(3).help(title)
+                if !detail.isEmpty { Text(verbatim: detail).font(.second).lineSpacing(1).foregroundStyle(.theme(.mutedForeground)).lineLimit(3).help(detail) }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -131,14 +131,14 @@ private struct Controls: View {
                 // A hand that reaches for Pause has paused it already by moving the mouse. So that the click does not land
                 // on Resume, that is a button of its own, and Pause stays where it is and makes the pause a wanted one.
                 if case .paused = state.phase {
-                    Button("Resume") { model.app.session.send(.resume) }.buttonStyle(PillStyle(isMain: true, height: 28)).fixedSize()
+                    Button("Resume") { model.app.session.send(.resume) }.buttonStyle(WordStyle(isMain: true)).fixedSize()
                 }
                 if state.phase != .review {
                     if state.phase != .paused(.asked) { RoundButton(symbol: "pause.fill", name: "Pause") { model.app.session.send(.pause) } }
                 }
-                RoundButton(symbol: "stop.fill", name: "Stop", tint: .red) { model.app.session.send(.stop) }
+                RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed)) { model.app.session.send(.stop) }
             } else if case .failed = state.phase {
-                Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(PillStyle(isMain: true, height: 28)).fixedSize()
+                Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(WordStyle(isMain: true)).fixedSize()
                 RoundButton(symbol: "xmark", name: "Dismiss") { model.dismiss() }
             } else if state.phase == .listening {
                 if state.hearing?.text.isEmpty == false { RoundButton(symbol: "arrow.up", name: "Do it now", isMain: true) { model.app.session.send(.finishSpeaking) } }
@@ -166,8 +166,8 @@ private struct Controls: View {
             Divider()
             Button("Settings…") { model.app.show(.settings()) }
             Button("Hide the Bar") { model.putAway() }
-        } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 28, height: 28).contentShape(.circle) }
-            .menuStyle(.button).buttonStyle(RoundStyle()).menuIndicator(.hidden).fixedSize()
+        } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 28, height: 28).contentShape(.rect) }
+            .menuStyle(.button).buttonStyle(SignStyle()).menuIndicator(.hidden).fixedSize()
             .help("More").accessibilityLabel("More")
     }
 }
@@ -195,7 +195,7 @@ private struct SendButton: View {
 private struct Part<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        Look.line.frame(height: 1).padding(.horizontal, 14).allowsHitTesting(false)
+        Line().padding(.horizontal, 14)
         content.padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -205,49 +205,72 @@ private struct NoticeRow: View {
     var body: some View {
         Part {
             HStack(spacing: 10) {
-                Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(verbatim: notice.text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true).allowsHitTesting(false)
+                Image(systemName: "info.circle").foregroundStyle(.theme(.mutedForeground)).accessibilityHidden(true)
+                Text(verbatim: notice.text).font(.second).lineSpacing(1).fixedSize(horizontal: false, vertical: true).allowsHitTesting(false)
                 Spacer(minLength: 0)
-                if let button = notice.button { Button(button.title) { button.act() }.buttonStyle(PillStyle(height: 24)).fixedSize() }
+                if let button = notice.button { Button(button.title) { button.act() }.buttonStyle(WordStyle(height: 24)).fixedSize() }
                 RoundButton(symbol: "xmark", name: "Close this note", size: 20, act: close)
             }
         }
     }
 }
 
+/// What the task came to and, below a line, the steps that were done.
 private struct EndingRow: View {
-    let ending: TaskResult, close: () -> Void
+    let ending: TaskResult, steps: [ActionRecord], close: () -> Void
     @State private var height = 0.0
-    private static let tallest = 220.0
+    private static let tallest = 220.0, most = 5
 
     var body: some View {
-        let face = Face(ending)
+        let face = Face(ending), shown = steps.suffix(Self.most)
         Part {
-            HStack(alignment: .top, spacing: 12) {
-                Badge(face: face, size: 26)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: face.name).font(.system(size: 14, weight: .semibold)).padding(.top, 4)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: face.title).font(.system(size: 13))
-                            if !face.hint.isEmpty { Text(verbatim: face.hint).font(.system(size: 12)).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Badge(face: face, size: 26)
+                    Text(verbatim: face.name).font(.strong)
+                    Spacer(minLength: 0)
+                    if case .completed = ending {
+                        RoundButton(symbol: "doc.on.doc", name: "Copy", size: 24) {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(face.title, forType: .string)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(max(height, 16), Self.tallest))
-                    if height > Self.tallest { Text("Scroll to read the rest").font(.caption).foregroundStyle(.secondary) }
+                    RoundButton(symbol: "xmark", name: "Dismiss", size: 24, act: close)
                 }
-                if case .completed = ending {
-                    RoundButton(symbol: "doc.on.doc", name: "Copy", size: 24) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(face.title, forType: .string)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: face.title).font(.result).lineSpacing(3).textSelection(.enabled)
+                        if !face.hint.isEmpty { Text(verbatim: face.hint).font(.second).foregroundStyle(.theme(.mutedForeground)) }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                 }
-                RoundButton(symbol: "xmark", name: "Dismiss", size: 24, act: close)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(max(height, 16), Self.tallest))
+                if height > Self.tallest { Text("Scroll to read the rest").font(.small).foregroundStyle(.theme(.mutedForeground)) }
+                if !shown.isEmpty {
+                    Line()
+                    VStack(alignment: .leading, spacing: 6) {
+                        if steps.count > shown.count { Text(verbatim: "\(steps.count - shown.count) earlier \(steps.count - shown.count == 1 ? "step" : "steps")").font(.second).foregroundStyle(.theme(.mutedForeground)) }
+                        ForEach(shown) { StepRow(step: $0) }
+                    }
+                    .accessibilityElement(children: .contain).accessibilityLabel("What was done")
+                }
             }
         }
+    }
+}
+
+private struct StepRow: View {
+    let step: ActionRecord
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(verbatim: step.step).font(.step).lineLimit(1).truncationMode(.middle).help(step.step)
+            Spacer(minLength: 0)
+            // Whatever did not simply work has to be seen.
+            Text(verbatim: step.outcome == "Done" ? step.app : step.outcome).font(.second).foregroundStyle(.theme(.mutedForeground)).lineLimit(1).truncationMode(.tail).frame(maxWidth: 170, alignment: .trailing).help(step.outcome)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -261,20 +284,20 @@ private struct QueueRows: View {
         Part {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(verbatim: "Up next").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).allowsHitTesting(false)
+                    Text(verbatim: "Up next").font(.small).foregroundStyle(.theme(.mutedForeground)).allowsHitTesting(false)
                     Spacer(minLength: 0)
-                    if let start { Button("Start", action: start).buttonStyle(PillStyle(height: 22)) }
+                    if let start { Button("Start", action: start).buttonStyle(WordStyle(height: 24)) }
                 }
                 ForEach(Array(queue.prefix(Self.most).enumerated()), id: \.element.id) { i, item in
                     let text = Face.clean(item.text)
                     HStack(spacing: 8) {
-                        Text(verbatim: "\(i + 1).").font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary)
-                        Text(verbatim: text).font(.system(size: 12)).lineLimit(1).help(text)
+                        Text(verbatim: "\(i + 1).").font(.second.monospacedDigit()).foregroundStyle(.theme(.mutedForeground))
+                        Text(verbatim: text).font(.second).lineLimit(1).help(text)
                         Spacer(minLength: 0)
                         RoundButton(symbol: "xmark", name: "Remove “\(text)” from the queue", size: 20) { remove(item.id) }
                     }
                 }
-                if queue.count > Self.most { Text(verbatim: "and \(queue.count - Self.most) more").font(.system(size: 12)).foregroundStyle(.secondary) }
+                if queue.count > Self.most { Text(verbatim: "and \(queue.count - Self.most) more").font(.second).foregroundStyle(.theme(.mutedForeground)) }
             }
         }
     }
@@ -288,7 +311,7 @@ private struct Footer: View {
     var body: some View {
         HStack(spacing: 5) {
             if state.hasTask {
-                if let to = state.sendingTo { Label(Self.sending(to), systemImage: "eye.fill").foregroundStyle(.primary.opacity(0.8)) } else { Label("Nothing is being sent", systemImage: "eye.slash") }
+                if let to = state.sendingTo { Label(Self.sending(to), systemImage: "eye.fill").foregroundStyle(.theme(.popoverForeground)) } else { Label("Nothing is being sent", systemImage: "eye.slash") }
                 Spacer(minLength: 8)
                 if state.isRecording { RecordingBadge().padding(.trailing, 5) }
                 Text(verbatim: "\(state.steps) \(state.steps == 1 ? "step" : "steps")")
@@ -296,7 +319,7 @@ private struct Footer: View {
                 Text(verbatim: Face.money(state.spent.dollars)).help("What this task has cost so far")
             } else { RecordingBadge() }
         }
-        .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).labelStyle(TightLabel())
+        .font(.small).foregroundStyle(.theme(.mutedForeground)).lineLimit(1).labelStyle(TightLabel())
         .padding(.horizontal, 16).padding(.top, 1).padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -310,8 +333,8 @@ private struct RecordingBadge: View {
     var isSmall = false
     var body: some View {
         Label(isSmall ? "Rec" : "Recording", systemImage: "record.circle").labelStyle(TightLabel())
-            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.red)
-            .padding(.horizontal, 7).padding(.vertical, 2).background(.red.opacity(0.14), in: .capsule).fixedSize()
+            .font(.small).foregroundStyle(.theme(.failedInk))
+            .padding(.horizontal, 7).padding(.vertical, 2).background(.theme(.failed), in: .rect(cornerRadius: Theme.Radius.small)).fixedSize()
             .help("Pictures and prompts are being written to this Mac's disk, for finding bugs. Turn it off in Settings.")
             .accessibilityLabel("Recording for debugging")
     }
