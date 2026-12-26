@@ -93,6 +93,7 @@ struct ChatFormat: WireFormat {
             var events: [ModelEvent] = []
             if !hasStarted {
                 hasStarted = true
+                if let name = chunk["model"]?.string, state.settings.isUnknown(answeredBy: name) { throw ModelError.modelNotFound(provider: state.settings.provider.name, model: state.settings.model) }
                 events += state.usage.estimate(exchanges)
             }
             let choice = chunk["choices"]?[0]

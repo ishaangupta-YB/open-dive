@@ -6,7 +6,7 @@ struct Billing: Sendable, Hashable {
     var isFree = false
     var price: Price?
 
-    /// How OpenRouter and Sandbase mark a model that costs nothing. Its paid twin has the same name without it.
+    /// How OpenRouter, Sandbase and Vultr mark a model that costs nothing. Its paid twin has the same name without it.
     static func isFree(_ model: String) -> Bool { model.hasSuffix(":free") }
 
     func dollars(_ u: TokenUsage, at date: Date = .now) -> Double? {

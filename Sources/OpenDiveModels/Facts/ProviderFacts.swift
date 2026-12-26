@@ -43,6 +43,7 @@ public struct ProviderFacts: Sendable, Hashable {
     private static let deepSeek = "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html"
     private static let google = "https://aistudio.google.com/docs/terms", sandbase = "https://www.sandbase.ai/privacy"
     private static let groq = "https://console.groq.com/docs/your-data"
+    private static let vultr = "https://api.vultrinference.com/docs/"
     private static let ollama = "https://ollama.com/privacy", lmStudio = "https://lmstudio.ai/docs/app/offline"
     private static let llama = "https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/server/README.md"
 
@@ -86,6 +87,10 @@ public struct ProviderFacts: Sendable, Hashable {
                       retention: known("Not kept by default. Up to 30 days when Groq looks into errors or abuse; you can turn that off.", groq),
                       training: known("Groq may not train on it unless you allow it.", "https://console.groq.com/docs/legal/services-agreement"),
                       region: known("What is kept is kept in the United States.", groq)),
+        ProviderFacts(["vultr"], place: "Vultr's servers",
+                      retention: known("Text is not stored. Pictures, and so your screen, may be kept for up to a day, so that the model can fetch them.", vultr + "concepts/data-retention"),
+                      training: known("Not used for training.", vultr + "concepts/data-retention"),
+                      region: known("Its model list names only places in the United States. It does not promise that this stays so.", vultr + "models")),
         ProviderFacts(["sandbase", "sandbase-anthropic", "sandbase-openai", "sandbase-gemini"], place: "Sandbase, which passes it on to the company that runs the model",
                       retention: unknown("Sandbase names no period and promises none for the companies behind it.", sandbase),
                       training: unknown("Sandbase cannot promise that no company behind it trains on what you send.", sandbase),
@@ -130,6 +135,7 @@ extension Provider {
         if isLocal { return facts(model: model).warning }
         guard Billing.isFree(model) else { return facts.warning }
         return switch (id, model) {
+        case ("vultr", _): "This model is free, for up to 30 requests a minute. Vultr names the same rules for your data as with paid models."
         // What OpenRouter's pages of the two models say about their data, read on 2026-12-26.
         case ("openrouter", "google/gemma-4-31b-it:free"):
             "This model is free, and often too busy to answer. " + Self.freeAtOpenRouter + "OpenRouter says that Google, which runs it, does not train on what you send, but keeps it for 55 days."
@@ -163,6 +169,7 @@ extension Provider {
         case "openrouter": "https://openrouter.ai/settings/keys"
         case "vercel": "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%2Fapi-keys"
         case "groq": "https://console.groq.com/keys"
+        case "vultr": "https://console.vultr.com/inference/"
         case let id where id.hasPrefix("sandbase"): "https://www.sandbase.ai"
         default: nil
         }
