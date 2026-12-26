@@ -28,7 +28,7 @@ struct BarView: View {
                 if state.phase == .idle {
                     Badge(face: Face(state)).accessibilityHidden(false).accessibilityLabel(Face(state).name).allowsHitTesting(false)
                     RequestField(model: model, placeholder: "What should I do?")
-                } else if state.phase == .listening { HearingStatus(hearing: state.hearing ?? .init()) } else { Status(face: Face(state), detail: detail) }
+                } else if state.phase == .listening { HearingStatus(hearing: state.hearing ?? .init()) } else { Status(face: Face(state), detail: detail, steps: state.steps) }
                 Controls(model: model)
             }
             .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 13)
@@ -91,10 +91,13 @@ struct BarView: View {
 
 /// The state in words beside its sign.
 private struct Status: View {
-    let face: Face, detail: String
+    let face: Face, detail: String, steps: Int
+    /// Nothing has changed for a while. A free model may be asked again for up to a minute, and silence looks like a crash.
+    @State private var isSlow = false
+    private struct Moment: Hashable { var face: String, detail: String, steps: Int }
     var body: some View {
         // At work what it does says more than that it works, and the ring turns. Every other state has a name.
-        let title = face.outline == .ring ? face.title : face.name
+        let title = face.outline == .ring ? face.title : face.name, detail = isSlow ? "This takes longer than usual" : detail
         HStack(spacing: 12) {
             Badge(face: face)
             VStack(alignment: .leading, spacing: 2) {
@@ -103,6 +106,11 @@ private struct Status: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+        }
+        .task(id: Moment(face: face.spoken, detail: self.detail, steps: steps)) {
+            isSlow = false
+            guard face.outline == .ring, (try? await Task.sleep(for: .seconds(8))) != nil else { return }
+            isSlow = true
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
