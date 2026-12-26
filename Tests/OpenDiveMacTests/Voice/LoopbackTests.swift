@@ -68,6 +68,8 @@ import Testing
             let said = await log.wait(20) { Self.isSaid($0) || Self.isClosed($0) }
             waits.append(said.map { Self.ms($0 - released) } ?? .nan)
             _ = await log.wait(20, Self.isClosed)
+            let closed = log.first { if case .understanding = $0 { true } else { false } }
+            print("METRIC loop_sentence closed_ms=\(closed.map { Self.ms($0 - released) } ?? .nan) said_ms=\(waits.last!) partial=\(log.events.compactMap { if case .understanding(let t) = $0 { t } else { nil } }.last ?? "-") final=\(log.said)")
             if VoiceTests.words(log.said.first ?? "") != VoiceTests.words(text) { wrong.append("\(text) -> \(log.said)") }
             #expect(log.said.count <= 1)
         }
