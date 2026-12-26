@@ -17,14 +17,22 @@ public final class AppleTranscriber: Transcriber {
 
     public init(language: Locale = Locale(identifier: Locale.preferredLanguages.first ?? "en-US")) { self.language = language }
 
-    /// Finds the best engine for the language. The first time macOS may have to load its model from Apple; nothing goes there.
+    /// Finds the best engine for the language and gets its model into memory, or the first words would wait for it: seconds
+    /// after a start. The first time macOS may have to load the model from Apple; nothing goes there.
     public func prepare() async throws {
-        if engine != nil { return }
-        var found: Engine?
-        if #available(macOS 26, *) { found = await Self.analyzer(for: language) }
+        if engine == nil {
+            var found: Engine?
+            if #available(macOS 26, *) { found = await Self.analyzer(for: language) }
+            try Task.checkCancellation()
+            if found == nil { found = try await Self.recognizer(for: language) }
+            chosen.withLock { $0 = found }
+        }
+        // Quick when it is still there.
+        let (quiet, end) = AsyncStream.makeStream(of: Sound.self)
+        for _ in 0..<10 { end.yield(Sound(samples: Array(repeating: 0, count: 320))) }
+        end.finish()
+        for try await _ in transcribe(quiet) {}
         try Task.checkCancellation()
-        if found == nil { found = try await Self.recognizer(for: language) }
-        chosen.withLock { $0 = found }
     }
 
     public func transcribe(_ sound: AsyncStream<Sound>) -> AsyncThrowingStream<Transcript, any Error> {
@@ -111,9 +119,10 @@ public final class AppleTranscriber: Transcriber {
 
     // MARK: SFSpeechRecognizer
 
+    private static func name(of language: Locale) -> String { Locale(identifier: "en").localizedString(forIdentifier: language.identifier) ?? language.identifier }
+
     private static func recognizer(for language: Locale) async throws -> Engine {
-        let name = Locale(identifier: "en").localizedString(forIdentifier: language.identifier) ?? language.identifier
-        guard let recognizer = SFSpeechRecognizer(locale: language), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: name) }
+        guard let recognizer = SFSpeechRecognizer(locale: language), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: name(of: language)) }
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined { await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() } } }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw VoiceProblem.speechOff }
         return .recognizer(language)
@@ -126,7 +135,7 @@ public final class AppleTranscriber: Transcriber {
     }
 
     private static func recognize(_ sound: AsyncStream<Sound>, in locale: Locale, _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
-        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: locale.identifier) }
+        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: name(of: locale)) }
         let it = Recognition()
         it.queue.maxConcurrentOperationCount = 1
         it.recognizer = recognizer
@@ -141,8 +150,13 @@ public final class AppleTranscriber: Transcriber {
                 report.yield(Transcript(whole, isFinal: result.isFinal))
                 if result.isFinal { report.finish() }
             }
-            // "No speech detected" is an empty sentence, and the listener tells what was cut off by itself.
-            if let error { let code = (error as NSError).code; report.finish(throwing: [203, 216, 301, 1110].contains(code) ? nil : error) }
+            // "No speech detected" and "cancelled" are an empty sentence.
+            guard let error else { return }
+            switch (error as NSError).code {
+            case 203, 216, 301, 1110: report.finish()
+            case 201: report.finish(throwing: VoiceProblem.noModel(language: name(of: locale))) // Dictation and Siri are off, and it needs one of them
+            default: report.finish(throwing: error)
+            }
         }
         try await withTaskCancellationHandler {
             let feeder = Task {

@@ -15,7 +15,7 @@ public enum VoiceEvent: Sendable, Hashable {
 /// each runs in a task of its own, and to close is to stop reading.
 public actor Listener {
     private let parts: VoiceParts
-    private let clock = ContinuousClock(), start = ContinuousClock.now
+    private let time: @Sendable () -> Duration
     private nonisolated let isWorking = Atomic(false)
     private var turn: Turn, loudness = Loudness()
     /// Counts up with every opening, so that nothing from an earlier one is heard late.
@@ -28,14 +28,18 @@ public actor Listener {
     private var voice: Task<Void, Never>?, utterance = 0
     private var level = 0.0, isHeard = false, shown: SessionState.Hearing?, shownAt = Duration.zero
 
-    public init(_ parts: VoiceParts, timing: Turn.Timing = Turn.Timing()) {
+    /// `time` is any clock that only goes forward. A test has one of its own, so that a busy machine ends no sentence.
+    public init(_ parts: VoiceParts, timing: Turn.Timing = Turn.Timing(), time: @escaping @Sendable () -> Duration = Listener.uptime) {
         self.parts = parts
+        self.time = time
         turn = Turn(timing)
     }
 
     deinit { for task in [microphone, ticker, scribe, voice] { task?.cancel() } }
 
-    private var now: Duration { clock.now - start }
+    private static let start = ContinuousClock.now
+    public static let uptime: @Sendable () -> Duration = { ContinuousClock.now - start }
+    private var now: Duration { time() }
 
     /// Told from anywhere and at once: whether a task runs that could be stopped.
     public nonisolated func work(_ isWorking: Bool) { self.isWorking.store(isWorking, ordering: .relaxed) }

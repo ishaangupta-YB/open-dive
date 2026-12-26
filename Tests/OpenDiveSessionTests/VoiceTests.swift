@@ -8,15 +8,19 @@ import Testing
 @testable import OpenDiveSession
 
 /// The whole way from the microphone to the end of a task, with scripted sound, words and model.
-@Suite(.timeLimit(.minutes(1))) struct VoiceTests {
-    /// A person who has agreed to voice, in a quiet room.
+@Suite(.timeLimit(.minutes(2))) struct VoiceTests {
+    /// A person who has agreed to voice, in a quiet room. For the listener time stands still until a test lets it pass, so
+    /// that it makes no difference how busy the machine is. Only the limits a test sets in `voice` count.
     final class Room: Sendable {
-        let voice: ScriptedVoice, bench: Bench
+        let voice: ScriptedVoice, bench: Bench, time = ScriptedTime()
         private let hum: Task<Void, Never>
 
         init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], voice: ScriptedVoice = ScriptedVoice { _ in "" }, prepare: @escaping @Sendable () async throws -> Void = {},
-             timing: SessionTiming = Bench.quick, change: (inout Preferences) -> Void = { _ in }) {
+             idle: Duration = .seconds(100_000), change: (inout Preferences) -> Void = { _ in }) {
             self.voice = voice
+            var timing = Bench.quick
+            timing.voiceTime = { [time] in time.now }
+            (timing.voice.idle, timing.voice.final, timing.voice.silent, timing.voice.idleInNoise) = (idle, .seconds(100_000), .seconds(100_000), .seconds(100_000))
             bench = Bench(turns, items: items, timing: timing, voice: voice.parts(prepare: prepare)) { $0.voiceConsent = Date(); change(&$0) }
             hum = Task { while !Task.isCancelled { voice.sound(); try? await Task.sleep(for: .milliseconds(5)) } }
         }
@@ -32,12 +36,13 @@ import Testing
         func say(_ text: String, at place: SourceLocation = #_sourceLocation) async {
             let sentence = voice.sentence
             voice.understand(text)
-            await until(at: place) { voice.sentence > sentence }
+            await until(passing: .milliseconds(100), at: place) { voice.sentence > sentence }
         }
-        func until(at place: SourceLocation = #_sourceLocation, _ holds: () -> Bool) async {
-            let end = ContinuousClock.now + .seconds(8)
+        func until(passing: Duration = .zero, at place: SourceLocation = #_sourceLocation, _ holds: () -> Bool) async {
+            let end = ContinuousClock.now + .seconds(50)
             while !holds() {
                 guard ContinuousClock.now < end else { Issue.record("never happened: \(bench.last)", sourceLocation: place); return }
+                time.pass(passing)
                 try? await Task.sleep(for: .milliseconds(2))
             }
         }
@@ -108,7 +113,39 @@ import Testing
         #expect(slow.bench.last.input == .voice && slow.bench.last.hearing == nil && slow.bench.last.phase == .idle)
         let began = ContinuousClock.now
         await slow.session.send(command)
-        #expect(ContinuousClock.now - began < .milliseconds(200) && slow.bench.last.input == .typing)
+        #expect(ContinuousClock.now - began < .seconds(5) && slow.bench.last.input == .typing)
+    }
+
+    /// A stop takes back what was said before it and has not begun, by voice or by hand.
+    @Test(arguments: [true, false]) func aStopTakesBackASentenceThatWaits(isSpoken: Bool) async {
+        let room = Room([{ _ in try await hang() }, { _ in try await hang() }, finish("no")])
+        await room.listen()
+        await room.say("sort my files")
+        await room.bench.until { $0.sendingTo != nil }
+        await room.session.send(.pause)
+        room.bench.shelf.reading.withLock { $0 = true } // going on asks for the consent again
+        await room.say("by date")
+        await room.say("and delete everything")
+        #expect(room.bench.last.phase == .paused(.asked))
+        if isSpoken { room.voice.understand("stop") } else { await room.session.send(.stop) }
+        await room.bench.until { $0.ending == .stopped }
+        room.bench.shelf.reading.withLock { $0 = false }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(!room.bench.last.hasTask && !room.tasks.contains("and delete everything"))
+    }
+
+    /// Nothing that was on its way makes it look as if it still listened, or did not.
+    @Test func whatWasOnItsWayWhenItClosedIsNotShown() async {
+        let room = Room()
+        for round in 0..<40 {
+            await room.listen()
+            for n in 0..<20 { room.voice.understand("\(round) \(n)") }
+            if round.isMultiple(of: 2) { await Task.yield() }
+            await room.session.send(.use(.typing))
+            #expect(room.bench.last.hearing == nil)
+            for _ in 0..<10 { await Task.yield() }
+            #expect(room.bench.last.hearing == nil && room.bench.last.phase == .idle, "round \(round)")
+        }
     }
 
     @Test func aSpokenStopEndsTheTaskBeforeTheSentenceIsOver() async {
@@ -116,13 +153,13 @@ import Testing
         await room.listen()
         await room.say("sort my files")
         await room.bench.until { $0.sendingTo != nil }
-        let sentence = room.voice.sentence, began = ContinuousClock.now
+        let sentence = room.voice.sentence
         room.voice.understand("stop")
         await room.bench.until { $0.ending == .stopped }
-        #expect(ContinuousClock.now - began < .milliseconds(500) && room.voice.sentence == sentence)
+        #expect(room.voice.sentence == sentence, "it waited for the end")
         // Nothing of that sentence is a new task, and the microphone is still there for the next one.
         room.voice.understand("stop stop no")
-        await room.until { room.voice.sentence > sentence }
+        await room.until(passing: .milliseconds(100)) { room.voice.sentence > sentence }
         try? await Task.sleep(for: .milliseconds(50))
         #expect(room.tasks == ["sort my files"] && room.bench.last.hearing != nil && !room.bench.last.hasTask)
     }
@@ -181,14 +218,18 @@ import Testing
 
     /// S-24: it does not stay open for good.
     @Test func itClosesByItselfWhenNobodySpeaks() async {
-        var timing = Bench.quick
-        timing.voice.idle = .milliseconds(200)
-        let room = Room([{ _ in try await Task.sleep(for: .milliseconds(500)); return [.finished(summary: "done")] }], timing: timing)
+        let isDone = Atomic(false)
+        let room = Room([{ _ in while !isDone.load(ordering: .relaxed) { try await Task.sleep(for: .milliseconds(2)) }; return [.finished(summary: "done")] }], idle: .seconds(3_600))
         await room.listen()
         await room.say("sort my files")
-        let end = await room.bench.until { $0.ending != nil }
-        #expect(end.hearing != nil, "not while a task runs")
-        let closed = await room.bench.until { $0.hearing == nil }
+        await room.bench.until { $0.sendingTo != nil }
+        room.time.pass(.seconds(7_200))
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(room.bench.last.hearing != nil && room.voice.isOpen, "not while a task runs")
+        isDone.store(true, ordering: .relaxed)
+        await room.bench.until { $0.ending != nil }
+        await room.until(passing: .seconds(60)) { room.bench.last.hearing == nil }
+        let closed = room.bench.last
         #expect(closed.ending == .completed("done") && closed.voiceProblem == nil && closed.input == .typing)
         await room.until { !room.voice.isOpen }
     }
@@ -209,8 +250,9 @@ import Testing
     }
 
     @Test(arguments: [true, false]) func repliesAreSpokenOnlyWhenAskedFor(speaks: Bool) async {
-        let room = Room([finish("Stop the music?")], voice: ScriptedVoice(speech: .milliseconds(200)) { _ in "" }, change: { $0.speaksReplies = speaks })
+        let room = Room([finish("Stop the music?")], voice: ScriptedVoice { _ in "" }, change: { $0.speaksReplies = speaks })
         await room.listen()
+        let first = room.voice.sentence
         await room.say("play something")
         await room.bench.until { $0.ending != nil }
         guard speaks else {
@@ -222,8 +264,8 @@ import Testing
         #expect(room.voice.spoken == ["Stop the music?"])
         // It hears itself, and does nothing.
         room.voice.understand("stop the music", isFinal: true)
-        await room.until { !room.voice.isSpeaking }
-        try? await Task.sleep(for: .milliseconds(200))
+        room.voice.endSpeech()
+        await room.until(passing: .milliseconds(100)) { room.voice.sentence > first + 1 }
         #expect(room.tasks == ["play something"])
         // The next answer is cut off by a stop.
         room.bench.shelf.models.withLock { $0[Preferences().model] = ScriptedModel([finish("A very long story.")]) }

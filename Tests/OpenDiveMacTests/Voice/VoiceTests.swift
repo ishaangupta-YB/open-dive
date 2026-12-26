@@ -34,9 +34,10 @@ import Testing
     static func words(_ s: String) -> [String] { s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
 
     @Test func aRecordedSentenceBecomesPartialsAndAFinal() async throws {
-        let transcriber = try await Self.ready.value
-        print("METRIC voice engine: \(transcriber.engine!)")
-        for text in ["Open Notes and write a shopping list.", "Reply to Ann that Tuesday works."] {
+        let began = ContinuousClock.now, transcriber = try await Self.ready.value, cold = ContinuousClock.now - began
+        try await transcriber.prepare()
+        print("METRIC voice engine: \(transcriber.engine!), ready after \(cold), and again after \(ContinuousClock.now - began - cold)")
+        for text in ["Open Notes and write a shopping list.", "Reply to Tom that Tuesday works."] {
             let sounds = try Self.speech(text), ended = Shared(ContinuousClock.now)
             let (stream, feed) = AsyncStream.makeStream(of: Sound.self)
             Task {
