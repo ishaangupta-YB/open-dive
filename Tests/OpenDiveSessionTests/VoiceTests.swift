@@ -453,7 +453,7 @@ import Testing
     }
 
     @Test(arguments: [true, false]) func repliesAreSpokenOnlyWhenAskedFor(speaks: Bool) async {
-        let room = Room([finish("Stop the music?")], voice: ScriptedVoice { _ in "" }, change: { $0.speaksReplies = speaks })
+        let room = Room([finish("Stop the music?")], voice: ScriptedVoice { _ in "" }, change: { $0.replies = speaks ? .updates : .off })
         await room.listen()
         let first = room.voice.sentence
         await room.say("play something")
@@ -476,6 +476,38 @@ import Testing
         await room.until { room.voice.isSpeaking }
         await room.session.send(.stop)
         #expect(room.voice.spoken.count == 2)
+    }
+
+    /// F-44: also without a microphone, and only what the setting names.
+    @Test(arguments: Preferences.Replies.allCases) func repliesAreAsManyAsWereChosen(replies: Preferences.Replies) async {
+        let room = Room([{ h in [.text("I will write to Ann."), .action(.click(h.find("Send")))] }, finish("Not sent.")], items: SteeringTests.page, change: { $0.replies = replies })
+        await room.session.send(.submit("tell Ann"))
+        let question = await room.bench.until { $0.phase == .review }.question!
+        if replies == .off { try? await Task.sleep(for: .milliseconds(50)) } else { await room.until { room.voice.isSpeaking } }
+        #expect(room.voice.spoken.map { $0.hasPrefix("I need your OK.") } == (replies == .off ? [] : [true]))
+        #expect(room.voice.openings == 0)
+        await room.session.send(.answer(question.id, .denied))
+        await room.bench.until { $0.ending != nil }
+        if replies == .off { try? await Task.sleep(for: .milliseconds(50)) } else { await room.until { room.voice.spoken.last == "Not sent." } }
+        #expect(room.voice.spoken.count == (replies == .off ? 0 : 2))
+        // And silence is one key away.
+        await room.session.send(.stop)
+        await room.until { !room.voice.isSpeaking }
+    }
+
+    /// The newest of what waits is said, and what matters does not wait.
+    @Test func whatIsSaidStepByStepDoesNotPileUp() async {
+        let steps: [ScriptedModel.Turn] = (1...3).map { n in { _ in [.text("Step \(n)."), .action(.openApp("Notes"))] } }
+        let room = Room(steps + [finish("All done.")], change: { $0.replies = .full })
+        await room.session.send(.submit("do it"))
+        await room.bench.until { $0.ending != nil }
+        await room.until { room.voice.spoken.last == "All done." }
+        #expect(room.voice.spoken.first == "Step 1." && room.voice.spoken.count == 2)
+    }
+
+    @Test func aStopNeedsNoWords() {
+        #expect(Words.aloud(.stopped) == nil && Words.aloud(.completed("")) == "Done.")
+        #expect(Words.aloud(.stalled("no progress"))?.hasPrefix("I could not finish that.") == true)
     }
 
     @Test func aLongReplyIsCutAtASentence() {

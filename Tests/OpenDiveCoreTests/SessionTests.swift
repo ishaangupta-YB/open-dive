@@ -71,10 +71,13 @@ import Testing
         p.consent = .init(provider: "openrouter")
         var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
         object["voiceConsent"] = nil
-        object["speaksReplies"] = nil
+        object["replies"] = nil
         let old = try JSONDecoder().decode(Preferences.self, from: JSONSerialization.data(withJSONObject: object))
-        #expect(old.allows(provider: "openrouter") && old.voiceConsent == nil && !old.speaksReplies)
-        (p.voiceConsent, p.speaksReplies) = (Date(timeIntervalSince1970: 5), true)
+        #expect(old.allows(provider: "openrouter") && old.voiceConsent == nil && old.replies == .off && old.cloudVoice == nil)
+        // The switch it once was.
+        object["speaksReplies"] = true
+        #expect(try JSONDecoder().decode(Preferences.self, from: JSONSerialization.data(withJSONObject: object)).replies == .updates)
+        (p.voiceConsent, p.replies, p.cloudVoice) = (Date(timeIntervalSince1970: 5), .full, .init(provider: "vercel", date: Date(timeIntervalSince1970: 7), hears: "a/b"))
         #expect(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)) == p)
     }
 

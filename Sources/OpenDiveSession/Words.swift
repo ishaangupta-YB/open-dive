@@ -75,6 +75,17 @@ enum Words {
         return words.contains(where: no.contains) ? false : words.contains(where: yes.contains) ? true : nil
     }
 
+    /// How a task ended, for the ear. A stop needs no words: the person did that.
+    static func aloud(_ result: TaskResult) -> String? {
+        switch result {
+        case .completed(let text): text.isEmpty ? "Done." : aloud(text)
+        case .stopped: nil
+        case .stalled, .limitReached, .failed: aloud("I could not finish that. " + ending(result) + ".")
+        }
+    }
+
+    static func aloud(_ request: ApprovalRequest) -> String { aloud("I need your OK. This step \(request.risk.reason)" + (quoted(request.targetLabel).map { ", at \($0)" } ?? "") + ".") }
+
     /// Short enough to listen to.
     static func aloud(_ text: String) -> String {
         let text = ScreenText.clean(text)

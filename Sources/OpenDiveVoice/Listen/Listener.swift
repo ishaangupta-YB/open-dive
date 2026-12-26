@@ -31,7 +31,7 @@ public actor Listener {
     private var sound: AsyncStream<Sound>.Continuation?
     /// What was said while the last word on the sentence before was awaited.
     private var early: [Sound] = []
-    private var voice: Task<Void, Never>?, utterance = 0
+    private var voice: Task<Void, Never>?, utterance = 0, next: String?
     private var level = 0.0, isHeard = false, shown: VoiceEvent?, shownAt = Duration.zero
 
     /// `time` is any clock that only goes forward. A test has one of its own, so that a busy machine ends no sentence.
@@ -240,9 +240,12 @@ public actor Listener {
 
     // MARK: Speaking
 
-    /// Not while the person speaks: they can read it.
-    public func speak(_ text: String) {
+    /// Not while the person speaks: they can read it. `waits`: after what is being said, unless something newer waits by then.
+    /// Otherwise it is more important than that, and cuts it off.
+    public func speak(_ text: String, waits: Bool = false) {
         guard !text.isEmpty, turn.maySpeak(at: now) else { return }
+        if waits, voice != nil { next = text; return }
+        next = nil
         voice?.cancel()
         utterance += 1
         carryOut(turn.speak(true, at: now))
@@ -252,9 +255,17 @@ public actor Listener {
         }
     }
 
-    private func spoken(_ number: Int) { if number == utterance { hush() } }
+    private func spoken(_ number: Int) {
+        guard number == utterance else { return }
+        let text = next
+        hush()
+        if let text { speak(text) }
+    }
 
-    private func hush() {
+    /// Silent at once.
+    public func hush() {
+        next = nil
+        guard voice != nil else { return }
         voice?.cancel()
         voice = nil
         utterance += 1
