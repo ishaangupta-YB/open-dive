@@ -141,6 +141,43 @@ extension Live { @MainActor @Suite struct ShortcutTests {
     }
 } }
 
+/// What of speech leaves this Mac is always exactly what they chose, and nothing at first.
+@MainActor @Suite struct VoiceChoiceTests {
+    @Test func everyChoiceIsKeptAndTakenBackByItself() throws {
+        let store = PreferenceStore(UserDefaults(suiteName: "voice-\(UUID().uuidString)")!), keys = KeyStore(vault: MemoryVault())
+        let model = SettingsModel(AppContext(session: Session(ScriptedSession()), preferences: store, keys: keys))
+        func choice() throws -> CloudChoice? { CloudChoice(store.value, key: try keys.key(for: model.gateway)) }
+        #expect(model.ears == .mac && !model.speaksElsewhere && store.value.cloudVoice == nil)
+        model.change(ears: .service)
+        #expect(model.ears == .service && store.value.cloudVoice?.hears == Gateway.hears && store.value.cloudVoice?.talks == nil)
+        #expect(try choice() == nil && !model.hasVoiceKey, "without a key it all stays here")
+        try model.saveVoiceKey(" key\n")
+        #expect(model.hasVoiceKey)
+        #expect(try choice()?.hearsElsewhere == true && choice()?.key == "key")
+        model.change(speaksElsewhere: true)
+        model.change(ears: .conversation)
+        #expect(model.ears == .conversation && model.speaksElsewhere && store.value.cloudVoice?.hears == nil && store.value.cloudVoice?.talks == Gateway.talks)
+        // To take back one leaves the other.
+        model.change(ears: .mac)
+        #expect(model.ears == .mac && model.speaksElsewhere)
+        #expect(try choice()?.hearsElsewhere == false, "only the text of answers")
+        model.change(speaksElsewhere: false)
+        #expect(store.value.cloudVoice == nil)
+    }
+
+    @Test func theTwoKeysAreNeverTheSame() throws {
+        let store = PreferenceStore(UserDefaults(suiteName: "voice-\(UUID().uuidString)")!), recorder = ShortcutRecorder()
+        store.value.voiceConsent = .now
+        recorder.start(store, \.talkShortcut)
+        recorder.take(store.value.shortcut, store)
+        #expect(recorder.problem == .bar && store.value.talkShortcut == Preferences().talkShortcut)
+        recorder.start(store)
+        recorder.take(store.value.talkShortcut, store)
+        #expect(recorder.problem == .talk && store.value.shortcut == Preferences().shortcut)
+        recorder.stop()
+    }
+}
+
 /// "Never ask me", which only the owner of the Mac may turn on.
 @MainActor @Suite struct NeverAskTests {
     @Test func onlyTheOwnerTurnsItOnAndAnybodyTurnsItOff() async throws {

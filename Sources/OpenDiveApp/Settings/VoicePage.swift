@@ -6,6 +6,8 @@ struct VoicePage: View {
     @Bindable var model: SettingsModel
     /// What they are about to agree to.
     @State private var wish: Wish?
+    @State private var typed = "", keyProblem: String?, hasKey = false
+    @FocusState private var isTyping: Bool
     private enum Wish: Hashable { case ears(SettingsModel.Ears), mouth }
 
     var body: some View {
@@ -35,6 +37,7 @@ struct VoicePage: View {
                 }
             }
         }
+        .onAppear { hasKey = model.hasVoiceKey }
         .alert(title, isPresented: Binding(get: { wish != nil }, set: { if !$0 { wish = nil } }), presenting: wish) { wish in
             Button("Agree") { agree(wish) }
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
@@ -42,9 +45,22 @@ struct VoicePage: View {
     }
 
     @ViewBuilder private var key: some View {
-        if model.hasVoiceKey { Hint("Costs well under a cent for a sentence, with your key for \(model.gateway.name).") } else {
-            Notice("There is no key for \(model.gateway.name), so this Mac does it. Choose that provider under Model and add one.", .warning)
+        if hasKey { Hint("Costs well under a cent for a sentence, with your key for \(model.gateway.name).") } else {
+            LabeledContent {
+                HStack {
+                    SecureField("Key", text: $typed, prompt: Text("Paste your key").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(width: 170).frame(minHeight: 30).onField(isFocused: isTyping)
+                        .accessibilityLabel("API key for \(model.gateway.name)").onSubmit(save).focused($isTyping)
+                    Button("Save", action: save).disabled(typed.allSatisfy(\.isWhitespace))
+                }
+            } label: { Explained("Key for \(model.gateway.name)", "Until there is one, this Mac does it.") }
+            if let keyProblem { Notice(keyProblem, .warning) }
         }
+    }
+
+    private func save() {
+        guard !typed.allSatisfy(\.isWhitespace) else { return }
+        do { try model.saveVoiceKey(typed); (typed, keyProblem) = ("", nil) } catch { keyProblem = "The key could not be saved: \(error)." }
+        hasKey = model.hasVoiceKey
     }
 
     private func choose(_ ears: SettingsModel.Ears) { if ears == .mac { model.change(ears: .mac) } else if ears != model.ears { wish = .ears(ears) } }
