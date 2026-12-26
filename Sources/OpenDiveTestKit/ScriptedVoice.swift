@@ -1,3 +1,4 @@
+import OpenDiveCore
 import OpenDiveVoice
 import Synchronization
 
@@ -14,7 +15,7 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
     private struct State {
         var microphone: AsyncThrowingStream<Sound, any Error>.Continuation?, openings = 0
         var sentence: (number: Int, out: AsyncThrowingStream<Transcript, any Error>.Continuation)?, sentences = 0, heard: [Int: [Sound]] = [:], ended: Set<Int> = []
-        var spoken: [String] = [], isSpeaking = false
+        var spoken: [String] = [], isSpeaking = false, othersPlay = false
     }
     private let state = Mutex(State())
     /// What the transcriber says when the sound of a sentence ends. Nil says nothing and leaves the sentence open.
@@ -22,14 +23,17 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
 
     public init(last: @escaping @Sendable (Int) -> String? = { _ in "" }) { self.last = last }
 
-    public func parts(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, load: load, source: self, transcriber: self, speaker: self) }
+    public func parts(prepare: @escaping @Sendable () async throws -> Void = {}, load: @escaping @Sendable () async throws -> Void = {}) -> VoiceParts { VoiceParts(prepare: prepare, load: load, othersPlay: { [weak self] in self?.othersPlay ?? false }, source: self, transcriber: self, speaker: self) }
+
+    /// Whether a video plays, as the Mac would say.
+    public var othersPlay: Bool { get { state.withLock { $0.othersPlay } } set { state.withLock { $0.othersPlay = newValue } } }
 
     // MARK: Microphone
 
     public var isOpen: Bool { state.withLock { $0.microphone != nil } }
     public var openings: Int { state.withLock { $0.openings } }
 
-    public func listen() -> AsyncThrowingStream<Sound, any Error> {
+    public func listen(_ mode: SessionState.Hearing.Mode) -> AsyncThrowingStream<Sound, any Error> {
         let (stream, out) = AsyncThrowingStream.makeStream(of: Sound.self)
         let mine = state.withLock { s in
             s.openings += 1

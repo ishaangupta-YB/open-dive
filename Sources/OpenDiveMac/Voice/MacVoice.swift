@@ -17,7 +17,7 @@ extension VoiceParts {
             // Only what needs neither a question nor the microphone.
             guard VoiceAccess.microphone == true, (try? await transcriber.choose(mayAsk: false)) != nil else { return }
             try? await transcriber.prepare()
-        }, source: Microphone(), transcriber: transcriber, speaker: SystemSpeaker())
+        }, othersPlay: Loudspeaker.othersPlay, source: Microphone(), transcriber: transcriber, speaker: SystemSpeaker())
     }
 }
 
@@ -34,7 +34,7 @@ public enum VoiceAccess {
         case .speechOff: "com.apple.preference.security?Privacy_SpeechRecognition"
         case .noMicrophone, .silent: "com.apple.preference.sound?input"
         case .noModel: "com.apple.Keyboard-Settings.extension"
-        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady, .cutOff: nil
+        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady, .cutOff, .shared: nil
         }
         return page.flatMap { URL(string: "x-apple.systempreferences:" + $0) }
     }
