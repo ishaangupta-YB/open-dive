@@ -15,7 +15,9 @@ import SwiftUI
     var onLeave: @MainActor () -> Void = {}
 
     @Observable final class Model {
-        var text = "", face: Face?, canClose = false
+        var text = ""
+        var face: Face?
+        var canClose = false
         @ObservationIgnored var isOver = false
     }
 
