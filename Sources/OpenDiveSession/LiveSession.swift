@@ -570,8 +570,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func decide(_ request: ApprovalRequest, _ id: UUID) async -> ApprovalAnswer {
         guard let job = current(id), !job.isEarly, let approver = job.approver else { return .denied } // nobody is asked before they have finished speaking
         (job.asked, job.wentUnasked) = (request, false)
-        // Read anew each time, so that turning it off counts from the next step on. A warning of the AI service is always asked about.
-        if request.warning == nil, await parts.preferences().neverAsks { return await goAhead(id) }
+        // Read anew each time, so that a change counts from the next step on. A warning of the AI service is always asked about.
+        if request.warning == nil {
+            switch await parts.preferences().approvals {
+            case .never: return await goAhead(id)
+            case .important where !request.risk.isImportant: return await goAhead(id)
+            case .important, .everything: break
+            }
+        }
         let answer = await approver.approve(request)
         if await approver.hasGivenUp, current(id) != nil {
             let question = "You said no three times. What would you like me to do instead?"
@@ -581,7 +587,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         return answer
     }
 
-    /// The answer of somebody who chose never to be asked. As with a spoken or clicked yes, not while a pause is on its way,
+    /// The answer of somebody who chose not to be asked about such a step. As with a spoken or clicked yes, not while a pause is on its way,
     /// and not when nobody could stop what follows.
     private func goAhead(_ id: UUID) async -> ApprovalAnswer {
         while current(id)?.hold != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(2)) }

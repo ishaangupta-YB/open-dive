@@ -202,7 +202,7 @@ public enum ApprovalMethod: String, Sendable, Hashable, Codable {
     case touchID
     /// An earlier "always allow" that still applies.
     case grant
-    /// They chose in Settings never to be asked (`Preferences.neverAsks`). Only the session may say this, after reading that choice.
+    /// They chose in Settings not to be asked about such a step (`Preferences.approvals`). Only the session may say this, after reading that choice.
     case standing
 }
 

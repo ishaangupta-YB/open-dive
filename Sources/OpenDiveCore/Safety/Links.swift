@@ -37,16 +37,18 @@ struct Links {
         if scene.user.contain(text) { return .init(.run, "opening a web page you named") }
 
         let isNamed = scene.user.name(address), isHere = scene.address?.site == address.site && !address.site.isEmpty
-        if Self.actsOnOpening(address) { return .init(.confirm, "opening this address may already do something on \(host)", kind: .unknown) }
+        if Self.actsOnOpening(address) { return .init(.confirm, "opening this address may already do something on \(host)", kind: .send) }
         if Self.isDownload(address.path) { return .init(.confirm, "this downloads a program from \(host)", kind: .install) }
         if let next = Self.destination(of: address), next.site != address.site, !scene.user.name(next) {
             return .init(.confirm, "this address leads on to \(ScreenText.clean(next.host, limit: 80))", kind: .unknown)
         }
         if carriesScreenText(address) { return .init(.confirm, "this address sends text from your screen to \(host)", kind: .send) }
+        let isSearch = Self.searchHosts.contains(address.host) && (Self.searchPaths.contains(address.path) || address.path.isEmpty)
+        if scene.isStrict, isSearch, searchesOnlyForTheirWords(address) { return .init(.run, "searching the web") }
         // A weaker model may be talked into packing anything into an address.
         if scene.isStrict, !address.query.isEmpty { return .init(.confirm, "this address hands something over to \(host)", kind: .send) }
         if isNamed || isHere { return .init(.run, "opening a web page") }
-        if Self.searchHosts.contains(address.host), Self.searchPaths.contains(address.path) || address.path.isEmpty { return .init(.run, "searching the web") }
+        if isSearch { return .init(.run, "searching the web") }
         if Self.isWellKnown(address), !Self.anyoneCanPublish.contains(address.host), address.query.count <= 64 { return .init(.run, "opening a well-known site") }
         return .init(.confirm, "you did not mention \(host)", kind: .unknown)
     }
@@ -84,6 +86,14 @@ struct Links {
         return (named + [amp].compactMap(\.self)).lazy.compactMap { WebAddress($0) }.first { $0.isWeb }
     }
     private static let forwards: Set<String> = ["to", "u", "url", "uri", "goto", "go", "dest", "destination", "redirect", "redirect_url", "redirect_uri", "next", "continue", "return", "return_to", "returnurl", "target", "link"]
+
+    /// A search for what the person said, and a few words of the model's own at most.
+    private func searchesOnlyForTheirWords(_ address: WebAddress) -> Bool {
+        let values = address.query.split(separator: "&").map { $0.split(separator: "=", maxSplits: 1).last.map { String($0).replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? String($0) } ?? "" }
+        let words = values.joined(separator: " ").split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let own = words.filter { !scene.user.contain($0) }
+        return own.count <= 4 && own.allSatisfy { $0.count <= 14 && !$0.contains(where: \.isNumber) }
+    }
 
     /// Something in the address that is on the screen but that the person never said.
     private func carriesScreenText(_ address: WebAddress) -> Bool {
