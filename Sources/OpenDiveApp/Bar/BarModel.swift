@@ -93,7 +93,9 @@ import OpenDiveSession
     }
 
     /// What went wrong is mostly a missing step of the first run, or a key.
-    var isSetUp: Bool { app.preferences.value.consent != nil && Permissions.accessibility != .none && Permissions.screenRecording }
+    var isSetUp: Bool { app.preferences.value.consent != nil && !lacksPermission }
+    /// Nil desktop: a test that only draws.
+    var lacksPermission: Bool { app.desktop != nil && (Permissions.accessibility == .none || !Permissions.screenRecording) }
     func fix() { app.show(isSetUp ? .settings(.model) : .setup) }
 
     // MARK: Asking

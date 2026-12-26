@@ -69,7 +69,7 @@ import OpenDiveCore
         if state.hasTask { add("Stop", ".", #selector(stop)) }
         if !state.hasTask, app.preferences.value.voiceConsent != nil { add(state.input == .voice ? "Stop Listening" : "Speak (hold \(app.preferences.value.talkKeyName))", "", #selector(speak)) }
         menu.addItem(.separator())
-        add("Open \(Brand.name)", "", #selector(showHome))
+        add("Show Window", "", #selector(showHome))
         add("Settings…", ",", #selector(showSettings))
     }
 

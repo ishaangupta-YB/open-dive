@@ -39,7 +39,7 @@ struct BarView: View {
                 if state.phase == .idle {
                     Badge(face: Face(state)).accessibilityHidden(false).accessibilityLabel(Face(state).name).allowsHitTesting(false)
                     RequestField(model: model, placeholder: "What should I do?")
-                } else if state.phase == .listening { HearingStatus(hearing: state.hearing, understood: state.understanding) } else { Status(face: Face(state), detail: detail, steps: state.steps) }
+                } else if state.phase == .listening { HearingStatus(hearing: state.hearing, understood: state.understanding) } else { Status(face: face, detail: detail, steps: state.steps) }
                 Controls(model: model)
             }
             .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 13)
@@ -57,9 +57,16 @@ struct BarView: View {
         .frame(width: Self.width)
     }
 
+    /// Without a permission everything else that is said about a failure misses the point.
+    private var face: Face {
+        var face = Face(state)
+        if case .failed = state.phase, model.lacksPermission { face.title = "macOS does not let \(Brand.name) use your apps yet. The setup shows which switch is missing." }
+        return face
+    }
+
     /// The last thing the agent said while it works, else what it was asked.
     private var detail: String {
-        let face = Face(state)
+        let face = face
         switch state.phase {
         case .working: break
         // The button beside it says how to go on.

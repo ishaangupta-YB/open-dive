@@ -133,7 +133,10 @@ import OpenDiveMac
 /// Who else does something when the key for speaking is pressed.
 @MainActor enum KeyConflict {
     /// What macOS does with 🌐: System Settings, Keyboard. Nil when nothing, or when nobody ever chose.
-    static var globe: String? { name(CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int) }
+    static var globe: String? { name(chosen) }
+    /// They have set it to "Do Nothing".
+    static var isGlobeFree: Bool { chosen == 0 }
+    private static var chosen: Int? { CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int }
     static func name(_ use: Int?) -> String? { switch use { case 1: "changes the keyboard"; case 2: "shows emoji"; case 3: "starts Dictation"; default: nil } }
 
     /// Apps that listen to a held key as well. They are told apart by name, since some change their bundle ID.
