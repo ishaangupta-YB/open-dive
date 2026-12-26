@@ -202,7 +202,7 @@ public actor MacDesktop: DesktopDriver {
         guard field.isInWebPage else {
             // The address bar of Chrome shows a text put in this way, but does not take it for typed: it suggests nothing, and Return
             // does nothing (Chrome 150, 2026-12-26).
-            return field.canSet("AXSelectedText") && Browser(rawValue: check.app.bundleID)?.isChromium != true ? .insertion : .keys
+            return field.canSet("AXSelectedText") && Browser(check.app.bundleID)?.isChromium != true ? .insertion : .keys
         }
         // Chromium may show a value set this way without telling the page. A text area may be a rich editor, which has none.
         guard check.role == "TextField", field.canSet("AXValue"), AXTree.copy(field, "ChromeAXNodeId") == nil,
