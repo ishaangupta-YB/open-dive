@@ -44,6 +44,8 @@ public actor MacDesktop: DesktopDriver {
     /// Single windows the person does not want seen, by window number.
     public nonisolated func exclude(windows: Set<UInt32>) async { await perception.exclude(windows: windows) }
 
+    public func approach(_ place: Rect<ScreenSpace>) async throws { try await input.arrive(at: CGPoint(x: place.center.x, y: place.center.y)) }
+
     public func perform(_ action: Action, in snapshot: Snapshot) async throws {
         try Task.checkCancellation()
         try await input.inRound {
@@ -65,7 +67,6 @@ public actor MacDesktop: DesktopDriver {
             guard access == .full else { throw DriverError.unsupported("\(what) needs access to all apps; use an element that can be pressed, or the keyboard") }
         }
 
-        try await arrive(action, in: snapshot, access)
         switch action {
         case .click(let target, let button, let count, let modifiers):
             let check = try await self.check(target, in: snapshot, access)
@@ -102,26 +103,6 @@ public actor MacDesktop: DesktopDriver {
             try await Task.sleep(for: Self.keysAreRead)
         case .openApp, .openURL, .wait: break // handled above
         }
-    }
-
-    /// The person sees the agent's pointer arrive before anything happens there. Ahead of every check of the target, so that
-    /// those are as fresh as without it. At the fast pace nobody waits.
-    private func arrive(_ action: Action, in snapshot: Snapshot, _ access: ControlAccess) async throws {
-        let target: Target, isByHand: Bool
-        switch action {
-        case .click(let t, let button, let count, let modifiers):
-            let isElement = if case .element = t { true } else { false }
-            (target, isByHand) = (t, !(isElement && button == .left && count == 1 && modifiers.isEmpty))
-        case .hover(let t): (target, isByHand) = (t, true)
-        case .drag(let t, _): (target, isByHand) = (t, true)
-        case .scroll(let t, _, _): (target, isByHand) = (t, true)
-        case .type(_, let t?): (target, isByHand) = (t, false)
-        case .setValue(let id, _): (target, isByHand) = (.element(id), false)
-        case .type, .key, .openApp, .openURL, .wait: return
-        }
-        let place = switch target { case .point(let p): p; case .element(let id): snapshot.element(id)?.frame?.center }
-        guard let place else { return }
-        try await input.arrive(at: CGPoint(x: place.x, y: place.y), byHand: isByHand && access == .full)
     }
 
     /// The policy refuses these too. The driver does not rely on that.

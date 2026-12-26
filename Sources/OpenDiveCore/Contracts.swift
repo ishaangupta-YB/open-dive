@@ -6,6 +6,11 @@ public protocol DesktopDriver: Sendable {
     /// Reads the current state. Implementations must drop excluded apps and mask secure fields.
     func observe(_ detail: ObservationDetail) async throws -> Snapshot
 
+    /// The agent's pointer on the overlay has set off for this place. Returns when it is there, so that the person sees where
+    /// something will happen before it does. Changes nothing, and comes before the last look at the target: whatever moves
+    /// meanwhile is noticed.
+    func approach(_ place: Rect<ScreenSpace>) async throws
+
     /// Posts the action. Must check `Task.isCancelled` and that the target is still the one in `snapshot`
     /// before each low-level event and, however it ends, leave no key or mouse button held down.
     /// Throws `targetChanged` rather than letting an event land on something else.
@@ -27,6 +32,7 @@ public protocol DesktopDriver: Sendable {
 
 extension DesktopDriver {
     public func apply(_ preferences: Preferences) async {}
+    public func approach(_ place: Rect<ScreenSpace>) async throws {}
     public func fingerprint() async throws -> Fingerprint? { nil }
 }
 
