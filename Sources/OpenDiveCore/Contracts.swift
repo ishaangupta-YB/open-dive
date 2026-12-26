@@ -106,6 +106,11 @@ public enum ModelEvent: Sendable, Hashable {
     case turn(ProviderTurn)
 }
 
+/// An error of a model that says whether another one could do better.
+public protocol ModelFailure: Error {
+    var mayWorkElsewhere: Bool { get }
+}
+
 /// A model reply exactly as the provider wrote it, including call IDs and signed reasoning that must be
 /// sent back unchanged. Opaque to everything but the adapter that made it.
 public struct ProviderTurn: Sendable, Hashable, Codable {
@@ -202,7 +207,7 @@ public enum ApprovalMethod: String, Sendable, Hashable, Codable {
     case touchID
     /// An earlier "always allow" that still applies.
     case grant
-    /// They chose in Settings never to be asked (`Preferences.neverAsks`). Only the session may say this, after reading that choice.
+    /// They chose in Settings not to be asked about such a step (`Preferences.approvals`). Only the session may say this, after reading that choice.
     case standing
 }
 

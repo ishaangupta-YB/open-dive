@@ -131,7 +131,7 @@ struct Gate: Sendable {
     }
 
     private func look(for action: Action, _ plan: Plan) async throws -> (Action, Snapshot)? {
-        let now = try await work.run { [driver] in try await driver.observe(.elements) }
+        let now = try await work.run { [driver] in try await driver.observePatiently(.elements) }
         var last = plan.screen
         // Keys go to the focus. Our own steps may have moved it, and nobody else may, in any gap between them.
         if action.goesToFocus {

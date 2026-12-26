@@ -108,7 +108,7 @@ extension VoiceProblem {
     var remedy: String? {
         switch self {
         case .microphoneOff, .speechOff, .noMicrophone, .silent, .noModel: "Open Settings"
-        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady, .cutOff, .shared: nil
+        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady, .cutOff: nil
         }
     }
 }

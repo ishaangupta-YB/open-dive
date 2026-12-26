@@ -21,7 +21,9 @@ public enum ModelFactory {
         let info = ModelCatalogue.info(for: parts[1])
         let settings = ModelSettings(provider: provider, model: parts[1], info: info, points: info?.points, desktop: desktop, instructions: instructions)
         let profile = ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict)
-        let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key) }
+        // One for the whole task: a client may be made anew for every turn.
+        let learned = ProviderClient.Learned()
+        let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key, learned: learned) }
         // Native computer tools document how they count. Our own tools leave it to the model.
         guard provider.format == .chat, settings.points == nil else { return make(settings) }
         return CalibratingClient(profile: profile, settings: settings, make: make)
