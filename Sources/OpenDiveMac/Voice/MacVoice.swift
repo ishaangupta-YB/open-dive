@@ -12,7 +12,11 @@ extension VoiceParts {
             guard AVCaptureDevice.default(for: .audio) != nil else { throw VoiceProblem.noMicrophone }
             // macOS asks once. Later it answers for the person.
             guard await AVCaptureDevice.requestAccess(for: .audio) else { throw VoiceProblem.microphoneOff }
-            try await transcriber.prepare()
+            try await transcriber.choose()
+        }, load: { try await transcriber.prepare() }, warmUp: {
+            // Only what needs neither a question nor the microphone.
+            guard VoiceAccess.microphone == true, (try? await transcriber.choose(mayAsk: false)) != nil else { return }
+            try? await transcriber.prepare()
         }, source: Microphone(), transcriber: transcriber, speaker: SystemSpeaker())
     }
 }
@@ -30,7 +34,7 @@ public enum VoiceAccess {
         case .speechOff: "com.apple.preference.security?Privacy_SpeechRecognition"
         case .noMicrophone, .silent: "com.apple.preference.sound?input"
         case .noModel: "com.apple.Keyboard-Settings.extension"
-        case .notAgreed, .failed: nil
+        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady: nil
         }
         return page.flatMap { URL(string: "x-apple.systempreferences:" + $0) }
     }

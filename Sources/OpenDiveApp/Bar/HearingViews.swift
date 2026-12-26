@@ -26,33 +26,56 @@ struct VoiceMeter: View {
 
 /// What the open microphone hears, in place of the state. The words come first, since they are what the person checks.
 struct HearingStatus: View {
-    let hearing: SessionState.Hearing
+    /// Nil once the microphone is closed.
+    let hearing: SessionState.Hearing?
+    var understood: String?
     var body: some View {
-        let isEmpty = hearing.text.isEmpty
+        let words = ScreenText.clean(hearing?.text ?? understood ?? ""), hint = hearing.map(Self.hint) ?? "One moment"
         HStack(spacing: 12) {
-            VoiceMeter(level: hearing.level).frame(width: 40, height: 30).background(.theme(.listening), in: .capsule)
+            Group { if let hearing { VoiceMeter(level: hearing.level) } else { ProgressView().controlSize(.small) } }
+                .frame(width: 40, height: 30).background(.theme(.listening).opacity(hearing == nil ? 0.35 : 1), in: .capsule)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: isEmpty ? "Listening" : ScreenText.clean(hearing.text)).font(.strong).lineLimit(4).truncationMode(.head)
-                Text(verbatim: isEmpty ? "Say what you need" : "It begins when you stop speaking").font(.second).foregroundStyle(.theme(.mutedForeground))
+                Text(verbatim: words.isEmpty ? hearing == nil ? "Understanding" : "Listening" : words).font(.strong).lineLimit(4).truncationMode(.head)
+                Text(verbatim: hint).font(.second).foregroundStyle(.theme(.mutedForeground))
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(["Listening", isEmpty ? "Say what you need" : hearing.text].joined(separator: ". "))
+        .accessibilityLabel([hearing == nil ? "Understanding" : "Listening", words.isEmpty ? hint : words].joined(separator: ". "))
         .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    static func hint(_ hearing: SessionState.Hearing) -> String {
+        switch (hearing.mode, hearing.text.isEmpty) {
+        case _ where !hearing.isReady: "Speak now. The words appear in a moment"
+        case (.held, true): "Say what you need, then let go"
+        case (.held, false): "It begins when you let go"
+        case (_, true): "Say what you need"
+        case (_, false): "It begins when you stop speaking"
+        }
+    }
+}
+
+/// Only what takes a while is worth a row. Anything shorter would be a flicker.
+struct Late<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var isLate = false
+    var body: some View {
+        VStack(spacing: 0) { if isLate { content } }.task { try? await Task.sleep(for: .milliseconds(400)); isLate = !Task.isCancelled }
     }
 }
 
 /// The same in one line, while a task runs.
 struct HearingRow: View {
-    let hearing: SessionState.Hearing, close: () -> Void
+    let hearing: SessionState.Hearing?, understood: String?, close: () -> Void
     var body: some View {
+        let words = ScreenText.clean(hearing?.text ?? understood ?? "")
         HStack(spacing: 9) {
-            VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)).frame(width: 18)
-            Text(verbatim: hearing.text.isEmpty ? "Listening. Say “stop”, or what to do differently" : ScreenText.clean(hearing.text))
-                .font(hearing.text.isEmpty ? .second : .step).foregroundStyle(.theme(hearing.text.isEmpty ? .mutedForeground : .foreground)).lineLimit(2).truncationMode(.head)
+            Group { if let hearing { VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)) } else { ProgressView().controlSize(.mini) } }.frame(width: 18)
+            Text(verbatim: !words.isEmpty ? words : hearing == nil ? "Understanding" : "Listening. Say “stop”, or what to do differently")
+                .font(words.isEmpty ? .second : .step).foregroundStyle(.theme(words.isEmpty ? .mutedForeground : .foreground)).lineLimit(2).truncationMode(.head)
             Spacer(minLength: 0)
             RoundButton(symbol: "mic.slash.fill", name: "Stop listening (⌘D)", size: 22, act: close)
         }
@@ -83,7 +106,7 @@ extension VoiceProblem {
     var remedy: String? {
         switch self {
         case .microphoneOff, .speechOff, .noMicrophone, .silent, .noModel: "Open Settings"
-        case .notAgreed, .failed: nil
+        case .notAgreed, .failed, .nothingHeard, .tooLong, .notReady: nil
         }
     }
 }

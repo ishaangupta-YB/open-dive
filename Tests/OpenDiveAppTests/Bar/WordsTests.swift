@@ -73,14 +73,16 @@ import Testing
         #expect(narrow.clear(of: NSPoint(x: 245, y: 350), now: .center, wanted: .center, size: size) == .center)
     }
 
-    @Test func shortcutsAreCheckedAndWritten() {
+    @Test func shortcutsAreCheckedAndWritten() throws {
         #expect(ShortcutCheck.text(.init(key: .space, modifiers: .control)) == "⌃Space")
         #expect(ShortcutCheck.text(.init(key: .character("k"), modifiers: [.command, .shift, .option, .control])) == "⌃⌥⇧⌘K")
         #expect(ShortcutCheck.problem(with: .init(key: .character("k"), modifiers: [])) == .needsModifier)
         #expect(ShortcutCheck.problem(with: .init(key: .character("k"), modifiers: .shift)) == .needsModifier)
         #expect(ShortcutCheck.problem(with: .init(key: .function(18), modifiers: [])) == nil)
         #expect(ShortcutCheck.problem(with: .init(key: .space, modifiers: .command)) == .system, "Spotlight")
-        #expect(ShortcutCheck.suggestion != nil)
+        #expect(ShortcutCheck.suggestion() != nil)
+        let first = try #require(ShortcutCheck.suggestion())
+        #expect(ShortcutCheck.suggestion(besides: first) != first)
         func event(_ c: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) -> NSEvent? {
             .keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: code)
         }

@@ -12,6 +12,8 @@ import OpenDiveMac
         case system
         /// Another app has it.
         case taken
+        /// We use it for the other one of our two.
+        case bar, talk
         /// The keyboard has no such key.
         case unknownKey
 
@@ -20,6 +22,8 @@ import OpenDiveMac
             case .needsModifier: "Add ⌃, ⌥ or ⌘, or the key would no longer type."
             case .system: "macOS uses this shortcut itself."
             case .taken: "Another app uses this shortcut."
+            case .bar: "It already opens the bar."
+            case .talk: "It is already the key for speaking."
             case .unknownKey: "This keyboard has no such key."
             }
         }
@@ -37,9 +41,9 @@ import OpenDiveMac
         return nil
     }
 
-    /// The first of a few good ones that is free.
-    static var suggestion: Preferences.Shortcut? {
-        [[Modifiers.option], [.control, .shift], [.command, .shift], [.option, .shift]].map { Preferences.Shortcut(key: .space, modifiers: Modifiers($0)) }.first { problem(with: $0) == nil }
+    /// The first of a few good ones that is free, also from the ones we use ourselves.
+    static func suggestion(besides ours: Preferences.Shortcut...) -> Preferences.Shortcut? {
+        [[Modifiers.option], [.control, .shift], [.command, .shift], [.option, .shift]].map { Preferences.Shortcut(key: .space, modifiers: Modifiers($0)) }.first { !ours.contains($0) && problem(with: $0) == nil }
     }
 
     /// What the person pressed. Nil for a key that has no name here, or a modifier alone.
@@ -86,35 +90,55 @@ import OpenDiveMac
     }
 }
 
-/// One shortcut that works in every app. Needs no permission.
+/// A shortcut that works in every app. Needs no permission.
 @MainActor final class GlobalShortcut {
-    private static var action: (@MainActor () -> Void)?
+    private static var known: [UInt32: Weak] = [:], last: UInt32 = 1
     private static var isListening = false
+    private struct Weak { weak var shortcut: GlobalShortcut? }
+
+    private let number: UInt32, pressed: @MainActor () -> Void, released: @MainActor () -> Void
     private var id: EventHotKeyRef?
 
-    init(_ action: @escaping @MainActor () -> Void) { Self.action = action }
+    init(pressed: @escaping @MainActor () -> Void, released: @escaping @MainActor () -> Void = {}) {
+        Self.last += 1
+        (number, self.pressed, self.released) = (Self.last, pressed, released)
+        Self.known[number] = Weak(shortcut: self)
+    }
 
     /// False when macOS will not have it.
     func set(_ shortcut: Preferences.Shortcut) -> Bool {
-        if let id { UnregisterEventHotKey(id) }
-        id = nil
+        clear()
         Self.listen()
         guard let stroke = KeyboardLayout.stroke(for: shortcut.key, modifiers: shortcut.modifiers) else { return false }
-        return Self.register(stroke, options: 0, into: &id)
+        return Self.register(stroke, options: 0, number: number, into: &id)
     }
 
-    fileprivate static func register(_ stroke: KeyStroke, options: OptionBits, into id: inout EventHotKeyRef?) -> Bool {
+    func clear() {
+        if let id { UnregisterEventHotKey(id) }
+        id = nil
+    }
+
+    fileprivate static func register(_ stroke: KeyStroke, options: OptionBits, number: UInt32 = 1, into id: inout EventHotKeyRef?) -> Bool {
         let modifiers = (stroke.flags.contains(.maskCommand) ? cmdKey : 0) | (stroke.flags.contains(.maskShift) ? shiftKey : 0)
             | (stroke.flags.contains(.maskAlternate) ? optionKey : 0) | (stroke.flags.contains(.maskControl) ? controlKey : 0)
-        return RegisterEventHotKey(UInt32(stroke.code), UInt32(modifiers), EventHotKeyID(signature: 0x4F444956, id: 1), GetApplicationEventTarget(), options, &id) == noErr
+        return RegisterEventHotKey(UInt32(stroke.code), UInt32(modifiers), EventHotKeyID(signature: 0x4F444956, id: number), GetApplicationEventTarget(), options, &id) == noErr
     }
 
     private static func listen() {
         guard !isListening else { return }
         isListening = true
-        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map { EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0)) }
         // macOS calls this on the main thread.
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in MainActor.assumeIsolated { GlobalShortcut.action?() }; return noErr }, 1, &pressed, nil, nil)
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            let number = id.id, isPress = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            MainActor.assumeIsolated {
+                guard let shortcut = GlobalShortcut.known[number]?.shortcut else { return }
+                isPress ? shortcut.pressed() : shortcut.released()
+            }
+            return noErr
+        }, kinds.count, kinds, nil, nil)
     }
 }
 

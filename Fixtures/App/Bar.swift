@@ -19,6 +19,7 @@ private let desktop = MacDesktop()
 ///   hardware down <button>, hardware up <button>   the halves of a click
 ///   hardware key <code> [command]
 ///   key <code> [command]      a key of real hardware, handed to the app like any other, for whichever window has the keyboard
+///   talk on|off               agrees to voice, with ⌥F18 as the key to hold
 ///   ours <x> <y>              whether a click there reaches one of our windows, as the driver and the monitor are told
 ///   look <file>               what our own driver sees; writes its picture
 ///   try <x> <y>               what our own driver says when it is told to click there
@@ -40,6 +41,10 @@ private let desktop = MacDesktop()
     case "voice": part.model.switchInput()
     case "cursor": stage.engine.change { $0.cursor = .init(at: Point(x: Double(words[1])!, y: Double(words[2])!), step: ($0.cursor?.step ?? 0) + 1) }
     case "dark", "light", "system": app.preferences.value.appearance = .init(rawValue: line)! // as Settings does it
+    case "talk": // agrees to voice, with a key that nobody else has
+        app.preferences.value.talkShortcut = .init(key: .function(18), modifiers: .option)
+        app.preferences.value.voiceConsent = rest == "off" ? nil : .now
+        say("talk \(rest)")
     case "unasked": app.preferences.value.neverAsks = rest == "on"
     case "cover":
         app.preferences.value.shortcut = .init(key: .function(19), modifiers: .control) // the usual one is for the bar under test
