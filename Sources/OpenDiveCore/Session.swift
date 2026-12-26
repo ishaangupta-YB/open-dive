@@ -7,7 +7,7 @@ public struct SessionState: Sendable, Hashable {
     public enum Phase: Sendable, Hashable {
         /// Waiting for an instruction. `ending` tells how the last one went.
         case idle
-        /// The microphone is open.
+        /// The microphone is open and no task runs. While one runs, `hearing` tells.
         case listening
         case working
         case paused(Pause)
@@ -51,13 +51,27 @@ public struct SessionState: Sendable, Hashable {
         public init(at: Point<ScreenSpace>, gesture: Gesture = .move, step: Int = 0) { self.at = at; self.gesture = gesture; self.step = step }
     }
 
+    /// What the open microphone hears.
+    public struct Hearing: Sendable, Hashable {
+        /// The sentence so far. It may still change, and nothing is done with it before it is over.
+        public var text: String
+        /// How loud it is, from 0 to 1, for a meter. Changes at most 15 times a second.
+        public var level: Double
+        public init(text: String = "", level: Double = 0) { self.text = text; self.level = level }
+    }
+
     public struct Queued: Sendable, Hashable, Identifiable {
         public var id: UUID, text: String
         public init(id: UUID = UUID(), text: String) { self.id = id; self.text = text }
     }
 
     public var phase: Phase = .idle
+    /// `voice` from the moment it was asked for until listening ends, for whatever reason.
     public var input: Input = .typing
+    /// Set as long as the microphone is open, also while a task runs. This must always be visible (S-24).
+    public var hearing: Hearing?
+    /// Why listening did not begin, or ended by itself. Gone when it is asked for again.
+    public var voiceProblem: VoiceProblem?
     /// A few words about what is happening now, such as "Writing an email". Empty when idle.
     public var label = ""
     /// What the person asked for, while it is being worked on.
@@ -104,7 +118,10 @@ public enum SessionCommand: Sendable, Hashable {
     case stop
     case pause, resume
     case answer(SessionState.Question.ID, ApprovalAnswer)
+    /// Opens the microphone, or closes it at once and forgets the sentence that was not over.
     case use(SessionState.Input)
+    /// The person has said everything: closes the microphone and does what was heard, without waiting for a silence.
+    case finishSpeaking
     /// One mark, or all of them.
     case erase(Mark.ID?)
     /// Empties the session's memory.
