@@ -17,7 +17,7 @@ struct Memory: Sendable, Codable, Hashable {
 
     static let file = "memory.json", most = 10, age: TimeInterval = 7 * 86_400
     /// How much of it the next task is told.
-    static let told = 5, length = 2400
+    static let told = 8, length = 5000
 
     init() {}
     init(from folder: PrivateFolder, now: Date = Date()) {
@@ -35,7 +35,7 @@ struct Memory: Sendable, Codable, Hashable {
         var entry = entry
         entry.said = entry.said.suffix(6).map { ScreenText.clean(Redaction.secrets($0), limit: 400) }
         entry.did = entry.did.suffix(12).map { ScreenText.clean(Redaction.secrets($0), limit: 80) }
-        entry.ending = entry.ending.map { ScreenText.clean(Redaction.secrets($0), limit: 400) }
+        entry.ending = entry.ending.map { ScreenText.clean(Redaction.secrets($0), limit: 900) }
         if let i = entries.firstIndex(where: { $0.id == entry.id }) { entries[i] = entry } else { entries.append(entry) }
         entries.removeFirst(max(0, entries.count - Self.most))
     }

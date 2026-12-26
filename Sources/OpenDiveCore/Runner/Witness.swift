@@ -37,7 +37,7 @@ struct Witness: Sendable {
         (try? await work.run { [driver] in try await driver.fingerprint() }) ?? nil
     }
 
-    private func look() async throws -> Snapshot { try await work.run { [driver] in try await driver.observe(.elements) } }
+    private func look() async throws -> Snapshot { try await work.run { [driver] in try await driver.observePatiently(.elements) } }
 
     private static func hasEffect(_ action: Action, before: Snapshot, after: Snapshot) -> Bool {
         /// By name, or by place: some boxes are named after what they hold, so their name changes with it.

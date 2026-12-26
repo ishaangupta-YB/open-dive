@@ -74,4 +74,34 @@ import Testing
         #expect(await bench.desk.performed.isEmpty)
         await bench.session.send(.stop)
     }
+
+    // MARK: Three choices
+
+    @Test func theDefaultAsksOnlyWhatMatters() async {
+        #expect(Preferences().approvals == .important)
+        // An unclear spot goes ahead, a message does not.
+        let (bench, model) = await bench("Send", [{ _ in [.action(.click(.element(ElementID(generation: 0, index: 99))))] }, Self.press("Send")]) { _ in }
+        await bench.session.send(.submit("send it"))
+        await bench.until { $0.phase == .review }
+        #expect(bench.last.question?.request.targetLabel == "Send" && model.calls.first?.notes.contains(SessionPolicy.unaskedNote) == false)
+        await bench.session.send(.stop)
+    }
+
+    @Test func aButtonWithoutANameDependsOnTheChoice() async {
+        for (choice, asks) in [(Preferences.Approvals.important, false), (.everything, true), (.never, false)] {
+            let (bench, _) = await bench("", [Self.press(""), finish("Done.")]) { $0.approvals = choice }
+            await bench.session.send(.submit("press it"))
+            await bench.until { $0.phase == .review || !$0.hasTask }
+            #expect(wasAsked(bench) == asks, "\(choice)")
+            #expect(await bench.desk.performed.count == (asks ? 0 : 1), "\(choice)")
+            await bench.session.send(.stop)
+        }
+    }
+
+    /// Whoever had "Never ask me" before keeps it, and whoever had not gets the default.
+    @Test func theOldChoiceIsKept() throws {
+        func read(_ json: String) throws -> Preferences.Approvals { try JSONDecoder().decode(Preferences.self, from: Data(json.utf8)).approvals }
+        #expect(try read(#"{"neverAsks":true}"#) == .never && read(#"{"neverAsks":false}"#) == .important && read("{}") == .important)
+        #expect(try read(#"{"approvals":"everything"}"#) == .everything && read(#"{"approvals":"whatever"}"#) == .important)
+    }
 }

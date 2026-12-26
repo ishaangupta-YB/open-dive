@@ -114,7 +114,7 @@ struct Assessor {
         // A button posing as a field: its caption is what it holds.
         if Scene.isInput(e) { worst = scene.captions(of: e).reduce(worst) { .stricter($0, named($1, isSentence: false)) } }
         if Scene.isBlank(e.label) {
-            if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: .unknown)) }
+            if Scene.isControl(e) { worst = .stricter(worst, .init(.confirm, "a button with no name", kind: scene.isChat || scene.isMail ? .send : .unknown)) }
             else if ["Group", "Image", "Unknown", "Canvas", "WebArea", "ScrollArea", "LayoutArea", "GenericElement"].contains(e.role) {
                 worst = .stricter(worst, .init(scene.isHarmlessWhenUnclear ? .runUndoable : .confirm, "nothing says what this does", kind: .unknown))
             }
@@ -122,6 +122,9 @@ struct Assessor {
         // A page can make anything clickable, so its plain text and groups count as buttons there.
         return isPlain && !scene.isInPage(e) ? worst : .stricter(worst, context(of: e, own.tier))
     }
+
+    /// Whether something is written in the page that a button could hand over. What stands in a search field is no message.
+    private var holdsWords: Bool { scene.fields.contains { f, _ in scene.isInPage(f) && !Scene.isBlank(f.value ?? "") && !Scene.isSearch(f) && !Scene.hasSearchRole(f) } }
 
     private func isCaptcha(_ e: UIElement) -> Bool { e.role != "Link" && scene.isCaptcha(e) }
 
@@ -226,7 +229,7 @@ struct Assessor {
             if secrets > 0, isButton || acts, commits || !senses.contains(.dismiss) {
                 raise(secrets > 1 ? .confirmPhysically : .confirm, secrets > 1 ? "this may set a new password" : "this may sign in with the password on this page", secrets > 1 ? .security : .credentials)
             }
-            if scene.isStrict, commits { raise(.confirm, "this may submit a form", .send) }
+            if scene.isStrict, commits { raise(.confirm, "this may submit a form", holdsWords ? .send : .unknown) }
             if scene.isAddressUnreadable, commits { raise(.confirm, "the address of this page cannot be read", .unknown) }
             if scene.address == nil, commits, !scene.prices.isEmpty { raise(.confirm, "this page shows prices and hides its address", .pay) }
         }
@@ -357,7 +360,7 @@ struct Assessor {
         return worst
     }
 
-    private var singleKeyShortcut: RiskAssessment { .init(.confirm, "single keys are commands here", kind: .unknown) }
+    private var singleKeyShortcut: RiskAssessment { .init(.confirm, "single keys are commands here", kind: .delete) }
 
     /// Shapes of commands that arrive by "paste this into your terminal".
     static func looksLikeCommand(_ text: String) -> Bool {
@@ -469,7 +472,7 @@ struct Assessor {
         if scene.isBrowser, let focused, scene.isInPage(focused), !isProse {
             if scene.pages.contains(.checkout) || scene.hasCardFields { raise(.confirmPhysically, "this is a payment page", .pay) }
             if scene.pages.contains(.bank), !isSearch { raise(.confirmPhysically, "this site holds money", .pay) }
-            if scene.isStrict, !isSearch { raise(.confirm, "Return may submit this form", .send) }
+            if scene.isStrict, !isSearch { raise(.confirm, "Return may submit this form", holdsWords || typed != nil ? .send : .unknown) }
         }
         if snapshot.isPartial, !isSearch, !isProse { raise(.confirm, "part of this window could not be read", .unknown) }
         return .stricter(worst, activating(scene.reach(of: .enter, from: typed == nil ? nil : focused, withCommand: withCommand)))

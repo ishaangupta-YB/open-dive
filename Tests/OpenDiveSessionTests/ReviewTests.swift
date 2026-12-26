@@ -178,7 +178,7 @@ import Testing
         await bench.session.send(.answer(question.id, .approved(.click, remember: true)))
         await bench.until { !$0.hasTask }
         await bench.session.send(.submit("mail ann@example.com again"))
-        #expect(await bench.until { $0.phase == .review || !$0.hasTask }.question?.mayRemember == false)
+        #expect(await bench.until { $0.phase == .review || !$0.hasTask }.question != nil)
         #expect(await bench.desk.performed.count { if case .click = $0 { true } else { false } } == 1)
         await bench.session.send(.stop)
     }

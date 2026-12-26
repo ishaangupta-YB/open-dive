@@ -313,6 +313,37 @@ import Testing
         #expect(!room.bench.shelf.states.withLock { $0.contains { $0.ending == .stopped } })
     }
 
+    /// To press fn is one event: the agent hears "the talk key" and "somebody is at the keyboard" in either order, and after a tap
+    /// the second may come when the key is up again. Nothing was said, so the task goes on by itself.
+    @Test(arguments: ["pause, down, up", "down, pause, up", "down, up, pause"]) func theTalkKeyAloneDoesNotLeaveATaskPaused(_ order: String) async {
+        let room = Room([{ _ in try await hang() }, finish("done")], change: { $0.keepsListening = false })
+        await room.session.send(.submit("sort my notes"))
+        await room.bench.until { $0.sendingTo != nil }
+        for step in order.split(separator: ", ") {
+            switch step {
+            case "pause": room.bench.watcher.signal(.pause); await room.bench.until { $0.phase == .paused(.takeover) || $0.ending != nil }
+            case "down": await room.session.send(.talk)
+            default: await room.session.send(.finishSpeaking)
+            }
+        }
+        #expect(await room.bench.until { $0.ending != nil }.ending == .completed("done"), "\(order)")
+    }
+
+    /// Later than that it is the hand, and means it.
+    @Test func aHandLongAfterTheKeyStillPauses() async {
+        let room = Room([{ _ in try await hang() }], change: { $0.keepsListening = false })
+        await room.session.send(.submit("sort my notes"))
+        await room.bench.until { $0.sendingTo != nil }
+        await room.session.send(.talk)
+        await room.session.send(.finishSpeaking)
+        try? await Task.sleep(for: .milliseconds(1_100))
+        room.bench.watcher.signal(.pause)
+        await room.bench.until { $0.phase == .paused(.takeover) }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(room.bench.last.phase == .paused(.takeover))
+        await room.session.send(.stop)
+    }
+
     // MARK: Before the sentence is over (F-08)
 
     @Test func anAppBeginsToOpenAfterThreeReportsThatAgree() {

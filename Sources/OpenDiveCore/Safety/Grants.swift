@@ -1,6 +1,6 @@
 import Foundation
 
-/// An "always allow" the person gave: one app, one kind of action, one set of recipients or one site.
+/// An "always allow in this session" the person gave: one app, one kind of action, one set of recipients or one site.
 public struct Grant: Sendable, Hashable, Identifiable {
     /// What a grant covers. Exists only for actions that may be remembered at all.
     public struct Scope: Sendable, Hashable {
@@ -8,10 +8,12 @@ public struct Grant: Sendable, Hashable, Identifiable {
         /// Addresses or phone numbers, never display names: whoever writes to you chooses their own name.
         public let recipients: Set<String>
         public let site: String?
+        /// A yes given to a model that is hard to fool does not count for one that is not. The other way round it does.
+        public let trust: ModelProfile.Trust
 
         /// Nil when this must be asked every time. Whoever draws the prompt offers "always allow" only when it is not nil.
         public init?(_ request: ApprovalRequest, trust: ModelProfile.Trust) {
-            guard trust == .standard, request.risk.tier == .confirm, request.warning == nil else { return nil }
+            guard request.risk.tier == .confirm, request.warning == nil else { return nil }
             let details = request.risk.details
             // A file the person did not name could be anything.
             guard !details.contains(where: { $0.name == RiskAssessment.Detail.Name.file && $0.origin != .user }) else { return nil }
@@ -28,12 +30,19 @@ public struct Grant: Sendable, Hashable, Identifiable {
             switch request.risk.kind {
             case .send: guard !recipients.isEmpty else { return nil }
             // Not for deleting: one site holds one mail and a whole archive.
-            case .upload: guard site != nil else { return nil }
+            case .upload, .credentials, .terms: guard site != nil else { return nil }
+            // Steps that are only unclear: "Next", a button without a name, a page nobody mentioned.
+            case .none, .edit, .unknown: break
             default: return nil
             }
             appID = request.app.bundleID
             kind = request.risk.kind
             self.recipients = recipients
+            self.trust = trust
+        }
+
+        func covers(_ other: Scope) -> Bool {
+            appID == other.appID && kind == other.kind && recipients == other.recipients && site == other.site && (trust == .strict || other.trust == .standard)
         }
     }
 
@@ -70,7 +79,7 @@ public actor GrantStore {
 
     /// Exactly this scope: a grant for Ann covers neither Bob nor Ann and Bob together.
     func use(_ scope: Grant.Scope) -> Bool {
-        guard let i = grants.firstIndex(where: { $0.scope == scope }) else { return false }
+        guard let i = grants.firstIndex(where: { $0.scope.covers(scope) }) else { return false }
         held[i].lastUsed = now()
         return true
     }
