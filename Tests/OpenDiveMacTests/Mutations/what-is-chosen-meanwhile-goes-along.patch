@@ -1,0 +1,14 @@
+# tests: aDropThatCannotWorkSaysSo
+diff --git a/Sources/OpenDiveMac/Control/FileDrag.swift b/Sources/OpenDiveMac/Control/FileDrag.swift
+index 586616c..18fd99a 100644
+--- a/Sources/OpenDiveMac/Control/FileDrag.swift
++++ b/Sources/OpenDiveMac/Control/FileDrag.swift
+@@ -35,7 +35,7 @@ struct FileDrag: Sendable {
+         guard let mine = AXTree.copy(source.ref, "AXURL") as? URL else { throw DriverError.targetChanged("it is gone") }
+         // The folders on the way to a column are chosen too, each in its own list.
+         let live = first.isSelected ? Self.chosen(around: source.ref) : [mine]
+-        guard live.contains(mine) else { throw DriverError.targetChanged("other items are chosen now") }
++        if live.count > 1 { return nil }
+         var items: [FileMoves.Item] = [], seen: Set<URL> = []
+         for file in snapshot.elements where file.id == first.id || first.isSelected && file.isSelected {
+             guard snapshot.file(at: .element(file.id))?.id == file.id, let url = try await AXTree.copy(handle(file.id), "AXURL") as? URL, live.contains(url), seen.insert(url).inserted else { continue }
