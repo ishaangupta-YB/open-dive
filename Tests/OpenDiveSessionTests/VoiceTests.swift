@@ -320,6 +320,7 @@ import Testing
         #expect(begins("open", "open notes", "open notes and", "Open Notes and write", "open notes and write a", "open notes and write a list") == ["Open Notes"], "once")
         #expect(begins("open notes and", "open notes and", "open notes and") == [], "the same report again is no new one")
         #expect(begins("open notes and", "open nodes and write", "open notes and write a") == [], "they do not agree")
+        #expect(begins("open notes and", "open notes and write", "open nodes and write a") == [], "two are not enough")
         #expect(begins("open notes", "open notes from", "open notes from last week", "open notes from last week and") == [])
         #expect(begins("open notes", "open notes please", "open notes please now") == [], "it may still go on")
         for other in ["delete all files", "send it", "close the window", "scroll down", "undo", "open example.com", "don't open notes", "type hello", "pay the bill", "buy it"] {
@@ -378,6 +379,15 @@ import Testing
         try? await Task.sleep(for: .milliseconds(100))
         #expect(await secret.bench.desk.performed.isEmpty)
         #expect(!secret.bench.shelf.states.withLock { $0.contains { $0.question != nil } })
+
+        // No such app. The model would find out, but it gets nothing to see before the sentence is over.
+        let none = Room(voice: ScriptedVoice { _ in "" }), model = none.bench.model([finish("asked")])
+        await none.listen()
+        await none.bench.until { $0.hearing?.isShared == false }
+        await beginning(none, "open Frobnicator and")
+        await none.bench.until { $0.phase == .working }
+        await none.bench.until { $0.phase == .listening }
+        #expect(model.calls.isEmpty && !none.bench.shelf.states.withLock { $0.contains { $0.sendingTo != nil } })
 
         // They took the mouse while it began: that one is over, and the sentence still counts.
         let room = Room([finish("done")], voice: ScriptedVoice { _ in "Open Mail and write to Ann." })

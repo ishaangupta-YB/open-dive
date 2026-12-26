@@ -34,7 +34,7 @@ public struct Gateway: Sendable {
     /// `Provider.id`.
     public static let provider = "vercel"
     /// Chosen by hand from what the free tier allows and answers fast. `eval/voice` compares them.
-    public static let hears = "microsoft/mai-transcribe-2", talks = "openai/gpt-realtime-mini", speaks = "elevenlabs/eleven-flash-v2.5"
+    public static let hears = "microsoft/mai-transcribe-2", talks = "openai/gpt-realtime-2.1", speaks = "elevenlabs/eleven-flash-v2.5"
     static let voices = ["elevenlabs/": "hpp4J3VqNfWAUOO0d1Us", "openai/": "alloy", "inworld/": "Ashley", "google/": "Kore"]
 
     private static let address = "ai-gateway.vercel.sh/v4/ai/"
