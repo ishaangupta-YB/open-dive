@@ -415,7 +415,7 @@
    "id": "P3-D",
    "phase": 3,
    "title": "Voice bake-off",
-   "status": "doing",
+   "status": "todo",
    "depends": [
     "P3-A"
    ],
