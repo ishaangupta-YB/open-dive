@@ -117,10 +117,11 @@ import Testing
             while model.calls.isEmpty { await Task.yield() }
             for _ in 0..<(i % 60) { await Task.yield() }
             await bench.session.send(.submit("two"))
+            // Between the end of one and the beginning of the next the thread may sleep for a while, so the state says little.
+            var looks = 0
+            while !model.calls.contains(where: { $0.userWords.contains("two") }), looks < 2_000 { looks += 1; try? await Task.sleep(for: .milliseconds(1)) }
+            if looks == 2_000 { lost += 1 }
             await bench.until { !$0.hasTask }
-            try? await Task.sleep(for: .microseconds(300))
-            await bench.until { !$0.hasTask }
-            if !model.calls.contains(where: { $0.userWords.contains("two") }) { lost += 1 }
         }
         #expect(lost == 0)
     }
