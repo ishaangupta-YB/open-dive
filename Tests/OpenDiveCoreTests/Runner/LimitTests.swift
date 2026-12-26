@@ -25,18 +25,19 @@ import Testing
     }
 
     /// Whoever thinks for ten minutes before saying yes must not be told that the time is up.
+    // Times as long as this, because hundreds of tests begin in the same moment.
     @Test func waitingForThePersonCostsNoTime() async throws {
         let desk = FakeDesktop(items: [.init("Button", "Send"), .init("Link", "Next")])
         await desk.when(click: "Send") { $0.items[0].label = "Sent" }
-        let approver = FakeApprover { _ in try? await Task.sleep(for: .milliseconds(400)); return true }
+        let approver = FakeApprover { _ in try? await Task.sleep(for: .milliseconds(1_300)); return true }
         let model = ScriptedModel([{ h in [.action(.click(h.find("Send")))] }, { _ in [.finished(summary: "Sent.")] }])
-        #expect(await TaskRunnerTests.runner(desk, model, approver: approver, limits: Self.fast { $0.maxDuration = .milliseconds(300) }).run("send it") == .completed("Sent."))
+        #expect(await TaskRunnerTests.runner(desk, model, approver: approver, limits: Self.fast { $0.maxDuration = .milliseconds(1_000) }).run("send it") == .completed("Sent."))
 
-        let paused = TaskRunnerTests.runner(FakeDesktop(), ScriptedModel([{ _ in try await TaskRunnerTests.hang() }, { _ in [.finished(summary: "ok")] }]), limits: Self.fast { $0.maxDuration = .milliseconds(300) })
+        let paused = TaskRunnerTests.runner(FakeDesktop(), ScriptedModel([{ _ in try await TaskRunnerTests.hang() }, { _ in [.finished(summary: "ok")] }]), limits: Self.fast { $0.maxDuration = .milliseconds(1_000) })
         let run = Task { await paused.run("x") }
         try await Task.sleep(for: .milliseconds(30))
         await paused.pause()
-        try await Task.sleep(for: .milliseconds(400))
+        try await Task.sleep(for: .milliseconds(1_300))
         await paused.resume()
         #expect(await run.value == .completed("ok"))
     }
