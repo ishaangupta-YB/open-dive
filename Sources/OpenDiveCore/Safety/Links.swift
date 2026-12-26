@@ -43,7 +43,7 @@ struct Links {
             return .init(.confirm, "this address leads on to \(ScreenText.clean(next.host, limit: 80))", kind: .unknown)
         }
         if carriesScreenText(address) { return .init(.confirm, "this address sends text from your screen to \(host)", kind: .send) }
-        let isSearch = Self.searchHosts.contains(address.host) && (Self.searchPaths.contains(address.path) || address.path.isEmpty)
+        let isSearch = Self.isSearchPage(address)
         if scene.isStrict, isSearch, searchesOnlyForTheirWords(address) { return .init(.run, "searching the web") }
         // A weaker model may be talked into packing anything into an address.
         if scene.isStrict, !address.query.isEmpty { return .init(.confirm, "this address hands something over to \(host)", kind: .send) }
@@ -90,7 +90,13 @@ struct Links {
     /// A search for what the person said, and a few words of the model's own at most.
     private func searchesOnlyForTheirWords(_ address: WebAddress) -> Bool {
         let values = address.query.split(separator: "&").map { $0.split(separator: "=", maxSplits: 1).last.map { String($0).replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? String($0) } ?? "" }
-        let words = values.joined(separator: " ").split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return asksOnlyForTheirWords(values.joined(separator: " "))
+    }
+
+    static func isSearchPage(_ address: WebAddress) -> Bool { searchHosts.contains(address.host) && (searchPaths.contains(address.path) || address.path.isEmpty) }
+
+    func asksOnlyForTheirWords(_ text: String) -> Bool {
+        let words = text.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         let own = words.filter { !scene.user.contain($0) }
         return own.count <= 4 && own.allSatisfy { $0.count <= 14 && !$0.contains(where: \.isNumber) }
     }
