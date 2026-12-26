@@ -45,7 +45,7 @@ import Testing
         for state in examples.map(\.state) {
             #expect((state.phase == .review) == (state.question != nil))
             #expect(state.hasTask || state.instruction == nil)
-            #expect(state.phase != .listening || state.hearing != nil)
+            #expect(state.phase != .listening || (state.hearing != nil) != (state.understanding != nil), "the microphone is open, or the last word is awaited")
             #expect(state.hearing == nil || state.input == .voice)
         }
     }
