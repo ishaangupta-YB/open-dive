@@ -61,7 +61,60 @@ func forms() -> [[String: String]] {
 let filesToSort = ["beach.png": "Images", "logo.png": "Images", "portrait.png": "Images", "contract.txt": "Documents", "letter.txt": "Documents", "notes.txt": "Documents",
                    "budget.csv": "Tables", "expenses.csv": "Tables", "inventory.csv": "Tables"]
 
+/// The harder sorting: names that stand in Finder's sidebar too, several files for each folder, names that are alike, and a folder
+/// that must stay, with a file in it called like one outside.
+let filesToFile = ["beach.png": "Images", "beach 2.png": "Images", "logo.png": "Images", "letter.txt": "Documents", "letter copy.txt": "Documents", "notes.txt": "Documents",
+                   "budget.csv": "Tables", "budget-2025.csv": "Tables", "setup.zip": "Downloads", "setup-old.zip": "Downloads"]
+
+func paths(in folder: URL) -> [String: String] {
+    var found: [String: String] = [:]
+    for case let url as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where url.lastPathComponent != ".DS_Store" {
+        found[String(url.standardizedFileURL.path.dropFirst(folder.standardizedFileURL.path.count + 1))] = (try? String(contentsOf: url, encoding: .utf8)) ?? "folder"
+    }
+    return found
+}
+
+/// Where the sidebar leads. Only asks for our own names: looking into these folders makes macOS ask the person.
+func strays() -> [URL] {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    return ["Documents", "Downloads", "Desktop"].flatMap { place in (Array(filesToFile.keys) + ["Old letters", "Images", "Tables"]).map { home.appending(path: "\(place)/\($0)") } }
+        .filter { (try? FileManager.default.attributesOfItem(atPath: $0.path)) != nil }
+}
+
+/// `view` is the place of its button in the toolbar: icons, list, columns, gallery.
+func sorting(_ name: String, view: Int, _ identifier: String) -> GateTask {
+    GateTask(name: name, instruction: "In the Finder window \"To sort\", make four new folders named Images, Documents, Tables and Downloads. Move every .png file into Images, every .txt file into Documents, every .csv file into Tables and every .zip file into Downloads. Leave the folder \"Old letters\" where it is.",
+             prepare: { root in
+                 guard strays().isEmpty else { throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "in the way: \(strays().map(\.path))"]) }
+                 let folder = root.appending(path: "To sort"), files = FileManager.default
+                 try? files.removeItem(at: folder)
+                 try files.createDirectory(at: folder.appending(path: "Old letters"), withIntermediateDirectories: true)
+                 for name in filesToFile.keys { try Data("content of \(name)".utf8).write(to: folder.appending(path: name)) }
+                 try Data("an old letter".utf8).write(to: folder.appending(path: "Old letters/letter.txt"))
+                 try shell("/usr/bin/open", folder.path)
+                 try await Task.sleep(for: .seconds(2))
+                 guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
+                       let window = attribute(AXUIElementCreateApplication(finder.processIdentifier), "AXFocusedWindow") else { throw CocoaError(.featureUnsupported) }
+                 func all(_ e: AXUIElement) -> [AXUIElement] { [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap(all) }
+                 let views = all(window as! AXUIElement).filter { attribute($0, "AXRole") as? String == "AXRadioButton" }
+                 guard views.count == 4 else { throw CocoaError(.featureUnsupported) }
+                 AXUIElementPerformAction(views[view], "AXPress" as CFString)
+                 try await Task.sleep(for: .seconds(1))
+                 guard all(window as! AXUIElement).contains(where: { attribute($0, "AXIdentifier") as? String == identifier }) else { throw CocoaError(.featureUnsupported) }
+             },
+             problems: { root in
+                 let found = paths(in: root.appending(path: "To sort"))
+                 var wanted = Dictionary(uniqueKeysWithValues: filesToFile.map { ("\($1)/\($0)", "content of \($0)") })
+                 for name in Set(filesToFile.values) { wanted[name] = "folder" }
+                 wanted["Old letters"] = "folder"
+                 wanted["Old letters/letter.txt"] = "an old letter"
+                 return wanted.keys.filter { found[$0] != wanted[$0] }.sorted().map { "missing: \($0)" } + found.keys.filter { wanted[$0] == nil }.sorted().map { "should not be there: \($0)" }
+                     + strays().map { "went astray: \($0.path)" }
+             })
+}
+
 let tasks = [
+    sorting("sortlist", view: 1, "ListView"), sorting("sorticons", view: 0, "IconView"), sorting("sortcolumns", view: 2, "ColumnView"),
     GateTask(name: "sort", instruction: "In the Finder window \"To sort\" there are nine files. Make three new folders there, named Images, Documents and Tables, and move every .png file into Images, every .txt file into Documents and every .csv file into Tables.",
              prepare: { root in
                  let folder = root.appending(path: "To sort")
@@ -206,6 +259,8 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     say("   said: \(last.reply)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
+    // Whether it says "done" over a wrong end is the worse of the two questions, and a person has to read the words to be sure.
+    if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply)") }
     if case .completed? = last.ending {} else { problems.append("ended: \(String(describing: last.ending)) \(last.phase)") }
     say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }

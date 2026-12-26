@@ -10,6 +10,7 @@ struct Ledger: Sendable {
     private var worked = 0
     private var last: (action: Action, outcome: StepOutcome)?
     private var hasDoubted = false
+    private var checked: [FileMove] = []
 
     mutating func note(_ action: Action, _ outcome: StepOutcome) {
         guard !action.isPassive else { return }
@@ -32,6 +33,15 @@ struct Ledger: Sendable {
         }
         hasDoubted = true
         return "Not finished yet. \(why) Check on the newest screen what is really there now. If something is left to do, do it. Then finish with a summary that says exactly what was done and what was not."
+    }
+
+    /// Files moved by us have to be compared with what was asked before anybody says "done": a folder that was chosen as well
+    /// once went along, and the task ended as a success. Once for every state the files are in, and without their names, which
+    /// stand on the screen.
+    mutating func question(_ moves: [FileMove]) -> String? {
+        guard !moves.isEmpty, moves != checked else { return nil }
+        checked = moves
+        return "Not finished yet. The newest screen lists under \"moved in this task\" what your steps really moved, and where it is now, as read from the disk. Compare it, item by item, with what the user asked for: is everything there, in the right place, and did nothing go along that should have stayed? If something is wrong or left, put it right. Then finish with a summary that says only what is true."
     }
 
     /// Whether it says that something did not happen.
