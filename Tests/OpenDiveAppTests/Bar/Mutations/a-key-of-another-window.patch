@@ -1,0 +1,14 @@
+# tests: whatWasMeant
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+index f27e2c4..d3112b9 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+@@ -115,7 +115,7 @@ final class ApprovalPanel: FloatingPanel {
+ 
+     override func sendEvent(_ event: NSEvent) { if event.type != .keyDown || !takes(event) { super.sendEvent(event) } }
+     /// ⌘ keys come here first, and others when nothing in the window wanted them.
+-    override func performKeyEquivalent(with event: NSEvent) -> Bool { isKeyWindow && takes(event) }
++    override func performKeyEquivalent(with event: NSEvent) -> Bool { takes(event) }
+ 
+     /// True when the key goes no further: it answered, or it did not come from the person. Return alone does nothing,
+     /// because it may have been meant for the app in front.

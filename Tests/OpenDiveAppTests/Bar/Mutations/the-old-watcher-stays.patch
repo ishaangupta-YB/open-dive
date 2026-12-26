@@ -1,0 +1,13 @@
+# tests: aNewStart
+diff --git a/Sources/OpenDiveMac/MacWatcher.swift b/Sources/OpenDiveMac/MacWatcher.swift
+index 0fdbe30..7c91dec 100644
+--- a/Sources/OpenDiveMac/MacWatcher.swift
++++ b/Sources/OpenDiveMac/MacWatcher.swift
+@@ -10,7 +10,6 @@ public final class MacWatcher: PersonWatcher {
+     public func start(onSignal: @escaping @Sendable (TakeoverDetector.Signal) -> Void) -> Bool {
+         let new = TakeoverMonitor(onSignal: onSignal), works = new.start()
+         monitor.withLock { old in
+-            old?.stop()
+             old = works ? new : nil
+         }
+         return works

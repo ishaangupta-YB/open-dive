@@ -1,0 +1,14 @@
+# tests: anAccessibilityPress
+diff --git a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+index f27e2c4..76be817 100644
+--- a/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
++++ b/Sources/OpenDiveApp/Bar/ApprovalPanel.swift
+@@ -81,7 +81,7 @@ import OpenDiveMac
+         guard let question, asking == nil else { return }
+         let text = QuestionText(question.request)
+         asking = Task { [weak self, prove] in
+-            let isThere = await prove("\(remember ? "always allow this kind of" : "allow this") step in \(text.place): \(ScreenText.clean(text.rows[0].value, limit: 80))")
++            let isThere = await prove("allow this step in \(text.place): \(ScreenText.clean(text.rows[0].value, limit: 80))")
+             guard let self, !Task.isCancelled, self.question?.id == question.id else { return }
+             asking = nil
+             if isThere { answer(.approved(.touchID, remember: remember)) } else { refusal = "Not confirmed, so nothing was done." }
