@@ -100,7 +100,12 @@ extension Live { @Suite struct ExclusionTests {
         try await Task.sleep(for: .milliseconds(300)) // the windows of the last test are still closing
         let before = try await unprotectedPicture(), perception = Perception(excluded: [])
         let prompt = try TestApp("/usr/bin/osascript", ["-e", "do shell script \"true\" with administrator privileges"])
-        defer { prompt.stop(); quit("com.apple.SecurityAgent") }
+        defer {
+            // On a slow Mac it may come after we have given up, and would then lie over all tests that follow.
+            for _ in 0..<50 where Self.owner(named: "SecurityAgent") == nil { usleep(100_000) }
+            prompt.stop()
+            quit("com.apple.SecurityAgent")
+        }
         let agent = try await eventually("a prompt") { Self.owner(named: "SecurityAgent") }
         let s = try await eventually("the prompt in front") { () async throws -> Snapshot? in
             let s = try await perception.pictured()
