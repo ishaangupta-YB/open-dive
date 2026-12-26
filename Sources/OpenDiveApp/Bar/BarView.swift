@@ -29,13 +29,13 @@ struct BarView: View {
                 if state.phase == .idle {
                     Badge(face: Face(state)).accessibilityHidden(false).accessibilityLabel(Face(state).name).allowsHitTesting(false)
                     RequestField(model: model, placeholder: "What should I do?")
-                } else if state.phase == .listening { HearingStatus(hearing: state.hearing ?? .init()) } else { Status(face: Face(state), detail: detail, steps: state.steps) }
+                } else if state.phase == .listening { HearingStatus(hearing: state.hearing, understood: state.understanding) } else { Status(face: Face(state), detail: detail, steps: state.steps) }
                 Controls(model: model)
             }
             .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 13)
             if state.phase != .idle, model.showsField { field }
-            if state.input == .voice, state.hearing == nil { GettingReadyRow { model.switchInput() } }
-            if state.hasTask, let hearing = state.hearing { HearingRow(hearing: hearing) { model.switchInput() } }
+            if state.input == .voice, state.hearing == nil, state.understanding == nil { Late { GettingReadyRow { model.switchInput() } } }
+            if state.hasTask, state.hearing != nil || state.understanding != nil { HearingRow(hearing: state.hearing, understood: state.understanding) { model.switchInput() } }
             if let problem = state.voiceProblem, model.notice == nil {
                 NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
             }
@@ -142,11 +142,11 @@ private struct Controls: View {
                 Button(model.isSetUp ? "Settings…" : "Set Up…") { model.fix() }.buttonStyle(WordStyle(isMain: true)).fixedSize()
                 RoundButton(symbol: "xmark", name: "Dismiss") { model.dismiss() }
             } else if state.phase == .listening {
-                if state.hearing?.text.isEmpty == false { RoundButton(symbol: "arrow.up", name: "Do it now", isMain: true) { model.app.session.send(.finishSpeaking) } }
+                if let hearing = state.hearing, !hearing.text.isEmpty, hearing.mode != .held { RoundButton(symbol: "arrow.up", name: "Do it now", isMain: true) { model.app.session.send(.finishSpeaking) } }
                 RoundButton(symbol: "keyboard", name: "Type instead (⌘D)") { model.switchInput() }
             } else {
                 if state.phase == .idle, model.hasWords { SendButton(model: model) }
-                RoundButton(symbol: "mic.fill", name: "Speak instead (⌘D)") { model.switchInput() }
+                RoundButton(symbol: "mic.fill", name: model.app.preferences.value.voiceConsent == nil ? "Speak instead (⌘D)" : "Speak instead (⌘D), or hold \(ShortcutCheck.text(model.app.preferences.value.talkShortcut))") { model.switchInput() }
             }
             more
         }

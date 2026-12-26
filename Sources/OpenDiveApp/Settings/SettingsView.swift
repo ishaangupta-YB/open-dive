@@ -104,7 +104,11 @@ private struct GeneralPage: View {
                 DisplayPicker(display: $model.preferences.display)
             }
             Section("Voice") {
-                Toggle(isOn: $model.usesVoice) { Explained("Let me speak", "Press ⌘D in the bar, or the microphone. This Mac turns speech into text, and the sound is neither sent nor kept.") }
+                Toggle(isOn: $model.usesVoice) { Explained("Let me speak", "This Mac turns speech into text, and the sound is neither sent nor kept.") }
+                if model.usesVoice {
+                    ShortcutRow(store: model.app.preferences, title: "Hold to speak", hint: "Speak while you hold it, in any app. A tap listens without it.", key: \.talkShortcut)
+                    Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
+                }
                 if model.usesVoice { Toggle(isOn: $model.preferences.speaksReplies) { Explained("Answer aloud", "Says how a task ended, while it listens.") } }
             }
             Section("Instructions for every task") {

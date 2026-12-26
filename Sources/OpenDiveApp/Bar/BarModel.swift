@@ -41,7 +41,7 @@ import OpenDiveSession
 
     /// Opens the bar for typing.
     func write() {
-        (form, isWriting) = (.full, true)
+        (form, isWriting, cameForVoice) = (.full, true, false)
         guard let panel else { return }
         // Draws the field now, so that the first key already finds it.
         panel.contentView?.layoutSubtreeIfNeeded()
@@ -117,6 +117,16 @@ import OpenDiveSession
         listen()
     }
 
+    /// The talk key is down. What was being typed stays, and a bar that was away goes away again when nothing came of it.
+    func listenWithKey() {
+        notice = nil
+        if state.hasTask { if form == .hidden { form = .small } } else {
+            if form == .hidden { cameForVoice = true }
+            form = .full
+        }
+    }
+    @ObservationIgnored private var cameForVoice = false
+
     /// The keyboard goes back to the app in front. Nobody types while they speak.
     private func listen() {
         (notice, isWriting) = (nil, false)
@@ -129,9 +139,15 @@ import OpenDiveSession
         ending = new.ending
         if new.phase == .paused(.takeover) { if pausedAt < 0 { pausedAt = Self.now } } else { pausedAt = -1 }
         if new.phase == .listening { notice = nil }
+        if input == .voice, new.input == .typing, cameForVoice {
+            cameForVoice = false
+            // What was said begins a moment later. Then the bar stays, or comes back, by itself.
+            if !new.hasTask, new.ending == nil, new.voiceProblem == nil, new.phase == .idle, !hasKeyboard, notice == nil { form = .hidden }
+        }
+        input = new.input
     }
 
-    @ObservationIgnored private var ending: TaskResult?
+    @ObservationIgnored private var ending: TaskResult?, input = SessionState.Input.typing
 
     /// The log's newest line without an app says how the task ended, and the steps before it go back to the end of the one before.
     private func readSteps() {

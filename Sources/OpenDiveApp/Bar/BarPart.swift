@@ -9,10 +9,11 @@ final class BarPart: AppPart {
     let model: BarModel, approval: ApprovalModel
     let bar = BarPanel("\(Brand.name) command bar"), question: ApprovalPanel
     private let app: AppContext
-    private lazy var shortcut = GlobalShortcut { [weak self] in self?.pressed() }
+    private lazy var shortcut = GlobalShortcut(pressed: { [weak self] in self?.pressed() })
+    private(set) lazy var talk = TalkKey { [weak self] in self?.speak($0) }
     /// Where the bar is now. It leaves the place the person chose while the agent works beneath it.
     private var place = Preferences.BarPlace.center
-    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, asked: SessionState.Question?
+    private var last = SessionState(), lastShortcut: Preferences.Shortcut?, lastTalk: Preferences.Shortcut?, asked: SessionState.Question?
 
     init(_ app: AppContext) {
         self.app = app
@@ -33,6 +34,11 @@ final class BarPart: AppPart {
             NotificationCenter.default.addObserver(self, selector: #selector(tellDriver), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(settle), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // Whoever leaves the Mac has not finished a sentence, whatever the key says.
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(closeMicrophone), name: name, object: nil)
+        }
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(closeMicrophone), name: Notification.Name("com.apple.screenIsLocked"), object: nil, suspensionBehavior: .deliverImmediately)
         follow { [weak self] in if let self { obey(app.preferences.value) } }
         follow { [weak self] in if let self { react(to: app.session.state) } }
         warmUp()
@@ -67,7 +73,29 @@ final class BarPart: AppPart {
         } else if bar.isVisible, bar.isKeyWindow { model.putAway() } else { model.write() }
     }
 
+    /// The talk key. The bar shows that it listens, and leaves the keyboard where it is.
+    private func speak(_ command: SessionCommand) {
+        if command == .talk { model.listenWithKey() }
+        app.session.send(command)
+    }
+
+    @objc private func closeMicrophone() {
+        talk.cancel()
+        if model.state.input == .voice { app.session.send(.use(.typing)) }
+    }
+
     private func obey(_ preferences: Preferences) {
+        // Until they agree to voice, the key belongs to the other apps.
+        let key = preferences.voiceConsent == nil ? nil : preferences.talkShortcut
+        if key != lastTalk {
+            lastTalk = key
+            let works = talk.set(key), problem = key.flatMap { ShortcutCheck.problem(with: $0, current: $0) }
+            if let key, !works || problem != nil || key == preferences.shortcut {
+                var notice = BarModel.Notice(text: "\(ShortcutCheck.text(key)) is the key for speaking, but there is a problem. \((key == preferences.shortcut ? .bar : problem ?? .taken).text)")
+                if let other = ShortcutCheck.suggestion(besides: preferences.shortcut, key) { notice.button = ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.talkShortcut = other }) }
+                model.notice = notice
+            }
+        }
         if preferences.shortcut != lastShortcut {
             lastShortcut = preferences.shortcut
             approval.shortcut = ShortcutCheck.text(preferences.shortcut)
@@ -82,7 +110,7 @@ final class BarPart: AppPart {
 
     private func notice(about shortcut: Preferences.Shortcut, _ problem: ShortcutCheck.Problem) -> BarModel.Notice {
         var notice = BarModel.Notice(text: "\(ShortcutCheck.text(shortcut)) opens this bar, but there is a problem. \(problem.text)")
-        if let other = ShortcutCheck.suggestion { notice.button = ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.shortcut = other }) }
+        if let other = ShortcutCheck.suggestion(besides: shortcut, app.preferences.value.talkShortcut) { notice.button = ("Use \(ShortcutCheck.text(other))", { [app] in app.preferences.value.shortcut = other }) }
         return notice
     }
 

@@ -17,16 +17,20 @@ public final class AppleTranscriber: Transcriber {
 
     public init(language: Locale = Locale(identifier: Locale.preferredLanguages.first ?? "en-US")) { self.language = language }
 
-    /// Finds the best engine for the language and gets its model into memory, or the first words would wait for it: seconds
-    /// after a start. The first time macOS may have to load the model from Apple; nothing goes there.
+    /// Finds the best engine for the language. The first time macOS may have to load the model from Apple, or ask the person;
+    /// nothing goes there. `mayAsk`: false takes only what is on this Mac and allowed already.
+    public func choose(mayAsk: Bool = true) async throws {
+        guard engine == nil else { return }
+        var found: Engine?
+        if #available(macOS 26, *) { found = await Self.analyzer(for: language, mayLoad: mayAsk) }
+        try Task.checkCancellation()
+        if found == nil { found = try await Self.recognizer(for: language, mayAsk: mayAsk) }
+        chosen.withLock { $0 = found }
+    }
+
+    /// Gets the model into memory, or the first words would wait for it: seconds after a start.
     public func prepare() async throws {
-        if engine == nil {
-            var found: Engine?
-            if #available(macOS 26, *) { found = await Self.analyzer(for: language) }
-            try Task.checkCancellation()
-            if found == nil { found = try await Self.recognizer(for: language) }
-            chosen.withLock { $0 = found }
-        }
+        try await choose()
         // Quick when it is still there.
         let (quiet, end) = AsyncStream.makeStream(of: Sound.self)
         for _ in 0..<10 { end.yield(Sound(samples: Array(repeating: 0, count: 320))) }
@@ -55,15 +59,15 @@ public final class AppleTranscriber: Transcriber {
 
     // MARK: SpeechAnalyzer
 
-    @available(macOS 26, *) private static func analyzer(for language: Locale) async -> Engine? {
-        if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language), await install(module(.conversation(locale)).module) { return .conversation(locale) }
-        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: language), await install(module(.dictation(locale)).module) { return .dictation(locale) }
+    @available(macOS 26, *) private static func analyzer(for language: Locale, mayLoad: Bool) async -> Engine? {
+        if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language), await install(module(.conversation(locale)).module, mayLoad) { return .conversation(locale) }
+        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: language), await install(module(.dictation(locale)).module, mayLoad) { return .dictation(locale) }
         return nil
     }
 
-    @available(macOS 26, *) private static func install(_ module: any SpeechModule) async -> Bool {
+    @available(macOS 26, *) private static func install(_ module: any SpeechModule, _ mayLoad: Bool) async -> Bool {
         do {
-            if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) { try await request.downloadAndInstall() }
+            if mayLoad, let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) { try await request.downloadAndInstall() }
             return await AssetInventory.status(forModules: [module]) == .installed
         } catch { return false }
     }
@@ -121,9 +125,9 @@ public final class AppleTranscriber: Transcriber {
 
     private static func name(of language: Locale) -> String { Locale(identifier: "en").localizedString(forIdentifier: language.identifier) ?? language.identifier }
 
-    private static func recognizer(for language: Locale) async throws -> Engine {
+    private static func recognizer(for language: Locale, mayAsk: Bool) async throws -> Engine {
         guard let recognizer = SFSpeechRecognizer(locale: language), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: name(of: language)) }
-        if SFSpeechRecognizer.authorizationStatus() == .notDetermined { await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() } } }
+        if mayAsk, SFSpeechRecognizer.authorizationStatus() == .notDetermined { await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() } } }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw VoiceProblem.speechOff }
         return .recognizer(language)
     }

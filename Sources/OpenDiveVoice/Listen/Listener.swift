@@ -126,7 +126,10 @@ public actor Listener {
 
     private func release(_ id: Int) {
         guard isOpen(id) else { return }
-        guard turn.isOpen else { return end(.closed(nil)) } // before it had begun
+        guard turn.isOpen else { // before it had begun, perhaps because macOS was asking
+            if mode == .held { Task.detached { [parts] in await parts.warmUp() } }
+            return end(.closed(mode == .held ? .notReady : nil))
+        }
         microphone?.cancel()
         released = nil
         carryOut(turn.release(at: now))
