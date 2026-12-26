@@ -76,12 +76,7 @@ let tasks = [
              }),
     // The first example that setup offers.
     GateTask(name: "calc", instruction: "Open Calculator and work out 18% of 249",
-             prepare: { _ in
-                 try shell("/usr/bin/pkill", "-x", "Calculator")
-                 for left in ["Library/Containers/com.apple.calculator/Data/Library/Saved Application State", "Library/Saved Application State/com.apple.calculator.savedState"] {
-                     try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser.appending(path: left))
-                 }
-             },
+             prepare: { _ in try shell("/usr/bin/pkill", "-x", "Calculator") },
              problems: { _ in
                  func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
                  func all(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 14 ? [e] : [e] + (get(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) } }
