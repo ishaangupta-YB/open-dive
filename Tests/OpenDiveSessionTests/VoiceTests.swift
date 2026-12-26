@@ -385,8 +385,8 @@ import Testing
         await none.listen()
         await none.bench.until { $0.hearing?.isShared == false }
         await beginning(none, "open Frobnicator and")
-        await none.bench.until { $0.phase == .working }
-        await none.bench.until { $0.phase == .listening }
+        await none.until { none.tasks == ["Open Frobnicator"] }
+        await none.bench.until { !$0.hasTask }
         #expect(model.calls.isEmpty && !none.bench.shelf.states.withLock { $0.contains { $0.sendingTo != nil } })
 
         // They took the mouse while it began: that one is over, and the sentence still counts.

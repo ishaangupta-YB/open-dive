@@ -15,7 +15,7 @@ public final class ScriptedTime: Sendable {
 public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
     private struct State {
         var microphone: AsyncThrowingStream<Sound, any Error>.Continuation?, openings = 0
-        var sentence: (number: Int, out: AsyncThrowingStream<Transcript, any Error>.Continuation)?, sentences = 0, heard: [Int: [Sound]] = [:], ended: Set<Int> = []
+        var outs: [Int: AsyncThrowingStream<Transcript, any Error>.Continuation] = [:], sentences = 0, heard: [Int: [Sound]] = [:], ended: Set<Int> = []
         var spoken: [String] = [], isSpeaking = false, othersPlay = false
     }
     private let state = Mutex(State())
@@ -68,7 +68,7 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
         let (stream, out) = AsyncThrowingStream.makeStream(of: Transcript.self)
         let number = state.withLock { s in
             s.sentences += 1
-            s.sentence = (s.sentences, out)
+            s.outs[s.sentences] = out
             return s.sentences
         }
         let task = Task {
@@ -83,8 +83,9 @@ public final class ScriptedVoice: AudioSource, Transcriber, Speaker {
         return stream
     }
 
-    public func understand(_ text: String, isFinal: Bool = false) { state.withLock { $0.sentence }?.out.yield(Transcript(text, isFinal: isFinal)) }
-    public func giveUp(_ error: (any Error)? = nil) { state.withLock { $0.sentence }?.out.finish(throwing: error) }
+    /// Without a number it is about the sentence that is being spoken.
+    public func understand(_ text: String, isFinal: Bool = false, of number: Int? = nil) { state.withLock { $0.outs[number ?? $0.sentences] }?.yield(Transcript(text, isFinal: isFinal)) }
+    public func giveUp(_ error: (any Error)? = nil, of number: Int? = nil) { state.withLock { $0.outs[number ?? $0.sentences] }?.finish(throwing: error) }
 
     // MARK: Speaker
 

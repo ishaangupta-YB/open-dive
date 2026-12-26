@@ -84,6 +84,7 @@ struct BarView: View {
             if state.isRecording { RecordingBadge(isSmall: true) }
             if state.hasTask, model.app.preferences.value.neverAsks { UnaskedBadge(isSmall: true) }
             if let hearing = state.hearing { VoiceMeter(level: hearing.level, height: 13, color: .theme(.listening)).accessibilityHidden(false).accessibilityLabel("Listening") }
+            if let to = state.hearing?.goesTo { Image(systemName: "waveform.and.person.filled").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help("Your voice goes to \(to)").accessibilityLabel("Your voice goes to \(to)") }
             if state.hasTask { RoundButton(symbol: "stop.fill", name: "Stop", ink: .theme(.failed), size: 24) { model.app.session.send(.stop) } }
             RoundButton(symbol: "chevron.down", name: "Show more", size: 24) { model.form = .full }
         }
