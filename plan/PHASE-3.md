@@ -38,3 +38,4 @@ All on `mac-max`, a virtual M4 with macOS 26.6. A sound device that plays into i
 - **Board #96 and #97** did not come up again in four full runs. They stay open, still unexplained.
 
 **What is missing before phase 3 is done:** `plan/VOICE-TEST.md`, by the user on a real Mac. P3-A and P3-B wait for that, P3-D for two Macs and voices of people.
+- **Corrected on 2026-12-26:** S-23 with echo cancellation was never measured (see `handoffs/P3-B.md`). The user's first test failed on it, on ⌥Space and on a grey picture for the model; `USABLE.md` has what became of that.

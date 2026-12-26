@@ -29,6 +29,12 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - ScreenCaptureKit's "nothing changed" is only true as of the time it gives, and a single picture can be half a second old. Never start a second capture while the first has not answered: each start can add a permission box.
 - An app reopened while it is still quitting makes macOS put up a box ("is not open anymore") that covers the middle of the screen.
 - ⌘A in a web page selects a little later than the keys are sent. Wait for the selection before Delete.
+- A key listener that macOS hands out may never hear anything, and no error says so. Ask for the state of the key as well.
+- A text put into Chrome's address bar through accessibility does not count as typed: Return does nothing. Use keys there.
+- What covers private windows must not cover our overlay. It lies over the whole screen, and the model then sees nothing but grey.
+- After every update of an app that Apple does not know, macOS asks for the Keychain password before it hands out a key, and whoever reads it waits.
+- An app in the Dock gets a bare menu from macOS. Without our own there is no ⌘V.
+- macOS ends a program that asks for the microphone when the app that started it has no text for that question.
 - Keyboard layout functions must run on the main actor.
 - Swift 6.4 leaves objects stale when a type inside a used type grows. `Package.swift` switches that off (`-disable-incremental-imports`). A crash in `swift_retain` after a new field means it is back: `rm -rf .build`.
 - Swift 6.4 gives two closures in one `static let a = …, b = …` of a type (or two stored properties on one line) the same body. One declaration each.

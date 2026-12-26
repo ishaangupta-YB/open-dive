@@ -79,6 +79,11 @@ extension Live { @Suite struct WindowPictures {
             model.page = page
             all.append((name, model))
         }
+        try await add("settings-home", .home)
+        try await add("settings-home-voice", .home) { $0.voiceConsent = .now }
+        try await add("settings-permissions", .permissions)
+        try await add("settings-permissions-voice", .permissions) { $0.voiceConsent = .now }
+        try await add("settings-about", .about)
         try await add("settings-general", .general)
         try await add("settings-general-long", .general) {
             $0.instructions = "Write British English, and never use exclamation marks. When a form asks for a phone number, leave it empty. Use Firefox for the web and Numbers for tables.\nAsk before you close a window that has unsaved changes, whatever it is about, and tell me at the end what you left out."

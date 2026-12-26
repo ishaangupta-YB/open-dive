@@ -1,19 +1,20 @@
-# Voice on a real Mac: ten minutes
+# Try 0.2.0 on a real Mac: ten minutes
 
-For the user, on their own MacBook. A rented Mac has no microphone, no room and no loudspeaker, so only this can prove the points below. Nothing here sends, pays or deletes anything.
+For the user, on their own MacBook. A rented Mac has no fn key, no microphone, no room, no loudspeaker and no notch, so only this can prove the points below. Nothing here sends, pays or deletes anything.
 
-**Before:** open the new `.dmg`, drag Open Dive over the old one, start it. Open Settings > Voice, turn on "Let me speak". macOS asks for the microphone: allow it.
+**Before:** quit Open Dive if it runs. Open the `.dmg`, drag Open Dive over the old one, start it. After an update macOS asks once for the Keychain: enter the password of the Mac and choose **Always Allow**. Quit Wispr Flow for this test, since it listens to fn as well, or choose another key in Settings > Voice.
 
-| # | Do | Should happen | Tell us |
-|---|---|---|---|
-| 1 | Hold ⌥Space, say "Open Notes", let go | The words appear while you speak. Notes opens within a second after you let go | How long it felt; wrong words |
-| 2 | Hold ⌥Space, say slowly "Open Notes and write a shopping list", with a pause in the middle | Notes opens **before** you have finished. The pause ends nothing | Whether Notes opened early |
-| 3 | Tap ⌥Space, say "Scroll down", wait | It listens for one sentence and closes by itself | |
-| 4 | Start a longer task. While it runs hold ⌥Space and say "stop" | It stops at once, before you let go | |
-| 5 | Start "Open the second note". While it runs hold ⌥Space: "No, the first one" | It goes on with the first one, without beginning anew | |
-| 6 | Settings > Voice > After a tap: "Listen until I turn it off". Tap ⌥Space. Play a video **from the Mac's loudspeaker** in which people talk, for two minutes | The bar says that another app is playing. **It does nothing at all.** "Stop" during a task still works | Anything it did |
-| 7 | With the video off and Settings > Voice > Answer aloud on "Important updates": tap, ask "What time is it in Lisbon?" | It answers aloud and does not react to its own voice | Whether it answered itself |
-| 8 | Plug in or connect headphones while it listens | It goes on listening | Which headphones; whether it broke |
-| 9 | Hold ⌥Space and close the lid, or lock the screen. Unlock | The microphone is closed (no orange dot), nothing was done | |
+| # | Do | Should happen |
+|---|---|---|
+| 1 | Start it | A window opens. It is in the Dock, in ⌘Tab, and a small tile with an arrow is in the menu bar. If the menu bar is full, the window says so |
+| 2 | Hold **fn**, say "Open Notes", let go | A small round sign at the top moves with your voice, then says Thinking, Working, Done. Notes opens within a second |
+| 3 | Hold fn, say slowly "Open Notes and write a shopping list" | Notes opens before you have finished |
+| 4 | Tap fn, say "Open the Calculator", wait | It listens for one sentence and closes by itself, also with a browser or music running |
+| 5 | Start a longer task. Hold fn and say "stop" | It stops at once, before you let go |
+| 6 | Say or type "Search for ishaangupta1201 in Chrome" | It finishes without a question. What it says stands in the lower right corner |
+| 7 | Click the small sign while it works | It opens into the whole bar |
+| 8 | Settings > Voice > After a tap: "Listen until I turn it off". Tap fn. Play a video from the loudspeaker in which people talk, for two minutes | It does nothing with what the video says |
+| 9 | Hold fn and lock the screen. Unlock | No orange dot, and nothing was done |
+| 10 | Settings > Permissions, Approvals, About | Every switch shows its real state; three ways of asking; version 0.2.0 and no other copy |
 
-If something is off, a screenshot of the bar and the number of the row are enough. Rows 1, 6, 7 and 9 matter most: they are the gate of phase 3 and the safety rules S-23 and S-24.
+A screenshot and the number of the row are enough. The pointer, the card in the corner and the question before a risky step do not appear in screenshots, on purpose: the model must not see them either.
