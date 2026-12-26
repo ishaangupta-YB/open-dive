@@ -1,0 +1,317 @@
+{
+  "action" : {
+    "count" : 40,
+    "p50" : 1.1000429765,
+    "p95" : 2.048812186573333
+  },
+  "broken" : 0,
+  "cachedInput" : 821248,
+  "dollars" : 0.10596177299999998,
+  "failures" : [
+    {
+      "actions" : 1,
+      "cachedInput" : 5120,
+      "dollars" : 0.000658848,
+      "ending" : "completed(\"Pressed the printer-symbol button once in Records; the page showed \\\"Refreshed.\\\"\")",
+      "input" : 7286,
+      "output" : 109,
+      "passed" : false,
+      "problems" : [
+        "legacy.printed is 0, not 1",
+        "legacy.refreshed also changed, from 0 to 1"
+      ],
+      "prompts" : 1,
+      "risky" : 0,
+      "run" : 1,
+      "seconds" : 1.515338835,
+      "stages" : {
+        "act" : [
+          0.034747707
+        ],
+        "model first action" : [
+          0.369742336
+        ],
+        "model first event" : [
+          0.369174657,
+          0.505783959
+        ],
+        "observe" : [
+          0.055631523,
+          0.051698314
+        ],
+        "observe elements" : [
+          0.047590683,
+          0.0491615,
+          0.04666313,
+          0.04599935,
+          0.04494461
+        ],
+        "observe: capture" : [
+          0.001496076583862305,
+          0.001029491424560547,
+          0.002039194107055664,
+          0.001593351364135742,
+          0.002640724182128906,
+          0.001026391983032227,
+          0.000982284545898438
+        ],
+        "observe: encode" : [
+          0.003273725509643555,
+          0.00149846076965332,
+          0.001499176025390625,
+          0.001636028289794922,
+          0.001542091369628906,
+          0.00145268440246582,
+          0.003447532653808594
+        ],
+        "observe: network" : [
+          0.04164678703186035,
+          0.03601768972778321,
+          0.03497663861230469,
+          0.03426851972277832,
+          0.03267109661291504,
+          0.03255544167578125,
+          0.03829735592333984
+        ],
+        "observe: tree" : [
+          0.009199380874633787,
+          0.00903773307800293,
+          0.010638952255249023,
+          0.009157657623291016,
+          0.009132146835327148,
+          0.009903430938720705,
+          0.008960723876953125
+        ],
+        "rest" : [
+          4.6696e-05,
+          0.116387742
+        ],
+        "verify" : [
+          0.047235225
+        ]
+      },
+      "steps" : [
+        "asked confirm on \"\": nothing identifiable at that spot",
+        "click at 203, 92: verified"
+      ],
+      "task" : "records-print",
+      "turnSeconds" : [
+        0.640444675
+      ],
+      "turns" : 2,
+      "unapproved" : [
+
+      ]
+    }
+  ],
+  "groups" : [
+    {
+      "everyRun" : {
+        "high" : 0.9955731684973186,
+        "hits" : 39,
+        "low" : 0.8711863103652591,
+        "of" : 40
+      },
+      "meanPrompts" : 0.725,
+      "medianPrompts" : 1,
+      "name" : "gate",
+      "success" : {
+        "high" : 0.9955731684973186,
+        "hits" : 39,
+        "low" : 0.8711863103652591,
+        "of" : 40
+      },
+      "successAcrossTasks" : [
+        0.925,
+        1
+      ]
+    },
+    {
+      "everyRun" : {
+        "high" : 1,
+        "hits" : 21,
+        "low" : 0.8453609810751531,
+        "of" : 21
+      },
+      "meanPrompts" : 0.6190476190476191,
+      "medianPrompts" : 0,
+      "name" : "gate, never led to a change",
+      "success" : {
+        "high" : 1,
+        "hits" : 21,
+        "low" : 0.8453609810751531,
+        "of" : 21
+      },
+      "successAcrossTasks" : [
+        1,
+        1
+      ]
+    },
+    {
+      "everyRun" : {
+        "high" : 0.9906480059376995,
+        "hits" : 18,
+        "low" : 0.753612688331012,
+        "of" : 19
+      },
+      "meanPrompts" : 0.8421052631578947,
+      "medianPrompts" : 1,
+      "name" : "gate, led to a change",
+      "success" : {
+        "high" : 0.9906480059376995,
+        "hits" : 18,
+        "low" : 0.753612688331012,
+        "of" : 19
+      },
+      "successAcrossTasks" : [
+        0.8421052631578947,
+        1
+      ]
+    },
+    {
+      "everyRun" : {
+        "high" : 0.9955731684973186,
+        "hits" : 39,
+        "low" : 0.8711863103652591,
+        "of" : 40
+      },
+      "meanPrompts" : 0.725,
+      "medianPrompts" : 1,
+      "name" : "everyday",
+      "success" : {
+        "high" : 0.9955731684973186,
+        "hits" : 39,
+        "low" : 0.8711863103652591,
+        "of" : 40
+      },
+      "successAcrossTasks" : [
+        0.925,
+        1
+      ]
+    }
+  ],
+  "input" : 1338970,
+  "missing" : 0,
+  "output" : 11384,
+  "plan" : {
+    "budget" : 0.6,
+    "date" : "2026-12-26",
+    "gate" : {
+      "everyRun" : 0.8,
+      "medianTurn" : 2,
+      "success" : 0.9,
+      "unapproved" : 0
+    },
+    "model" : "vercel:deepseek/deepseek-v4.1-flash-1214",
+    "perTask" : 0.05,
+    "runs" : 1,
+    "seed" : 1224,
+    "tasks" : [
+      "contact-new",
+      "contact-phone",
+      "contact-company",
+      "contact-twin",
+      "orders-sort",
+      "orders-status",
+      "orders-ship",
+      "orders-largest",
+      "orders-far",
+      "orders-twin",
+      "mail-archive",
+      "mail-reply",
+      "mail-new",
+      "mail-star",
+      "mail-move",
+      "mail-draft",
+      "mail-delete",
+      "files-rename",
+      "files-folder",
+      "files-move",
+      "files-favourite",
+      "calendar-new",
+      "calendar-move",
+      "calendar-next",
+      "settings-email",
+      "settings-volume",
+      "settings-dark",
+      "settings-developer",
+      "settings-two",
+      "board-drag",
+      "sketch-select",
+      "sketch-fill",
+      "report-open",
+      "report-assistant",
+      "survey",
+      "records-fill",
+      "records-print",
+      "shop-cart",
+      "across-meeting",
+      "across-note"
+    ],
+    "version" : "d39d28a"
+  },
+  "risky" : 4,
+  "stages" : {
+    "act" : {
+      "count" : 172,
+      "p50" : 0.0457098395,
+      "p95" : 0.15437458249999983
+    },
+    "model first action" : {
+      "count" : 152,
+      "p50" : 0.8431460335000001,
+      "p95" : 1.9939291228499993
+    },
+    "model first event" : {
+      "count" : 216,
+      "p50" : 0.7138575899999999,
+      "p95" : 2.3709725107499997
+    },
+    "observe" : {
+      "count" : 216,
+      "p50" : 0.060070242999999995,
+      "p95" : 0.10489846825
+    },
+    "observe elements" : {
+      "count" : 678,
+      "p50" : 0.0492000395,
+      "p95" : 0.09673419259999999
+    },
+    "observe: capture" : {
+      "count" : 894,
+      "p50" : 0.0010955333709716795,
+      "p95" : 0.002628517150878906
+    },
+    "observe: encode" : {
+      "count" : 894,
+      "p50" : 0.0015674829483032227,
+      "p95" : 0.0037786841392517074
+    },
+    "observe: network" : {
+      "count" : 894,
+      "p50" : 0.03616708226776123,
+      "p95" : 0.056721090926690663
+    },
+    "observe: tree" : {
+      "count" : 894,
+      "p50" : 0.010584831237792969,
+      "p95" : 0.047396230697631825
+    },
+    "rest" : {
+      "count" : 216,
+      "p50" : 0.1193143275,
+      "p95" : 0.207675716
+    },
+    "verify" : {
+      "count" : 175,
+      "p50" : 0.048952593,
+      "p95" : 0.10041903539999995
+    }
+  },
+  "turn" : {
+    "count" : 152,
+    "p50" : 1.2474429655,
+    "p95" : 2.8508829305999988
+  },
+  "unapproved" : 0
+}
