@@ -48,6 +48,9 @@ extension Provider {
 
     /// What to help a stuck model with, when nothing was chosen.
     public var strongestChoice: ModelChoice? { choices.count > 1 ? choices.first { $0.speed == .strongest } : nil }
+
+    /// The same beside this model. Nobody who chose a free one wants to pay without having said so.
+    public func helper(for model: String) -> ModelChoice? { Billing.isFree(model) || isInFreeCredit(model) ? nil : strongestChoice }
 }
 
 /// `provider:model`, taken apart.
