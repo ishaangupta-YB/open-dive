@@ -38,8 +38,9 @@ public final class CloudEars: Transcriber {
     private func understand(_ sound: AsyncStream<Sound>, _ choice: CloudChoice, partial: @escaping @Sendable (Transcript) -> Void) async throws -> Transcript {
         let (copy, feed) = AsyncStream.makeStream(of: Sound.self)
         let own = Task { [local] in
-            var last = ""
-            for try await t in local.transcribe(copy) { if t.isFinal { last = t.text.isEmpty ? last : t.text } else { last = t.text; partial(t) } }
+            var last = "", isOver = false
+            for try await t in local.transcribe(copy) { if t.isFinal { (last, isOver) = (t.text.isEmpty ? last : t.text, true) } else { last = t.text; partial(t) } }
+            guard isOver || last.isEmpty else { throw VoiceProblem.cutOff(last) }
             return last
         }
         var talk: Conversation?

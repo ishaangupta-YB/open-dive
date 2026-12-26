@@ -85,6 +85,19 @@ struct OwnEars: Transcriber {
         #expect(voice.spoken == ["Done."] && service.count == 0)
     }
 
+    @Test func aChoiceNeedsAYesAProviderAndAKey() {
+        var p = Preferences()
+        #expect(CloudChoice(p, key: "k") == nil)
+        p.cloudVoice = .init(provider: "somebody else", hears: "a/b")
+        #expect(CloudChoice(p, key: "k") == nil)
+        p.cloudVoice = .init(provider: Gateway.provider, speaks: "a/b")
+        #expect(CloudChoice(p, key: nil) == nil && CloudChoice(p, key: "") == nil)
+        #expect(CloudChoice(p, key: "k")?.hearsElsewhere == false && CloudChoice(p, key: "k")?.isAloud == false)
+        p.cloudVoice?.hears = "a/b"
+        p.replies = .updates
+        #expect(CloudChoice(p, key: "k")?.hearsElsewhere == true && CloudChoice(p, key: "k")?.isAloud == true)
+    }
+
     @Test func aSilentRoomIsNobodysBusiness() async throws {
         for choice in [Self.choice(hears: "a/b"), Self.choice(talks: "a/b")] {
             let service = FakeService(text: "Thank you for watching.")
@@ -126,6 +139,13 @@ struct OwnEars: Transcriber {
         let deaf = OwnEars(error: .noModel(language: "Basque"))
         #expect(try await Self.hear(CloudEars(deaf, gateway: FakeService(text: "Kaixo.").gateway) { Self.choice(hears: "a/b") }).last?.text == "Kaixo.")
         await #expect(throws: VoiceProblem.noModel(language: "Basque")) { try await Self.hear(CloudEars(deaf, gateway: FakeService().gateway) { Self.choice(hears: "a/b") }) }
+    }
+
+    @Test func halfASentenceOfThisMacIsNoneEither() async throws {
+        struct BreaksOff: Transcriber {
+            func transcribe(_ sound: AsyncStream<Sound>) -> AsyncThrowingStream<Transcript, any Error> { AsyncThrowingStream { $0.yield(Transcript("delete the file")); $0.finish() } }
+        }
+        await #expect(throws: VoiceProblem.cutOff("delete the file")) { try await Self.hear(CloudEars(BreaksOff(), gateway: FakeService().gateway) { Self.choice(hears: "a/b") }) }
     }
 
     @Test func givingUpWaitsForNoService() async throws {

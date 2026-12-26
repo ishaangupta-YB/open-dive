@@ -73,6 +73,8 @@ extension SessionState {
             ("listening, with words", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(text: "Reply to Ann that", level: 0.6) }),
             ("holding the key", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(level: 0.1, mode: .held) }),
             ("holding the key, with words", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(text: "Reply to Ann that", level: 0.6, mode: .held) }),
+            ("listening, a service", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(text: "Reply to Ann that", level: 0.6, mode: .held, goesTo: "Vercel AI Gateway") }),
+            ("listening over music", make { $0.phase = .listening; $0.input = .voice; $0.hearing = Hearing(level: 0.4, mode: .open, isShared: true) }),
             ("understanding", make { $0.phase = .listening; $0.input = .voice; $0.understanding = "Reply to Ann that Tuesday works" }),
             ("nothing heard", make { $0.voiceProblem = .nothingHeard }),
             ("no microphone", make { $0.voiceProblem = .microphoneOff }),

@@ -23,3 +23,15 @@
 - Partial speech may only prepare or do reversible things, after three identical partials.
 - Every engine sits behind a protocol, because this field changes monthly.
 - Not bundled, for licence reasons: espeak-ng (GPL), TEN VAD (non-compete), LiveKit turn weights, openWakeWord pretrained models and Phonon 40M (non-commercial).
+
+## Amendment, 2026-12-26: what was built
+- **One key.** Hold ⌥Space to speak, let go and it acts. A tap listens for one sentence without the key, for people who cannot hold one, or until it is turned off if they choose that. The key does not exist for other apps before they agree to voice.
+- **Apple's engines first**, not Parakeet: `SpeechTranscriber`, else `DictationTranscriber`, else the old recognizer on this Mac. They are there, need no 600 MB download, and hold the latency target on a virtual M4 (below). FluidAudio stays the challenger until both have run on two real Macs.
+- **Half a sentence is no instruction.** If the last word does not come within 5 s, nothing is done. Under load the engine once took longer than 1.5 s, and "Rename the folder" would have been carried out without its end.
+- **Other sound.** macOS names the apps that are playing. While one is, an open microphone obeys only "stop" and "wait"; its voice processing takes the echo out besides. The held key counts always. No AEC3 and no process tap: the rule is stricter than any filter, and needs no permission to record other apps.
+- **Before the end** only an app is opened, after three partial results that agree and once the sentence has gone on.
+- **A service is a choice**, asked for by itself, at Vercel's AI Gateway only. This Mac listens along: its partial results are shown, it hears "stop", and its text counts when the service fails or takes over 3 s.
+- **Speech to speech** has one tool, which hands the person's words to our own planner. A model made up words nobody had said ("No, the second one" became a request to clarify), so its instruction counts only if it agrees with what this Mac heard.
+
+**Not built:** Parakeet and the Core ML check that goes with it, a check of who speaks (S-25, optional: it needs a model for voices, and voiceprints are biometric data), a wake word, and reacting to a snap (F-52: a false one would end a sentence early).
+

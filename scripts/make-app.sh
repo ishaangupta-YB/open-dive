@@ -23,8 +23,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleVersion</key><string>${BUILD_NUMBER:-1}</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>To hear what you ask for. The sound stays on this Mac, is not kept, and is only used while listening is on.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>To turn what you say into text. This happens on this Mac. The sound is never sent to Apple or anybody else.</string>
+<key>NSMicrophoneUsageDescription</key><string>To hear what you ask for, only while listening is on. The sound stays on this Mac unless you choose a service in Settings, and is not kept.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>To turn what you say into text on this Mac. The sound is not sent to Apple.</string>
 </dict></plist>
 PLIST
 # The hardened runtime keeps the microphone from an app that does not say it uses one, whatever the person allowed.

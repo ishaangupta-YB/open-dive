@@ -37,13 +37,14 @@ struct HearingStatus: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: words.isEmpty ? hearing == nil ? "Understanding" : "Listening" : words).font(.strong).lineLimit(4).truncationMode(.head)
                 Text(verbatim: hint).font(.second).foregroundStyle(.theme(.mutedForeground))
+                if let to = hearing?.goesTo { Label("Your voice goes to \(ScreenText.clean(to, limit: 40))", systemImage: "eye.fill").font(.small).foregroundStyle(.theme(.mutedForeground)).padding(.top, 2) }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([hearing == nil ? "Understanding" : "Listening", words.isEmpty ? hint : words].joined(separator: ". "))
+        .accessibilityLabel([hearing == nil ? "Understanding" : "Listening", words.isEmpty ? hint : words, hearing?.goesTo.map { "Your voice goes to \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ". "))
         .accessibilityAddTraits(.updatesFrequently)
     }
 
@@ -79,6 +80,7 @@ struct HearingRow: View {
             Text(verbatim: !words.isEmpty ? words : hearing == nil ? "Understanding" : "Listening. Say “stop”, or what to do differently")
                 .font(words.isEmpty ? .second : .step).foregroundStyle(.theme(words.isEmpty ? .mutedForeground : .foreground)).lineLimit(2).truncationMode(.head)
             Spacer(minLength: 0)
+            if let to = hearing?.goesTo { Image(systemName: "eye.fill").font(.system(size: 11)).foregroundStyle(.theme(.mutedForeground)).help("Your voice goes to \(to)").accessibilityLabel("Your voice goes to \(to)") }
             RoundButton(symbol: "mic.slash.fill", name: "Stop listening (⌘D)", size: 22, act: close)
         }
         .padding(.leading, 12).padding(.trailing, 7).padding(.vertical, 7)

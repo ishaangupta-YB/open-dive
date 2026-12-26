@@ -4,8 +4,8 @@ import OpenDiveModels
 import SwiftUI
 
 extension SettingsPage {
-    var title: String { switch self { case .general: "General"; case .model: "Model"; case .privacy: "Privacy"; case .limits: "Limits"; case .history: "History" } }
-    var symbol: String { switch self { case .general: "gearshape"; case .model: "brain"; case .privacy: "hand.raised"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
+    var title: String { switch self { case .general: "General"; case .model: "Model"; case .voice: "Voice"; case .privacy: "Privacy"; case .limits: "Limits"; case .history: "History" } }
+    var symbol: String { switch self { case .general: "gearshape"; case .model: "brain"; case .voice: "waveform"; case .privacy: "hand.raised"; case .limits: "gauge.with.needle"; case .history: "clock.arrow.circlepath" } }
 }
 
 struct SettingsView: View {
@@ -20,6 +20,7 @@ struct SettingsView: View {
                     switch model.page {
                     case .general: GeneralPage(model: model)
                     case .model: ModelPage(model: model)
+                    case .voice: VoicePage(model: model)
                     case .privacy: PrivacyPage(model: model)
                     case .limits: LimitsPage(model: model)
                     case .history: HistoryPage(model: model)
@@ -102,14 +103,6 @@ private struct GeneralPage: View {
                 Choice("Action speed", hint: "How fast the pointer moves and text appears. The model does not think faster.", selection: $model.preferences.pace, Preferences.Pace.allCases.map { ($0, $0.name) })
                 Choice("After you took over", hint: "Moving the mouse or typing pauses a task.", selection: $model.preferences.resume, [(.ask, "Wait for me"), (.automatic, "Go on when I stop")])
                 DisplayPicker(display: $model.preferences.display)
-            }
-            Section("Voice") {
-                Toggle(isOn: $model.usesVoice) { Explained("Let me speak", "This Mac turns speech into text, and the sound is neither sent nor kept.") }
-                if model.usesVoice {
-                    ShortcutRow(store: model.app.preferences, title: "Hold to speak", hint: "Speak while you hold it, in any app. A tap listens without it.", key: \.talkShortcut)
-                    Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
-                }
-                Choice("Answer aloud", hint: "Important updates are how a task ended, and a step that needs your OK.", selection: $model.preferences.replies, [(.off, "Never"), (.updates, "Important updates"), (.full, "Everything it says")])
             }
             Section("Instructions for every task") {
                 TextEditor(text: $model.preferences.instructions).font(.words).frame(height: 92).scrollContentBackground(.hidden)

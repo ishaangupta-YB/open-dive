@@ -306,6 +306,14 @@ struct Play {
         #expect(p.turn.release(at: p.now) == [.finish] && p.final("Open Notes.") == [.instruct("Open Notes."), .close(nil)])
     }
 
+    @Test func aTranscriberThatBreaksOffLeavesHalfASentence() {
+        var p = Play()
+        _ = p.open()
+        #expect(p.turn.breakOff(at: p.now) == [.listen], "nothing was said")
+        _ = p.say("delete the file")
+        #expect(p.turn.breakOff(at: p.now) == [.close(.cutOff("delete the file"))] && !p.turn.isOpen)
+    }
+
     /// Whoever takes the key wants to speak now. The last bit of our own voice is still kept out.
     @Test func theKeyWaitsLessForTheEcho() {
         for (mode, seconds) in [(Turn.Mode.held, 0.15), (.open, 0.6)] {
@@ -361,7 +369,20 @@ struct Play {
         p.turn.others(play: false, at: p.now)
         #expect(p.final("") == [.listen])
         #expect(p.say("delete the file") + p.pass(1) == [.finish] && p.final("Delete the file.") == [.listen])
+        p.turn.others(play: false, at: p.now)
         #expect(p.say("open notes") + p.pass(1) == [.finish] && p.final("Open Notes.") == [.instruct("Open Notes."), .listen])
+    }
+
+    /// The sound system hangs in the middle: "nobody plays" was true once.
+    @Test func anOldAnswerAboutOthersIsNone() {
+        var p = Play()
+        _ = p.turn.open(.open, isAlone: nil, at: p.now)
+        p.turn.others(play: false, at: p.now)
+        #expect(p.pass(1.9) == [] && !p.turn.isShared)
+        #expect(p.pass(0.2) == [] && p.turn.isShared)
+        #expect(p.say("delete the file") + p.pass(1) == [.finish] && p.final("Delete the file.") == [.listen])
+        p.turn.others(play: false, at: p.now)
+        #expect(!p.turn.isShared)
     }
 
     /// To hold the agent back is always right.

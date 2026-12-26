@@ -36,7 +36,7 @@ public enum VoiceProblem: Error, Sendable, Hashable, CustomStringConvertible {
         case .tooLong: "The key was down for more than two minutes, so nothing was done with what was heard. Say it again in shorter parts."
         case .cutOff(let part): (part.isEmpty ? "Speech recognition did not answer in time" : "Only a part was understood: “\(ScreenText.clean(part, limit: 80))”") + ". Nothing was done. Please say it again."
         case .notReady: "Speech recognition is still getting ready, so nothing was done. Try again in a moment."
-        case .noModel(let language): "This Mac cannot turn speech in \(language) into text by itself, and the sound is never sent anywhere else. Turn on Dictation for this language in System Settings, under Keyboard, and try again."
+        case .noModel(let language): "This Mac cannot turn speech in \(language) into text by itself, and the sound is not sent anywhere else unless you choose that in Settings. Turn on Dictation for this language in System Settings, under Keyboard, and try again."
         case .failed(let why): "Listening stopped: \(why). Try again, or type."
         }
     }

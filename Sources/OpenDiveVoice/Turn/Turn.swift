@@ -29,6 +29,8 @@ public struct Turn: Sendable {
         public var heldEcho: Duration = .milliseconds(150)
         /// How long the end of a sentence may wait for the speech model.
         public var loading: Duration = .seconds(10)
+        /// How long an answer about other apps holds. The sound system can hang, and then nobody knows any more.
+        public var others: Duration = .seconds(2)
         public init() {}
     }
 
@@ -56,7 +58,7 @@ public struct Turn: Sendable {
     /// Whether the transcriber is there. Until then sound waits for it, and no silence means anything.
     public private(set) var isReady = true
     /// Whether another app is playing. Nil until somebody has looked, and then it counts as yes.
-    private var othersPlay: Bool?
+    private var othersPlay: Bool?, othersAt: Time?
     /// Until when the room still sounds of them, and whether this sentence may be theirs.
     private var othersUntil: Time?, isMixed = false
     private let timing: Timing
@@ -83,7 +85,7 @@ public struct Turn: Sendable {
     public mutating func open(_ mode: Mode = .open, isReady: Bool = true, isAlone: Bool? = true, at now: Time) -> [Effect] {
         guard !isOpen else { return [] }
         (isOpen, isLast, loud, opened, sound, idle, failures) = (true, false, nil, now, now, now, 0)
-        (self.mode, self.isReady, othersPlay, othersUntil) = (mode, isReady, isAlone.map { !$0 }, nil)
+        (self.mode, self.isReady, othersPlay, othersAt, othersUntil) = (mode, isReady, isAlone.map { !$0 }, nil, nil)
         if let until = deafUntil { deafUntil = now >= until ? nil : mode == .held ? min(until, now + timing.heldEcho) : until }
         return isSpeaking || deafUntil != nil ? [] : begin(now)
     }
@@ -92,6 +94,7 @@ public struct Turn: Sendable {
     public mutating func change(to mode: Mode, at now: Time) {
         guard isOpen, !isLast, mode != self.mode else { return }
         (self.mode, idle, opened) = (mode, now, now)
+        if mode == .held, let until = deafUntil { deafUntil = min(until, now + timing.heldEcho) }
     }
 
     /// The transcriber has begun to work through what was said so far.
@@ -105,7 +108,15 @@ public struct Turn: Sendable {
     public mutating func others(play: Bool, at now: Time) {
         guard isOpen else { return }
         if play { isMixed = true } else if othersPlay == true { othersUntil = now + timing.echo }
-        othersPlay = play
+        (othersPlay, othersAt) = (play, now)
+    }
+
+    /// The transcriber has ended without a last word. With nothing before it that is an empty sentence, and else half of one.
+    public mutating func breakOff(at now: Time) -> [Effect] {
+        guard takesSound, !text.isEmpty else { return hear(Transcript("", isFinal: true), at: now) }
+        let part = text
+        close()
+        return [.close(.cutOff(part))]
     }
 
     /// At once, and whatever was said so far is forgotten.
@@ -164,6 +175,7 @@ public struct Turn: Sendable {
             return isOpen ? begin(now) : []
         }
         guard isOpen else { return [] }
+        if let at = othersAt, now - at > timing.others { (othersPlay, othersAt) = (nil, nil) }
         if !isLast, now - sound >= timing.silent { close(); return [.close(.silent)] }
         if mode == .held, !isLast, now - opened >= timing.held { close(); return [.close(.tooLong)] }
         guard takesSound else { return [] }

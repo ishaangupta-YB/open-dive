@@ -87,6 +87,9 @@ extension Live { @Suite struct WindowPictures {
         }
         try await add("settings-model", .model)
         try await add("settings-model-deepseek", .model, provider: "deepseek", agreed: false, test: false)
+        try await add("settings-voice", .voice)
+        try await add("settings-voice-on", .voice) { ($0.voiceConsent, $0.replies) = (.now, .updates) }
+        try await add("settings-voice-service", .voice) { ($0.voiceConsent, $0.replies, $0.keepsListening, $0.cloudVoice) = (.now, .updates, true, .init(provider: "vercel", talks: "a/b", speaks: "c/d")) }
         try await add("settings-privacy", .privacy)
         try await add("settings-privacy-filled", .privacy) {
             $0.excludedApps = ["com.apple.mail", "com.apple.Notes", "com.example.gone-with-a-very-long-identifier.that-does-not-fit.on-one-line"]
@@ -106,7 +109,7 @@ extension Live { @Suite struct WindowPictures {
             for isDark in [false, true] { try await photograph(SetupView(model: model) {}, size: SetupView.size, title: "Set Up \(Brand.name)", isDark: isDark, to: name) }
         }
         // Taller than the screen, to see what lies below the edge.
-        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model", "settings-limits-unasked"].contains(name) {
+        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model", "settings-limits-unasked", "settings-voice-service"].contains(name) {
             try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 1240), title: "\(Brand.name) Settings", isDark: false, to: name + "-whole")
         }
         for (name, model) in try await settings() {

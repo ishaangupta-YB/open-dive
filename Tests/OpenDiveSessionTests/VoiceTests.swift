@@ -20,7 +20,7 @@ import Testing
             self.voice = voice
             var timing = Bench.quick
             timing.voiceTime = { [time] in time.now }
-            (timing.voice.idle, timing.voice.final, timing.voice.silent, timing.voice.idleInNoise) = (idle, .seconds(100_000), .seconds(100_000), .seconds(100_000))
+            (timing.voice.idle, timing.voice.final, timing.voice.silent, timing.voice.idleInNoise, timing.voice.others) = (idle, .seconds(100_000), .seconds(100_000), .seconds(100_000), .seconds(100_000))
             bench = Bench(turns, items: items, timing: timing, voice: voice.parts(prepare: prepare)) { $0.voiceConsent = Date(); $0.keepsListening = true; change(&$0) }
             hum = Task { while !Task.isCancelled { voice.sound(); try? await Task.sleep(for: .milliseconds(5)) } }
         }

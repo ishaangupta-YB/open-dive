@@ -4,20 +4,33 @@ import OpenDiveVoice
 import Speech
 import Synchronization
 
-extension VoiceParts {
-    /// Microphone, transcriber and speaker of this Mac. Nothing is asked for or opened before the first `prepare`.
-    public static func mac() -> VoiceParts {
-        let transcriber = AppleTranscriber()
-        return VoiceParts(prepare: {
+/// Microphone, transcriber and speaker of this Mac, and a service besides if they agreed to one.
+public struct MacVoice: Sendable {
+    public let parts: VoiceParts
+    private let ears: CloudEars
+    /// Why the last sentence was not understood by the service they chose. Nil when it was, or none is chosen.
+    public var problem: String? { ears.problem }
+
+    /// Nothing is asked for or opened before the first `prepare`. `cloud` is asked for every sentence, and `name` is who gets the sound.
+    public init(name: String = "", cloud: @escaping @Sendable () async -> CloudChoice? = { nil }) {
+        let transcriber = AppleTranscriber(), speaker = SystemSpeaker(), ears = CloudEars(transcriber, choice: cloud)
+        self.ears = ears
+        // A Mac without a model for their language can still pass the sound on, if that is what they chose.
+        @Sendable func orElsewhere(_ work: @Sendable () async throws -> Void) async throws {
+            do { try await work() } catch { guard !(error is CancellationError), await cloud()?.hearsElsewhere ?? false else { throw error } }
+        }
+        var parts = VoiceParts(prepare: {
             guard AVCaptureDevice.default(for: .audio) != nil else { throw VoiceProblem.noMicrophone }
             // macOS asks once. Later it answers for the person.
             guard await AVCaptureDevice.requestAccess(for: .audio) else { throw VoiceProblem.microphoneOff }
-            try await transcriber.choose()
-        }, load: { try await transcriber.prepare() }, warmUp: {
+            try await orElsewhere { try await transcriber.choose() }
+        }, load: { try await orElsewhere { try await transcriber.prepare() } }, warmUp: {
             // Only what needs neither a question nor the microphone.
             guard VoiceAccess.microphone == true, (try? await transcriber.choose(mayAsk: false)) != nil else { return }
             try? await transcriber.prepare()
-        }, othersPlay: Loudspeaker.othersPlay, source: Microphone(), transcriber: transcriber, speaker: SystemSpeaker())
+        }, othersPlay: Loudspeaker.othersPlay, source: Microphone(), transcriber: ears, speaker: CloudMouth(speaker, choice: cloud))
+        parts.receiver = { await cloud()?.hearsElsewhere ?? false ? name : nil }
+        self.parts = parts
     }
 }
 
@@ -45,6 +58,12 @@ public final class SystemSpeaker: Speaker {
     private let mouth = Mouth()
     public init() {}
 
+    public func play(_ sound: Data) async -> Bool {
+        guard let player = Player(sound) else { return false }
+        await withTaskCancellationHandler { await player.play() } onCancel: { player.stop() }
+        return true
+    }
+
     public func speak(_ text: String) async {
         await withTaskCancellationHandler {
             await withCheckedContinuation { done in
@@ -53,6 +72,35 @@ public final class SystemSpeaker: Speaker {
             }
         } onCancel: { mouth.hush() }
     }
+}
+
+/// One sound from a file in memory. The player is touched on the queue only.
+private final class Player: NSObject, AVAudioPlayerDelegate, @unchecked Sendable {
+    private let queue = DispatchQueue(label: "player", qos: .userInitiated)
+    private let player: AVAudioPlayer
+    private let done = Mutex<(isOver: Bool, waits: CheckedContinuation<Void, Never>?)>((false, nil))
+
+    init?(_ sound: Data) {
+        guard let player = try? AVAudioPlayer(data: sound), player.duration > 0 else { return nil }
+        self.player = player
+        super.init()
+        player.delegate = self
+    }
+
+    func play() async {
+        await withCheckedContinuation { waits in
+            let isOver = done.withLock { d in if !d.isOver { d.waits = waits }; return d.isOver }
+            guard !isOver else { return waits.resume() }
+            queue.async { if !self.done.withLock({ $0.isOver }), !self.player.play() { self.end() } }
+        }
+    }
+    func stop() {
+        end()
+        queue.async { self.player.stop() }
+    }
+    private func end() { done.withLock { d in defer { d = (true, nil) }; return d.waits }?.resume() }
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully: Bool) { end() }
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) { end() }
 }
 
 /// The synthesizer is touched on the queue only, because it may take a while to begin and to stop.

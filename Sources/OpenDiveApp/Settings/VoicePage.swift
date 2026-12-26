@@ -1,0 +1,66 @@
+import OpenDiveCore
+import SwiftUI
+
+/// Speaking and being answered. Everything happens on this Mac until they agree to something else, and that is asked for by itself.
+struct VoicePage: View {
+    @Bindable var model: SettingsModel
+    /// What they are about to agree to.
+    @State private var wish: Wish?
+    private enum Wish: Hashable { case ears(SettingsModel.Ears), mouth }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $model.usesVoice) { Explained("Let me speak", model.ears == .mac ? "This Mac turns speech into text. The sound is neither sent nor kept." : "The sound of what you say goes to \(model.gateway.name). It is not kept here.") }
+                if model.usesVoice {
+                    ShortcutRow(store: model.app.preferences, title: "Hold to speak", hint: "Speak while you hold it, in any app. A tap listens without it.", key: \.talkShortcut)
+                    Choice("After a tap", hint: "Also for the microphone in the bar and ⌘D.", selection: $model.preferences.keepsListening, [(false, "Listen for one sentence"), (true, "Listen until I turn it off")])
+                    if model.preferences.keepsListening { Hint("While it listens without the key, anybody near this Mac can give it instructions. What other apps play does not count.") }
+                }
+            }
+            if model.usesVoice {
+                Section("Who understands you") {
+                    Choice("Speech to text", hint: "With a service this Mac listens along, for “stop” and for when the service fails.",
+                           selection: Binding(get: { model.ears }, set: { choose($0) }), [(.mac, "This Mac"), (.service, "A service"), (.conversation, "A conversation")])
+                    if model.ears == .conversation { Hint("A model hears your voice itself and may answer small talk. It can do nothing on this Mac: what you ask for goes through the same steps and questions as always.") }
+                    if model.ears != .mac { key }
+                    if let problem = model.voiceProblem { Notice("The last sentence was understood on this Mac: \(problem).", .warning) }
+                }
+            }
+            Section("Answers") {
+                Choice("Answer aloud", hint: "Important updates are how a task ended, and a step that needs your OK.", selection: $model.preferences.replies, [(.off, "Never"), (.updates, "Important updates"), (.full, "Everything it says")])
+                if model.preferences.replies != .off {
+                    Choice("Voice", selection: Binding(get: { model.speaksElsewhere }, set: { if $0 { wish = .mouth } else { model.change(speaksElsewhere: false) } }), [(false, "This Mac"), (true, "A service")])
+                    if model.speaksElsewhere, model.ears == .mac { key }
+                }
+            }
+        }
+        .alert(title, isPresented: Binding(get: { wish != nil }, set: { if !$0 { wish = nil } }), presenting: wish) { wish in
+            Button("Agree") { agree(wish) }
+            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+        } message: { Text(message($0)) }
+    }
+
+    @ViewBuilder private var key: some View {
+        if model.hasVoiceKey { Hint("Costs well under a cent for a sentence, with your key for \(model.gateway.name).") } else {
+            Notice("There is no key for \(model.gateway.name), so this Mac does it. Choose that provider under Model and add one.", .warning)
+        }
+    }
+
+    private func choose(_ ears: SettingsModel.Ears) { if ears == .mac { model.change(ears: .mac) } else if ears != model.ears { wish = .ears(ears) } }
+    private func agree(_ wish: Wish) {
+        switch wish {
+        case .ears(let ears): model.change(ears: ears)
+        case .mouth: model.change(speaksElsewhere: true)
+        }
+    }
+
+    private var title: String { if case .mouth = wish { "Let a service read answers aloud?" } else { "Send your voice to a service?" } }
+    private func message(_ wish: Wish) -> String {
+        switch wish {
+        case .ears(let ears):
+            "The sound of what you say, and of whoever else can be heard, goes to \(model.gateway.name), which passes it on to \(ears == .conversation ? "OpenAI" : "Microsoft"). It then no longer stays on this Mac. \(Brand.name) keeps no copy; what they do with it is in their terms."
+        case .mouth: "The text of the answers goes to \(model.gateway.name), which passes it on to ElevenLabs. An answer can contain what was on your screen."
+        }
+    }
+}

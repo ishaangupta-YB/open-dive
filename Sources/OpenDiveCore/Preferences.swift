@@ -20,7 +20,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     /// What is said aloud (F-44). Updates are how a task ended, and a step that needs the person.
     public enum Replies: String, Sendable, Hashable, Codable, CaseIterable { case off, updates, full }
 
-    /// Speech that leaves this Mac, and to whom (F-52). They agreed to exactly this provider.
+    /// Speech that leaves this Mac, and to whom . They agreed to exactly this provider.
     public struct CloudVoice: Sendable, Hashable, Codable {
         /// `Provider.id`.
         public var provider: String

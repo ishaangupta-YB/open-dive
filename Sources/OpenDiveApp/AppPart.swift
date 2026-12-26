@@ -13,14 +13,17 @@ import OpenDiveSession
     let desktop: MacDesktop?
     /// The action log and the "always allow" answers, for the settings.
     let history: (any ActionHistory)?
+    /// To say why a service did not understand something. Nil in tests.
+    let voice: MacVoice?
     private(set) var parts: [any AppPart] = []
 
-    init(session: Session, preferences: PreferenceStore, keys: KeyStore, desktop: MacDesktop? = nil, history: (any ActionHistory)? = nil) {
+    init(session: Session, preferences: PreferenceStore, keys: KeyStore, desktop: MacDesktop? = nil, history: (any ActionHistory)? = nil, voice: MacVoice? = nil) {
         self.session = session
         self.preferences = preferences
         self.keys = keys
         self.desktop = desktop
         self.history = history
+        self.voice = voice
     }
 
     /// Makes and launches the parts, in the order of `appParts`.
@@ -41,7 +44,7 @@ enum AppPlace: Hashable, Sendable {
     case settings(SettingsPage = .general)
 }
 
-enum SettingsPage: String, CaseIterable, Sendable { case general, model, privacy, limits, history }
+enum SettingsPage: String, CaseIterable, Sendable { case general, model, voice, privacy, limits, history }
 
 /// One area of the app with its windows. The list below is the only place where they are registered.
 @MainActor protocol AppPart: AnyObject {
