@@ -9,7 +9,7 @@
 
 **Proven**
 - `scripts/test.sh`: 36 tests in `OpenDiveVoiceTests` and 16 in `OpenDiveSessionTests/VoiceTests`, among them 400 random orders of events. 21 faults planted by hand, all found, four of them only after a better test.
-- On the Daytona Mac (`VoiceTests`), with sentences read by `say` in place of the microphone, through `DictationTranscriber`: words right, 7 to 9 partials, last word 33 and 50 ms after the end of the sound, instruction 0.82 s after the last sound (0.8 s of it is the pause), "stop" after 0.25 s. That is a virtual M4, two sentences, one clean voice.
+- On the Daytona Mac (`VoiceTests`), with sentences read by `say` in place of the microphone, through `DictationTranscriber`: words right, 7 to 9 partials, last word 30 to 66 ms after the end of the sound, instruction 0.82 to 0.90 s after the last sound (0.8 s of it is the pause), "stop" after 0.25 to 0.54 s (four runs). That is a virtual M4, two sentences, one clean voice.
 
 **Not proven, and why**
 - A real microphone, echo, a video on the speakers (S-23 in a room), headsets coming and going: the Mac has no microphone. There is **no echo cancellation**: only our own voice is kept out. What a video or another person says while it listens is an instruction.
