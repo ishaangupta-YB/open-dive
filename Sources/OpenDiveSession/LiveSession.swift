@@ -403,13 +403,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let preferences = await parts.preferences()
         guard Self.allows(preferences, job.preferences.model) else { return false }
         await apply(preferences)
-        return true
+        return Self.allows(await parts.preferences(), job.preferences.model)
     }
 
     private func isStillTakenOver(_ id: UUID) async -> Bool {
         guard let job = current(id) else { return false }
         // Looks only once the hand is gone, because it is their screen now, and only while they still allow it.
-        if job.hold == .takeover, await mayLook(for: job), job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), let app = try? await parts.driver.observe(.elements).app.bundleID,
+        // Whether they do is asked last, so that a yes they have just taken back counts.
+        if job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: true), await mayLook(for: job), job.hold == .takeover, let app = try? await parts.driver.observe(.elements).app.bundleID,
            current(id) != nil, job.hold == .takeover, parts.watcher.mayResume(after: job.lastTier, sameApp: job.appID == nil || job.appID == app) { await letGo(job, byPerson: false) }
         guard current(id) != nil, job.hold == .takeover else { job.waitsForQuiet = false; return false }
         return true
