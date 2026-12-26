@@ -8,7 +8,8 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct LogTests {
     static func files(in folder: URL) -> [String: Data] {
         var out: [String: Data] = [:]
-        for case let name as String in FileManager.default.enumerator(atPath: folder.path) ?? .init() {
+        // Not an enumerator: on a Mac an empty one of those throws, which ends the whole run.
+        for name in FileManager.default.subpaths(atPath: folder.path) ?? [] {
             if let data = try? Data(contentsOf: folder.appending(path: name)), !name.isEmpty { out[name] = data }
         }
         return out
