@@ -147,7 +147,8 @@ import OpenDiveSession
         input = new.input
     }
 
-    @ObservationIgnored private var ending: TaskResult?, input = SessionState.Input.typing
+    @ObservationIgnored private var ending: TaskResult?
+    @ObservationIgnored private var input = SessionState.Input.typing
 
     /// The log's newest line without an app says how the task ended, and the steps before it go back to the end of the one before.
     private func readSteps() {

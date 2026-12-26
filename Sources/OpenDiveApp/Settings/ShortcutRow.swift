@@ -5,7 +5,7 @@ import SwiftUI
 /// Shows a shortcut and records another one. `ShortcutCheck` decides which can be used.
 struct ShortcutRow: View {
     let store: PreferenceStore
-    var title = "Shortcut", hint = "Opens the bar from any app.", key = \Preferences.shortcut
+    var title = "Shortcut", hint = "Opens the bar from any app.", key: WritableKeyPath<Preferences, Preferences.Shortcut> & Sendable = \.shortcut
     @State private var recorder = ShortcutRecorder()
 
     var body: some View {
@@ -27,9 +27,9 @@ struct ShortcutRow: View {
     private(set) var problem: ShortcutCheck.Problem?
     @ObservationIgnored private var monitor: Any?
 
-    @ObservationIgnored private var key = \Preferences.shortcut
+    @ObservationIgnored private var key: WritableKeyPath<Preferences, Preferences.Shortcut> & Sendable = \.shortcut
 
-    func start(_ store: PreferenceStore, _ key: WritableKeyPath<Preferences, Preferences.Shortcut> = \.shortcut) {
+    func start(_ store: PreferenceStore, _ key: WritableKeyPath<Preferences, Preferences.Shortcut> & Sendable = \.shortcut) {
         stop()
         self.key = key
         (isRecording, problem) = (true, nil)
