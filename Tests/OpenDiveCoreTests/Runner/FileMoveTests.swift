@@ -143,4 +143,18 @@ extension FileMoveTests {
         #expect(assess(file, .key(.character("o"), modifiers: .command)).tier == .runUndoable)
         #expect(assess([e(0, "Image", "Report", value: "Report.app", .file(in: "x"))], .key(.character("o"), modifiers: .command)).tier == .confirmPhysically)
     }
+
+    /// The gate's wrong "done": the list said it, and the model repeated it without noticing.
+    @Test func whatLooksLikeAMistakeIsPointedOut() {
+        func move(_ id: Int, _ name: String, _ now: String, folder: Bool = false) -> FileMove { FileMove(id: id, name: name, isFolder: folder, from: "To sort", now: now) }
+        var s = Snapshot(generation: 1, app: AppInfo(bundleID: "a", name: "A"), elements: [UIElement(id: ElementID(generation: 1, index: 0), role: "TextField", label: "last.csv", entry: .file(in: "To sort")),
+                                                                                          UIElement(id: ElementID(generation: 1, index: 1), role: "TextField", label: "other.csv", entry: .file(in: "elsewhere"))])
+        func odd() -> [String] { s.outline().split(separator: "\n").filter { $0.hasPrefix("look closely") }.map(String.init) }
+        s.moves = [move(1, "letter.txt", "To sort/Documents"), move(2, "setup.zip", "To sort/Downloads"), move(3, "README", "To sort/Documents"), move(4, "LICENSE", "To sort/Downloads")]
+        #expect(odd().isEmpty)
+        s.moves += [move(5, "notes.TXT", "To sort/Downloads"), move(6, "a.csv", "To sort/Tables"), move(7, "Images", "To sort/Tables", folder: true)]
+        #expect(odd() == [#"look closely: some .csv files were moved and these were not: "last.csv""#,
+                          #"look closely: the .txt files are in 2 different folders: "letter.txt" in "To sort/Documents"; "notes.TXT" in "To sort/Downloads""#,
+                          #"look closely: whole folders were moved, not only files: "Images""#])
+    }
 }

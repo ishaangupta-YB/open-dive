@@ -174,4 +174,25 @@ extension Live.FinderTests {
         #expect(missing.isEmpty, "\(missing.count) in \(looks) looks")
         try await show(.icons, in: desktop)
     }
+
+    /// The gate did it with keys alone, and ⌥⌘V moved nothing.
+    @Test(arguments: [1, 2]) func cutAndPasteWithKeysAlone(view: Int) async throws {
+        let folder = try folder(["Images"], ["a.txt", "b.txt"]), desktop = MacDesktop()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await open(folder, in: desktop)
+        try await show(View(rawValue: view)!, in: desktop)
+        func now() async throws -> Snapshot { try await desktop.observe(.elements) }
+        for (name, key) in [("a.txt", "c"), ("Images", "")] {
+            let s = try await now()
+            #expect(await why(.click(.element(try file(name, s, in: folder).id)), s, desktop) == nil)
+            if !key.isEmpty { #expect(await why(.key(.character("c"), modifiers: .command), try await now(), desktop) == nil) }
+        }
+        #expect(await why(.key(.down, modifiers: .command), try await now(), desktop) == nil)
+        for _ in 0..<100 where try await now().app.windowTitle != "Images" { try await Task.sleep(for: .milliseconds(20)) }
+        let s = try await now()
+        print("METRIC paste into \(s.app.windowTitle), focus \(s.elements.first(where: \.isFocused).map { "\($0.role) \($0.label)" } ?? "none")")
+        #expect(await why(.key(.character("v"), modifiers: [.command, .option]), s, desktop) == nil)
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Images/a.txt").path))
+        try await show(.icons, in: desktop)
+    }
 }

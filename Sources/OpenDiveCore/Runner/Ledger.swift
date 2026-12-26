@@ -41,7 +41,7 @@ struct Ledger: Sendable {
     mutating func question(_ moves: [FileMove]) -> String? {
         guard !moves.isEmpty, moves != checked else { return nil }
         checked = moves
-        return "Not finished yet. The newest screen lists under \"moved in this task\" what your steps really moved, and where it is now, as read from the disk. Compare it, item by item, with what the user asked for: is everything there, in the right place, and did nothing go along that should have stayed? If something is wrong or left, put it right. Then finish with a summary that says only what is true."
+        return "Not finished yet. The newest screen lists under \"moved in this task\" what your steps really moved, and where it is now, as read from the disk. Compare it, item by item, with what the user asked for: is everything there, in the right place, and did nothing go along that should have stayed? Lines that begin with \"look closely\" are often a mistake. If something is wrong or left, put it right. Then finish with a summary that says only what is true."
     }
 
     /// Whether it says that something did not happen.

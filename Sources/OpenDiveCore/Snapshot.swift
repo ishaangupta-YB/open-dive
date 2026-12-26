@@ -299,8 +299,37 @@ extension Snapshot {
             let here = moves.filter { $0.now == place }, names = here.prefix(100).map { ($0.isFolder ? "the folder " : "") + quoted($0.name) }.joined(separator: ", ")
             let more = here.count > 100 ? " and \(here.count - 100) more" : ""
             return "moved in this task, " + (place.map { "now in the folder \(quoted($0))" } ?? "and nobody knows where to") + ": \(names)\(more)"
-        }
+        } + oddities.map { "look closely: \($0)" }
     }
+
+    /// What is often a mistake, and may be meant. A model read a list with one .txt among the downloads, repeated it in its summary,
+    /// and did not notice.
+    private var oddities: [String] {
+        func kind(_ name: String) -> String? {
+            guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return nil }
+            let kind = ScreenText.clean(name[dot...].lowercased(), limit: 12)
+            return kind.dropFirst().isEmpty || !kind.dropFirst().allSatisfy { $0.isLetter || $0.isNumber } ? nil : kind
+        }
+        func quoted(_ names: [String]) -> String { names.prefix(20).map { "\"\(ScreenText.clean($0, limit: 80))\"" }.joined(separator: ", ") + (names.count > 20 ? " and \(names.count - 20) more" : "") }
+        var out: [String] = []
+        let files = Dictionary(grouping: moves.filter { !$0.isFolder }) { kind($0.name) }
+        for (kind, moved) in files.sorted(by: { ($0.key ?? "") < ($1.key ?? "") }) {
+            guard let kind else { continue }
+            let places = Dictionary(grouping: moved) { $0.now ?? "" }
+            if places.count > 1 {
+                out.append("the \(kind) files are in \(places.count) different folders: " + places.sorted { $0.key < $1.key }.map { "\(quoted($0.value.map(\.name))) in \($0.key.isEmpty ? "an unknown place" : quoted([$0.key]))" }.joined(separator: "; "))
+            }
+            let sources = Set(moved.map(\.from)), left = elements.filter { e in
+                guard case .file(let place)? = e.entry, sources.contains(place), e.role != "Row" else { return false }
+                return Self.isKind(e.value ?? e.label, kind)
+            }.map(\.label)
+            if !left.isEmpty { out.append("some \(kind) files were moved and these were not: \(quoted(left))") }
+        }
+        let folders = moves.filter(\.isFolder).map(\.name)
+        if !folders.isEmpty { out.append("whole folders were moved, not only files: \(quoted(folders))") }
+        return out
+    }
+    private static func isKind(_ name: String, _ kind: String) -> Bool { name.lowercased().hasSuffix(kind) }
 }
 
 /// Cleaning for text read off the screen, which may be written by an attacker.
