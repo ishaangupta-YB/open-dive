@@ -10,6 +10,7 @@
   scripts/mac.py <sandbox id> firstrun [seconds] [press]     builds the app, opens it and writes down when each step of setup
                                                     is on show, while somebody at its screen goes through it. With "press" it does that
                                                     itself, with the permissions of the test app
+  scripts/mac.py <sandbox id> record [scene,...]    saves screens of real apps for eval/divemac in dist/screens there
   scripts/mac.py <sandbox id> ears                  once per Mac: a sound device that plays into its own microphone (BlackHole, needs
                                                     sudo there), and a second app that may use it. Answer its questions, then again
   scripts/mac.py <sandbox id> hear <filter>         the tests that listen to that device
@@ -172,6 +173,10 @@ class Mac:
         self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
 
+    def record(self, only=""):
+        commit, folder = self.copy(), self.folder()
+        self.follow(f"cd {folder} && /usr/bin/python3 eval/divemac/content.py /tmp/divemac && (/usr/sbin/cupsfilter /tmp/divemac/Letter.txt > /tmp/divemac/Letter.pdf 2>/dev/null; true) && swift build --product OpenDiveRecorder && ./scripts/with-screen.sh .build/debug/OpenDiveRecorder eval/divemac/scenes.json dist/screens {only} && tar czf dist/screens.tgz -C dist screens", commit)
+
     def firstrun(self, seconds="600", press=""):
         commit, folder = self.copy(), self.folder()
         pipe = f"{folder}.key"
@@ -189,7 +194,7 @@ class Mac:
         done = 0
         while "mac-tests: exit" not in (text := (self.read(log) or b"").decode(errors="replace")):
             for line in text[done:].splitlines():
-                if any(m in line for m in ("error:", "✘", "↳", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
+                if any(m in line for m in ("error:", "✘", "↳", "METRIC", "MUTATION", "RUN", "GATE", "SCENE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
             time.sleep(6)
         print(text[done:][-1500:])
@@ -202,5 +207,5 @@ class Mac:
         sys.exit(0 if text.rstrip().endswith("exit 0") else 1)
 
 
-if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "gate", "firstrun", "ears", "hear", "get"): sys.exit(__doc__)
+if len(sys.argv) < 3 or sys.argv[2] not in ("setup", "screen", "build", "run", "gate", "record", "firstrun", "ears", "hear", "get"): sys.exit(__doc__)
 getattr(Mac(sys.argv[1]), sys.argv[2])(*sys.argv[3:])

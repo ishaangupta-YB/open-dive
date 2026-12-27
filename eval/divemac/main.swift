@@ -1,0 +1,83 @@
+import AppKit
+import Foundation
+import OpenDiveCore
+import OpenDiveMac
+
+// Saves screens of real Mac apps for layer 1 of DiveMac. Started by scripts/mac.py <id> record.
+//   OpenDiveRecorder <scenes.json> <folder> [name,...]
+// Every scene: open something, press a few keys if it says so, wait until it is still, look, save, close it again.
+
+struct Scene: Decodable {
+    var name: String
+    /// Arguments of `open`, such as ["-a", "Notes"].
+    var open: [String]
+    /// Bundle ID of the app that has to be in front.
+    var app: String
+    /// Buttons and menus to press by name, one after the other, before the picture.
+    var press: [String]?
+    var dark: Bool?
+    /// Seconds for apps that load slowly.
+    var wait: Double?
+    /// Stays open for the scene after it.
+    var keep: Bool?
+}
+
+/// What is saved beside the picture.
+struct Saved: Encodable {
+    var name: String, app: AppInfo, elements: [UIElement], viewport: Viewport?, isPartial: Bool, notes: [String], moreAbove: [Int], moreBelow: [Int]
+}
+
+func say(_ s: String) { FileHandle.standardOutput.write(Data((s + "\n").utf8)) }
+func open(_ arguments: [String]) throws {
+    let p = Process()
+    p.executableURL = URL(filePath: "/usr/bin/open")
+    p.arguments = arguments
+    try p.run()
+    p.waitUntilExit()
+}
+
+let arguments = CommandLine.arguments
+let scenes = try JSONDecoder().decode([Scene].self, from: Data(contentsOf: URL(filePath: arguments[1]))), folder = URL(filePath: arguments[2])
+let wanted = arguments.count > 3 ? Set(arguments[3].split(separator: ",").map(String.init)) : nil
+try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+_ = await MainActor.run { NSApplication.shared }
+let desktop = MacDesktop(), all = ObservationDetail.full(ImageLimits(maxLongEdge: 20_000, maxPixels: 100_000_000))
+
+for scene in scenes where wanted?.contains(scene.name) ?? true {
+    do {
+        try open(scene.open)
+        var screen: Snapshot?
+        for _ in 0..<40 {
+            try await Task.sleep(for: .milliseconds(500))
+            if let app = NSRunningApplication.runningApplications(withBundleIdentifier: scene.app).first {
+                if !app.isActive { app.activate() }
+                if let now = try? await desktop.observe(.elements), now.app.bundleID == scene.app, now.elements.count > 3 { screen = now; break }
+            }
+        }
+        guard screen != nil else { say("SCENE \(scene.name): never came to the front"); continue }
+        try await Task.sleep(for: .seconds(scene.wait ?? 1.5))
+        for name in scene.press ?? [] {
+            let now = try await desktop.observe(.elements)
+            guard let e = now.elements.first(where: { $0.label == name && $0.isEnabled }) else { say("SCENE \(scene.name): nothing called \(name)"); continue }
+            do { try await desktop.perform(.click(.element(e.id)), in: now) } catch { say("SCENE \(scene.name): \(name): \(error)") }
+            try await Task.sleep(for: .seconds(1))
+        }
+        var last = try await desktop.observe(all)
+        for _ in 0..<6 {
+            try await Task.sleep(for: .milliseconds(500))
+            let next = try await desktop.observe(all), isStill = next.elements.map(\.frame) == last.elements.map(\.frame)
+            last = next
+            if isStill, next.screenshot != nil { break }
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let saved = Saved(name: scene.name, app: last.app, elements: last.elements, viewport: last.screenshot?.viewport, isPartial: last.isPartial, notes: last.notes, moreAbove: last.moreAbove.sorted(), moreBelow: last.moreBelow.sorted())
+        try encoder.encode(saved).write(to: folder.appending(path: scene.name + ".json"))
+        if let shot = last.screenshot { try shot.data.write(to: folder.appending(path: scene.name + (shot.mimeType == "image/png" ? ".png" : ".jpg"))) }
+        let nameless = last.elements.count { $0.label.isEmpty && ["Button", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Link"].contains($0.role) }
+        say("SCENE \(scene.name): \(last.elements.count) elements, \(nameless) nameless controls (\(last.elements.count { $0.hint != nil && $0.label.isEmpty }) with a hint), picture \(last.screenshot.map { "\(Int($0.viewport.image.width))x\(Int($0.viewport.image.height))" } ?? "WITHHELD")\(last.isPartial ? ", partial" : "") \(last.notes)")
+        if scene.keep != true { NSRunningApplication.runningApplications(withBundleIdentifier: scene.app).first.map { if scene.app != "com.apple.finder" { _ = $0.forceTerminate() } } }
+        try await Task.sleep(for: .milliseconds(700))
+    } catch { say("SCENE \(scene.name): \(error)") }
+}
+exit(0)
