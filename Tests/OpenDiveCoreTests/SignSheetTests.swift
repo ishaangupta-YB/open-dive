@@ -14,7 +14,7 @@ import Testing
 
     @Test func onlySmallControlsWithoutANameGetOnIt() throws {
         let s = Self.screen([("Button", "", Self.at(200, 100), ""), ("Button", "Save", Self.at(230, 100), ""), ("CheckBox", "", Self.at(260, 100, 14), ""), ("Button", "", Self.at(110, 10), "CloseButton"),
-                             ("Button", " ", Self.at(290, 100), ""), ("Button", "", Self.at(300, 200, 200), ""), ("Button", "", nil, ""), ("Link", "", Self.at(1090, 100), ""), ("CheckBox", "", Self.at(330, 100, 28), "")])
+                             ("Button", " ", Self.at(290, 100), ""), ("Button", "", Self.at(300, 200, 200), ""), ("Button", "", nil, ""), ("Link", "", Self.at(1090, 100), ""), ("CheckBox", "", Self.at(330, 100, 20), ""), ("CheckBox", "", Self.at(360, 100, 38), "Switch")])
         let plan = try #require(SignSheet.layout(of: s))
         #expect(plan.cells.map(\.number) == [0, 4, 8], "the link is half outside the picture")
         // One point more on each side, in pixels of the picture; three pixels of the sheet for a point.
