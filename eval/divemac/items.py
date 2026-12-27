@@ -93,5 +93,8 @@ for name, signs in SIGNS.items():
         elif ask: print("not once:", name, label, len(there))
 questions = pathlib.Path(__file__).with_name("questions.json")
 if questions.exists(): items += [q for q in json.loads(questions.read_text()) if (folder / (q["screen"] + ".json")).exists()]
+# A welcome page with one button is easy. Both kinds are counted apart, so that the easy ones hide nothing.
+size = {p.stem: sum(bool(e["label"].strip()) for e in json.loads(p.read_text())["elements"]) for p in folder.glob("*.json")}
+for i in items: i["tags"] = [i["tags"][0], "busy" if size[i["screen"].removesuffix("-blind")] >= 40 else "sparse"]
 out.write_text(json.dumps(items, indent=1, ensure_ascii=False) + "\n")
-print(len(items), "items,", {t: sum(t in i["tags"] for i in items) for t in ("named", "nameless", "twin", "sign", "question")})
+print(len(items), "items,", {t: sum(t in i["tags"] for i in items) for t in ("named", "nameless", "twin", "sign", "question", "busy", "sparse")}, "screens:", {t: len({i["screen"].removesuffix("-blind") for i in items if t in i["tags"]}) for t in ("busy", "sparse")})
