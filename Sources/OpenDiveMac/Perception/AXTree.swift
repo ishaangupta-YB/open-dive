@@ -100,6 +100,7 @@ enum AXTree {
         var area: Int? = nil, isCutAbove = false, isCutBelow = false
         /// Belongs to the sidebar of a Finder window.
         var isInSidebar = false
+        var isInPage = false
         /// Many pages keep a link or two above their top, for keyboards. Nobody can scroll to those.
         var hasOnlyLinksAbove = true
     }
@@ -170,7 +171,7 @@ enum AXTree {
                 let isNamed = !item.label.isEmpty || isPlace || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
                 // Finder's window has two lists. The files are in the one that it calls ListView in every language.
                 let isInSidebar = visit.isInSidebar || item.role == "Outline" && isFinderWindow && item.identifier != "ListView"
-                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area, isInSidebar: isInSidebar))
+                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area, isInSidebar: isInSidebar, isInPage: visit.isInPage))
                 nodes[me].item.isFocused = isFocused
                 if let parent = visit.parent { nodes[parent].children.append(me) }
                 if clipping.contains(item.role), let frame = item.frame, !frame.size.isEmpty { clip = clip?.intersection(frame) ?? frame }
@@ -204,6 +205,11 @@ enum AXTree {
         for (i, details) in zip(controls, ask(controls.map { nodes[$0].handle }, before: deadline, details)) {
             guard let details else { tree.isComplete = false; continue }
             describe(&nodes[i].item, details)
+        }
+        // What has neither a name nor a help text may still say in the page's code what it is.
+        let signs = nodes.indices.filter { nodes[$0].isInPage && nodes[$0].isListed && pressed.contains(nodes[$0].item.role) && nodes[$0].item.label.isEmpty && nodes[$0].item.hints.allSatisfy(\.isEmpty) }
+        for (i, hint) in zip(signs, ask(signs.map { nodes[$0].handle }, before: deadline, webHint)) {
+            if let hint, !hint.isEmpty { nodes[i].item.hints.append(hint) }
         }
         for i in nodes.indices where nodes[i].item.role == "Window" || nodes[i].item.role == "Sheet" {
             guard let button = element(nodes[i].handle.ref, "AXDefaultButton"), let hit = nodes.firstIndex(where: { CFEqual($0.handle.ref, button) }) else { continue }
@@ -496,6 +502,19 @@ enum AXTree {
         item.isEnabled = passive.contains(item.role) || details.first as? Bool ?? true
         item.hints += details.dropFirst().compactMap { $0 as? String }
         item.isDescribed = true
+    }
+
+    private static let pressed: Set<String> = ["Button", "Link", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch"]
+    private static let web = Names("AXDOMClassList", "AXDOMIdentifier", "AXURL")
+    /// Empty when there is nothing to say. The picture in a button often says more than the button.
+    private static func webHint(_ e: AXUIElement) -> String? {
+        var names: [String] = [], addresses: [URL] = []
+        for part in [e] + (copy(e, "AXChildren") as? [AXUIElement] ?? []).prefix(3) {
+            guard let v = attributes(part, web) else { continue }
+            names += (v[0] as? [String] ?? []) + [v[1] as? String].compactMap(\.self)
+            if let url = v[2] as? URL { addresses.append(url) }
+        }
+        return WebHint.words(names: names, addresses: addresses) ?? ""
     }
 
     private static func attributes(_ e: AXUIElement, _ names: Names, _ error: inout AXError) -> [AnyObject]? {
