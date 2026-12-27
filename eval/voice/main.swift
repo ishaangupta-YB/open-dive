@@ -61,11 +61,11 @@ struct NoEars: Transcriber {
 
 func engine(_ name: String) async throws -> any Transcriber {
     #if os(macOS)
-    // mac, mac:calm, mac:names, mac:calm:names. The names are those of a likely moment: running apps and a few people. A third of the
+    // mac, mac:hasty, mac:names, mac:hasty:names. The names are those of a likely moment: running apps and a few people. A third of the
     // commands hold one of them, and the others show whether the list does harm.
     if name.hasPrefix("mac") {
         let likely = ["Finder", "Safari", "Mail", "Calendar", "Notes", "Messages", "Visual Studio Code", "GitHub", "System Settings", "Slack", "Figma", "Notion", "Spotify", "Preview", "TextEdit", "Terminal", "Priya Sharma", "Annika", "Marcus", "Dana", "Bluetooth", "Downloads", "Xcode", "Numbers", "Keynote"]
-        let mac = AppleTranscriber(language: Locale(identifier: name.contains(":india") ? "en-IN" : "en-US"), options: .init(isHasty: !name.contains(":calm")), names: { name.contains(":names") ? likely : [] }); try await mac.prepare(); FileHandle.standardError.write(Data("mac: \(mac.engine!)\n".utf8)); return mac }
+        let mac = AppleTranscriber(language: Locale(identifier: name.contains(":india") ? "en-IN" : "en-US"), options: .init(isHasty: name.contains(":hasty")), names: { name.contains(":names") ? likely : [] }); try await mac.prepare(); FileHandle.standardError.write(Data("mac: \(mac.engine!)\n".utf8)); return mac }
     #endif
     let parts = name.split(separator: ":", maxSplits: 1).map(String.init)
     guard parts.count == 2, ["hears", "talks"].contains(parts[0]), let key = ProcessInfo.processInfo.environment["VERCEL_API_KEY"] else { print("no such engine, or no key: \(name)"); exit(2) }

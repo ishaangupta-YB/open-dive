@@ -1,5 +1,3 @@
-import OpenDiveCore
-
 /// A voice that is installed on this Mac.
 public struct SystemVoice: Sendable, Hashable, Identifiable {
     public enum Quality: Int, Sendable, Hashable, Comparable {
@@ -37,20 +35,4 @@ public struct SystemVoice: Sendable, Hashable, Identifiable {
 
     /// Whether a better one is only a download of macOS away.
     public static func lacksGoodOne(_ all: [SystemVoice], for language: String) -> Bool { ranked(all, for: language).first.map { $0.quality == .compact } ?? true }
-}
-
-/// The words a transcriber should expect at this moment: at most a few, because a list of words that nobody says turns others into them.
-public enum LikelyNames {
-    public static let most = 25
-    /// `names`: the most likely first. Short words sound like ordinary speech and are left out.
-    public static func list(_ names: [String]) -> [String] {
-        var seen: Set<String> = [], out: [String] = []
-        for name in names {
-            let name = ScreenText.clean(name, limit: 40)
-            guard name.count >= 4, name.contains(where: \.isLetter), name.split(separator: " ").count <= 3, seen.insert(name.lowercased()).inserted else { continue }
-            out.append(name)
-            if out.count == most { break }
-        }
-        return out
-    }
 }
