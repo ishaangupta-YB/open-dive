@@ -58,6 +58,7 @@ extension Live.FinderTests {
         s = try await desktop.observe(.elements)
         #expect(Set(s.elements.filter { $0.isSelected && $0.role != "Row" && $0.entry == .file(in: folder.lastPathComponent) }.map(\.label)) == ["a.txt", "a copy.txt"])
         #expect(!s.outline().contains(#""" selected"#), "something chosen has no name in \(s.outline())")
+        #expect(try await desktop.observe(.full()).notes.contains { $0.hasPrefix("Dragging one selected file") })
         #expect(await why(.drag(from: .element(try file("a.txt", s, in: folder).id), to: .element(try file("Documents", s, in: folder).id)), s, desktop) == nil)
         #expect(exists("Documents/a.txt") && exists("Documents/a copy.txt") && exists("b.txt") && exists("c.png") && exists("Images"))
         s = try await desktop.observe(.elements)

@@ -1,13 +1,13 @@
 # tests: aQuestionIsNoSuccess
 diff --git a/Sources/OpenDiveMac/Control/FileDrag.swift b/Sources/OpenDiveMac/Control/FileDrag.swift
-index 586616c..79fa9a2 100644
+index 84eabb3..369e6bb 100644
 --- a/Sources/OpenDiveMac/Control/FileDrag.swift
 +++ b/Sources/OpenDiveMac/Control/FileDrag.swift
-@@ -127,6 +127,7 @@ struct FileDrag: Sendable {
+@@ -142,6 +142,7 @@ struct FileDrag: Sendable {
          func arrived() -> Int {
              items.count { item in item.id.folder.map { now in destination.map { $0 == now } ?? (now != item.from) } ?? false }
          }
 +        if arrived() < 99 { return }
+         var asked = 0
          for _ in 0..<60 {
              if arrived() == items.count { return try await rest() }
-             if isAsking() { throw DriverError.partlyDone("Finder is asking something") }
