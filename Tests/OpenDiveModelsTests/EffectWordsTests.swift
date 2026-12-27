@@ -24,4 +24,10 @@ import Testing
         for p in Provider.all where p.isLocal { #expect(URL(string: p.url)?.host == "127.0.0.1", "\(p.id)") }
         for p in Provider.all where !p.isLocal { #expect(p.url.hasPrefix("https://"), "\(p.id)") }
     }
+
+    /// What may keep everything it is sent is for our tests, and nobody can choose it.
+    @Test func theSourceForTestsIsNotOffered() {
+        #expect(Provider.named("sybil") != nil && !Provider.all.contains { $0.id == "sybil" } && !ProviderFacts.all.contains { $0.providers.contains("sybil") })
+        #expect(Preferences().model.hasPrefix("openrouter:") && Preferences().strongerModel?.hasPrefix("sybil") != true)
+    }
 }

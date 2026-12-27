@@ -29,7 +29,11 @@ public struct Provider: Sendable, Hashable {
         case deepSeek
     }
 
-    public static func named(_ id: String) -> Provider? { all.first { $0.id == id } }
+    public static func named(_ id: String) -> Provider? { (all + forTests).first { $0.id == id } }
+
+    /// Not offered in the app, and found only by its exact name. Sybil is free until 2027-01-01 09:00 Pacific and may store all it gets, so
+    /// it sees made-up content and nobody's screen. After that day it costs money.
+    static let forTests = [Provider(id: "sybil", name: "Sybil", format: .chat, url: "https://api.hub.sybil.com/v1/chat/completions", keys: ["SYBIL_KEY"], thinking: .reasoningEffort)]
 
     public static let all: [Provider] = [
         Provider(id: "openai", name: "OpenAI", format: .openAI, url: "https://api.openai.com/v1/responses", keys: ["OPENAI_API_KEY"]),
