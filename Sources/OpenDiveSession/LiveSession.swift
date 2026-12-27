@@ -42,7 +42,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var keyWentDown: ContinuousClock.Instant?
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
-    private var early = EarlyStart()
+    private var early: EarlyStart
     /// What was begun because of the sentence that is being spoken.
     private var begunEarly: Job?
     /// What the driver was last told to hide.
@@ -53,6 +53,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     init(_ parts: SessionParts, timing: SessionTiming, onChange: @escaping @Sendable (SessionState) -> Void = { _ in }) {
         self.parts = parts
         self.timing = timing
+        early = EarlyStart(steady: timing.steady)
         self.onChange = onChange
         folder = PrivateFolder(url: parts.folder)
         log = ActionLog(folder: folder)
@@ -399,8 +400,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 // How the last task ended stays on show until the person says something new.
                 if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
             }
-            let command = early.hear(hearing.text)
-            if let command, job == nil { start(command, isSpoken: false, isEarly: true) }
+            switch early.hear(hearing.text) {
+            case .begin(let command): if job == nil { start(command, isSpoken: false, isEarly: true) }
+            case .drop: if let job, job.isEarly { Task(priority: .high) { await end(job, .stopped) } }
+            case .nothing: break
+            }
         case .understanding(let text):
             isClosing = true
             change {
