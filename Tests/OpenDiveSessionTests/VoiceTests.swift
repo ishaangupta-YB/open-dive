@@ -313,6 +313,66 @@ import Testing
         #expect(!room.bench.shelf.states.withLock { $0.contains { $0.ending == .stopped } })
     }
 
+    /// ADR-0012: while somebody speaks the next step waits. Words that add something change nothing about it, and are read with the next
+    /// screen. A correction takes back what was planned.
+    @Test(arguments: [("and also tell Ann", true), ("no, write eggs", false)]) func theNextStepWaitsForTheWords(_ words: String, adds: Bool) async {
+        let mayPlan = Mutex(false)
+        let room = Room([], items: SteeringTests.page)
+        let model = room.bench.model([{ h in
+            while !mayPlan.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+            return [.action(.type("milk", into: h.find("Body")))]
+        }, finish("ok"), finish("ok")])
+        await room.listen()
+        await room.say("write milk")
+        await room.bench.until { $0.sendingTo != nil }
+        room.voice.understand(String(words.prefix(4)))
+        await room.bench.until("it hears") { $0.hearing?.text.isEmpty == false }
+        mayPlan.withLock { $0 = true }
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(room.bench.last.steps == 0 && room.bench.last.phase == .working, "a step in the middle of the sentence")
+        await room.say(words)
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.steps == (adds ? 1 : 0))
+        #expect(model.calls.last?.userWords == ["write milk", words] && model.calls.count == 2)
+    }
+
+    /// Whoever begins to say something and leaves it, or a sentence that is lost, must not leave the task waiting.
+    @Test func aSentenceThatComesToNothingHoldsNothing() async {
+        let mayPlan = Mutex(false)
+        let room = Room([], items: SteeringTests.page)
+        _ = room.bench.model([{ h in
+            while !mayPlan.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+            return [.action(.type("milk", into: h.find("Body")))]
+        }, finish("ok")])
+        await room.listen()
+        await room.say("write milk")
+        await room.bench.until { $0.sendingTo != nil }
+        room.voice.understand("and al")
+        await room.bench.until("it hears") { $0.hearing?.text.isEmpty == false }
+        mayPlan.withLock { $0 = true }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(room.bench.last.steps == 0)
+        room.voice.giveUp()
+        #expect(await room.bench.until { $0.ending != nil }.steps == 1)
+    }
+
+    @Test func aStopDoesNotWaitForTheWords() async {
+        let room = Room([], items: SteeringTests.page)
+        _ = room.bench.model([{ h in try await Task.sleep(for: .milliseconds(30)); return [.action(.type("milk", into: h.find("Body")))] }])
+        await room.listen()
+        await room.say("write milk")
+        room.voice.understand("and al")
+        await room.bench.until("it hears") { $0.hearing?.text == "and al" }
+        try? await Task.sleep(for: .milliseconds(80))
+        await room.session.send(.stop)
+        #expect(room.bench.last.ending == .stopped && room.bench.last.steps == 0)
+    }
+
+    @Test func onlyWhatPlainlyAddsIsAnAddition() {
+        for text in ["and also tell Ann", "Also the one from Tom.", "then close the window", "the blue one too", "after that print it"] { #expect(EarlyStart.adds(text), "\(text)") }
+        for text in ["no, the second one", "and don't send it", "and stop", "the second one", "and only the first", "and wait", "and if it rains", "and undo that", "and"] { #expect(!EarlyStart.adds(text), "\(text)") }
+    }
+
     /// To press fn is one event: the agent hears "the talk key" and "somebody is at the keyboard" in either order, and after a tap
     /// the second may come when the key is up again. Nothing was said, so the task goes on by itself.
     @Test(arguments: ["pause, down, up", "down, pause, up", "down, up, pause"]) func theTalkKeyAloneDoesNotLeaveATaskPaused(_ order: String) async {

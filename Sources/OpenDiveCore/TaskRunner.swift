@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct RunLimits: Sendable {
     public var maxTurns = 40
@@ -23,6 +24,8 @@ public struct RunLimits: Sendable {
     public var remarkLength = 280
     /// How long to let a scroll or an animation come to rest before showing the screen to the model.
     public var rest: Duration = .milliseconds(400)
+    /// How long a step waits while the person goes on speaking. Somebody who dictates for longer, or a radio, does not stop the work.
+    public var maxWordsWait: Duration = .seconds(30)
     public init() {}
 }
 
@@ -195,6 +198,26 @@ public actor TaskRunner {
         return true
     }
 
+    /// Words that only add something (ADR-0012): the step that runs and what is planned go on, and the model reads them with the next
+    /// screen. False when the task has just ended and will not hear them.
+    public func add(_ text: String, notes: [String] = []) -> Bool {
+        guard !isOver, !isStopped else { return false }
+        inbox += [.user(text)] + notes.map { .note($0) }
+        return true
+    }
+
+    /// While the person speaks the step in progress ends and the next one waits. Set without waiting for anything.
+    public nonisolated func holdForWords(_ holds: Bool) { words.withLock { $0 = holds ? $0 ?? .now : nil } }
+    private nonisolated let words = Mutex<ContinuousClock.Instant?>(nil)
+
+    private func waitForWords() async throws {
+        func waits() -> Bool { words.withLock { $0.map { .now - $0 < limits.maxWordsWait } ?? false } }
+        guard waits() else { return }
+        deadline.hold()
+        defer { deadline.goOn() }
+        while waits() { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
     private func cancelTurn() {
         turn?.cancel()
         work.cancelAll()
@@ -336,6 +359,7 @@ public actor TaskRunner {
                 break events
             case .action(let action, let warning):
                 if let most = limits.maxActions, actions >= most { return .done(.limitReached("step limit")) }
+                try await waitForWords()
                 actions += 1
                 acted = true
                 lastTurnActed = true
