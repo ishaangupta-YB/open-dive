@@ -161,7 +161,7 @@ func main(_ a: Arguments) async throws {
 
     case "screens":
         guard let spec = a.options["model"], let folder = a.options["folder"].map({ URL(filePath: $0) }), let list = a.options["items"] else { throw Problem("screens needs --model, --folder and --items") }
-        let model = try ModelFactory.client(spec, environment: ProcessInfo.processInfo.environment, desktop: .mac)
+        let model = try ModelFactory.client(spec, environment: ProcessInfo.processInfo.environment, desktop: .mac, effort: a.options["effort"])
         let only = a.options["only"].map { Set($0.split(separator: ",").map(String.init)) }
         let items = try JSONDecoder().decode([ScreenItem].self, from: Data(contentsOf: URL(filePath: list))).filter { only?.contains($0.id) ?? only?.contains($0.screen) ?? true }
         let out = URL(filePath: a.options["out"] ?? "eval/results/screens.jsonl"), pause = Duration.seconds(try a.number("pause", 6.5)), runs = try a.number("runs", 1)

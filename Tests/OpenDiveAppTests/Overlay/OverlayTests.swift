@@ -102,15 +102,20 @@ extension Live {
             overlay.show(Self.content())
             overlay.paintMagenta()
             try await Task.sleep(for: .milliseconds(500))
-            let changed = AXUIElementSetAttributeValue(window.ref, "AXFullScreen" as CFString, true as CFBoolean), screen = CGDisplayBounds(CGMainDisplayID())
-            #expect(changed == .success)
-            let list = try await eventually("a full screen") {
+            let screen = CGDisplayBounds(CGMainDisplayID())
+            var asked = 0, last = ContinuousClock.now - .seconds(9)
+            let list = try await eventually("a full screen", within: .seconds(15)) {
+                // While TextEdit is still opening, it answers that it worked and stays as it is.
+                if ContinuousClock.now - last > .seconds(3) {
+                    #expect(AXUIElementSetAttributeValue(window.ref, "AXFullScreen" as CFString, true as CFBoolean) == .success)
+                    (asked, last) = (asked + 1, .now)
+                }
                 let all = windowsOnScreen()
                 return all.contains { $0.processID == editor.processIdentifier && $0.frame.width == screen.width && $0.frame.height > screen.height - 60 } ? all : nil
             }
             try await Task.sleep(for: .seconds(1.5)) // the spaces slide
             let share = try await eventually("the overlay above it") { let m = try await picture().magenta; return m > 0.9 ? m : nil }
-            print("METRIC overlay_full_screen share=\(share) windows=\(list.count)")
+            print("METRIC overlay_full_screen share=\(share) windows=\(list.count) asked=\(asked)")
         }
         private struct Window: @unchecked Sendable { let ref: AXUIElement } // an immutable reference
 

@@ -152,6 +152,42 @@ extension Live { @Suite struct ExclusionTests {
         #expect(leaks.isEmpty, "\(how), macOS helps: \(macOSHelps): \(leaks.count) of \(pictures): \(leaks.prefix(4))")
     }
 
+    /// The Dock draws a small picture of every minimised window, and no list of windows has it (board #106).
+    @Test func aMinimisedPrivateWindowIsNotInTheDocksPicture() async throws {
+        try await Task.sleep(for: .seconds(1.5))
+        let front = try await openApp("/System/Applications/Calculator.app"), secret = FixtureApp(), before = DockTiles.minimised().count
+        defer { secret.stop(); front.forceTerminate() }
+        try await secret.start("patch", ["120", "140", "420", "260", "framed"], in: MacDesktop())
+        let app = AXUIElementCreateApplication(secret.processID)
+        let window = try #require(AXTree.element(app, "AXMainWindow") ?? (AXTree.copy(app, "AXWindows") as? [AXUIElement])?.first)
+        front.activate()
+        AXUIElementSetAttributeValue(window, "AXMinimized" as CFString, true as CFTypeRef)
+        // It grows into its place.
+        let tile = try await eventually("a small picture in the Dock") {
+            let one = DockTiles.minimised(), all = one.count > before ? one : []
+            try await Task.sleep(for: .milliseconds(400))
+            return all.last.flatMap { DockTiles.minimised().last == $0 && $0.size.width > 10 ? $0 : nil }
+        }
+        let screen = CGDisplayBounds(CGMainDisplayID())
+        func leaks(_ p: Pixels) -> Int {
+            let scale = Double(p.width) / screen.width
+            var count = 0
+            for y in Int(tile.minY * scale)..<Int(tile.maxY * scale) { for x in Int(tile.minX * scale)..<Int(tile.maxX * scale) {
+                let c = p.color(x, y)
+                if c.r > 150, c.g < 120, c.b > 150 { count += 1 }
+            } }
+            return count
+        }
+        let real = leaks(try await unprotectedPicture()), perception = Perception(excluded: [""])
+        let start = ContinuousClock.now
+        for _ in 0..<50 { _ = DockTiles.minimised() }
+        let cost = (ContinuousClock.now - start) / .milliseconds(50)
+        let sent = leaks(try #require(Pixels(try await perception.pictured().screenshot)))
+        print("METRIC dock_tile frame=\(tile) on_screen=\(real) sent=\(sent) ask_ms=\(cost)")
+        #expect(real > 50, "the Dock shows nothing of it, so this says nothing")
+        #expect(sent == 0)
+    }
+
     /// The wait is only for what is kept from us. Ordinary apps that start, move and go must not cost a picture.
     @Test func ordinaryWindowsDoNotDelayThePicture() async throws {
         let perception = Perception(excluded: ["com.apple.calculator"]), other = FixtureApp()
