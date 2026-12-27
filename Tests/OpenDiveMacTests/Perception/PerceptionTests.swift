@@ -126,7 +126,9 @@ extension Live { @Suite struct PerceptionTests {
             let s = try await perception.observe(.full())
             let found = Pixels(s.screenshot)?.leak()
             #expect(found == nil, "\(`where`): the field shows at \(found!) \(s.notes)")
-            #expect(!"\(s)".contains(canary) && !s.outline().contains(canary), "\(`where`): the password was read")
+            // The words are the test's own, so it may say where they stand.
+            let place = s.elements.filter { "\($0)".contains(canary) }.map { "\($0.role) \($0.subrole) “\($0.label)” = \($0.value ?? "nil"), secure \($0.isSecure), focused \($0.isFocused), \($0.frame.map { "\($0)" } ?? "nowhere")" }
+            #expect(!"\(s)".contains(canary) && !s.outline().contains(canary), "\(`where`): the password was read at \(place), title \(s.app.windowTitle), url \(s.app.url ?? "-"), notes \(s.notes)")
             #expect(s.elements.filter(\.isSecure).count == fields, "\(`where`)\n\(s.outline())")
             if s.screenshot != nil { shots += 1 } else { print("METRIC withheld_\(`where`) \(s.notes)") }
         }
@@ -181,6 +183,12 @@ extension Live { @Suite struct PerceptionTests {
             print("METRIC web_\(name)_ready_ms=\(milliseconds(since: begun)) elements=\(s.elements.count) noted=\(waited) url=\(s.app.url ?? "-")")
             #expect(labels(s).isSuperset(of: ["Continue", "Link here", "plain text"]), "\(s.outline())")
             #expect(labels(s).isDisjoint(with: ["outside text", "gone text", "far below"]), "\(s.outline())")
+            // Safari sometimes keeps the focus in its address field, where the word is no secret and may be read.
+            let field = try await perception.handle(try #require(s.elements.first(where: \.isSecure)).id).ref
+            _ = try await eventually("the password field of \(name) has the keys") { () async throws -> Bool? in
+                AXUIElementSetAttributeValue(field, "AXFocused" as CFString, kCFBooleanTrue)
+                return try await perception.observe(.elements).elements.contains { $0.isFocused && $0.isSecure } ? true : nil
+            }
             typeOnKeyboard(canary)
             // On a virtual Mac with Chrome open, macOS takes up to nine seconds to start a capture.
             _ = try await eventually("a picture of \(name)", within: .seconds(30)) { try await perception.observe(.full()).screenshot }
