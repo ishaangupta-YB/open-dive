@@ -47,6 +47,7 @@ struct Face: Equatable {
     /// How the last task ended.
     init(_ ending: TaskResult) {
         switch ending {
+        case .completed(let what) where AnswerText.beginsWithNo(what): self.init(symbol: "text.alignleft", outline: .circle, role: nil, name: "Answer", title: Self.clean(Markdown(AnswerText.clean(what)).opening))
         case .completed(let what): self.init(symbol: "checkmark", outline: .circle, role: .done, name: "Done", title: Self.clean(Markdown(AnswerText.clean(what)).opening))
         case .stopped: self.init(symbol: "stop.fill", outline: .circle, role: nil, name: "Stopped", title: "Nothing more was done")
         case .stalled(let why): self.init(symbol: "questionmark", outline: .circle, role: .paused, name: "Could not go on", title: Self.sentence(why), hint: "Say it differently, or do the next step yourself and try again")

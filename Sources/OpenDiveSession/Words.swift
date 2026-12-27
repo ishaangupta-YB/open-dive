@@ -49,7 +49,7 @@ enum Words {
 
     static func ending(_ result: TaskResult) -> String {
         switch result {
-        case .completed(let summary): summary.isEmpty ? "Done" : "Done: \(summary)"
+        case .completed(let summary): summary.isEmpty ? "Done" : AnswerText.beginsWithNo(summary) ? "Answered: \(summary)" : "Done: \(summary)"
         case .stopped: "Stopped by the user"
         case .stalled(let why): "Gave up: \(why)"
         case .limitReached(let which): "Ended: \(which) reached"

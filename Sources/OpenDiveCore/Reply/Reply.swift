@@ -79,6 +79,13 @@ public enum AnswerText {
         }
         return String(out)
     }
+
+    /// "I couldn't find a button …": the task has come to an end, and to say "Done" with a tick over that is wrong. Only the first
+    /// sentence counts, because a task that went well may say further down what it left out. In English, like our prompt.
+    public static func beginsWithNo(_ s: String) -> Bool {
+        let first = clean(s).lowercased().replacing("’", with: "'").replacing("*", with: "").split { ".!?\n:".contains($0) }.first { !$0.allSatisfy(\.isWhitespace) } ?? ""
+        return first.trimmingCharacters(in: .whitespaces).contains(#/^(?:(?:sorry|unfortunately|no),? |i'm sorry,? (?:but )?|i looked,? but )*(?:i (?:could ?n't|could not|can't|cannot|can not|was ?n't able|was not able|was unable|am unable|did ?n't find|did not find|do ?n't see|do not see)|there(?:'s| is| was) no |there (?:is|was)n't |nothing was )/#)
+    }
 }
 
 /// Holds a line that changes often still enough to read: each text stands for a while, and those in between are skipped.
