@@ -243,6 +243,7 @@ private struct WatchedDriver: DesktopDriver {
 
     func releaseAll() async { await driver.releaseAll() }
     func fingerprint() async throws -> Fingerprint? { try await guarded { try await driver.fingerprint() } }
+    func signs(in snapshot: Snapshot) async -> SignSheet? { await driver.signs(in: snapshot) }
 
     /// Anything but a refusal or a stop means the sandbox failed, and the run says nothing about the agent.
     private func guarded<T: Sendable>(_ work: () async throws -> T) async throws -> T {

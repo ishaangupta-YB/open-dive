@@ -67,7 +67,8 @@ struct OpenAIFormat: WireFormat {
             let last = outputs.lastIndex { $0["type"] == "function_call_output" }!
             words = [outputs[last]["output"]?.string ?? ""] + words + [round.screen]
             let text = JSON.string(words.filter { !$0.isEmpty }.joined(separator: "\n\n"))
-            outputs[last]["output"] = if isPlan, let shot = round.shot { [["type": "input_text", "text": text], ["type": "input_image", "image_url": .string(shot.dataURL), "detail": "original"]] } else { text }
+            let pictures = [isPlan ? round.shot?.dataURL : nil, round.signs?.dataURL].compactMap(\.self).map { ["type": "input_image", "image_url": .string($0), "detail": "original"] as JSON }
+            outputs[last]["output"] = pictures.isEmpty ? text : .array([["type": "input_text", "text": text]] + pictures)
             input += outputs
             if !round.trusted.isEmpty { input.append(["role": "user", "content": .string(round.trusted.joined(separator: "\n\n"))]) }
         }

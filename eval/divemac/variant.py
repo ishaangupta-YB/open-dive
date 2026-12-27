@@ -6,7 +6,8 @@
   double   the window in front at twice the size
   grid     the whole picture, with the number of each nameless control on it
   both     the window in front at twice the size, with the numbers
-  sheet    the whole picture, and below it every nameless control three times as large with its number"""
+  sheet    the whole picture, and below it every nameless control three times as large with its number
+  signs    the same sheet as a second picture, as the app sends it (SignSheet.layout)"""
 import json, pathlib, sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -20,6 +21,21 @@ for path in sorted(source.glob("*.json")):
         image, view = Image.open(picture).convert("RGB"), s["sent"]
         screen, size = view["screen"], view["image"]
         scale = size["width"] / screen["size"]["width"]
+        if what == "signs":
+            cells, x, y, high, wide = [], 8, 8, 0, 0
+            for e in s["elements"]:
+                f = e.get("frame")
+                if e["role"] not in ("Button", "MenuButton", "PopUpButton", "Link") or e["subrole"] in ("CloseButton", "MinimizeButton", "FullScreenButton", "ZoomButton") or e["label"].strip() or not f: continue
+                a, b, w, h = f["origin"]["x"], f["origin"]["y"], f["size"]["width"], f["size"]["height"]
+                if not (6 <= w <= 64 and 6 <= h <= 64) or a < 0 or b < 0 or a + w > screen["size"]["width"] or b + h > screen["size"]["height"] or len(cells) == 60: continue
+                if x + 48 + 3 * w > 1200: x, y, high = 8, y + high + 8, 0
+                cells.append((e["id"]["index"], image.crop((round((a - 1) * scale), round((b - 1) * scale), round((a + w + 1) * scale), round((b + h + 1) * scale))).resize((round(3 * w), round(3 * h)), Image.LANCZOS), x + 48, y))
+                x += 56 + round(3 * w); high = max(high, round(3 * h)); wide = max(wide, x)
+            if cells:
+                sheet = Image.new("RGB", (wide, y + high + 8), (255, 255, 255)); draw = ImageDraw.Draw(sheet)
+                for n, part, a, b in cells: sheet.paste(part, (a, b)); draw.text((a - 46, b + part.height // 2 - 10), f"e{n}", fill=(180, 0, 0), font=ImageFont.load_default(17))
+                sheet.save(out / (path.stem + ".signs.jpg"), quality=85); s["signs"] = {"width": sheet.width, "height": sheet.height}
+            changed += bool(cells)
         if what == "sheet":
             cells = []
             for e in s["elements"]:
@@ -53,7 +69,7 @@ for path in sorted(source.glob("*.json")):
                 box = draw.textbbox((x + 1, above), n, font=font)
                 draw.rectangle((box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1), fill=(255, 230, 0)); draw.text((x + 1, above), n, fill=(0, 0, 0), font=font)
             changed += 1
-        if what not in ("grid", "sheet"):
+        if what not in ("grid", "sheet", "signs"):
             zoom = 2 if what in ("double", "both") else 1
             if what == "double": image = image.resize((image.width * 2, image.height * 2), Image.LANCZOS)
             w = next((e["frame"] for e in s["elements"] if e["role"] in ("Window", "Sheet", "Dialog") and e.get("frame")), None) or screen

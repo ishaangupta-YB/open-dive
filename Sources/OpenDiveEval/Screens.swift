@@ -6,12 +6,15 @@ public struct SavedScreen: Decodable, Sendable {
     public var name: String, app: AppInfo, elements: [UIElement], isPartial: Bool, notes: [String], moreAbove: [Int], moreBelow: [Int]
     /// Of the picture that is sent. Nil when none was given.
     public var sent: Viewport?
+    /// The size of the sheet with the controls without a name, when there is one.
+    public var signs: Size?
 
     /// What a model gets from the app at such a moment.
-    public func snapshot(picture: Data?, type: String = "image/jpeg") -> Snapshot {
+    public func snapshot(picture: Data?, signs sheet: Data? = nil, type: String = "image/jpeg") -> Snapshot {
         let shot = sent.flatMap { view in picture.map { Screenshot(data: $0, mimeType: type, viewport: view) } }
         var s = Snapshot(generation: elements.first?.id.generation ?? 1, app: app, elements: elements, screenshot: shot, isPartial: isPartial, notes: notes)
         (s.moreAbove, s.moreBelow) = (Set(moreAbove), Set(moreBelow))
+        if let signs, let sheet { s.signs = SignSheet(data: sheet, mimeType: type, size: signs) }
         return s
     }
 }
@@ -77,11 +80,11 @@ public enum ScreenScore {
     private static func joins(_ outer: Character?, _ inner: Character) -> Bool { outer.map { ($0.isLetter || $0.isNumber) && (inner.isLetter || inner.isNumber) } ?? false }
 
     /// Asks one item the way the app asks: the same words before it, the same list, the same picture.
-    public static func ask(_ item: ScreenItem, run: Int, on screen: SavedScreen, picture: Data?, _ model: any ModelClient) async -> ScreenResult {
+    public static func ask(_ item: ScreenItem, run: Int, on screen: SavedScreen, picture: Data?, signs: Data? = nil, _ model: any ModelClient) async -> ScreenResult {
         let start = ContinuousClock.now, words = item.answers == nil ? item.ask : item.ask + " Only answer, change nothing."
         var text = "", action: Action?, usage = TokenUsage(), problem: String?
         do {
-            events: for try await event in model.next([.user(words), .observation(screen.snapshot(picture: picture))]) {
+            events: for try await event in model.next([.user(words), .observation(screen.snapshot(picture: picture, signs: signs))]) {
                 switch event {
                 case .text(let more): text += more
                 case .action(let new, _): action = new; break events

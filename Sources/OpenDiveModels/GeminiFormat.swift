@@ -29,6 +29,7 @@ struct GeminiFormat: WireFormat {
         for round in Round.list(exchanges, settings: settings) {
             var screen = [Self.text(round.screen)]
             if let shot = round.shot { screen.append(["type": "image", "data": .string(shot.data.base64EncodedString()), "mime_type": .string(shot.mimeType)]) }
+            if let signs = round.signs { screen.append(["type": "image", "data": .string(signs.data.base64EncodedString()), "mime_type": .string(signs.mimeType)]) }
             if let previous = round.previous {
                 if let items = round.reply?.items, !items.isEmpty, var results = results(of: items, in: previous) {
                     if let last = results.indices.last {

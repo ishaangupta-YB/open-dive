@@ -292,6 +292,7 @@ public actor TaskRunner {
         movesBefore = known
         planned.moves.removeAll { $0.id <= known }
         planned.takeNumbers(from: lastShown, next: &nextNumber)
+        planned.signs = try await work.run { [driver, planned] in await driver.signs(in: planned) }
         lastShown = planned
         if zip(scrolledFrom, scrolledFrom.dropFirst() + [planned]).contains(where: { $1.hasGap(after: $0) }) {
             inbox.append(.note("Your last scroll went too far to be sure: nothing you saw before is left, so there may be things in between that you have not seen. Scroll back by about half of it to check."))

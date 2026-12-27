@@ -22,12 +22,15 @@ public actor MacDesktop: DesktopDriver {
     /// Files copied by us, and the clipboard's count then: anything copied since makes them worthless.
     private var copied: (files: FileDrag, count: Int)?
     private let access: @Sendable () -> ControlAccess
+    /// Off only to compare with.
+    private nonisolated let showsSigns: Bool
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
-    public init(excluded: Set<String> = []) { self.init(excluded: excluded) { Permissions.accessibility } }
+    public init(excluded: Set<String> = [], showsSigns: Bool = true) { self.init(excluded: excluded, showsSigns: showsSigns) { Permissions.accessibility } }
 
-    init(excluded: Set<String> = [], access: @escaping @Sendable () -> ControlAccess) {
+    init(excluded: Set<String> = [], showsSigns: Bool = true, access: @escaping @Sendable () -> ControlAccess) {
         self.access = access
+        self.showsSigns = showsSigns
         perception = Perception(excluded: excluded)
     }
 
@@ -52,6 +55,7 @@ public actor MacDesktop: DesktopDriver {
         return snapshot
     }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
+    public nonisolated func signs(in snapshot: Snapshot) async -> SignSheet? { showsSigns ? SignSheet.draw(snapshot) : nil }
     public nonisolated func apply(_ preferences: Preferences) async {
         input.pace.withLock { $0 = preferences.pace }
         perception.apply(preferences)

@@ -115,6 +115,9 @@ struct ReplyState {
 extension Screenshot {
     var dataURL: String { "data:\(mimeType);base64,\(data.base64EncodedString())" }
 }
+extension SignSheet {
+    var dataURL: String { "data:\(mimeType);base64,\(data.base64EncodedString())" }
+}
 
 extension ModelSettings {
     /// The provider refused for its own reasons. Its words are shown, but they are not ours.
