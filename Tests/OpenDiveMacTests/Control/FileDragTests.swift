@@ -154,7 +154,8 @@ extension Live.FinderTests {
                     looks += 1
                     for e in s.elements where e.label.isEmpty && !e.isFocused && ["TextField", "StaticText", "Image"].contains(e.role) { missing.append("\(looks) \(detail == .elements ? "elements" : "full") \(e)") }
                     let lost = names.filter { name in !s.elements.contains { $0.label == name && $0.entry != nil } }
-                    if !lost.isEmpty { missing.append("\(looks) lost \(lost) partial=\(s.isPartial)") }
+                    // A window may be too low for all of them, and then it has to say so.
+                    if !lost.isEmpty, s.moreAbove.isEmpty, s.moreBelow.isEmpty { missing.append("\(looks) lost \(lost) partial=\(s.isPartial) \(s.outline().split(separator: "\n").filter { $0.contains(" file") })") }
                 }
             }
         }
