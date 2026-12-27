@@ -22,19 +22,22 @@ for path in sorted(source.glob("*.json")):
         screen, size = view["screen"], view["image"]
         scale = size["width"] / screen["size"]["width"]
         if what == "signs":
-            cells, x, y, high, wide = [], 8, 8, 0, 0
+            cells, x, y, high, wide = [], 10, 10, 0, 0
             for e in s["elements"]:
                 f = e.get("frame")
                 big = f and max(f["size"]["width"], f["size"]["height"]) > 20
                 if e["role"] not in ("Button", "MenuButton", "PopUpButton", "Link") and not (e["role"] in ("CheckBox", "RadioButton") and big) or e["subrole"] in ("CloseButton", "MinimizeButton", "FullScreenButton", "ZoomButton") or e["label"].strip() or not f: continue
                 a, b, w, h = f["origin"]["x"], f["origin"]["y"], f["size"]["width"], f["size"]["height"]
                 if not (6 <= w <= 64 and 6 <= h <= 64) or a < 0 or b < 0 or a + w > screen["size"]["width"] or b + h > screen["size"]["height"] or len(cells) == 60: continue
-                if x + 48 + 3 * w > 1200: x, y, high = 8, y + high + 8, 0
-                cells.append((e["id"]["index"], image.crop((round((a - 1) * scale), round((b - 1) * scale), round((a + w + 1) * scale), round((b + h + 1) * scale))).resize((round(3 * w), round(3 * h)), Image.LANCZOS), x + 48, y))
-                x += 56 + round(3 * w); high = max(high, round(3 * h)); wide = max(wide, x)
+                bw, bh = max(round(3 * w), 60) + 12, round(3 * h) + 38
+                if x + bw + 10 > 1200: x, y, high = 10, y + high + 10, 0
+                cells.append((e["id"]["index"], image.crop((round((a - 1) * scale), round((b - 1) * scale), round((a + w + 1) * scale), round((b + h + 1) * scale))).resize((round(3 * w), round(3 * h)), Image.LANCZOS), x, y, bw, bh))
+                x += bw + 10; high = max(high, bh); wide = max(wide, x)
             if cells:
-                sheet = Image.new("RGB", (wide, y + high + 8), (255, 255, 255)); draw = ImageDraw.Draw(sheet)
-                for n, part, a, b in cells: sheet.paste(part, (a, b)); draw.text((a - 46, b + part.height // 2 - 10), f"e{n}", fill=(180, 0, 0), font=ImageFont.load_default(17))
+                sheet = Image.new("RGB", (wide, y + high + 10), (255, 255, 255)); draw = ImageDraw.Draw(sheet)
+                for n, part, a, b, bw, bh in cells:
+                    sheet.paste(part, (a + (bw - part.width) // 2, b + 6)); draw.rectangle((a, b, a + bw, b + bh), outline=(115, 115, 115), width=2)
+                    draw.text((a + bw / 2, b + bh - 15), f"e{n}", fill=(180, 0, 0), font=ImageFont.load_default(19), anchor="mm")
                 sheet.save(out / (path.stem + ".signs.jpg"), quality=85); s["signs"] = {"width": sheet.width, "height": sheet.height}
             changed += bool(cells)
         if what == "sheet":

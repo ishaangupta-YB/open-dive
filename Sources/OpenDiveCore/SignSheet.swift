@@ -1,7 +1,9 @@
 import Foundation
 
-/// Controls without a name, cut out of the picture that is sent, enlarged, each after its number in the list. A model that sees twenty small
-/// signs in a big picture hits the wrong one in four of ten cases (DiveMac, 2026-12-27); from this sheet it reads the number.
+/// Controls without a name, cut out of the picture that is sent, enlarged, each in a frame with its number in the list. A model that sees
+/// twenty small signs in a big picture hits the wrong one in four of ten cases (DiveMac, 2026-12-27); from this sheet it reads the number.
+///
+/// With the numbers beside the signs and no frames it read the number of the neighbour.
 ///
 /// Made only from the picture that is sent anyway, so nothing can be on it that was covered there.
 public struct SignSheet: Sendable, Hashable {
@@ -10,11 +12,12 @@ public struct SignSheet: Sendable, Hashable {
 
     /// What gets on the sheet, and where: all in pixels of the sheet, `source` in pixels of the picture.
     public struct Layout: Sendable, Hashable {
-        public struct Cell: Sendable, Hashable { public var number: Int, source: Rect<ImageSpace>, x: Double, y: Double, width: Double, height: Double }
+        /// `x` to `height` is the sign. `frame` holds it and, below it, the number.
+        public struct Cell: Sendable, Hashable { public var number: Int, source: Rect<ImageSpace>, x: Double, y: Double, width: Double, height: Double, frame: Rect<ImageSpace> }
         public var cells: [Cell], width: Double, height: Double
     }
-    public static let labelWidth = 48.0
-    private static let enlarged = 3.0, gap = 8.0, width = 1200.0, most = 60
+    public static let labelHeight = 26.0
+    private static let enlarged = 3.0, gap = 10.0, inset = 6.0, least = 60.0, width = 1200.0, most = 60
 
     /// Nil when every control has a name, which is how it should be.
     public static func layout(of s: Snapshot) -> Layout? {
@@ -28,10 +31,12 @@ public struct SignSheet: Sendable, Hashable {
         guard !signs.isEmpty else { return nil }
         var cells: [Layout.Cell] = [], x = gap, y = gap, high = 0.0, wide = 0.0
         for (number, source, size) in signs.prefix(most) {
-            if x + labelWidth + size.width > width { (x, y, high) = (gap, y + high + gap, 0) }
-            cells.append(.init(number: number, source: source, x: x + labelWidth, y: y, width: size.width, height: size.height))
-            x += labelWidth + size.width + gap
-            (high, wide) = (max(high, size.height), max(wide, x))
+            let box = Size(width: max(size.width, least) + 2 * inset, height: size.height + 2 * inset + labelHeight)
+            if x + box.width + gap > width { (x, y, high) = (gap, y + high + gap, 0) }
+            cells.append(.init(number: number, source: source, x: x + (box.width - size.width) / 2, y: y + inset, width: size.width, height: size.height,
+                               frame: Rect(x: x, y: y, width: box.width, height: box.height)))
+            x += box.width + gap
+            (high, wide) = (max(high, box.height), max(wide, x))
         }
         return Layout(cells: cells, width: wide, height: y + high + gap)
     }

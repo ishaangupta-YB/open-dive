@@ -56,7 +56,7 @@ enum Prompt {
         let outline = snapshot.outline().replacing(tag, with: "‹")
         var text = "<screen>\n\(outline)\n</screen>"
         if let size = snapshot.screenshot?.viewport.image { text += "\nScreenshot: \(Int(size.width)) x \(Int(size.height)) pixels." }
-        if snapshot.signs != nil { text += "\nThe second picture is no part of the screen. It shows the controls without a name, enlarged, each after its id. Find the sign there and act on its id, never by coordinates." }
+        if snapshot.signs != nil { text += "\nThe second picture is no part of the screen. It shows the controls without a name, enlarged, each in a frame with its id below it. Find the sign there and act on that id, never by coordinates." }
         return text
     }
 

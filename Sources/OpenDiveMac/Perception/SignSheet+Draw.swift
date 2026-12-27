@@ -17,9 +17,14 @@ extension SignSheet {
             let from = CGRect(x: cell.source.minX, y: cell.source.minY, width: cell.source.size.width, height: cell.source.size.height).integral
             guard let part = picture.cropping(to: from) else { continue }
             context.draw(part, in: CGRect(x: cell.x, y: plan.height - cell.y - cell.height, width: cell.width, height: cell.height))
-            let words = NSAttributedString(string: "e\(cell.number)", attributes: [.font: CTFontCreateUIFontForLanguage(.system, 17, nil)!, .foregroundColor: CGColor(srgbRed: 0.7, green: 0, blue: 0, alpha: 1)])
-            context.textPosition = CGPoint(x: cell.x - labelWidth + 2, y: plan.height - cell.y - cell.height / 2 - 6)
-            CTLineDraw(CTLineCreateWithAttributedString(words), context)
+            let box = cell.frame
+            context.setStrokeColor(CGColor(srgbRed: 0.45, green: 0.45, blue: 0.45, alpha: 1))
+            context.stroke(CGRect(x: box.minX, y: plan.height - box.maxY, width: box.size.width, height: box.size.height), width: 2)
+            let words = CTLineCreateWithAttributedString(NSAttributedString(string: "e\(cell.number)", attributes: [
+                .font: CTFontCreateUIFontForLanguage(.emphasizedSystem, 19, nil)!, .foregroundColor: CGColor(srgbRed: 0.7, green: 0, blue: 0, alpha: 1),
+            ]))
+            context.textPosition = CGPoint(x: box.center.x - CTLineGetTypographicBounds(words, nil, nil, nil) / 2, y: plan.height - box.maxY + 9)
+            CTLineDraw(words, context)
         }
         let data = NSMutableData()
         guard let image = context.makeImage(), let out = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
