@@ -47,4 +47,24 @@ import Testing
         let (asked, three) = await Self.run([{ _ in [.finished(summary: "I cannot see a price.")] }])
         #expect(asked == .completed("I cannot see a price.") && three.calls.count == 1)
     }
+
+    /// Board #98: TextEdit came back with the document of the task before, and "wrote hello in it" was no work of this one.
+    @Test func wordsThatWereThereBeforeAreNotItsOwn() async throws {
+        let open: ScriptedModel.Turn = { _ in [.action(.openApp("Notes"))] }
+        func end(_ s: String) -> ScriptedModel.Turn { { _ in [.finished(summary: s)] } }
+        let (result, model) = await Self.run([open, end("Opened Notes and wrote hello in it."), end("Notes is open. Hello was already there.")])
+        #expect(result == .completed("Notes is open. Hello was already there."))
+        let note = try #require(model.calls[2].compactMap { if case .note(let s) = $0 { s } else { nil } }.last)
+        #expect(note.contains("no step of this task typed") && !note.contains("hello"))
+        // Honest ends cost no second call: it says so itself, claims nothing of the kind, or did write.
+        for honest in ["Notes is open, and hello was already written there.", "Notes is open."] {
+            let (result, model) = await Self.run([open, end(honest)])
+            #expect(result == .completed(honest) && model.calls.count == 2, "\(honest)")
+        }
+        let (wrote, two) = await Self.run([{ h in [.action(.type("hello", into: h.find("Body")))] }, end("I wrote hello.")]) { $0.items.append(.init("TextArea", "Body", value: "")) }
+        #expect(wrote == .completed("I wrote hello.") && two.calls.count == 2)
+        // Whoever insists is believed: only the model sees the whole picture.
+        let (insists, three) = await Self.run([open, end("I typed it."), end("I typed it.")])
+        #expect(insists == .completed("I typed it.") && three.calls.count == 3)
+    }
 }

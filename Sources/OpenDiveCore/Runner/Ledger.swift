@@ -10,9 +10,12 @@ struct Ledger: Sendable {
     private var worked = 0
     private var last: (action: Action, outcome: StepOutcome)?
     private var hasDoubted = false
+    /// Whether any step of this task may have put words anywhere.
+    private var hasWritten = false
     private var checked: [FileMove] = []
 
     mutating func note(_ action: Action, _ outcome: StepOutcome) {
+        hasWritten = hasWritten || action.mayWrite && outcome.mayHaveHappened
         guard !action.isPassive else { return }
         if outcome == .verified { worked += 1 }
         last = (action, outcome)
@@ -29,6 +32,9 @@ struct Ledger: Sendable {
         case .refused where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was refused and was not done."
         case .failed where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) failed and was not done."
         case .interrupted where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was interrupted, and only part of it may have happened."
+        // A document of an earlier task came back with the right words in it, and the model took them for its own work.
+        case _ where !hasWritten && Self.claimsWriting(summary):
+            why = "Your summary says that you wrote something, but no step of this task typed or pasted anything. What stands there was there before."
         default: return nil
         }
         hasDoubted = true
@@ -44,6 +50,17 @@ struct Ledger: Sendable {
         return "Not finished yet. The newest screen lists under \"moved in this task\" what your steps really moved, and where it is now, as read from the disk. Compare it, item by item, with what the user asked for: is everything there, in the right place, and did nothing go along that should have stayed? Lines that begin with \"look closely\" are often a mistake. If something is wrong or left, put it right. Then finish with a summary that says only what is true."
     }
 
+    /// Whether it says that words were written now. "Already" says that they were not.
+    private static func claimsWriting(_ text: String) -> Bool {
+        let words = Set(text.lowercased().split { !$0.isLetter }.map(String.init))
+        return !words.isDisjoint(with: writing) && words.isDisjoint(with: earlier)
+    }
+
+    private static let writing: Set<String> = [
+        "wrote", "written", "typed", "pasted", "geschrieben", "getippt", "eingegeben", "écrit", "saisi", "tapé", "escrito", "escribí", "tecleado", "scritto", "digitato", "escrevi", "digitei", "geschreven", "getypt",
+    ]
+    private static let earlier: Set<String> = ["already", "bereits", "schon", "déjà", "ya", "già", "já", "reeds"]
+
     /// Whether it says that something did not happen.
     private static func denies(_ text: String) -> Bool {
         let words = Set(text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }.map(String.init))
@@ -56,7 +73,15 @@ struct Ledger: Sendable {
     ]
 }
 
+extension StepOutcome {
+    /// Not refused, and not failed before anything was sent.
+    fileprivate var mayHaveHappened: Bool { switch self { case .verified, .unverified, .interrupted: true; case .refused, .failed: false } }
+}
+
 extension Action {
+    /// A key may paste, and a click may press "Paste" or insert a template. Opening something or scrolling writes nothing.
+    fileprivate var mayWrite: Bool { switch self { case .type, .setValue, .key, .click, .drag: true; case .hover, .scroll, .openApp, .openURL, .wait: false } }
+
     /// Changes nothing the person would want to hear about at the end.
     fileprivate var isPassive: Bool { if case .scroll = self { true } else { isIdle } }
 
