@@ -71,6 +71,8 @@ public struct Preferences: Sendable, Hashable, Codable {
     /// After a tap on that key, or on the microphone, it listens until it is told to stop. Otherwise for one sentence.
     public var keepsListening = false
     public var replies = Replies.off
+    /// The voice of this Mac that reads replies aloud, as macOS names it. Nil: the best one that is installed.
+    public var speakingVoice: String?
     /// Nil as long as they have not agreed that sound may leave this Mac.
     public var cloudVoice: CloudVoice?
     /// `provider:model`, as `ModelFactory` reads it.
@@ -138,6 +140,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         // Until December 2026 this was a yes or a no.
         if (try? c.decodeIfPresent(Bool.self, forKey: .speaksReplies)) == true { replies = .updates }
         read(.replies, into: &replies)
+        readOptional(.speakingVoice, into: &speakingVoice)
         readOptional(.cloudVoice, into: &cloudVoice)
         read(.model, into: &model)
         readOptional(.strongerModel, into: &strongerModel)
@@ -172,6 +175,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         try c.encode(talkShortcut, forKey: .talkShortcut)
         try c.encode(keepsListening, forKey: .keepsListening)
         try c.encode(replies, forKey: .replies)
+        try c.encode(speakingVoice, forKey: .speakingVoice)
         try c.encode(cloudVoice, forKey: .cloudVoice)
         try c.encode(model, forKey: .model)
         try c.encode(strongerModel, forKey: .strongerModel)
@@ -197,7 +201,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, talkKey, talkShortcut, keepsListening, speaksReplies, replies, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, replyPlace, voiceLook, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, approvals, display
+        case consent, voiceConsent, talkKey, talkShortcut, keepsListening, speaksReplies, replies, speakingVoice, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, replyPlace, voiceLook, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, approvals, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

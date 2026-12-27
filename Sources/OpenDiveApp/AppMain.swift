@@ -18,7 +18,7 @@ import OpenDiveVoice
         let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let gateway = Provider.named(Gateway.provider)!
-        let voice = MacVoice(name: gateway.name) { CloudChoice(await preferences.value, key: (try? keys.key(for: gateway)) ?? nil) }
+        let voice = MacVoice(name: gateway.name, voice: { await preferences.value.speakingVoice }) { CloudChoice(await preferences.value, key: (try? keys.key(for: gateway)) ?? nil) }
         engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder, voice: voice.parts))
         app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop, history: engine, voice: voice)
     }
