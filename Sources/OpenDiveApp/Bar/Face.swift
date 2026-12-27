@@ -20,12 +20,14 @@ struct Face: Equatable {
     /// Read out when the state changes.
     var spoken: String { [name, title, hint].filter { !$0.isEmpty }.joined(separator: ". ") }
 
-    init(_ state: SessionState) {
+    /// `activity`: the line of the session that stands long enough to be read. Nil takes what is true this instant.
+    init(_ state: SessionState, activity: String? = nil) {
+        let activity = activity ?? state.label
         self.init(symbol: "cursorarrow.rays", outline: .none, role: .agent, name: "Ready")
         switch state.phase {
         case .idle: break
         case .listening: self.init(symbol: "waveform", outline: .capsule, role: .listening, name: "Listening", title: "Say what you need")
-        case .working: self.init(symbol: "cursorarrow", outline: .ring, role: .agent, name: "Working", title: Self.clean(state.label.isEmpty ? "Thinking" : state.label))
+        case .working: self.init(symbol: "cursorarrow", outline: .ring, role: .agent, name: "Working", title: Self.clean(activity.isEmpty ? "Thinking" : activity))
         case .paused(let why):
             self.init(symbol: "pause.fill", outline: .square, role: .paused, name: "Paused")
             (title, hint) = switch why {
@@ -45,7 +47,7 @@ struct Face: Equatable {
     /// How the last task ended.
     init(_ ending: TaskResult) {
         switch ending {
-        case .completed(let what): self.init(symbol: "checkmark", outline: .circle, role: .done, name: "Done", title: Self.lines(what))
+        case .completed(let what): self.init(symbol: "checkmark", outline: .circle, role: .done, name: "Done", title: Self.clean(Markdown(AnswerText.clean(what)).opening))
         case .stopped: self.init(symbol: "stop.fill", outline: .circle, role: nil, name: "Stopped", title: "Nothing more was done")
         case .stalled(let why): self.init(symbol: "questionmark", outline: .circle, role: .paused, name: "Could not go on", title: Self.sentence(why), hint: "Say it differently, or do the next step yourself and try again")
         case .limitReached(let which): self.init(symbol: "gauge.with.needle", outline: .circle, role: .paused, name: "Stopped at a limit", title: Self.sentence(which), hint: "You can change the limits in Settings")

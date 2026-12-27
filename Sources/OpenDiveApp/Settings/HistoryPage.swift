@@ -7,13 +7,16 @@ struct HistoryPage: View {
     @State private var isAsking = false
 
     /// The steps of one request, as they followed each other.
-    private struct Entry: Identifiable { var id: UUID, instruction: String, date: Date, steps: [ActionRecord] }
+    private struct Entry: Identifiable { var id: UUID, instruction: String, date: Date, steps: [ActionRecord]
+        /// A line of it says how the task ended already.
+        var answer: String? { steps.lazy.compactMap(\.answer).last.flatMap { $0.count > 120 || $0.contains("\n") ? $0 : nil } }
+    }
 
     var body: some View {
         Form {
             Section {
                 Choice("Keep the history for", selection: $model.preferences.logDays, Set([0, 7, 30, 90, model.preferences.logDays]).sorted().map { ($0, $0 == 0 ? "Keep none" : "\($0) days") })
-                LabeledContent("On this Mac only, without pictures and typed text") {
+                LabeledContent("On this Mac only, without pictures and typed text. Addresses and numbers are left out") {
                     Button("Clear History…", role: .destructive) { isAsking = true }.disabled(model.records.isEmpty && !model.preferences.recordsForDebugging)
                 }
                 if let problem = model.historyProblem { Notice(problem, .warning) }
@@ -57,6 +60,7 @@ struct HistoryPage: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
+                        if let answer = entry.answer { AnswerRow(text: answer) }
                     } header: {
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.instruction).lineLimit(2)
@@ -81,6 +85,21 @@ struct HistoryPage: View {
             if all.last?.instruction == record.instruction { all[all.count - 1].steps.insert(record, at: 0) } else { all.append(Entry(id: record.id, instruction: record.instruction, date: record.date, steps: [record])) }
         }
         return all
+    }
+}
+
+/// What a task answered, folded away until somebody wants to read it again.
+private struct AnswerRow: View {
+    let text: String
+    @State private var isOpen = false
+    var body: some View {
+        DisclosureGroup(isExpanded: $isOpen) {
+            VStack(alignment: .trailing, spacing: 8) {
+                AnswerView(text).textSelection(.enabled)
+                CopyButton(text: text)
+            }
+            .padding(.top, 6)
+        } label: { Text("Answer").font(.step) }
     }
 }
 

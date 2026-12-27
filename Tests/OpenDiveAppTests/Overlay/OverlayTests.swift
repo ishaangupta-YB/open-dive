@@ -157,7 +157,7 @@ extension Live {
             defer { overlay.close(); card.panel.close() }
             /// The marks, and whether the card with the words is there.
             func shows(_ marks: [Mark.ID], words: Bool) -> Bool? { overlay.layout.items.map(\.id) == marks && card.panel.isThere == words ? true : nil }
-            engine.change { $0.phase = .working; $0.reply = "Hello"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
+            engine.change { $0.phase = .working; $0.label = "Reading"; $0.reply.grow("Hello"); $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
             try await eventually("both") { shows([1], words: true) }
             let area = try #require(NSScreen.main?.visibleFrame)
             #expect(card.panel.frame.maxX > area.maxX - 30 && card.panel.frame.minY < area.minY + 30, "in the lower right corner")
@@ -174,17 +174,24 @@ extension Live {
             card.onClose()
             try await eventually("the command") { engine.commands == [.erase(1)] ? true : nil }
             #expect(shows([1], words: false) == true, "clearing the reply is nobody else's business")
-            engine.change { $0.reply = "Hello again" }
+            engine.change { $0.reply.grow(" again") }
             engine.change { $0.marks = [] }
             try await eventually("nothing") { shows([], words: false) }
-            engine.change { $0.reply = "" }
-            try await Task.sleep(for: .milliseconds(100))
-            engine.change { $0.reply = "Next" }
-            try await eventually("the next reply") { shows([], words: true) }
-            try await eventually("it to leave by itself", within: .seconds(8)) { shows([], words: false) }
+            func end(_ answer: String) { engine.change { $0.phase = .idle; $0.reply = Reply(answer: answer); $0.ending = .completed(answer) } }
+            func begin() { engine.change { $0.phase = .working; $0.reply = Reply(); $0.ending = nil } }
+            end("Hello again")
+            try await Task.sleep(for: .milliseconds(200))
+            begin()
+            try await eventually("the next task") { shows([], words: true) }
+            end("Next")
+            try await eventually("a short word to leave by itself", within: .seconds(9)) { shows([], words: false) }
+            begin()
+            end("One.\n\nTwo.")
+            try await eventually("an answer") { shows([], words: true) }
+            try await Task.sleep(for: .seconds(6))
+            #expect(shows([], words: true) == true, "an answer waits for whoever reads it")
             // They want no card at all.
             app.preferences.value.replyPlace = .hidden
-            engine.change { $0.reply = "Next, and more" }
             try await Task.sleep(for: .milliseconds(300))
             #expect(!card.panel.isThere)
         }

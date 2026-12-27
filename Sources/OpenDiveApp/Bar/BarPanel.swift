@@ -35,10 +35,11 @@ class FloatingPanel: NSPanel {
     private(set) var goal: NSRect?
     private var arrivesAt = 0.0
 
-    /// Moves at once, since something may wait for the place to be free, but grows and shrinks softly.
-    func go(to frame: NSRect) {
+    /// Moves at once, since something may wait for the place to be free, but grows and shrinks softly. Not `softly` for words:
+    /// nobody can read in a window that is still moving.
+    func go(to frame: NSRect, softly: Bool = true) {
         guard frame != goal || frame != self.frame && !isOnItsWay else { return }
-        let grows = isVisible && goal.map { $0.size != frame.size && ($0.maxY == frame.maxY || $0.minY == frame.minY) } ?? false && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let grows = softly && isVisible && goal.map { $0.size != frame.size && ($0.maxY == frame.maxY || $0.minY == frame.minY) } ?? false && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         goal = frame
         guard grows else {
             // Whatever is still running would carry it back.

@@ -52,7 +52,7 @@ struct BarView: View {
                 NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
             }
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { notice.refused(); model.notice = nil } }
-            if let ending = state.ending, state.phase == .idle { EndingRow(ending: ending, steps: model.steps) { model.dismiss() } }
+            if state.phase == .idle ? state.ending != nil : state.hasTask && state.phase != .review && !state.reply.answer.isEmpty { EndingRow(state: state, steps: model.steps) { model.dismiss() } }
             if !state.queue.isEmpty { QueueRows(queue: state.queue, start: state.hasTask ? nil : { model.app.session.send(.resume) }) { model.app.session.send(.dequeue($0)) } }
             if state.hasTask || state.isRecording { Footer(state: state, isUnasked: model.app.preferences.value.neverAsks) }
         }
@@ -61,12 +61,12 @@ struct BarView: View {
 
     /// Without a permission everything else that is said about a failure misses the point.
     private var face: Face {
-        var face = Face(state)
+        var face = Face(state, activity: model.app.session.activity)
         if case .failed = state.phase, model.lacksPermission { face.title = "macOS does not let \(Brand.name) use your apps yet. The setup shows which switch is missing." }
         return face
     }
 
-    /// The last thing the agent said while it works, else what it was asked.
+    /// What it was asked, while it works. What it remarks on the way changes too often to be read here, and stands with the steps.
     private var detail: String {
         let face = face
         switch state.phase {
@@ -76,7 +76,7 @@ struct BarView: View {
         case .review: return state.hearing == nil ? face.hint : "Press a button. A spoken yes does not count"
         default: return [face.title, face.hint].filter { !$0.isEmpty }.joined(separator: ". ")
         }
-        return Face.lines(state.reply).split(separator: "\n").last.map(String.init) ?? state.instruction.map { "“\(Face.clean($0))”" } ?? ""
+        return state.instruction.map { "“\(Face.clean($0))”" } ?? ""
     }
 
     private var field: some View {
@@ -222,50 +222,61 @@ private struct NoticeRow: View {
     }
 }
 
-/// What the task came to and, below a line, the steps that were done.
+/// The answer while it arrives and afterwards, in the same place, and on request the steps that led to it.
 private struct EndingRow: View {
-    let ending: TaskResult, steps: [ActionRecord], close: () -> Void
-    @State private var height = 0.0
-    private static let tallest = 220.0, most = 5
+    let state: SessionState, steps: [ActionRecord], close: () -> Void
+    @State private var showsSteps = false
+    private static let tallest = 340.0, tallestSteps = 160.0
 
     var body: some View {
-        let face = Face(ending), shown = steps.suffix(Self.most)
+        let face = state.ending.map(Face.init), answer = state.reply.answer, remarks = state.reply.remarks
         Part {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
-                    Badge(face: face, size: 26)
-                    Text(verbatim: face.name).font(.strong)
+                    Badge(face: face ?? Face(state), size: 26)
+                    Text(verbatim: face?.name ?? "Answer").font(.strong)
                     Spacer(minLength: 0)
-                    if case .completed = ending {
-                        RoundButton(symbol: "doc.on.doc", name: "Copy", size: 24) {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(face.title, forType: .string)
-                        }
-                    }
-                    RoundButton(symbol: "xmark", name: "Dismiss", size: 24, act: close)
+                    if !answer.isEmpty { CopyButton(text: answer) }
+                    if state.ending != nil { RoundButton(symbol: "xmark", name: "Dismiss", size: 24, act: close) }
                 }
-                ScrollView {
+                .frame(height: 26)
+                if !answer.isEmpty { AnswerScroll(tallest: Self.tallest) { AnswerView(answer, isOpen: !state.reply.isComplete).textSelection(.enabled) } }
+                if let face, answer.isEmpty || !isGood {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: face.title).font(.result).lineSpacing(3).textSelection(.enabled)
+                        if !face.title.isEmpty { Text(verbatim: face.title).font(.result).lineSpacing(3) }
                         if !face.hint.isEmpty { Text(verbatim: face.hint).font(.second).foregroundStyle(.theme(.mutedForeground)) }
+                        // Why the stronger model could not help, for instance.
+                        if !isGood, let last = remarks.last { Text(verbatim: last).font(.second).foregroundStyle(.theme(.mutedForeground)) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(max(height, 16), Self.tallest))
-                if height > Self.tallest { Text("Scroll to read the rest").font(.small).foregroundStyle(.theme(.mutedForeground)) }
-                if !shown.isEmpty {
+                if face != nil, !steps.isEmpty || !remarks.isEmpty {
                     Line()
-                    VStack(alignment: .leading, spacing: 6) {
-                        if steps.count > shown.count { Text(verbatim: "\(steps.count - shown.count) earlier \(steps.count - shown.count == 1 ? "step" : "steps")").font(.second).foregroundStyle(.theme(.mutedForeground)) }
-                        ForEach(shown) { StepRow(step: $0) }
+                    Button { showsSteps.toggle() } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: showsSteps ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).frame(width: 10)
+                            Text(verbatim: steps.isEmpty ? "What it said on the way" : "\(steps.count) \(steps.count == 1 ? "step" : "steps")").font(.second)
+                        }
+                        .foregroundStyle(.theme(.mutedForeground)).contentShape(.rect)
                     }
-                    .accessibilityElement(children: .contain).accessibilityLabel("What was done")
+                    .buttonStyle(.plain).accessibilityHint(showsSteps ? "Hides them" : "Shows them")
+                    if showsSteps {
+                        AnswerScroll(tallest: Self.tallestSteps) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(steps) { StepRow(step: $0) }
+                                if !remarks.isEmpty {
+                                    if !steps.isEmpty { Text(verbatim: "What it said on the way").font(.small).foregroundStyle(.theme(.mutedForeground)).padding(.top, 6) }
+                                    ForEach(Array(remarks.enumerated()), id: \.offset) { Text(verbatim: $1).font(.second).fixedSize(horizontal: false, vertical: true) }
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .contain).accessibilityLabel("What was done")
+                    }
                 }
             }
         }
     }
+    private var isGood: Bool { if case .completed? = state.ending { true } else { false } }
 }
 
 private struct StepRow: View {
