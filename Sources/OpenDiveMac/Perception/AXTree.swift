@@ -336,6 +336,16 @@ enum AXTree {
         return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
     }
 
+    /// The first answer from an element or what is in it, a few levels down.
+    static func first(_ name: String, in e: AXUIElement) -> CFTypeRef? {
+        var level = [e]
+        for _ in 0..<4 {
+            if let hit = level.lazy.compactMap({ copy($0, name) }).first { return hit }
+            level = level.flatMap { copy($0, "AXChildren") as? [AXUIElement] ?? [] }
+        }
+        return nil
+    }
+
     static func element(_ e: AXUIElement, _ name: String) -> AXUIElement? {
         guard let v = copy(e, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
         return (v as! AXUIElement)
@@ -455,7 +465,9 @@ enum AXTree {
         item.hints = [title, description] + item.hints
         if isFinder {
             item.identifier = v[8] as? String ?? ""
-            if let url = v[6] as? URL, url.isFileURL, let shown = v[7] as? String { name(&item, shown, url) }
+            if let url = v[6] as? URL, url.isFileURL, let shown = v[7] as? String { name(&item, shown, url) } else if item.role == "TextField", item.label.isEmpty, let shown = item.value, !shown.isEmpty, let url = Finder.addressByNeighbours(of: e, named: shown) {
+                name(&item, shown, url)
+            }
         }
         return .item(item)
     }
@@ -547,6 +559,27 @@ enum Finder {
         let answer = app.bundleIdentifier == bundleID
         known.withLock { if $0.count > 200 { $0 = [:] }; $0[pid] = answer }
         return answer
+    }
+
+    /// Where the file behind an element is.
+    static func address(of e: AXUIElement) -> URL? {
+        if let url = AXTree.copy(e, "AXURL") as? URL { return url }
+        guard AXTree.copy(e, "AXRole") as? String == "AXTextField", let name = AXTree.copy(e, "AXValue") as? String, !name.isEmpty else { return nil }
+        return addressByNeighbours(of: e, named: name)
+    }
+
+    /// Now and then a row in a list has lost its address, for many seconds, while its name is there (seen after folders were made; why is
+    /// not known). The others in the list say which folder it is in, if they agree, and the disk has to know the file.
+    static func addressByNeighbours(of e: AXUIElement, named name: String) -> URL? {
+        guard !name.contains("/"), let cell = AXTree.element(e, "AXParent"), ["AXCell", "AXGroup"].contains(AXTree.copy(cell, "AXRole") as? String),
+              let list = e.ancestors.first(where: { ["AXOutline", "AXList"].contains(AXTree.copy($0, "AXRole") as? String) }) else { return nil }
+        let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap { AXTree.copy(list, $0) as? [AXUIElement] }.first ?? []
+        let folders = Set(rows.prefix(60).compactMap { AXTree.first("AXURL", in: $0) as? URL }.map { $0.deletingLastPathComponent() })
+        guard folders.count == 1, let folder = folders.first else { return nil }
+        var info = stat()
+        let path = folder.appending(path: name).path
+        guard lstat(path, &info) == 0 else { return nil }
+        return URL(filePath: path, directoryHint: info.st_mode & S_IFMT == S_IFDIR ? .isDirectory : .notDirectory)
     }
 
     /// From the address alone: a look at the disk could make macOS ask the person. An app is a folder too, but nobody files things in one.

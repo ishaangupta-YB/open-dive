@@ -45,4 +45,26 @@ extension Live.FinderTests {
         print("METRIC nameless: \(found) in 5 rounds")
         _ = try await desktop.attempt { _ in .key(.character("1"), modifiers: .command) }
     }
+
+    /// The way out for a row without an address, on rows that have one, so that both can be compared.
+    @Test func theNeighboursKnowTheFolder() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "Neighbours \(UUID().uuidString.prefix(4))"), desktop = MacDesktop()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appending(path: "Documents"), withIntermediateDirectories: true)
+        for name in ["a.txt", "b.txt"] { try Data(name.utf8).write(to: folder.appending(path: name)) }
+        try await open(folder, in: desktop)
+        for view in ["2", "3"] {
+            _ = try await desktop.attempt { _ in .key(.character(Character(view)), modifiers: .command) }
+            try await Task.sleep(for: .milliseconds(900))
+            let s = try await desktop.observe(.elements)
+            for name in ["a.txt", "Documents"] {
+                let e = try #require(s.elements.first { $0.label == name && [.file(in: folder.lastPathComponent), .folder(in: folder.lastPathComponent)].contains($0.entry) })
+                let live = try #require(AXTree.live(at: e.frame!.center)).handle.ref
+                let known = try #require(AXTree.copy(live, "AXURL") as? URL), guessed = try #require(Finder.addressByNeighbours(of: live, named: name), "\(name) in view \(view)")
+                #expect(FileID(known.path) == FileID(guessed.path) && known.hasDirectoryPath == guessed.hasDirectoryPath)
+                #expect(Finder.addressByNeighbours(of: live, named: "not there.txt") == nil)
+            }
+        }
+        _ = try await desktop.attempt { _ in .key(.character("1"), modifiers: .command) }
+    }
 }
