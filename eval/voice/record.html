@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<!-- Nothing leaves this page: the browser itself forbids it every connection. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:">
+<meta name="viewport" content="width=device-width">
+<title>48 sentences</title>
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#1d1320, #f4eef6); --soft: light-dark(#5c4f60, #bcb0c1); --ground: light-dark(#fff, #1c181e); --card: light-dark(#f5f3f6, #2a252d); --line: light-dark(#8b7f90, #82768a); --strong: light-dark(#a33764, #f08ab4); --on: light-dark(#fff, #1c181e) }
+  * { box-sizing: border-box }
+  body { font: 17px/1.5 system-ui; color: var(--ink); background: var(--ground); margin: 0 auto; max-width: 720px; padding: 40px 24px 80px }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px } p { margin: 0 0 14px } .soft { color: var(--soft); font-size: 15px }
+  section { margin-top: 28px } [hidden] { display: none !important }
+  fieldset { border: 0; padding: 18px 20px; margin: 0 0 14px; background: var(--card); border-radius: 12px } legend { font-weight: 600; float: left; width: 100%; margin-bottom: 8px } legend + * { clear: both }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px } label { font-size: 14px; color: var(--soft) }
+  input { width: 100%; margin-top: 4px; font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px }
+  button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 9px 16px; cursor: pointer } button.main { background: var(--strong); border-color: var(--strong); color: var(--on); font-weight: 600 }
+  button:disabled { opacity: .5; cursor: default } :focus-visible { outline: 3px solid var(--strong); outline-offset: 2px }
+  #card { background: var(--card); border: 2px solid transparent; border-radius: 16px; padding: 34px 28px; min-height: 190px; display: flex; flex-direction: column; justify-content: center } #card.on { border-color: var(--strong) }
+  #sentence { font-size: 30px; line-height: 1.3; font-weight: 600; margin: 0 0 10px; text-wrap: balance } #hint { min-height: 1.5em; margin: 0 }
+  progress { width: 100%; height: 8px; accent-color: var(--strong) } .bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px }
+  kbd { font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; background: var(--ground) }
+</style>
+
+<main>
+<section id="start">
+  <h1>48 sentences in your own voice</h1>
+  <p>They show which speech recognition understands <em>you</em> best. It takes about ten minutes.</p>
+  <p class="soft">Nothing is sent anywhere: this page has no way to connect to anything. At the end you save one file, and it stays on your Mac until you do something with it.</p>
+  <fieldset><legend>Apps you often use</legend><div class="row" id="apps"></div></fieldset>
+  <fieldset><legend>People you write to</legend><p class="soft">Names as you say them. Leave these if you would rather not use real ones.</p><div class="row" id="people"></div></fieldset>
+  <fieldset><legend>Files or folders of yours</legend><div class="row" id="files"></div></fieldset>
+  <button class="main" id="go">Switch on the microphone</button>
+  <p class="soft" id="trouble" role="alert"></p>
+</section>
+
+<section id="record" hidden>
+  <progress id="progress" max="48" value="0" aria-label="Sentences recorded"></progress>
+  <p class="soft" id="count"></p>
+  <div id="card"><p id="sentence"></p><p class="soft" id="hint" role="status"></p></div>
+  <p style="margin-top: 16px">Hold <kbd>Space</kbd>, read it as you would say it to your Mac, let go. Do not repeat a sentence unless you coughed or were cut off.</p>
+  <div class="bar"><button class="main" id="hold">Hold to speak</button><button id="play" disabled>Listen</button><button id="back">Back</button><button id="next">Next</button><button id="finish">Save what is there</button></div>
+</section>
+
+<section id="done" hidden>
+  <h1>Done</h1>
+  <p id="saved"></p>
+  <p>Unpack the file. In the folder of Open Dive, in Terminal:</p>
+  <p><code>swift run OpenDiveVoiceBench ~/Downloads/open-dive-voice mac,mac:names,mac:india</code></p>
+  <p class="soft">Only the table that it prints is needed. The recordings can be deleted afterwards.</p>
+  <div class="bar"><button id="again">Save the file again</button><button id="more">Back to the sentences</button></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id)
+const OWN = { apps: ['Ghostty', 'Visual Studio Code', 'Cursor', 'Slack'], people: ['Priya', 'Tom', 'Dana'], files: ['budget 2026 final', 'Projects', 'invoice 4117'] }
+// {a0} is the first app, {p0} the first person, {f0} the first file. What counts as heard right are the words in the second place.
+const LINES = [
+  ['Open {a0}.', '{a0}'], ['Open GitHub and show my pull requests.', 'github, pull'], ['Switch to Xcode.', 'xcode'], ['Search for FluidAudio in {a2}.', 'fluidaudio, {a2}'], ['Open {a1} and create a new file.', '{a1}, new'],
+  ['Quit {a3}.', '{a3}'], ['Open the terminal and run the tests.', 'terminal, tests'], ['Search the web for Swift actors.', 'swift, actors'], ['Open the settings of {a2}.', 'settings, {a2}'], ['Copy the last commit message.', 'commit'],
+  ['Show me the open issues in Safari.', 'issues, safari'], ['Bring {a0} to the front.', '{a0}'],
+  ["Message {p0} that I'm running late.", '{p0}, late'], ['Open {f0}.', '{f0}'], ['Move {f0} to the desktop.', '{f0}, desktop'], ['Reply to {p1} that Tuesday works.', '{p1}, tuesday'], ['Find the last mail from {p2}.', '{p2}'],
+  ['Send {f2} to {p0}.', '{f2}, {p0}'], ['Open the folder {f1}.', '{f1}'], ['Rename {f2} to old invoice.', '{f2}, old'], ['Call {p1}.', '{p1}'], ['Create a note about lunch with {p2}.', 'lunch, {p2}'], ['Put {f0} into {f1}.', '{f0}, {f1}'], ['Ask {p0} whether she has seen {f2}.', '{p0}, {f2}'],
+  ['Set the volume to 35 percent.', '35'], ['Create an event on the 13th at 3:15.', '13th, 3:15'], ['Write version 2.6.1.', '2.6.1'], ['Delete rows 14 to 40.', '14, 40'], ['Set a timer for 50 minutes.', '50'], ['The total is 1,480 euros.', '1480'], ['Go to page 17.', '17'], ['Write the word S-K-Y-D-I-V-E.', 'skydive'],
+  ['Scroll down a bit.', 'down'], ['Sort the files by size.', 'sort, size'], ['Close all windows except Safari.', 'except, safari'], ['Click the second button from the left.', 'second, left'], ['Select everything and copy it.', 'copy'], ['Do not save the changes.', 'not, save'], ['Make the text bigger.', 'bigger'], ['What does this page say?', 'page'],
+  ['Open Mail, no wait, open Calendar.', 'mail, wait, calendar'], ['Write ten, no, twelve chairs.', 'ten, twelve'], ['Stop.', 'stop'], ['Not that one, the blue one.', 'not, blue'], ['Send it to {p1}, actually to {p2}.', '{p1}, {p2}'], ['Cancel that.', 'cancel'], ["Don't send it yet.", "don't"], ['Go on, but skip the last one.', 'skip'],
+]
+for (const [kind, all] of Object.entries(OWN)) all.forEach((value, i) => {
+  const label = document.createElement('label'), input = document.createElement('input')
+  Object.assign(input, { value, id: kind + i, autocomplete: 'off' }); label.append({ apps: 'App', people: 'Name', files: 'File or folder' }[kind] + ' ' + (i + 1), input); $(kind).append(label)
+})
+const fill = s => s.replace(/\{([apf])(\d)\}/g, (_, k, i) => { const kind = { a: 'apps', p: 'people', f: 'files' }[k]; return $(kind + i).value.trim() || OWN[kind][i] })
+const LEAD = 0.25, TAIL = 0.25, RATE = 16000
+let at = 0, sentences = [], takes = {}, context, ring = [], recording = null, player
+
+$('go').onclick = async () => {
+  try {
+    if (!navigator.mediaDevices) throw Error('This browser gives a page from the disk no microphone. Please open it in Chrome.')
+    // As the app hears it: the raw microphone, without what a browser does for calls.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } })
+    context = new AudioContext(); await context.resume()
+    const node = context.createScriptProcessor(1024, 1, 1), silent = context.createGain(); silent.gain.value = 0
+    context.createMediaStreamSource(stream).connect(node); node.connect(silent); silent.connect(context.destination)
+    node.onaudioprocess = e => {
+      const piece = new Float32Array(e.inputBuffer.getChannelData(0))
+      if (recording) return void recording.push(piece)
+      ring.push(piece); while (ring.length * 1024 > LEAD * context.sampleRate) ring.shift()
+    }
+    sentences = LINES.map(l => ({ text: fill(l[0]), names: fill(l[1]).toLowerCase().split(', ').flatMap(n => n.split(' ')) }))
+    $('start').hidden = true; $('record').hidden = false; show()
+  } catch (e) { $('trouble').textContent = e.name == 'NotAllowedError' ? 'The microphone was refused. Allow it for this page in the address bar, or for the browser in System Settings → Privacy & Security → Microphone.' : e.message || String(e) }
+}
+function show(words) {
+  $('sentence').textContent = sentences[at].text; $('progress').value = Object.keys(takes).length
+  $('count').textContent = `Sentence ${at + 1} of ${sentences.length}, ${Object.keys(takes).length} recorded`
+  $('hint').textContent = words ?? (takes[at] ? 'Recorded. Hold again to replace it.' : ''); $('play').disabled = !takes[at]; $('back').disabled = at == 0
+}
+function begin() { if (recording || $('record').hidden) return; player?.pause(); recording = ring; ring = []; $('card').classList.add('on'); $('hint').textContent = 'Listening …' }
+let ending = false
+async function end() {
+  if (!recording || ending) return
+  ending = true; await new Promise(r => setTimeout(r, TAIL * 1000))
+  const pieces = recording; recording = null; ending = false; $('card').classList.remove('on')
+  const length = pieces.reduce((n, p) => n + p.length, 0), all = new Float32Array(length); let to = 0, peak = 0
+  for (const p of pieces) { all.set(p, to); to += p.length } for (const v of all) peak = Math.max(peak, Math.abs(v))
+  if (length < (LEAD + TAIL + 0.25) * context.sampleRate) return show('That was too short. Hold the key while you speak.')
+  if (peak < 0.01) return show('Nothing was heard. Is the right microphone chosen in System Settings → Sound?')
+  const off = new OfflineAudioContext(1, Math.ceil(length / context.sampleRate * RATE), RATE), source = off.createBufferSource(), buffer = off.createBuffer(1, length, context.sampleRate)
+  buffer.copyToChannel(all, 0); source.buffer = buffer; source.connect(off.destination); source.start()
+  takes[at] = wav((await off.startRendering()).getChannelData(0))
+  if (at == sentences.length - 1) return show(peak > 0.99 ? 'Recorded, but too loud. Better once more, a little further away.' : undefined), Object.keys(takes).length == sentences.length && finish()
+  if (peak > 0.99) return show('Recorded, but too loud. Better once more, a little further away.')
+  at++; show()
+}
+function wav(s) {
+  const b = new DataView(new ArrayBuffer(44 + s.length * 2)), t = (o, x) => [...x].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)))
+  t(0, 'RIFF'); b.setUint32(4, 36 + s.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true)
+  t(36, 'data'); b.setUint32(40, s.length * 2, true); s.forEach((v, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true))
+  return new Uint8Array(b.buffer)
+}
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n })
+function zip(files) {
+  const parts = [], list = []; let place = 0
+  for (const [name, data] of files) {
+    const n = new TextEncoder().encode(name); let c = ~0; for (const x of data) c = c >>> 8 ^ CRC[(c ^ x) & 255]; c = ~c >>> 0
+    const head = (sign, extra, more) => { const b = new DataView(new ArrayBuffer(more)); b.setUint32(0, sign, true); const o = extra; b.setUint16(o, 20, true); b.setUint16(o + 2, 0x800, true); b.setUint32(o + 6, 0x5A9B0000 >>> 0, true); b.setUint32(o + 10, c, true); b.setUint32(o + 14, data.length, true); b.setUint32(o + 18, data.length, true); b.setUint16(o + 22, n.length, true); return b }
+    parts.push(new Uint8Array(head(0x04034b50, 4, 30).buffer), n, data)
+    const entry = head(0x02014b50, 6, 46); entry.setUint16(4, 20, true); entry.setUint32(42, place, true); list.push(new Uint8Array(entry.buffer), n); place += 30 + n.length + data.length
+  }
+  const size = list.reduce((a, x) => a + x.length, 0), last = new DataView(new ArrayBuffer(22)); last.setUint32(0, 0x06054b50, true); last.setUint16(8, files.length, true); last.setUint16(10, files.length, true); last.setUint32(12, size, true); last.setUint32(16, place, true)
+  return new Blob([...parts, ...list, new Uint8Array(last.buffer)], { type: 'application/zip' })
+}
+function save() {
+  const files = Object.entries(takes).map(([i, w]) => [`open-dive-voice/me-${String(i).padStart(2, '0')}.wav`, w])
+  files.unshift(['open-dive-voice/commands.json', new TextEncoder().encode(JSON.stringify(sentences, null, 1))])
+  const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = 'open-dive-voice.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+function finish() { save(); $('record').hidden = true; $('done').hidden = false; $('saved').textContent = `${Object.keys(takes).length} of ${sentences.length} sentences are in open-dive-voice.zip, in your Downloads folder.` }
+$('play').onclick = () => { player?.pause(); player = new Audio(URL.createObjectURL(new Blob([takes[at]], { type: 'audio/wav' }))); player.play() }
+$('back').onclick = () => { if (at) at--; show() }; $('next').onclick = () => { if (at < sentences.length - 1) at++; show() }
+$('finish').onclick = () => Object.keys(takes).length ? finish() : show('Nothing is recorded yet.')
+$('again').onclick = save; $('more').onclick = () => { $('done').hidden = true; $('record').hidden = false; show() }
+$('hold').onpointerdown = e => { e.target.setPointerCapture(e.pointerId); begin() }; $('hold').onpointerup = $('hold').onpointercancel = end
+addEventListener('keydown', e => { if (e.code == 'Space' && !$('record').hidden) { e.preventDefault(); if (!e.repeat) begin() } }); addEventListener('keyup', e => { if (e.code == 'Space' && !$('record').hidden) { e.preventDefault(); end() } })
+addEventListener('blur', () => end()); addEventListener('beforeunload', e => { if (Object.keys(takes).length && $('done').hidden) e.preventDefault() })
+</script>
