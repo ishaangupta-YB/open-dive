@@ -6,7 +6,7 @@ For the agent that builds it. The plan is [PHASE-3B.md](../PHASE-3B.md); this pa
 - 0.2.2 is out and the user has tested it: it works, and they find its judgement, answers, voice and look poor. `VERSION` is 0.2.3. `main` holds everything as of 3039a62.
 - Linux: all 670 tests passed at 3039a62. Mac, for 3bbac96: 101 of 101 app tests, 6 of 6 voice, 108 of 112 driver tests; the rest are flaky ones on the board (#96, #97, #100).
 - P3-A, P3-B and P3-C are still open for lack of a real microphone in tests. Phase 3B goes on from them; do not close them unproven.
-- GitHub's check on `main` is red because no job starts: "recent account payments have failed or your spending limit needs to be increased". Not a code problem. Run `scripts/test.sh` and say so.
+- GitHub's check on `main` is red because no job starts: "recent account payments have failed or your spending limit needs to be increased". Not a code problem, and it stays so: the user will not pay for it. Run `scripts/test.sh` instead.
 
 ## First day
 1. `scripts/identity.sh`. Every commit is the user's, without trailers. `plan/PROTOCOL.md`, `CLAUDE.md`, then `PHASE-3B.md`.
@@ -19,11 +19,11 @@ For the agent that builds it. The plan is [PHASE-3B.md](../PHASE-3B.md); this pa
 ## Tools and money
 | | |
 |---|---|
-| Mac | macOS code compiles only there: `scripts/mac.py <id>`. The user's Mac is `mac-max` on Daytona. It may be stopped; ask. Never touch another sandbox |
+| Mac | macOS code compiles only there: `scripts/mac.py <id>`. The user's Mac is `mac-max` on Daytona, `sbx_769wFiUKzzxsiTWM7M7y7g-eu-west-dub-1`, up until about 2026-12-28 13:00 UTC. Never touch another sandbox. `daytona` 2.x works through `Daytona().v2`, as `scripts/mac.py` does |
 | Not on that Mac | A notch, a real microphone, `SpeechTranscriber`, Touch ID, the user's icon problem |
-| Vercel key | $3 used up, answers 402. Ask before you count on it |
-| Sandbase key | Worked last with `deepseek/deepseek-v4.1-flash-1214`, sometimes overloaded |
-| OpenRouter key | About $0.19 left |
+| Vercel key | $3 used up, answers 402, and will not be raised |
+| Sandbase key | Only `deepseek/deepseek-v4.1-flash-1214:free`. The name without `:free` costs money. A tight limit per minute, often overloaded |
+| OpenRouter key | `:free` models only, 50 requests a day for the account, new at 00:00 UTC. The $0.19 left is not for tests |
 | GitHub | Never `[mac]` in a commit message. Releases cannot be made from a session like ours; the last test build lies in `download/` on a branch of its own, never on `main` |
 
 Say what a measurement will cost before it runs. Keys come from the environment and go into no file, command line or window.

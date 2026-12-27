@@ -97,7 +97,7 @@ In this order, each a switch, each measured: picture limits per model and route 
 4. **The bake-off** in `speech_engines.md`: 48 recordings, every engine hears the same files, the most *correct actions* win, a tie goes to Apple. First candidates: Cohere Transcribe 2.0 Nano (local, about 505 MB, asks before the download), `assemblyai/stt-3.7-realtime-agent` through Vercel. For speaking: Phonon 31M, `elevenlabs/eleven-v4-turbo`. If the user mixes Hindi and English, no small local model fits.
 
 ## H. It works while you speak
-OpenAI's model takes in sound, picture and thought as one stream; no such model for controlling a computer is on sale. OpenAI publishes no rule for when Skydive acts early, and it does go wrong. So we have rules, in [ADR-0012](../docs/adr/0012-while-the-person-speaks.md) (**proposed**, needs the user's yes):
+OpenAI's model takes in sound, picture and thought as one stream; no such model for controlling a computer is on sale. OpenAI publishes no rule for when Skydive acts early, and it does go wrong. So we have rules, in [ADR-0012](../docs/adr/0012-while-the-person-speaks.md) (accepted by the user):
 
 | When | What may happen |
 |---|---|
@@ -139,16 +139,34 @@ Targets we chose. Set them again after the baseline of D.
 | Early work | Finished no later, success no lower. "Under 1% unwanted early steps" needs 300 sentences without one |
 | The user | Has tried each build and said what they think |
 
+## Decided by the user on 2026-12-27
+- **English** is what they speak to it, nearly always. Local engines are enough.
+- Open Dive stays **free and open source**. The ChatGPT route is open.
+- **Sending unfinished words early: a switch, off by default.** ADR-0012 is accepted with that. Shadow mode runs in our own tests with recorded sentences, and for a person only when the switch is on.
+- **No money.** No higher Vercel budget and no paid GitHub plan. Models: DeepSeek V4.1 Flash free on Sandbase and OpenRouter's free ones. Voices: free ones, on the Mac. The cloud voices stay as they are, for people with a key; they are not tested again.
+- The Daytona Mac may be used: `sbx_769wFiUKzzxsiTWM7M7y7g-eu-west-dub-1`, up until about 2026-12-28 13:00 UTC. **Work that needs a Mac comes first while it is up.**
+
+## Working with free models only
+Tried on 2026-12-27 at about 17:35 UTC:
+
+| | |
+|---|---|
+| Sandbase, `deepseek/deepseek-v4.1-flash-1214:free` | Sees pictures and calls tools. In one minute of asking every 7 s nothing came through: "organization rate limit exceeded" or "overloaded". Single requests do get through |
+| Sandbase, the same name **without `:free`** | **Costs money** ($0.12 and $0.48 per million). Do not use it without the user's yes |
+| OpenRouter `:free` models | 50 requests a day for the whole account, used up until 00:00 UTC |
+
+- So most of the work is proved without a model: recorded answers, saved screens, scripted models, tests on Linux and the Mac. Plan each model request as something scarce.
+- D's model part becomes a queue that waits, repeats after 429 and 503, writes down every result at once and goes on after a break. Begin small (30 to 50 items), and say how large the sample was.
+- Haiku, Luna and a strong model cannot be measured for free. Until then the question "input or model?" is answered only in part, and effort for those models stays a guess. Write that down; do not fill it with claims.
+- Without accounts for Slack, Notion, Figma and Discord, use apps that need no login.
+
 ## Only the user decides
-Ask when the step is near, one question at a time. The recommendation is in brackets.
-- May unfinished words and the screen go to the provider before the sentence is over? [Off, with a switch. Shadow mode needs it on]
+Ask when the step is near, one question at a time.
 - May failed tasks be recorded? [Yes, task by task]
-- Do they mix Hindi and English when speaking?
-- Raise the Vercel budget ($3, used up)? Otherwise no cloud engine can be tested with that key.
-- Will Open Dive stay free and open source? The ChatGPT route depends on it.
+- 48 spoken commands and the icon check, at their own Mac.
 - A live test with their ChatGPT account.
-- Test accounts for Slack, Notion, Figma, Discord. [Made-up content only]
 - The logo and settings, from pictures.
+- Any request that costs money.
 
 ## Weak points of this plan
 - Nearly all expected gains come from the methods' own authors, on other models, mostly on Linux. None was measured in Open Dive.
