@@ -43,6 +43,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
     private var early: EarlyStart
+    /// Somebody is in the middle of a sentence, and so many sentences are heard and not carried out yet. The next step waits for both.
+    private var isSpokenTo = false, unheeded = 0
     /// Of the sentence that is being spoken.
     private var times: SentenceTimes?
     /// What was begun because of the sentence that is being spoken.
@@ -232,7 +234,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if let runner = job.runner {
             job.hearing += 1
             await job.approver?.personSpoke()
-            if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
+            // Only of something that is said: whoever types has the old words before them and means the new ones.
+            let adds = isSpoken && !showsOnly && !onlyShowed && job.hold == nil && EarlyStart.adds(text)
+            if await !(adds ? runner.add(text, notes: notes) : runner.steer(text, notes: notes)) { job.followUp = (text, showsOnly) }
             job.hearing -= 1
         } else { job.corrections.append((text, notes)) }
         guard self.job === job else { return }
@@ -376,6 +380,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard listening != nil || !isClosed && !trailing.isEmpty else { return }
         (listening, keyFoundOpen, isClosing) = (nil, nil, false)
         if !isClosed { trailing = [] }
+        attend(false)
         change {
             ($0.input, $0.hearing, $0.understanding, $0.voiceProblem) = (.typing, nil, nil, problem)
             if $0.phase == .listening { $0.phase = .idle }
@@ -401,11 +406,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .closed(let problem) where isTrailing:
             trailing.remove(opening)
             if let problem { change { $0.voiceProblem = problem } }
-        case .missed(let problem): change { $0.voiceProblem = problem }
+        case .missed(let problem):
+            attend(false)
+            change { $0.voiceProblem = problem }
         case .hearing(let hearing):
             if times == nil { times = SentenceTimes() } // the next one, with the microphone still open
             times?.note(.hears)
             if !hearing.text.isEmpty { times?.note(.firstWords) }
+            attend(!hearing.text.isEmpty)
             change {
                 $0.hearing = hearing
                 // How the last task ended stays on show until the person says something new.
@@ -433,17 +441,27 @@ public actor LiveSession: SessionEngine, ActionHistory {
             times?.note(.final)
             self.times = nil
             if let job = begunEarly, EarlyStart.command(in: text)?.lowercased() == job.said[0].lowercased() { (begun, begunEarly) = (job, nil) }
+            unheeded += 1
+            attend(false)
             spoken = Task { [before = spoken, takenBack, begun, times] in
+                defer { unheeded -= 1; attend(isSpokenTo) }
                 await before?.value
                 await finishEarly()
                 if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }, times: times) }
             }
         case .answered(let text):
             // It answered a question, and nothing was done. A task that runs goes on.
+            attend(false)
             let text = ScreenText.clean(text, limit: 600)
             if job != nil { change { $0.reply.add(text); $0.reply.breakParagraph() } } else { change { ($0.phase, $0.reply, $0.ending) = (.idle, Reply(answer: text), .completed(text)) } }
         case .closed(let problem): deafen(problem, isClosed: true)
         }
+    }
+
+    /// The next step of a task waits while somebody speaks, and until what they said has been read (ADR-0012).
+    private func attend(_ isSpokenTo: Bool) {
+        self.isSpokenTo = isSpokenTo
+        if let job, !job.isEarly { job.runner?.holdForWords(isSpokenTo || unheeded > 0) }
     }
 
     /// What was begun before the end is over before the rest begins. It is only an app that opens, so this is short, and nobody
@@ -761,6 +779,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)
         job.runner = runner
+        attend(isSpokenTo)
         // What came in while there was no runner yet.
         for correction in job.corrections { await runner.steer(correction.text, notes: correction.notes) }
         if job.isHeld {

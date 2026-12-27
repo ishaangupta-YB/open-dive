@@ -45,6 +45,13 @@ struct EarlyStart {
         if words.contains(where: repairs.contains) { return true }
         return zip(words, words.dropFirst()).contains { ["scratch that", "i mean", "cancel that", "forget it", "never mind", "not that"].contains("\($0) \($1)") }
     }
+    /// "And also the one from Tom": what was asked for stands, and this comes on top. Whatever could mean anything else is a correction,
+    /// which costs a turn of the model and never does something that nobody wants any more.
+    static func adds(_ text: String) -> Bool {
+        let words = ScreenText.clean(text, limit: 2_000).lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "’" }
+        guard words.count > 1, !isRepaired(text), !words.contains(where: { ["stop", "only", "just", "not", "without", "undo", "back"].contains($0) }) else { return false }
+        return ["and", "also", "then", "plus"].contains(words[0]) || ["too", "also"].contains(words[words.count - 1]) || words.starts(with: ["after", "that"])
+    }
     private static let repairs: Set<String> = ["no", "nope", "wait", "actually", "instead", "sorry", "rather", "nevermind", "don't", "dont", "if", "when", "unless"]
 
     private static let goesOn: Set<String> = ["and", "then"]
