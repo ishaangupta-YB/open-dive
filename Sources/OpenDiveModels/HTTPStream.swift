@@ -55,6 +55,14 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         }
     }
 
+    /// Asks for the front page of that address and nothing else, so that a connection is there for the next request.
+    func greet(_ url: URL) async {
+        guard let front = URL(string: "/", relativeTo: url)?.absoluteURL else { return }
+        var request = URLRequest(url: front)
+        request.httpMethod = "HEAD"
+        do { for try await _ in open(request, head: 3, idle: 3) {} } catch {}
+    }
+
     /// Nil once the reply has ended.
     private func progress(of id: Int) -> Int? { lock.withLock { replies[id]?.pieces } }
 

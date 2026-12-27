@@ -44,7 +44,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var spoken: Task<Void, Never>?, takenBack = 0
     private var early: EarlyStart
     /// Somebody is in the middle of a sentence, and so many sentences are heard and not carried out yet. The next step waits for both.
-    private var isSpokenTo = false, unheeded = 0
+    private var isSpokenTo = false, unheeded = 0, attentionEnds: Task<Void, Never>?
     /// Of the sentence that is being spoken.
     private var times: SentenceTimes?
     /// What was begun because of the sentence that is being spoken.
@@ -323,6 +323,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let preferences = await parts.preferences()
         guard listening == mine else { return }
         guard preferences.voiceConsent != nil else { return deafen(.notAgreed) }
+        // Only to somebody they have agreed to, and only if it was not open a moment ago for a task that runs.
+        if job == nil, Self.allows(preferences, preferences.model) { Task(priority: .utility) { [greet = parts.greet] in await greet(preferences.model) } }
         if line == nil {
             let (events, line) = AsyncStream.makeStream(of: (opening: Int, event: VoiceEvent).self)
             self.line = line
@@ -413,7 +415,13 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if times == nil { times = SentenceTimes() } // the next one, with the microphone still open
             times?.note(.hears)
             if !hearing.text.isEmpty { times?.note(.firstWords) }
-            attend(!hearing.text.isEmpty)
+            if !hearing.text.isEmpty { attend(true) } else if isSpokenTo, attentionEnds == nil {
+                // The sentence is over and its final words are still to come. When none come, it was nothing.
+                attentionEnds = Task { [pause = timing.lastWords] in
+                    try? await Task.sleep(for: pause)
+                    if !Task.isCancelled { attend(false) }
+                }
+            }
             change {
                 $0.hearing = hearing
                 // How the last task ended stays on show until the person says something new.
@@ -442,7 +450,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             self.times = nil
             if let job = begunEarly, EarlyStart.command(in: text)?.lowercased() == job.said[0].lowercased() { (begun, begunEarly) = (job, nil) }
             unheeded += 1
-            attend(false)
+            attend(false) // `unheeded` holds on
             spoken = Task { [before = spoken, takenBack, begun, times] in
                 defer { unheeded -= 1; attend(isSpokenTo) }
                 await before?.value
@@ -460,6 +468,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// The next step of a task waits while somebody speaks, and until what they said has been read (ADR-0012).
     private func attend(_ isSpokenTo: Bool) {
+        attentionEnds?.cancel()
+        attentionEnds = nil
         self.isSpokenTo = isSpokenTo
         if let job, !job.isEarly { job.runner?.holdForWords(isSpokenTo || unheeded > 0) }
     }

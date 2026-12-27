@@ -313,6 +313,16 @@ import Testing
         #expect(!room.bench.shelf.states.withLock { $0.contains { $0.ending == .stopped } })
     }
 
+    /// The connection is opened when they begin to speak, once, and only to somebody who may see the screen.
+    @Test(arguments: [true, false]) func theConnectionIsReadyWhenTheWordsAre(agreed: Bool) async {
+        let room = Room([finish("ok")], change: { if !agreed { $0.consent = nil } })
+        await room.listen()
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(room.bench.shelf.connected.withLock { $0 } == (agreed ? [Preferences().model] : []))
+        #expect(room.bench.shelf.asked.withLock { $0.isEmpty }, "no model before there are words")
+        await room.session.send(.stop)
+    }
+
     /// ADR-0012: while somebody speaks the next step waits. Words that add something change nothing about it, and are read with the next
     /// screen. A correction takes back what was planned.
     @Test(arguments: [("and also tell Ann", true), ("no, write eggs", false)]) func theNextStepWaitsForTheWords(_ words: String, adds: Bool) async {
@@ -334,6 +344,29 @@ import Testing
         let end = await room.bench.until { $0.ending != nil }
         #expect(end.steps == (adds ? 1 : 0))
         #expect(model.calls.last?.userWords == ["write milk", words] && model.calls.count == 2)
+    }
+
+    /// Between the end of a sentence and its final words nothing slips through, however long the recognizer takes.
+    @Test func noStepSlipsInBeforeTheFinalWords() async {
+        let mayPlan = Mutex(false)
+        let room = Room([], items: SteeringTests.page, voice: ScriptedVoice { _ in nil })
+        let model = room.bench.model([{ h in
+            while !mayPlan.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+            return [.action(.type("milk", into: h.find("Body")))]
+        }, finish("ok")])
+        await room.listen()
+        await room.session.send(.submit("write milk"))
+        await room.bench.until { $0.sendingTo != nil }
+        room.voice.understand("no, write eggs")
+        await room.bench.until("it hears") { $0.hearing?.text.isEmpty == false }
+        // Silence ends the sentence, and the last word is not there yet.
+        await room.until(passing: .milliseconds(100)) { room.voice.isOver(1) }
+        mayPlan.withLock { $0 = true }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(room.bench.last.steps == 0)
+        room.voice.understand("no, write eggs", isFinal: true, of: 1)
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.steps == 0 && model.calls.last?.userWords == ["write milk", "no, write eggs"])
     }
 
     /// Whoever begins to say something and leaves it, or a sentence that is lost, must not leave the task waiting.

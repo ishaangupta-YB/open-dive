@@ -27,6 +27,8 @@ final class Shelf: Sendable {
     /// By `provider:model`. One that is missing has no key.
     let models = Mutex<[String: any ModelClient]>([:])
     let asked = Mutex<[String]>([])
+    /// To whom a connection was opened before there was anything to send.
+    let connected = Mutex<[String]>([])
     let states = Mutex<[SessionState]>([])
 }
 
@@ -57,7 +59,7 @@ final class Bench: Sendable {
             shelf.asked.withLock { $0.append(spec) }
             guard let model = shelf.models.withLock({ $0[spec] }) else { throw ModelError.missingKey(provider: "OpenRouter", variable: "OPENROUTER_API_KEY") }
             return model
-        }, ownBundleID: "dev.own", folder: self.folder, voice: voice)
+        }, greet: { [shelf] spec in shelf.connected.withLock { $0.append(spec) } }, ownBundleID: "dev.own", folder: self.folder, voice: voice)
         session = LiveSession(parts, timing: timing) { [shelf] state in
             shelf.states.withLock { $0.append(state) }
             onChange?(state)

@@ -10,6 +10,15 @@ public enum ModelFactory {
         try client(spec, keys: KeyStore(environment: environment), desktop: desktop)
     }
 
+    /// Opens the connection that the first request of a task will use, while the person still speaks (ADR-0012). It asks for the front
+    /// page of the address and says nothing: no key, no words, no screen, not even which model. Fails in silence.
+    public static func greet(_ spec: String) async { await greet(spec, over: .shared) }
+
+    static func greet(_ spec: String, over http: HTTPStream, to other: Provider? = nil) async {
+        guard let provider = other ?? Provider.named(ModelSpec(spec).provider), other != nil || !provider.isLocal, let url = URL(string: provider.url), url.isPrivateTransport else { return }
+        await http.greet(url)
+    }
+
     public static func client(_ spec: String, keys: KeyStore, desktop: Desktop = .mac, instructions: String = "") throws -> any ModelClient {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2, let provider = Provider.named(parts[0]) else { throw ModelError.unknownProvider(parts.first ?? "") }
