@@ -1,3 +1,5 @@
 # version build commit: every build that was given to somebody. scripts/make-dmg.sh refuses to use a version twice.
+# 0.2.1 never reached a user: a voice order in Safari failed on it (113d2c9).
 0.0.1 0 81df99a
 0.2.0 406 72f4d73
+0.2.1 460 cdc8f1e
