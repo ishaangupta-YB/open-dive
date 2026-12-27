@@ -45,3 +45,8 @@ P3B-B and P3B-C: in review. P3B-G: voice choice, Apple's hasty option, engine in
 - `~/od/wav`, `~/od/vb`: recordings of the voice test.
 - Tests need the permissions of `OpenDiveTests.app`. Started from the remote shell they fail or, worse, prove nothing.
 - `scripts/mac/`: a scripted model for the installed app, `ask.py`, install, keyboard layout. Press ⌃Space only through `ask.py`, and check the layout afterwards.
+
+## 2026-12-27, 19:55 UTC
+- **P3B-J is under way** (Logo A, Settings A) and stands as `todo` in the plan only because P3B-B, on which it depends, waits for its review to be entered. Its code is on the branch and not compiled on a Mac yet.
+- **0.3.0 is built from a commit before it** (bd81696 or what the repeats on the Mac still change), not from the tip of the branch.
+- Whole Mac run of 04c0e2d (build 684): 930 tests, 926 passed, 4 failed: `theSinglePictureIsAsExactAsTheStream` (board #97), `menusAndDialogsAreOpenedOnce` (a second window of our test app lay over the first), `aLongPageSaysWhereItGoesOn` in Safari (the page was not in the list yet), `nothingIsCapturedOrSentBeforeTheYes` (in the old version, which took lines of the log from before its start; the new one compares their dates).
