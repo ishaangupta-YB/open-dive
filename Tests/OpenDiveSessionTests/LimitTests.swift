@@ -97,7 +97,7 @@ import Testing
             let bench = Bench(Array(repeating: Self.stuck, count: 9)) { $0.strongerModel = spec }
             if spec.hasPrefix("anthropic") { _ = bench.model([finish("must not be asked")], for: spec) }
             let end = await bench.run("get the thing")
-            #expect(end.ending == .stalled("no progress after 4 attempts") && end.reply.answer.isEmpty && end.reply.remarks.contains { $0.contains("stronger model cannot help") && $0.contains(words) }, "\(end.reply)")
+            #expect(end.ending == .stalled("no progress after 4 attempts") && end.reply.answer.isEmpty && end.reply.notice.map { $0.contains("stronger model cannot help") && $0.contains(words) } == true, "\(end.reply)")
         }
     }
 
