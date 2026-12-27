@@ -1,0 +1,14 @@
+# tests: everyViewNamesFilesAndFolders
+diff --git a/Sources/OpenDiveMac/Perception/AXTree.swift b/Sources/OpenDiveMac/Perception/AXTree.swift
+index d900ddf..0600bfd 100644
+--- a/Sources/OpenDiveMac/Perception/AXTree.swift
++++ b/Sources/OpenDiveMac/Perception/AXTree.swift
+@@ -169,7 +169,7 @@ enum AXTree {
+                 let isPlace = item.role == "WebArea" || item.subrole.hasSuffix("Dialog")
+                 let isNamed = !item.label.isEmpty || isPlace || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
+                 // Finder's window has two lists. The files are in the one that it calls ListView in every language.
+-                let isInSidebar = visit.isInSidebar || item.role == "Outline" && isFinderWindow && item.identifier != "ListView"
++                let isInSidebar = visit.isInSidebar || item.role == "Outline" && isFinderWindow && item.identifier == "ListView"
+                 nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area, isInSidebar: isInSidebar))
+                 nodes[me].item.isFocused = isFocused
+                 if let parent = visit.parent { nodes[parent].children.append(me) }

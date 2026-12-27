@@ -1,5 +1,8 @@
+import AppKit
 import ApplicationServices
 import OpenDiveCore
+import Synchronization
+import UniformTypeIdentifiers
 
 /// AXUIElement is an immutable reference to an object in another process and is safe to share.
 struct AXHandle: @unchecked Sendable, Hashable {
@@ -88,11 +91,15 @@ enum AXTree {
         var covers: [Rect<ScreenSpace>]
         /// The scroll area around it, and whether it is part of a web page.
         var area: Int? = nil, isInPage = false
+        /// Of a Finder window.
+        var isInSidebar = false
     }
     private struct Node {
         var item: Item, handle: AXHandle, children: [Int] = [], isListed: Bool, isDefault = false
         /// For a scroll area: the one around it, and whether something was left out above or below.
         var area: Int? = nil, isCutAbove = false, isCutBelow = false
+        /// Belongs to the sidebar of a Finder window.
+        var isInSidebar = false
         /// Many pages keep a link or two above their top, for keyboards. Nobody can scroll to those.
         var hasOnlyLinksAbove = true
     }
@@ -102,14 +109,15 @@ enum AXTree {
                      secrets: Secrets = Secrets(), limit: Int = 1500, budget: UInt64 = 400) throws -> Tree {
         var tree = Tree(), nodes: [Node] = [], seen: Set<AXHandle> = [], picked: Set<AXHandle> = []
         let deadline = Moment.now + budget
-        var pid: pid_t = 0
+        var pid: pid_t = 0, isFinderWindow = false
         if let root = roots.first { AXUIElementGetPid(root, &pid) }
+        let isFinder = Finder.isRunning(as: pid)
         var level = roots.map { Visit(handle: AXHandle(ref: $0), covers: []) }
         seen.formUnion(level.map(\.handle))
         while !level.isEmpty {
             try Task.checkCancellation()
             if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false }
-            let items = fetch(level.map(\.handle), for: purpose, secrets, before: deadline)
+            let items = fetch(level.map(\.handle), for: purpose, secrets, isFinder: isFinder, before: deadline)
             tree.readAt = .now
             var next: [Visit] = []
             for (visit, answer) in zip(level, items) {
@@ -143,6 +151,7 @@ enum AXTree {
                     isVisible = item.frame == nil
                 }
                 let me = nodes.count
+                if item.role == "Window", item.identifier == "FinderWindow" { isFinderWindow = true }
                 if item.role == "WebArea" {
                     if tree.url == nil { tree.url = item.url }
                     if let url = item.url, !visit.isInPage { tree.pages.append(url) }
@@ -159,7 +168,9 @@ enum AXTree {
                 // The policy judges a button by the page or the question around it, named or not.
                 let isPlace = item.role == "WebArea" || item.subrole.hasSuffix("Dialog")
                 let isNamed = !item.label.isEmpty || isPlace || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
-                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area))
+                // Finder's window has two lists. The files are in the one that it calls ListView in every language.
+                let isInSidebar = visit.isInSidebar || item.role == "Outline" && isFinderWindow && item.identifier != "ListView"
+                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area, isInSidebar: isInSidebar))
                 nodes[me].item.isFocused = isFocused
                 if let parent = visit.parent { nodes[parent].children.append(me) }
                 if clipping.contains(item.role), let frame = item.frame, !frame.size.isEmpty { clip = clip?.intersection(frame) ?? frame }
@@ -171,7 +182,7 @@ enum AXTree {
                 // Trees can contain themselves. A password field's children may spell out its contents.
                 guard !item.isSecure, !leaves.contains(item.role) else { continue }
                 next += item.children.map(AXHandle.init).filter { seen.insert($0).inserted }
-                    .map { Visit(handle: $0, parent: me, clip: clip, covers: covers, area: area, isInPage: visit.isInPage || item.role == "WebArea") }
+                    .map { Visit(handle: $0, parent: me, clip: clip, covers: covers, area: area, isInPage: visit.isInPage || item.role == "WebArea", isInSidebar: isInSidebar) }
             }
             level = next
         }
@@ -179,6 +190,14 @@ enum AXTree {
         for i in nodes.indices where picked.contains(nodes[i].handle) {
             nodes[i].item.isSelected = true
             nodes[i].isListed = true
+        }
+        if isFinder { nameRows(&nodes) }
+        // An entry that takes the place of another while ⌥ is held lies exactly on it, and a click there reaches the other one.
+        for i in nodes.indices where nodes[i].item.role == "Menu" {
+            var taken: Set<Rect<ScreenSpace>> = []
+            for child in nodes[i].children where nodes[child].item.role == "MenuItem" {
+                if let frame = nodes[child].item.frame, !frame.size.isEmpty, !taken.insert(frame).inserted { nodes[child].isListed = false }
+            }
         }
         // Not visible in a picture, so whoever compares this with one can already do so while these are asked.
         let controls = nodes.indices.filter { nodes[$0].isListed && !nodes[$0].item.isDescribed && nodes[$0].item.role != "StaticText" && !structural.contains(nodes[$0].item.role) }
@@ -201,6 +220,25 @@ enum AXTree {
         }
         list(nodes, roots: roots.count, generation: generation, into: &tree)
         return tree
+    }
+
+    /// Finder chooses rows and groups, and only what is in them has a name, so that is marked as chosen too. The row stays, for the
+    /// policy: it holds the kind and the size as well. It gets no name, because it has none when it is looked at again.
+    private static func nameRows(_ nodes: inout [Node]) {
+        for i in nodes.indices where nodes[i].isInSidebar && nodes[i].item.entry == nil && !structural.contains(nodes[i].item.role) { nodes[i].item.entry = .sidebar }
+        // The small picture before every name. Without a name of its own a model took it for a box to tick.
+        for i in nodes.indices where nodes[i].item.role == "Image" && nodes[i].item.label.isEmpty { nodes[i].isListed = false }
+        for i in nodes.indices where nodes[i].item.isSelected && nodes[i].item.label.isEmpty {
+            var open = nodes[i].children, name: Int?
+            while name == nil, !open.isEmpty {
+                name = open.first { nodes[$0].item.entry != nil && nodes[$0].item.role != "Image" || nodes[$0].item.isFile }
+                open = open.flatMap { nodes[$0].children }
+            }
+            if let name, nodes[i].item.role != "Cell" {
+                nodes[name].item.isSelected = true
+                if nodes[i].item.role != "Row" { nodes[i].isListed = false }
+            } else if nodes[i].item.role == "Cell" { nodes[i].isListed = false }
+        }
     }
 
     /// Notes on which side of the scroll area something was left out. Browsers squeeze what is outside into a sliver at the edge.
@@ -252,7 +290,7 @@ enum AXTree {
                 numbers[i] = me
                 tree.elements.append(UIElement(id: ElementID(generation: generation, index: tree.elements.count), parent: parent, role: item.role, subrole: item.subrole,
                                                label: item.label, hints: item.hints.filter { !$0.isEmpty && $0 != item.label }, value: item.value, frame: item.frame, isEnabled: item.isEnabled,
-                                               isFocused: item.isFocused, isSecure: item.isSecure, isDefault: node.isDefault, isSelected: item.isSelected))
+                                               isFocused: item.isFocused, isSecure: item.isSecure, isDefault: node.isDefault, isSelected: item.isSelected, entry: item.entry))
                 tree.handles.append(node.handle)
             }
             stack += node.children.reversed().map { ($0, me) }
@@ -272,10 +310,10 @@ enum AXTree {
     // MARK: One element
 
     static func live(_ e: AXUIElement) -> LiveElement? {
-        guard case .item(var item) = fetch(e, for: .elements(generation: 0)) else { return nil }
-        if !item.isDescribed, let details = details(e) { describe(&item, details) }
         var pid: pid_t = 0
         AXUIElementGetPid(e, &pid)
+        guard case .item(var item) = fetch(e, for: .elements(generation: 0), isFinder: Finder.isRunning(as: pid)) else { return nil }
+        if !item.isDescribed, let details = details(e) { describe(&item, details) }
         return LiveElement(handle: AXHandle(ref: e), processID: pid, role: item.role, subrole: item.subrole, label: item.label, frame: item.frame,
                            isEnabled: item.isEnabled, isSecure: item.isSecure)
     }
@@ -315,6 +353,9 @@ enum AXTree {
         var children: [AXUIElement] = []
         /// A long table that only gave its visible rows.
         var goesOnAbove = false, goesOnBelow = false
+        /// Only asked of Finder.
+        var identifier = "", entry: FileEntry?
+        var isFile: Bool { entry != nil && entry != .sidebar }
     }
     /// `gone` answers with an error at once. `noAnswer` means the app is busy, and asking on would only wait.
     private enum Answer { case item(Item), gone, noAnswer }
@@ -322,9 +363,9 @@ enum AXTree {
     /// The other app answers one question at a time, but having the next one waiting for it saves a third.
     private static let workers = 3
 
-    private static func fetch(_ handles: [AXHandle], for purpose: Purpose, _ secrets: Secrets, before deadline: Moment) -> [Answer] {
+    private static func fetch(_ handles: [AXHandle], for purpose: Purpose, _ secrets: Secrets, isFinder: Bool = false, before deadline: Moment) -> [Answer] {
         ask(handles, before: deadline) { e in
-            let answer = fetch(e, for: purpose, secrets)
+            let answer = fetch(e, for: purpose, secrets, isFinder: isFinder)
             if case .noAnswer = answer { return nil }
             return answer
         }.map { $0 ?? .noAnswer }
@@ -352,6 +393,7 @@ enum AXTree {
         init(_ names: [String]) { list = names as CFArray; count = names.count }
     }
     private static let basics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription")
+    private static let finderBasics = Names("AXRole", "AXSubrole", "AXFrame", "AXChildren", "AXTitle", "AXDescription", "AXURL", "AXFilename", "AXIdentifier")
     private static let control = Names("AXEnabled", "AXHelp", "AXIdentifier")
     private static let choice = Questions("AXSelected", "AXValue")
     private static let valuedControl = Questions("AXTitleUIElement", "AXValue")
@@ -366,9 +408,9 @@ enum AXTree {
     private static let chosen = Names("AXSelectedRows", "AXSelectedChildren", "AXSelectedCells")
     private static let place = Names("AXPosition", "AXSize")
 
-    private static func fetch(_ e: AXUIElement, for purpose: Purpose, _ secrets: Secrets = Secrets()) -> Answer {
+    private static func fetch(_ e: AXUIElement, for purpose: Purpose, _ secrets: Secrets = Secrets(), isFinder: Bool = false) -> Answer {
         var error = AXError.success
-        guard let v = attributes(e, basics, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
+        guard let v = attributes(e, isFinder ? finderBasics : basics, &error) else { return error == .cannotComplete ? .noAnswer : .gone }
         var item = Item(role: name(v[0]) ?? "Unknown")
         item.subrole = name(v[1]) ?? ""
         // An app that fails to say whether a field is secure is treated as if it were.
@@ -411,7 +453,20 @@ enum AXTree {
             if isAll { describe(&item, Array(more.suffix(3))) }
         }
         item.hints = [title, description] + item.hints
+        if isFinder {
+            item.identifier = v[8] as? String ?? ""
+            if let url = v[6] as? URL, url.isFileURL, let shown = v[7] as? String { name(&item, shown, url) }
+        }
         return .item(item)
+    }
+
+    /// A file in Finder. A list calls it a field without a name and with the name as its value.
+    private static func name(_ item: inout Item, _ shown: String, _ url: URL) {
+        let real = url.lastPathComponent
+        item.label = shown
+        // "Report" may be Report.app, and who decides about it should know.
+        item.value = real == shown ? nil : real
+        item.entry = Finder.entry(url)
     }
 
     /// Nil only when the app does not answer.
@@ -478,4 +533,26 @@ enum AXTree {
 extension AXTree.Purpose {
     fileprivate var isPasswords: Bool { if case .passwords = self { true } else { false } }
     fileprivate var isForPicture: Bool { if case .elements(_, true) = self { true } else { false } }
+}
+
+/// What only Finder has.
+enum Finder {
+    static let bundleID = "com.apple.finder"
+    private static let known = Mutex<[pid_t: Bool]>([:])
+
+    static func isRunning(as pid: pid_t) -> Bool {
+        if let answer = known.withLock({ $0[pid] }) { return answer }
+        // Not kept for an app that is not registered yet.
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return false }
+        let answer = app.bundleIdentifier == bundleID
+        known.withLock { if $0.count > 200 { $0 = [:] }; $0[pid] = answer }
+        return answer
+    }
+
+    /// From the address alone: a look at the disk could make macOS ask the person. An app is a folder too, but nobody files things in one.
+    static func entry(_ url: URL) -> FileEntry {
+        let place = url.deletingLastPathComponent().lastPathComponent
+        let isPackage = !url.pathExtension.isEmpty && UTType(filenameExtension: url.pathExtension, conformingTo: .directory)?.conforms(to: .package) ?? false
+        return url.hasDirectoryPath && !isPackage ? .folder(in: place) : .file(in: place)
+    }
 }

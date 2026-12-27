@@ -18,6 +18,9 @@ public actor MacDesktop: DesktopDriver {
 
     nonisolated let input = InputPoster()
     private nonisolated let perception: Perception
+    private nonisolated let moves = FileMoves()
+    /// Files copied by us, and the clipboard's count then: anything copied since makes them worthless.
+    private var copied: (files: FileDrag, count: Int)?
     private let access: @Sendable () -> ControlAccess
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
@@ -34,7 +37,11 @@ public actor MacDesktop: DesktopDriver {
         perception.release()
     }
 
-    public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await perception.observe(detail) }
+    public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot {
+        var snapshot = try await perception.observe(detail)
+        snapshot.moves = moves.all
+        return snapshot
+    }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
     public nonisolated func apply(_ preferences: Preferences) async {
         input.pace.withLock { $0 = preferences.pace }
@@ -78,13 +85,29 @@ public actor MacDesktop: DesktopDriver {
                 _ = try await wait { (AXTree.frame(of: submenu)?.size.isEmpty ?? true) ? nil : true }
                 return
             }
-            if isPlain, isElement || access != .full, try self.press(check, button) { return }
+            // A press on an icon does nothing that can be relied on.
+            let file = access == .full ? snapshot.file(at: target) : nil
+            if isPlain, file == nil, isElement || access != .full, try self.press(check, button) { return }
             if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
                 _ = try await focus(check, atEnd: isElement)
                 return
             }
+            // A click on one of several chosen files lets go of the others late, and now and then not at all. On the only one it renames it.
+            var chosen: AXUIElement?
+            if let file, isPlain, button == .left {
+                let ref = try await perception.handle(file.id).ref
+                chosen = ref
+                if FileDrag.isChosen(ref) {
+                    try check.readyToPress()
+                    if try FileDrag.choose(ref, by: input) {
+                        guard try await FileDrag.isAlone(ref) else { throw DriverError.partlyDone("other files are still chosen as well") }
+                        return
+                    }
+                }
+            }
             try needFullAccess("a real click")
             try await input.click(at: point(check), button: CGMouseButton(button), count: count, flags: CGEventFlags(modifiers), check: check.readyToClick)
+            if let chosen, try await !FileDrag.isAlone(chosen) { throw DriverError.partlyDone("other files are still chosen as well") }
         case .hover(let target):
             try needFullAccess("hovering")
             let check = try await self.check(target, in: snapshot, access)
@@ -92,15 +115,43 @@ public actor MacDesktop: DesktopDriver {
         case .drag(let from, let to):
             try needFullAccess("dragging")
             let a = try await self.check(from, in: snapshot, access), b = try await self.check(to, in: snapshot, access)
-            try await input.drag(from: point(a), to: point(b), onControl: Self.controlRoles.contains(a.role), lift: { try a.readyToClick(); try b.unchanged(inPlace: true) }, along: a.inFront, drop: b.readyToClick)
+            let files = try await FileDrag(from: from, to: to, in: snapshot) { [perception] in try await perception.handle($0).ref }
+            if let files { moves.willMove(files.items) }
+            try await input.drag(from: point(a), to: point(b), onControl: Self.controlRoles.contains(a.role), lift: {
+                try a.readyToClick()
+                try b.unchanged(inPlace: true)
+                try files?.isExactlyChosen()
+            }, along: a.inFront, drop: b.readyToClick)
+            try await files?.arrive { Perception.front().map { $0.processID != snapshot.app.processID || $0.windowID != snapshot.app.windowID } ?? true }
         case .scroll(let target, let dx, let dy):
             let check = try await self.check(target, in: snapshot, access)
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
         case .key(let key, let modifiers):
-            try await press(key, modifiers, check: focused(in: snapshot, access), access)
+            let isInFinder = snapshot.app.bundleID == Finder.bundleID, pasted = isInFinder && key == .character("v") && modifiers == [.command, .option] ? copied : nil
+            let files = pasted.flatMap { $0.count == NSPasteboard.general.changeCount ? $0.files : nil }
+            var copying: FileDrag?
+            if isInFinder, key == .character("c"), modifiers == .command,
+               let last = snapshot.elements.last(where: { $0.isSelected && $0.role != "Row" && $0.entry != nil && $0.entry != .sidebar }) {
+                // The last one, because the folders on the way to a column are chosen as well.
+                copying = try await FileDrag(copying: perception.handle(last.id).ref)
+            }
+            let count = NSPasteboard.general.changeCount
+            if let files { moves.willMove(files.items) }
+            let check = try await focused(in: snapshot, access)
+            // Finder now and then ignores a shortcut sent to it as a key, such as ⇧⌘N or ⌥⌘V in a folder that has just been opened
+            // (why is not known; waiting does not help). Pressing the entry of the menu that has this shortcut always worked.
+            if isInFinder, modifiers.contains(.command), case .character(let c) = key, let entry = Self.menuEntry(for: c, modifiers, of: snapshot.app) {
+                try check.readyToType()
+                try TargetCheck.refuse(input.effect { AXUIElementPerformAction(entry, "AXPress" as CFString) }, check.app)
+            } else { try await press(key, modifiers, check: check, access) }
             try await Task.sleep(for: Self.keysAreRead)
+            if let copying, try await wait({ NSPasteboard.general.changeCount != count ? true : nil }) != nil { copied = (copying, NSPasteboard.general.changeCount) }
+            if let files {
+                copied = nil
+                try await files.arrive { Perception.front().map { $0.processID != snapshot.app.processID || $0.windowID != snapshot.app.windowID } ?? true }
+            }
         case .openApp, .openURL, .wait: break // handled above
         }
     }
@@ -117,7 +168,9 @@ public actor MacDesktop: DesktopDriver {
         case .element(let id):
             guard let e = snapshot.element(id) else { throw DriverError.staleElement(id) }
             (element, isPoint) = (e, false)
-            check.point = e.frame.flatMap { $0.size.isEmpty ? nil : $0.center }
+            // The name in a row: beside it a drag draws a frame around rows, and moves none.
+            let place = snapshot.name(inRow: e) ?? e
+            check.point = place.frame.flatMap { $0.size.isEmpty ? nil : $0.center }
         case .point(let p):
             (element, isPoint) = (snapshot.element(at: p), true)
             check.point = p
@@ -171,6 +224,20 @@ public actor MacDesktop: DesktopDriver {
             try TargetCheck.refuse(error, check.app)
             throw DriverError.partlyDone("the press failed and may have done something")
         }
+    }
+
+    /// By its shortcut and not its words, which are in the person's language. Nil when it cannot be used now.
+    private static func menuEntry(for key: Character, _ modifiers: Modifiers, of app: AppInfo) -> AXUIElement? {
+        func children(_ e: AXUIElement) -> [AXUIElement] { AXTree.copy(e, "AXChildren") as? [AXUIElement] ?? [] }
+        guard let bar = AXTree.element(AXUIElementCreateApplication(app.processID), "AXMenuBar") else { return nil }
+        // As accessibility counts them: 0 is ⌘ alone.
+        let wanted = (modifiers.contains(.shift) ? 1 : 0) + (modifiers.contains(.option) ? 2 : 0) + (modifiers.contains(.control) ? 4 : 0)
+        for menu in children(bar).flatMap(children) {
+            for entry in children(menu) where (AXTree.copy(entry, "AXMenuItemCmdChar") as? String)?.lowercased() == key.lowercased() && AXTree.copy(entry, "AXMenuItemCmdModifiers") as? Int == wanted {
+                return AXTree.copy(entry, "AXEnabled") as? Bool == true ? entry : nil
+            }
+        }
+        return nil
     }
 
     private func press(_ key: Key, _ modifiers: Modifiers, check: TargetCheck, _ access: ControlAccess) async throws {

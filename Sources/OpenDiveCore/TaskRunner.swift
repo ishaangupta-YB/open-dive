@@ -98,6 +98,8 @@ public actor TaskRunner {
     private var lastShown: Snapshot?, nextNumber = 0
     /// The screens that the last turn scrolled away from.
     private var scrolledFrom: [Snapshot] = []
+    /// The last thing that was moved before this task.
+    private var movesBefore: Int?
     private var resumeSignal: CheckedContinuation<Void, Never>?
     private var fruitless = 0, failedChecks = 0, turns = 0, actions = 0
     private var ledger = Ledger()
@@ -247,6 +249,10 @@ public actor TaskRunner {
         lastTurnActed = false
         let detail = (turns == 0 ? firstLook : nil) ?? .full(model.profile.imageLimits)
         var planned = try await work.run { [driver] in try await driver.observePatiently(detail) }
+        // What earlier tasks moved is not of this one.
+        let known = movesBefore ?? planned.moves.map(\.id).max() ?? 0
+        movesBefore = known
+        planned.moves.removeAll { $0.id <= known }
         planned.takeNumbers(from: lastShown, next: &nextNumber)
         lastShown = planned
         if zip(scrolledFrom, scrolledFrom.dropFirst() + [planned]).contains(where: { $1.hasGap(after: $0) }) {
@@ -264,6 +270,7 @@ public actor TaskRunner {
         var allVerified = true
         var acted = false
         var looked = false
+        var hasDragged = false
         var hasShown = false
         var summary: String?
         var record: Int?, steps: [String] = []
@@ -303,6 +310,7 @@ public actor TaskRunner {
                 actions += 1
                 acted = true
                 lastTurnActed = true
+                if case .drag = action { hasDragged = true }
                 steps.append(action.signature(on: planned))
                 let outcome: StepOutcome, isFault: Bool
                 do { (outcome, isFault) = try await step(action, warning: warning, plan: &plan) } catch {
@@ -338,9 +346,15 @@ public actor TaskRunner {
         }
         if let summary {
             if allVerified {
-                guard let doubt = ledger.doubt(summary) else { return .done(.completed(summary)) }
-                failedChecks += 1
-                history.append(.note(doubt))
+                if let doubt = ledger.doubt(summary) {
+                    failedChecks += 1
+                    history.append(.note(doubt))
+                    return .next
+                }
+                // What the model saw in this turn, unless a drag came after it.
+                let moves = !hasDragged ? planned.moves : try await work.run { [driver] in try await driver.observePatiently(.elements) }.moves.filter { $0.id > known }
+                guard let question = ledger.question(moves) else { return .done(.completed(summary)) }
+                history.append(.note(question))
                 return .next
             }
             history.append(.note("Not finished: the last action had no confirmed effect. Look again before finishing."))
