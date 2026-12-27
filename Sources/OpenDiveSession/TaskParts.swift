@@ -103,6 +103,8 @@ final class Job {
     var isSpoken = false, doneEarly: String?
     /// What the model has said in this turn and nobody has read aloud.
     var unspoken = "", isAnswering = false
+    /// Of the sentence that began it. Nil when it was typed.
+    var times: SentenceTimes?
     /// Corrections on their way to the runner.
     var hearing = 0
     var isHearing: Bool { hearing > 0 }

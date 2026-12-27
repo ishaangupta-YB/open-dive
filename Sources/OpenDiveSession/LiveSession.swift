@@ -43,6 +43,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
     private var early: EarlyStart
+    /// Of the sentence that is being spoken.
+    private var times: SentenceTimes?
     /// What was begun because of the sentence that is being spoken.
     private var begunEarly: Job?
     /// What the driver was last told to hide.
@@ -264,6 +266,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func finish(_ job: Job, _ result: TaskResult) {
         remember(job, ending: Words.ending(result))
+        if var times = job.times, job.preferences.logDays > 0 {
+            times.note(.ended)
+            times.succeeded = if case .completed = result { true } else { false }
+            try? log.add(times)
+        }
         let answer: String? = if case .completed(let text) = result { text } else { nil }
         note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / "), answer: answer), for: job)
         guard self.job == nil else { return } // the next one has begun, and the state is about that
@@ -305,6 +312,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         openings += 1
         let mine = openings
         (listening, isClosing) = (mine, false)
+        times = SentenceTimes()
         if job == nil { wipe() }
         change { ($0.input, $0.voiceProblem, $0.understanding) = (.voice, nil, nil) }
         guard let ears else { return deafen(.failed("this version has no voice")) }
@@ -395,18 +403,24 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if let problem { change { $0.voiceProblem = problem } }
         case .missed(let problem): change { $0.voiceProblem = problem }
         case .hearing(let hearing):
+            if times == nil { times = SentenceTimes() } // the next one, with the microphone still open
+            times?.note(.hears)
+            if !hearing.text.isEmpty { times?.note(.firstWords) }
             change {
                 $0.hearing = hearing
                 // How the last task ended stays on show until the person says something new.
                 if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
             }
             switch early.hear(hearing.text) {
-            case .begin(let command): if job == nil { start(command, isSpoken: false, isEarly: true) }
-            case .drop: if let job, job.isEarly { Task(priority: .high) { await end(job, .stopped) } }
+            case .begin(let command): if job == nil { times?.note(.earlyStart); start(command, isSpoken: false, isEarly: true) }
+            case .drop:
+                times?.note(.repaired)
+                if let job, job.isEarly { Task(priority: .high) { await end(job, .stopped) } }
             case .nothing: break
             }
         case .understanding(let text):
             isClosing = true
+            times?.note(.closed)
             change {
                 ($0.hearing, $0.understanding) = (nil, text)
                 if $0.phase == .idle, $0.ending == nil || !text.isEmpty { $0.phase = .listening }
@@ -415,12 +429,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .control(.pause): Task(priority: .high) { await hold(.asked) }
         case .said(let text):
             // The next sentence may have begun already, so the words tell whether it was this one.
-            var begun: Job?
+            var begun: Job?, times = self.times
+            times?.note(.final)
+            self.times = nil
             if let job = begunEarly, EarlyStart.command(in: text)?.lowercased() == job.said[0].lowercased() { (begun, begunEarly) = (job, nil) }
-            spoken = Task { [before = spoken, takenBack, begun] in
+            spoken = Task { [before = spoken, takenBack, begun, times] in
                 await before?.value
                 await finishEarly()
-                if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }) }
+                if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }, times: times) }
             }
         case .answered(let text):
             // It answered a question, and nothing was done. A task that runs goes on.
@@ -442,7 +458,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// A sentence is an instruction like a typed one, except while a question is open: a no is safe to take from the air,
     /// a yes is not. For that they press the button.
-    private func obey(_ text: String, doneEarly: String?) async {
+    private func obey(_ text: String, doneEarly: String?, times: SentenceTimes?) async {
         if let question = job?.question {
             switch Words.answer(text) {
             case false?: return await answer(question.id, .denied)
@@ -451,6 +467,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             }
         }
         await submit(text, isSpoken: true, doneEarly: doneEarly)
+        // It corrected a task, answered a question or was a word such as "stop": nothing of its own to measure.
+        if let job, job.said == [text.trimmingCharacters(in: .whitespacesAndNewlines)], job.isSpoken, job.times == nil { job.times = times }
     }
 
     // MARK: Pausing
@@ -815,6 +833,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if !job.hasAsked { $0.label = "Thinking" }
         }
         job.hasAsked = true
+        job.times?.note(.asked)
         job.usageBefore = job.usage
         return (nextRequest, history)
     }
@@ -893,6 +912,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             if job.preferences.replies == .full, !job.unspoken.allSatisfy(\.isWhitespace) { speak(Words.aloud(job.unspoken), waits: true) }
             keepRemark(job)
             job.step = step
+            job.times?.note(.firstStep)
             job.lastTier = step.tier
             job.appID = step.app.bundleID
             change {
