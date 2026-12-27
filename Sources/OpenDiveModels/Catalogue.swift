@@ -74,7 +74,7 @@ public enum ModelCatalogue {
     private static let ownPrices = ["vultr:deepseek-flash": Price(0.15, cached: 0.06, 0.60)] // https://api.vultrinference.com/docs/models.md
 
     static func billing(_ provider: Provider, model: String, info: ModelInfo?) -> Billing {
-        Billing(isFree: provider.isLocal || Billing.isFree(model), price: info.flatMap { ownPrices["\(provider.id):\($0.id)"] ?? $0.price })
+        Billing(isFree: provider.isLocal || provider.isPlan || Billing.isFree(model), price: info.flatMap { ownPrices["\(provider.id):\($0.id)"] ?? $0.price })
     }
 
     /// What a request of this size costs. Nil when the price is unknown.

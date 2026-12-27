@@ -22,14 +22,16 @@ struct ProviderClient: ModelClient {
     let profile: ModelProfile
     let format: any WireFormat
     let key: APIKey?
+    /// Instead of a key.
+    var plan: ChatGPTAccount?
     var patience = Patience()
     var http = HTTPStream.shared
     /// What a request that was too long has taught us. Kept for the turns after it, or each would fail once first.
     private let learned: Learned
     final class Learned: Sendable { let mostForScreens = Mutex<Int?>(nil) }
 
-    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, patience: Patience = Patience(), http: HTTPStream = .shared, learned: Learned = Learned()) {
-        (self.profile, self.format, self.key, self.patience, self.http, self.learned) = (profile, format, key, patience, http, learned)
+    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, plan: ChatGPTAccount? = nil, patience: Patience = Patience(), http: HTTPStream = .shared, learned: Learned = Learned()) {
+        (self.profile, self.format, self.key, self.plan, self.patience, self.http, self.learned) = (profile, format, key, plan, patience, http, learned)
     }
 
     /// The format, with what was learned.
@@ -71,6 +73,8 @@ struct ProviderClient: ModelClient {
             var reader = format.reader(for: exchanges)
             var hasDecided = false
             do {
+                // Asked for each time: it is good for an hour, and a task may last longer or be the next one.
+                if let plan { try await plan.attach(to: &request) }
                 try await stream(request) { data in
                     for event in try reader.read(data) {
                         hasDecided = hasDecided || event.isDecision

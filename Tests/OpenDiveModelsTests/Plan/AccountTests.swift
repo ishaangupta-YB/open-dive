@@ -93,6 +93,19 @@ import Testing
         #expect(TokenSignature.der(Data(repeating: 1, count: 256), Data([3])).prefix(8) == Data([0x30, 0x82, 1, 7, 2, 0x82, 1, 0]))
     }
 
+    #if canImport(Security)
+    /// Signed by openssl with a key that was thrown away.
+    @Test func macOSKnowsAGoodSignature() {
+        let key = "z61RpS0tEyQekhngmBTFzBHJjEBwrmO9xjmPXboRWbViSiOS4hU6IttoNU79ci73HMowisCCzwZ612FctaeccQ3A-ESv3v5lnzyZs5Kb8TND_PRNR9MblQK-uM0Tv6L8axxw1K9_C0FfWcGj-LsCcrJUUfMShVQbE44eiiwLswlWG6LQRFnmssLOfmtypoAQNVi6GTUYy7HMnAXa5ht0pi3BewLYYsTRyjZejEyFI6AjRNvvlI_YTcuRBDDvfiotFBexU09ZKwXqgG5GwQ-5ytTcbjktkjMmMQhzq5ufpLPEYQj1oEIIKX5Kbth3XVBPyMfCdix5wvyk7oCo0V2plw"
+        let head = "eyJhbGciOiAiUlMyNTYiLCAia2lkIjogImsxIn0", body = "eyJzdWIiOiAidXNlci0xIn0", signature = "LhBhCYThcbmfoI_aEBjp3TKrZ9cPedI1_TcPoqLj6FVD3fQte_nK-AF3N7kwET_7rngT-B061v_sZuhQPrFVErgSLKvCnmAv0XviazKctxA2jolGXcG6n7cqEmXW-JU-o4gu8vQlS403_3E-5LxDvuP0Ra_Sceb5hFz2J1tYl3Sdq5fiD6WaSwI9HY1f9j5Rh_djj_dyadxPt0zpiWOJ_OnXJ3nFkxD6EcgMx2xsdPLmOCcVVKGGJsx51JM2edGTsWlw2F4d1nD56irbTcJS46GN79i2Z7bBQmPUz--b5HSp7xhiWrJlqh7q4DZUShVkFuK6OH-lKdu9pyXEAVxhdg"
+        let keys: JSON = ["keys": [["kid": "k0", "kty": "RSA", "n": "AQAB", "e": "AQAB"], ["kid": "k1", "kty": "RSA", "n": .string(key), "e": "AQAB"]]]
+        #expect(TokenSignature.isGood("\(head).\(body).\(signature)", keys))
+        let other = Data(#"{"sub":"somebody else"}"#.utf8).base64URL, none = Data(#"{"alg":"none","kid":"k1"}"#.utf8).base64URL
+        for bad in ["\(head).\(other).\(signature)", "\(head).\(body).", "\(none).\(body).\(signature)", "\(head).\(body).\(Data(repeating: 1, count: 256).base64URL)"] { #expect(!TokenSignature.isGood(bad, keys)) }
+        #expect(!TokenSignature.isGood("\(head).\(body).\(signature)", ["keys": []]))
+    }
+    #endif
+
     private func signedIn(_ vault: Vault, ends: Double = 0) throws {
         vault.write(String(decoding: try JSONEncoder().encode(ChatGPTAccount.Tokens(client: "oaiapp_1", access: "access-0", refresh: "refresh-0", ends: Self.noon.addingTimeInterval(ends))), as: UTF8.self), for: "CHATGPT_PLAN")
     }
