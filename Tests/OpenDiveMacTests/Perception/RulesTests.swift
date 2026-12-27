@@ -273,8 +273,15 @@ extension Live { @Suite struct RuleTests {
         }
         let top = try await look("the page") { $0.elements.contains { $0.label == "Entry 0" } }
         #expect(edges(top).above.isEmpty && edges(top).below.count == 1 && edges(top).below.first?.hasPrefix("Entry") == true, "\(edges(top))")
-        let entry = try #require(top.elements.first { $0.label == "Entry 4" }?.id)
-        try await desktop.perform(.scroll(.element(entry), dx: 0, dy: 600), in: top)
+        // Safari on the rented Mac drops a scroll now and then (board #100). The app says "No effect seen" then, and the model scrolls
+        // again. So does this test, and tells how often: what it is about is the list after a scroll.
+        var now = top, times = 0
+        while times < 4, now.elements.contains(where: { $0.label == "Entry 0" }) {
+            times += 1
+            try await desktop.perform(.scroll(.element(try #require(now.elements.first { $0.label == "Entry 4" }?.id)), dx: 0, dy: 600), in: now)
+            for _ in 0..<30 where now.elements.contains(where: { $0.label == "Entry 0" }) { try await Task.sleep(for: .milliseconds(100)); now = try await desktop.observe(.elements) }
+        }
+        print("METRIC long_page_\(name) scrolls=\(times)")
         let middle = try await look("scrolled") { s in !s.elements.contains { $0.label == "Entry 0" } && s.elements.contains { $0.label.hasPrefix("Entry") } }
         #expect(edges(middle).above.count == 1 && edges(middle).below.count == 1, "\(edges(middle))")
         try await desktop.perform(.scroll(.element(try #require(middle.elements.first { $0.label.hasPrefix("Entry") }?.id)), dx: 0, dy: 100_000), in: middle)
