@@ -6,9 +6,21 @@ import Testing
 
 /// Found by the first real model on a real Mac: the name of a new folder could not be typed.
 extension Live { @Suite struct FinderTests {
+    /// Every test left its window open. A dozen of them, one half-transparent over the other, made every picture of the screen
+    /// take 180 ms instead of 36, and the tests after these failed. "T" is what Finder shows once a test's folder is gone.
+    private func closeWhatTestsLeft() {
+        guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return }
+        for window in AXTree.copy(AXUIElementCreateApplication(finder.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] {
+            let title = AXTree.copy(window, "AXTitle") as? String ?? ""
+            guard title == "T" || ["Finder test ", "Drag test ", "File drag ", "List test ", "Rows ", "Neighbours "].contains(where: title.hasPrefix) else { continue }
+            if let button = AXTree.element(window, "AXCloseButton") { AXUIElementPerformAction(button, "AXPress" as CFString) }
+        }
+    }
+
     /// Opens a folder of ours in Finder and waits until it is in front.
     func open(_ folder: URL, in desktop: MacDesktop) async throws {
         try refuseBehindADialog()
+        closeWhatTestsLeft()
         #expect(NSWorkspace.shared.open(folder))
         for _ in 0..<200 {
             if let s = try? await desktop.observe(.elements), s.app.bundleID == "com.apple.finder", s.app.windowTitle == folder.lastPathComponent {
