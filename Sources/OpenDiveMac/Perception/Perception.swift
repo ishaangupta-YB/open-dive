@@ -40,7 +40,12 @@ actor Perception {
     private var unseen: Set<Text> = []
     private struct Text: Hashable { var handle: AXHandle, label: String, frame: Rect<ScreenSpace>? }
 
-    init(excluded: Set<String>, capture: ScreenCapture = ScreenCapture()) {
+    /// Whether the screen is captured at full size, so that signs can be cut from that. What is sent is as large as ever.
+    private let isSharp: Bool
+    private var whole: (generation: Int, image: CGImage, viewport: Viewport)?
+
+    init(excluded: Set<String>, capture: ScreenCapture = ScreenCapture(), isSharp: Bool = false) {
+        self.isSharp = isSharp
         self.capture = capture
         rules = Mutex(ViewingRules(apps: excluded))
         // A hung app must not hang us. The default is six seconds.
@@ -90,6 +95,12 @@ actor Perception {
     }
 
     // MARK: Looking
+
+    func signs(in snapshot: Snapshot) -> SignSheet? {
+        defer { whole = nil } // large, and of no further use
+        return SignSheet.draw(snapshot, from: whole.flatMap { $0.generation == snapshot.generation ? ($0.image, $0.viewport) : nil })
+    }
+    private var sent = ImageLimits.standard
 
     func observe(_ detail: ObservationDetail) async throws -> Snapshot {
         var scene = try await lookPatiently(forPicture: detail != .elements)
@@ -316,6 +327,7 @@ actor Perception {
     private func photograph(_ first: Scene, limits: ImageLimits) async throws -> Photograph {
         guard let display = display(for: first.window) else { throw CaptureError.noFrame }
         var scene = first, restless = 0
+        (sent, whole) = (limits, nil)
         for _ in 0..<40 {
             // Something private has just gone or moved. The picture waits until nothing of that can be on the screen any more.
             while privateSince + Self.privateRest > .now {
@@ -331,7 +343,7 @@ actor Perception {
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
             let current = scene
             func frame(after: Moment) async throws -> Frame {
-                try await capture.frame(of: display.id, area: display.frame, limits: limits, hiding: current.hidden.union(current.notices), windows: current.rules.windows, after: after + Self.lag(current))
+                try await capture.frame(of: display.id, area: display.frame, limits: isSharp ? ImageLimits(maxLongEdge: 5_120, maxPixels: 15_000_000) : limits, hiding: current.hidden.union(current.notices), windows: current.rules.windows, after: after + Self.lag(current))
             }
             let known = Dictionary(uniqueKeysWithValues: scene.windows.map { ($0.id, knownSecrets(in: $0.id, titled: nil)) })
             let browsers = Dictionary(scene.windows.compactMap { w in identity(of: w.processID).flatMap { Browser($0.bundleID) }.map { (w.processID, $0) } }) { a, _ in a }
@@ -379,7 +391,8 @@ actor Perception {
     private func develop(_ scene: Scene, _ picture: Picture, thenCover: [Rect<ScreenSpace>] = []) -> Photograph {
         let blank = scene.tree.elements.filter { $0.role == "StaticText" && !$0.isFocused && $0.frame.map(picture.isFlat) ?? false }
         for area in thenCover { picture.cover(area) }
-        return Photograph(scene: scene, screenshot: picture.screenshot(), invisible: Set(blank.map { text($0, in: scene) }))
+        if isSharp { whole = picture.whole().map { (scene.generation, $0, picture.viewport) } }
+        return Photograph(scene: scene, screenshot: picture.screenshot(within: isSharp ? sent : nil), invisible: Set(blank.map { text($0, in: scene) }))
     }
 
     /// How much later than accessibility the picture can show the same change, in milliseconds: up to one
