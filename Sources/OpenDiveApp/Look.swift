@@ -3,7 +3,9 @@ import OpenDiveCore
 import SwiftUI
 
 extension NSAppearance {
-    var isDark: Bool { bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+    private var kind: NSAppearance.Name? { bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) }
+    var isDark: Bool { kind == .darkAqua || kind == .accessibilityHighContrastDarkAqua }
+    var isStrong: Bool { kind == .accessibilityHighContrastAqua || kind == .accessibilityHighContrastDarkAqua }
     var mode: Theme.Mode { isDark ? .dark : .light }
 }
 
@@ -11,11 +13,14 @@ extension NSColor {
     /// Changes with the window it is drawn in. A `cgColor` does not: layers ask again when the appearance changes.
     static func theme(_ token: Theme.Token) -> NSColor { NSColor(name: nil) { NSColor(Theme.color(token, $0.mode)) } }
     static func theme(_ role: Theme.Role) -> NSColor { NSColor(name: nil) { NSColor(Theme.color(role, $0.mode)) } }
+    /// Of settings, setup and the main window. Follows "Increase contrast" as well.
+    static func pane(_ part: Pane) -> NSColor { NSColor(name: nil) { NSColor(part.color($0.mode, isStrong: $0.isStrong)) } }
 }
 
 extension ShapeStyle where Self == Color {
     static func theme(_ token: Theme.Token) -> Color { Color(nsColor: .theme(token)) }
     static func theme(_ role: Theme.Role) -> Color { Color(nsColor: .theme(role)) }
+    static func pane(_ part: Pane) -> Color { Color(nsColor: .pane(part)) }
 }
 
 /// The one scale of sizes, in the system's own font. Nothing is smaller than 11.

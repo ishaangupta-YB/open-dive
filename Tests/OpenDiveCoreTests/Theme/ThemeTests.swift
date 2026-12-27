@@ -51,6 +51,19 @@ import Testing
         #expect(contrast(.ring, .background) >= 3 && contrast(.ring, .popover) >= 3)
     }
 
+    /// Settings, setup and the main window. 4.5 to 1 for words, 3 to 1 for what shows a state.
+    @Test(arguments: Theme.Mode.allCases, [false, true]) func ourWindowsCanBeRead(_ mode: Theme.Mode, _ isStrong: Bool) {
+        func contrast(_ a: Pane, _ b: Pane) -> Double { a.color(mode, isStrong: isStrong).contrast(with: b.color(mode, isStrong: isStrong)) }
+        for ground in [Pane.ground, .group, .side] {
+            for ink in [Pane.ink, .second, .link, .warning] { #expect(contrast(ink, ground) >= (isStrong && ink != .warning ? 7 : 4.5), "\(ink) on \(ground)") }
+            #expect(contrast(.control, ground) >= 3, "a switch on \(ground)")
+        }
+        #expect(contrast(.onFill, .fill) >= 4.5)
+        #expect(contrast(.onFill, .control) >= 3 || isStrong && mode == .dark, "the knob of a switch")
+        #expect(contrast(.fill, .side) >= 3, "the chosen page")
+        if isStrong { #expect(contrast(.line, .ground) >= 3) }
+    }
+
     /// It lies over other apps, so it has to look the same whatever mode ours is in.
     @Test func thePointerKeepsItsColor() {
         #expect(Theme.color(.agent, .light) == Theme.color(.agent, .dark))

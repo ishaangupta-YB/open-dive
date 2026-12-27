@@ -75,7 +75,7 @@ struct VoicePage: View {
         if hasKey { Hint("Costs well under a cent for a sentence, with your key for \(model.gateway.name).") } else {
             LabeledContent {
                 HStack {
-                    SecureField("Key", text: $typed, prompt: Text("Paste your key").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(width: 170).frame(minHeight: 30).onField(isFocused: isTyping)
+                    SecureField("Key", text: $typed, prompt: Text("Paste your key").foregroundStyle(.pane(.second))).labelsHidden().frame(width: 170).textFieldStyle(.roundedBorder)
                         .accessibilityLabel("API key for \(model.gateway.name)").onSubmit(save).focused($isTyping)
                     Button("Save", action: save).disabled(typed.allSatisfy(\.isWhitespace))
                 }

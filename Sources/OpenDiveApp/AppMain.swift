@@ -36,7 +36,7 @@ import OpenDiveVoice
     private func start() {
         app.launch()
         // Whoever starts an app wants to see that it runs. Setup is there by itself while something is missing.
-        if !hasWindow { app.show(.settings(.home)) }
+        if !hasWindow { app.show(.main()) }
         follow({ [app] in app.session.state.hasTask }) { if $0 { Self.stepBack() } }
     }
 
@@ -48,14 +48,14 @@ import OpenDiveVoice
 
     /// The icon in the Dock was clicked, or the app was opened again in Finder.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasWindow, !app.parts.isEmpty { app.show(.settings(.home)) }
+        if !hasWindow, !app.parts.isEmpty { app.show(.main()) }
         return true
     }
 
     /// ⌘Tab brings an app forward without a word to it. When another app quits, macOS brings us forward too, and then nothing opens.
     func applicationDidBecomeActive(_ notification: Notification) {
         guard !app.parts.isEmpty, !hasWindow, CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .flagsChanged) < 0.5 else { return }
-        app.show(.settings(.home))
+        app.show(.main())
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {

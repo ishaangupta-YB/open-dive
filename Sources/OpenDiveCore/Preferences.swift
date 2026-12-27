@@ -88,6 +88,8 @@ public struct Preferences: Sendable, Hashable, Codable {
     public var replyPlace = ReplyPlace.bottomRight
     public var voiceLook = VoiceLook.small
     public var appearance = Appearance.system
+    /// The icon at the top right. Everything can be reached without it: the Dock, the shortcut, and opening the app again.
+    public var showsInMenuBar = true
     /// Bundle IDs, on top of the ones that are never read.
     public var excludedApps: Set<String> = []
     /// Hosts such as "bank.example". Their subdomains count too.
@@ -152,6 +154,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         read(.replyPlace, into: &replyPlace)
         read(.voiceLook, into: &voiceLook)
         read(.appearance, into: &appearance)
+        read(.showsInMenuBar, into: &showsInMenuBar)
         read(.excludedApps, into: &excludedApps)
         read(.excludedSites, into: &excludedSites)
         read(.hidesPrivateBrowsing, into: &hidesPrivateBrowsing)
@@ -187,6 +190,7 @@ public struct Preferences: Sendable, Hashable, Codable {
         try c.encode(replyPlace, forKey: .replyPlace)
         try c.encode(voiceLook, forKey: .voiceLook)
         try c.encode(appearance, forKey: .appearance)
+        try c.encode(showsInMenuBar, forKey: .showsInMenuBar)
         try c.encode(excludedApps, forKey: .excludedApps)
         try c.encode(excludedSites, forKey: .excludedSites)
         try c.encode(hidesPrivateBrowsing, forKey: .hidesPrivateBrowsing)
@@ -201,7 +205,7 @@ public struct Preferences: Sendable, Hashable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case consent, voiceConsent, talkKey, talkShortcut, keepsListening, speaksReplies, replies, speakingVoice, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, replyPlace, voiceLook, appearance, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, approvals, display
+        case consent, voiceConsent, talkKey, talkShortcut, keepsListening, speaksReplies, replies, speakingVoice, cloudVoice, model, strongerModel, instructions, pace, resume, shortcut, barPlace, replyPlace, voiceLook, appearance, showsInMenuBar, excludedApps, excludedSites, hidesPrivateBrowsing, neverAsks, approvals, display
         case maxSteps, maxMinutes, maxTaskDollars, maxSessionDollars, logDays, recordsForDebugging
     }
 }

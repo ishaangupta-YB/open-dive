@@ -77,6 +77,10 @@ extension Live { @Suite struct ConsentTests {
             app.show(.settings(page))
             try await Task.sleep(for: .milliseconds(150))
         }
+        for page in MainPage.allCases {
+            app.show(.main(page))
+            try await Task.sleep(for: .milliseconds(150))
+        }
         app.show(.setup)
         app.show(.bar)
         // Everything that could look or send, without the yes.

@@ -31,13 +31,13 @@ struct KeyRow: View {
 
     var body: some View {
         if desk.provider.isLocal {
-            LabeledContent("Key") { Text("None needed").foregroundStyle(.theme(.mutedForeground)) }
+            LabeledContent("Key") { Text("None needed").foregroundStyle(.pane(.second)) }
         } else if case .environment(let name) = desk.origin {
-            LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.second.monospaced()))").foregroundStyle(.theme(.mutedForeground)) }
+            LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.second.monospaced()))").foregroundStyle(.pane(.second)) }
         } else if desk.origin == .vault, !isReplacing {
             LabeledContent("Key") {
                 HStack {
-                    Text("In your Keychain").foregroundStyle(.theme(.mutedForeground))
+                    Text("In your Keychain").foregroundStyle(.pane(.second))
                     Button("Replace…") { isReplacing = true }.accessibilityLabel("Replace the key for \(desk.provider.name)")
                     Button("Delete", role: .destructive) { desk.deleteKey() }.accessibilityLabel("Delete the key for \(desk.provider.name)")
                 }
@@ -45,7 +45,7 @@ struct KeyRow: View {
         } else {
             LabeledContent("Key") {
                 HStack {
-                    SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(minWidth: 180, minHeight: 30).onField(isFocused: isFocused)
+                    SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key").foregroundStyle(.pane(.second))).labelsHidden().frame(minWidth: 180).textFieldStyle(.roundedBorder)
                         .accessibilityLabel("API key for \(desk.provider.name)").onSubmit(save).focused($isFocused).onAppear { isFocused = takesFocus || isReplacing }
                     Button("Save", action: save).disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isReplacing { Button("Cancel") { (typed, isReplacing) = ("", false) } }
@@ -77,8 +77,8 @@ struct ModelPicker: View {
             }), known.map { ($0.id, $0.label) } + [("", "Another model…")])
         }
         if known.isEmpty || typed != nil || !isKnown {
-            TextField("Model name", text: Binding(get: { typed ?? desk.spec.model }, set: { typed = $0 }), prompt: Text(desk.provider.isLocal ? "The name of a model you have installed" : "As \(desk.provider.name) writes it").foregroundStyle(.theme(.mutedForeground)))
-                .labelsHidden().padding(.horizontal, 10).frame(minHeight: 30).onField(isFocused: isFocused).focused($isFocused)
+            TextField("Model name", text: Binding(get: { typed ?? desk.spec.model }, set: { typed = $0 }), prompt: Text(desk.provider.isLocal ? "The name of a model you have installed" : "As \(desk.provider.name) writes it").foregroundStyle(.pane(.second)))
+                .labelsHidden().textFieldStyle(.roundedBorder).focused($isFocused)
                 .onSubmit { typed.map { desk.choose(model: $0) } }
                 .onChange(of: typed) { _, new in if let new { desk.choose(model: new) } }
         }
@@ -133,12 +133,12 @@ struct FactsView: View {
             row("Where", facts.region)
         }
         .font(.second)
-        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.small).foregroundStyle(.theme(.mutedForeground))
+        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.small).foregroundStyle(.pane(.second))
     }
 
     private func row(_ name: String, _ fact: ProviderFacts.Fact) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.theme(.mutedForeground)).gridColumnAlignment(.trailing)
+            Text(name).foregroundStyle(.pane(.second)).gridColumnAlignment(.trailing)
             VStack(alignment: .leading, spacing: 1) {
                 Text(fact.text).fixedSize(horizontal: false, vertical: true)
                 Link(fact.source.host() ?? "Source", destination: fact.source).asLink().font(.small).accessibilityLabel("Source for \(name): \(fact.source.host() ?? "")")
@@ -158,14 +158,14 @@ struct Notice: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true).foregroundStyle(.theme(tone == .plain ? .mutedForeground : .foreground)).lineSpacing(1)
+            Text(text).fixedSize(horizontal: false, vertical: true).foregroundStyle(.pane(tone == .plain ? .second : .ink)).lineSpacing(1)
         }
         .font(.second)
         .accessibilityElement(children: .combine)
     }
 
     private var symbol: String { switch tone { case .plain: "info.circle"; case .good: "checkmark.circle.fill"; case .caution: "questionmark.circle.fill"; case .warning: "exclamationmark.triangle.fill" } }
-    private var color: Color { switch tone { case .plain: .theme(.mutedForeground); case .good, .caution: .theme(.link); case .warning: .theme(.failed) } }
+    private var color: Color { switch tone { case .plain: .pane(.second); case .good, .caution: .pane(.link); case .warning: .pane(.warning) } }
 }
 
 /// A warning that must not be overlooked.
