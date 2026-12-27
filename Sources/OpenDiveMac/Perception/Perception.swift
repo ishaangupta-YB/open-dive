@@ -17,7 +17,7 @@ actor Perception {
     /// Windows that the last look at them found hidden, for whoever wants to act on one. A hidden snapshot does not say why.
     private nonisolated let hiddenWindows = Mutex<Set<WindowKey>>([])
     private struct WindowKey: Hashable { var process: Int32, window: UInt32 }
-    let capture = ScreenCapture()
+    let capture: ScreenCapture
     private var web = WebAccess()
     private var generation = 0
     private var accessUntil = Moment(nanoseconds: 0)
@@ -28,12 +28,18 @@ actor Perception {
     private var apps: [pid_t: (bundleID: String, isSecret: Bool)] = [:]
     /// Password fields seen lately, for when one is no longer marked as such.
     private var secrets: [(field: AXTree.SecureField, window: UInt32, title: String)] = []
+    /// Where the windows of private apps are, and since when.
+    private var privatePlaces: [UInt32: Rect<ScreenSpace>] = [:], privateSince = Moment(nanoseconds: 0)
+    /// A window that closes, hides, minimises or moves is drawn for a while where no list of windows has it any more. macOS leaves private
+    /// ones out of the picture nearly always, but not always (board #97), and then only our cover is left, which needs the place.
+    private static let privateRest: UInt64 = 600
     /// Text that the last picture proved invisible. Readings without a picture leave it out too, so that the
     /// same screen is described in the same way.
     private var unseen: Set<Text> = []
     private struct Text: Hashable { var handle: AXHandle, label: String, frame: Rect<ScreenSpace>? }
 
-    init(excluded: Set<String>) {
+    init(excluded: Set<String>, capture: ScreenCapture = ScreenCapture()) {
+        self.capture = capture
         rules = Mutex(ViewingRules(apps: excluded))
         // A hung app must not hang us. The default is six seconds.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
@@ -191,6 +197,7 @@ actor Perception {
         scene.notices = Set(scene.windows.map(\.processID)).filter { identity(of: $0)?.bundleID == "com.apple.notificationcenterui" }
         let rules = rules.withLock { $0 }
         scene.rules = rules
+        notePrivate(scene.windows, hidden: scene.hidden, rules)
         apps = apps.filter { entry in scene.windows.contains { $0.processID == entry.key } }
 
         let app = AXUIElementCreateApplication(pid)
@@ -235,6 +242,12 @@ actor Perception {
         if let why = rules.whyHidden(browser, about, tree: scene.tree) { return hidden(why) }
         _ = hiddenWindows.withLock { $0.remove(WindowKey(process: pid, window: scene.app.windowID)) }
         return scene
+    }
+
+    /// Ours do not count: they hold no secrets, and the pointer moves all the time.
+    private func notePrivate(_ windows: [ScreenWindow], hidden: Set<pid_t>, _ rules: ViewingRules) {
+        let places = Dictionary(windows.filter { $0.processID != getpid() && (hidden.contains($0.processID) || rules.windows.contains($0.id)) }.map { ($0.id, $0.frame) }) { a, _ in a }
+        if places != privatePlaces { (privatePlaces, privateSince) = (places, .now) }
     }
 
     /// Asking macOS takes longer than reading a small window, so the answer holds for a second.
@@ -299,8 +312,18 @@ actor Perception {
     /// says it no longer is. A window that never rests is shown in the end, and the model is told.
     private func photograph(_ first: Scene, limits: ImageLimits) async throws -> Photograph {
         guard let display = display(for: first.window) else { throw CaptureError.noFrame }
-        var scene = first
+        var scene = first, restless = 0
         for _ in 0..<40 {
+            // Something private has just gone or moved. The picture waits until nothing of that can be on the screen any more.
+            while privateSince + Self.privateRest > .now {
+                restless += 1
+                guard restless <= 3 else { throw Withheld(reason: "a private window keeps moving") }
+                let end = privateSince + Self.privateRest
+                while end > .now { try await Task.sleep(for: .milliseconds(10)) }
+                scene = try await lookPatiently(forPicture: true)
+                if scene.isPrivate { return Photograph(scene: scene, screenshot: nil, invisible: []) }
+            }
+            let since = privateSince
             guard scene.tree.isComplete else { throw Withheld(reason: "the window could not be checked for password fields") }
             let current = scene
             func frame(after: Moment) async throws -> Frame {
@@ -313,6 +336,7 @@ actor Perception {
             let input = try secureInput(in: scene)
             let masks = try Self.located(scene.tree.secure.map(\.frame) + behind.fields.map(\.field.frame)) + input
             let now = WindowServer.windows()
+            notePrivate(now, hidden: privateProcesses(in: now), scene.rules)
             // Developed now, because the check below has to wait for the screen anyway.
             let photograph = try develop(scene, paint(shown, masks: masks, unread: behind.unread, windows: now, in: scene))
 
@@ -327,7 +351,7 @@ actor Perception {
             let wider = masks.map { $0.union($0, margin: 8) }, changes = changed.filter { area in !wider.contains { $0.contains(area) } }
             // Something private may have come up after the capture began.
             func covers(_ windows: [ScreenWindow]) -> Bool { privateProcesses(in: windows).isSubset(of: current.hidden) }
-            if changes.isEmpty, covers(now) {
+            if changes.isEmpty, covers(now), privateSince == since {
                 return changed.isEmpty ? photograph : try develop(scene, paint(shown, masks: masks, unread: behind.unread, windows: now, in: scene), thenCover: wider)
             }
 
@@ -335,7 +359,7 @@ actor Perception {
             if next.isPrivate { return Photograph(scene: next, screenshot: nil, invisible: []) }
             let hasSecrets = !masks.isEmpty || !next.tree.secure.isEmpty, isSame = next.matches(scene)
             let isLate = Moment.now > first.start + (hasSecrets ? 600 : 300)
-            if covers(next.windows), next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {
+            if covers(next.windows), privateSince == since, next.tree.isComplete, next.app.isSameWindow(as: scene.app), isLate || isSame && !hasSecrets {
                 if !isSame { next.notes.append("The window keeps changing. Its elements and the screenshot may not show the same moment.") }
                 let fields = try masks + Self.sweep(scene.tree.secure, next.tree.secure)
                 // Only `later` lies between the two readings.
