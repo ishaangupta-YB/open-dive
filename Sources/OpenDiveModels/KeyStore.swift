@@ -16,10 +16,13 @@ public protocol KeyVault: Sendable {
 public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
     private let environment: [String: String]
     private let vault: (any KeyVault)?
+    /// The person's ChatGPT plan. One for the whole app: two of them could renew the same token at once, and OpenAI ends both.
+    public let plan: ChatGPTAccount?
 
     public init(environment: [String: String] = [:], vault: (any KeyVault)? = nil) {
         self.environment = environment
         self.vault = vault
+        plan = vault.map { ChatGPTAccount(vault: $0) }
     }
 
     public func key(for provider: Provider) throws -> String? {

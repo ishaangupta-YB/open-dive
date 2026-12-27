@@ -1,5 +1,8 @@
 import Foundation
 import OpenDiveCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// What can go wrong with the person's ChatGPT plan, in words they can act on.
 public enum PlanProblem: Error, Sendable, Hashable, CustomStringConvertible {
@@ -82,6 +85,8 @@ public actor ChatGPTAccount {
     }
 
     private let vault: any KeyVault, addresses: Addresses, http: HTTPStream, now: @Sendable () -> Date
+    /// The only host that ever gets a token.
+    private let home: String
     private let isSigned: @Sendable (_ token: String, _ keys: JSON) -> Bool
     private var renewal: Task<Tokens, any Error>?
     private static let account = "CHATGPT_PLAN", hostAccount = "CHATGPT_PLAN_HOST"
@@ -89,6 +94,7 @@ public actor ChatGPTAccount {
     public init(vault: any KeyVault) { self.init(vault: vault, addresses: .openAI) }
     init(vault: any KeyVault, addresses: Addresses, http: HTTPStream = .shared, now: @escaping @Sendable () -> Date = { Date() }, isSigned: @escaping @Sendable (String, JSON) -> Bool = TokenSignature.isGood) {
         (self.vault, self.addresses, self.http, self.now, self.isSigned) = (vault, addresses, http, now, isSigned)
+        home = addresses.token.hasPrefix("http://127.0.0.1") ? "127.0.0.1" : "api.openai.com"
     }
 
     // MARK: Signing in
@@ -149,6 +155,12 @@ public actor ChatGPTAccount {
         renewal = task
         defer { if renewal == task { renewal = nil } }
         return try await task.value.access
+    }
+
+    /// To OpenAI's public address and to nobody else.
+    func attach(to request: inout URLRequest) async throws {
+        guard let url = request.url, url.isPrivateTransport, url.host == home else { throw ModelError.insecureAddress(request.url?.host ?? "") }
+        do { request.setValue("Bearer \(try await token())", forHTTPHeaderField: "authorization") } catch let problem as PlanProblem { throw ModelError.plan(problem) }
     }
 
     private func renew(_ old: Tokens) async throws -> Tokens {

@@ -3,19 +3,33 @@ import OpenDiveCore
 
 /// OpenAI's Responses API with its own computer tool, plus our element tools beside it. Nothing is
 /// stored at OpenAI: every request carries the whole task, with reasoning in encrypted form.
+///
+/// On a ChatGPT plan OpenAI takes neither its own computer tool nor a limit for the length, and wants our tools in a group. Then the
+/// model points with our tools, and the picture goes into a function's result. https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations
 struct OpenAIFormat: WireFormat {
     let settings: ModelSettings
+    private var isPlan: Bool { settings.provider.isPlan }
+    private var points: CoordinateConvention? { isPlan ? settings.points : .imagePixels }
+    private static let group = "mac"
+
+    private var tools: [JSON] {
+        func ours(_ all: [Tool]) -> [JSON] {
+            // Strict mode would make every optional argument required.
+            all.map { ["type": "function", "name": .string($0.name), "description": .string($0.about), "parameters": $0.schema, "strict": false] }
+        }
+        guard isPlan else { return [["type": "computer"]] + ours(Tool.elements + [.look]) }
+        return [["type": "namespace", "name": .string(Self.group), "description": "See and use the apps on this computer.",
+                 "tools": .array(ours(Tool.elements + [.look] + Tool.keyboard + (points == nil ? [] : Tool.points)))]]
+    }
 
     func body(for exchanges: [Exchange]) -> JSON {
         var body: JSON = [
-            "model": .string(settings.model), "stream": true, "store": false, "include": ["reasoning.encrypted_content"], "max_output_tokens": .int(settings.maxTokens),
-            "instructions": .string(Prompt.system(settings: settings, hasPoints: true)),
-            // Strict mode would make every optional argument required.
-            "tools": .array([["type": "computer"]] + (Tool.elements + [.look]).map {
-                ["type": "function", "name": .string($0.name), "description": .string($0.about), "parameters": $0.schema, "strict": false]
-            }),
+            "model": .string(settings.model), "stream": true, "store": false, "include": ["reasoning.encrypted_content"],
+            "instructions": .string(Prompt.system(settings: settings, hasPoints: points != nil)),
+            "tools": .array(tools),
             "input": .array(input(for: exchanges)),
         ]
+        if !isPlan { body["max_output_tokens"] = .int(settings.maxTokens) }
         if let effort = settings.info?.effort { body["reasoning"] = ["effort": .string(effort)] }
         return body
     }
@@ -37,10 +51,12 @@ struct OpenAIFormat: WireFormat {
             // the reply did not call one of them, we add that call.
             if !outputs.contains(where: { $0["type"] == "function_call_output" }) {
                 let id: JSON = "look_\(round.generation)"
-                input.append(["type": "function_call", "call_id": id, "name": "look", "arguments": "{}"])
+                var call: JSON = ["type": "function_call", "call_id": id, "name": "look", "arguments": "{}"]
+                if isPlan { call["namespace"] = .string(Self.group) }
+                input.append(call)
                 outputs.append(["type": "function_call_output", "call_id": id, "output": ""])
             }
-            if let shot = round.shot {
+            if let shot = round.shot, !isPlan {
                 if !outputs.contains(where: { $0["type"] == "computer_call_output" }) {
                     let id: JSON = "shot_\(round.generation)"
                     input.append(["type": "computer_call", "call_id": id, "status": "completed", "actions": [["type": "screenshot"]]])
@@ -50,7 +66,8 @@ struct OpenAIFormat: WireFormat {
             }
             let last = outputs.lastIndex { $0["type"] == "function_call_output" }!
             words = [outputs[last]["output"]?.string ?? ""] + words + [round.screen]
-            outputs[last]["output"] = .string(words.filter { !$0.isEmpty }.joined(separator: "\n\n"))
+            let text = JSON.string(words.filter { !$0.isEmpty }.joined(separator: "\n\n"))
+            outputs[last]["output"] = if isPlan, let shot = round.shot { [["type": "input_text", "text": text], ["type": "input_image", "image_url": .string(shot.dataURL), "detail": "original"]] } else { text }
             input += outputs
             if !round.trusted.isEmpty { input.append(["role": "user", "content": .string(round.trusted.joined(separator: "\n\n"))]) }
         }
@@ -61,7 +78,7 @@ struct OpenAIFormat: WireFormat {
     /// Nil when the reply cannot be sent back: OpenAI wants its safety checks acknowledged, and we do
     /// that only for steps the person approved. The turn is then retold in words.
     private func answers(to items: [JSON], in exchange: Exchange) -> (outputs: [JSON], words: [String])? {
-        let decoder = ToolDecoder(screen: exchange.screen, convention: .imagePixels)
+        let decoder = ToolDecoder(screen: exchange.screen, convention: points)
         var answers = Answers(exchange), outputs: [JSON] = [], words: [String] = []
         for item in items where item["call_id"] != nil {
             let answer = answers.answer(Self.decisions(for: item, with: decoder)), id = item["call_id"] ?? ""
@@ -105,7 +122,7 @@ struct OpenAIFormat: WireFormat {
     }
 
     func reader(for exchanges: [Exchange]) -> any ReplyReader {
-        Reader(state: ReplyState(settings: settings, exchanges: exchanges, points: .imagePixels), exchanges: exchanges)
+        Reader(state: ReplyState(settings: settings, exchanges: exchanges, points: points), exchanges: exchanges)
     }
 
     private struct Reader: ReplyReader {

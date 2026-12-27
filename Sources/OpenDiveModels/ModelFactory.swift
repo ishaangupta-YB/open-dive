@@ -23,7 +23,9 @@ public enum ModelFactory {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2, let provider = Provider.named(parts[0]) else { throw ModelError.unknownProvider(parts.first ?? "") }
         var key: APIKey?
-        if !provider.isLocal {
+        if provider.isPlan {
+            guard keys.plan != nil else { throw ModelError.plan(.signInAgain) }
+        } else if !provider.isLocal {
             guard let value = try keys.key(for: provider) else { throw ModelError.missingKey(provider: provider.name, variable: provider.keys[0]) }
             key = APIKey(value: value, provider: provider)
         }
@@ -32,7 +34,7 @@ public enum ModelFactory {
         let profile = ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict)
         // One for the whole task: a client may be made anew for every turn.
         let learned = ProviderClient.Learned()
-        let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key, learned: learned) }
+        let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key, plan: provider.isPlan ? keys.plan : nil, learned: learned) }
         // Native computer tools document how they count. Our own tools leave it to the model.
         guard provider.format == .chat, settings.points == nil else { return make(settings) }
         return CalibratingClient(profile: profile, settings: settings, make: make)
