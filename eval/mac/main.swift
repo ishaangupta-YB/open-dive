@@ -313,6 +313,8 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     preferences.model = spec
     preferences.maxSteps = 60
     preferences.maxTaskDollars = 0.08
+    // Free until 2027-01-01, and it names no price: a cap would end every task at its first turn.
+    if provider.id == "sybil" { (preferences.maxTaskDollars, preferences.maxSessionDollars) = (nil, nil) }
     preferences.strongerModel = nil // the gate is about the default model; one step of the stronger one costs as much as ten tasks
     let folder = root.appending(path: "session")
     try? FileManager.default.removeItem(at: folder) // a new user every time
