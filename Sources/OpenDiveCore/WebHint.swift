@@ -1,11 +1,11 @@
 import Foundation
 
 /// What a control on a web page is, from the page's own code, when it has no name and no help: `<button class="btn icon-trash">`, a link
-/// to /notifications, a picture called cart.svg.
+/// to /notifications.
 ///
 /// Only words of a fixed list get through, so a page cannot tell the model anything this way but what a button is for.
 public enum WebHint {
-    /// `names` are classes and an ID, `addresses` where a link leads and where a picture comes from. Nil when nothing is known.
+    /// `names` are classes and an ID, `addresses` where a link leads. Nil when nothing is known.
     public static func words(names: [String], addresses: [URL] = []) -> String? {
         var found: [String] = []
         // The address first: a class often names the family of a button, an address the one thing behind it.
