@@ -296,6 +296,13 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     let session = LiveSession(SessionParts(driver: Recorder(base: MacDesktop()), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
                                            preferences: { [preferences] in preferences }, folder: folder))
     let states = await session.states(), start = ContinuousClock.now
+    // Whatever hangs must not hold the screen. No task may take this long, so it counts as failed.
+    let alarm = Task {
+        try await Task.sleep(for: .seconds(480))
+        say("RUN \(task.name) \(number): FAILED, still running after eight minutes")
+        exit(4)
+    }
+    defer { alarm.cancel() }
     await session.send(.submit(task.instruction))
     var last = SessionState(), answered: Set<UUID> = [], hasBegun = false
     for await state in states {
@@ -304,9 +311,10 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
             say("   paused: \(why)")
             // Somebody else has the mouse. The round says nothing, for or against, and nobody will say "go on". Everything ends here,
             // so that whoever started it looks at why: our own events must never look like a person.
-            if case .takeover = why {
+            // The same when macOS does not let us see the person's input for a moment: the agent waits until somebody says to go on.
+            if why != .asked {
                 await session.send(.stop)
-                say("RUN \(task.name) \(number): VOID, somebody used the mouse or the keyboard")
+                say("RUN \(task.name) \(number): VOID, \(why == .takeover ? "somebody used the mouse or the keyboard" : "the person's input could not be seen, so it paused")")
                 exit(3)
             }
         }
