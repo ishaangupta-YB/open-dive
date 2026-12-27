@@ -33,7 +33,7 @@ for path in sorted(folder.glob("*.json")):
     if not s.get("sent"): continue
     screen = s["sent"]["screen"]
     area = [screen["origin"]["x"], screen["origin"]["y"], screen["size"]["width"], screen["size"]["height"]]
-    controls = [e for e in s["elements"] if e["role"] in CONTROL and e["isEnabled"] and not e["isSecure"] and (b := box(e)) and b[2] >= 8 and b[3] >= 8 and inside(b, area)]
+    controls = [e for e in s["elements"] if e["role"] in CONTROL and e["isEnabled"] and not e["isSecure"] and not e["isSelected"] and (b := box(e)) and b[2] >= 8 and b[3] >= 8 and inside(b, area)]
     names = [e["label"] for e in controls]
     found = {"named": [], "nameless": [], "twin": []}
     for e in controls:
