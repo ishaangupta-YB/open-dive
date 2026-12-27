@@ -1,0 +1,38 @@
+# Phase 3B: where it stands, 2026-12-27, 19:25 UTC
+
+Written before the container is restarted. Read this first, then `PHASE-3B.md` here and in `plan/`.
+
+## Running on the Mac now, without the container
+`mac-max` (`sbx_769wFiUKzzxsiTWM7M7y7g-eu-west-dub-1`), until about 2026-12-28 13:00 UTC. `~/od/chain.sh` waits for the build of **0.3.0 from 04c0e2d**, copies the image to `~/od/kept/`, then runs the whole suite on that commit (about 17 minutes).
+- Look: `~/od/chain.log` (last line `chain: exit …`), the details in `~/od/claude-phase-3b/test.log`. `scripts/check-test-log.sh` on that log says whether a process died.
+- **Do not copy sources to the Mac (`mac.py build`, `run`, …) before it is over.**
+
+## Before the build is given out
+1. All of it passes on 04c0e2d. Blocking, however rare: `nothingIsCapturedOrSentBeforeTheYes`, `theDriverConforms`, every stop test. Not explained so far, each failed once in a whole run and passed alone: `passwordsInBrowsersStayHidden`, `everyCharacterArrivesExactlyOnce`. `aSubmenuOpens` and `commandDAsksOnceAndThenListens` failed on the Dvorak layout and pass 3 of 3 on ABC. Report totals and names: passed, failed, skipped.
+2. One real model answers a question and does a click task and a stuck task with it (Sybil, below).
+3. Pictures of the installed app while an answer arrives. Not done: the first tries were too slow.
+Then: `git add` the image under `download/`, a commit of its own marked "not for main" with version, build, commit and SHA-256. Builds 675, 677 and 680 are not to be used. `RELEASES` gets its line when it is given to the user, with `plan/LOOK-FIRST.md`.
+
+## Decided by the owner on 2026-12-27 (through the watching session)
+- **Logo A and Settings A** (`docs/design/phase-3b/`, drawn by `pictures.js`). For P3B-J.
+- **Sybil**, a free model source: `https://api.hub.sybil.com/v1/chat/completions`, `SYBIL_KEY`, model `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Free until 2027-01-01 09:00 Pacific; after that never without the owner's yes. While free it may store prompts and answers: **made-up content only**, never the owner's screens, no default in the app, and Settings has to say so if it is offered. Keep to `Retry-After`, one request at a time. It is not in the code as a provider yet. Others there that may see pictures: Nemotron 3.5 Super VL 120B, GLM-4.6V-Flash, Qwen3-VL-32B, Gemma 4 31B. Try pictures and tools with one request each first.
+- Sandbase answers 402 (limit of the key), also for the `:free` name. OpenRouter `:free`: 50 a day from 00:00 UTC, first for 0.3.0.
+- Open: whether answers in the history stay blanked. Until then they do.
+
+## Done, on this branch
+P3B-B and P3B-C: in review. P3B-G: voice choice, Apple's hasty option, engine in Settings, the last word after the key. P3B-H: repair words, 300 ms, log of times. Linux: 707 tests.
+
+## Next
+1. The three points above. 2. **P3B-D while the Mac is up:** `scripts/mac.py <id> record` (written, never run; 49 scenes, content made up by `eval/divemac/content.py`). Look at every picture before one is committed: it is somebody's Mac. Then targets, questions, a scorer, a baseline. 3. P3B-E, F, the rest of G and H, I, J.
+
+## A new container needs
+- `git fetch --unshallow`, or build numbers are too low (`mac.py` refuses a shallow clone). `scripts/identity.sh`.
+- Swift 6.4.4: `https://download.swift.org/swift-6.4.4-release/ubuntu2404/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04.tar.gz` to `/opt/swift`, link `/opt/swift/usr/bin/swift` to `/usr/local/bin/swift`. `pip install daytona --break-system-packages`.
+- For Mac runs a second clone, because `mac.py` wants everything committed.
+
+## On the Mac
+- `~/od/kept/`: 0.2.2 as it was installed, its settings and its support folder. Settings are restored; **0.3.0 build 677 is still installed in `~/Applications`**. `/Applications` refuses the remote user; not worked around.
+- Installed by us with brew: Chrome, Firefox, VS Code, Obsidian, VLC. Ollama has `qwen3-vl:4b-instruct`: 77 s for one picture.
+- `~/od/wav`, `~/od/vb`: recordings of the voice test.
+- Tests need the permissions of `OpenDiveTests.app`. Started from the remote shell they fail or, worse, prove nothing.
+- `scripts/mac/`: a scripted model for the installed app, `ask.py`, install, keyboard layout. Press ⌃Space only through `ask.py`, and check the layout afterwards.
