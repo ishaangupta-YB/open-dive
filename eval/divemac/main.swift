@@ -62,6 +62,9 @@ for scene in scenes where wanted?.contains(scene.name) ?? true {
             do { try await desktop.perform(.click(.element(e.id)), in: now) } catch { say("SCENE \(scene.name): \(name): \(error)") }
             try await Task.sleep(for: .seconds(1))
         }
+        for _ in 0..<3 { await closeNotifications(); try await Task.sleep(for: .milliseconds(300)) }
+        // On 2026-12-27 the box "Firefox is an app downloaded from the Internet" stood in 34 pictures.
+        if let box = boxOfMacOS() { say("SCENE \(scene.name): VOID, a question of macOS is open (\(box)). Answer it, and begin with this scene again."); exit(3) }
         var last = try await desktop.observe(all)
         for _ in 0..<6 {
             try await Task.sleep(for: .milliseconds(500))
