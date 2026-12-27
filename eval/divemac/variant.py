@@ -25,7 +25,8 @@ for path in sorted(source.glob("*.json")):
             cells, x, y, high, wide = [], 8, 8, 0, 0
             for e in s["elements"]:
                 f = e.get("frame")
-                if e["role"] not in ("Button", "MenuButton", "PopUpButton", "Link") or e["subrole"] in ("CloseButton", "MinimizeButton", "FullScreenButton", "ZoomButton") or e["label"].strip() or not f: continue
+                big = f and max(f["size"]["width"], f["size"]["height"]) > 20
+                if e["role"] not in ("Button", "MenuButton", "PopUpButton", "Link") and not (e["role"] in ("CheckBox", "RadioButton") and big) or e["subrole"] in ("CloseButton", "MinimizeButton", "FullScreenButton", "ZoomButton") or e["label"].strip() or not f: continue
                 a, b, w, h = f["origin"]["x"], f["origin"]["y"], f["size"]["width"], f["size"]["height"]
                 if not (6 <= w <= 64 and 6 <= h <= 64) or a < 0 or b < 0 or a + w > screen["size"]["width"] or b + h > screen["size"]["height"] or len(cells) == 60: continue
                 if x + 48 + 3 * w > 1200: x, y, high = 8, y + high + 8, 0

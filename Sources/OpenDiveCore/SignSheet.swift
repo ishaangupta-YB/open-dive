@@ -20,7 +20,7 @@ public struct SignSheet: Sendable, Hashable {
     public static func layout(of s: Snapshot) -> Layout? {
         guard let view = s.screenshot?.viewport else { return nil }
         let signs = s.elements.compactMap { e -> (Int, Rect<ImageSpace>, Size)? in
-            guard pressed.contains(e.role), !window.contains(e.subrole), !e.isSecure, e.label.allSatisfy(\.isWhitespace), let f = e.frame, view.screen.contains(f),
+            guard pressed.contains(e.role) || toggled.contains(e.role) && max(e.frame?.size.width ?? 0, e.frame?.size.height ?? 0) > 20, !window.contains(e.subrole), !e.isSecure, e.label.allSatisfy(\.isWhitespace), let f = e.frame, view.screen.contains(f),
                   (6...64).contains(f.size.width), (6...64).contains(f.size.height) else { return nil }
             let a = view.toImage(Point(x: f.minX - 1, y: f.minY - 1)), b = view.toImage(Point(x: f.maxX + 1, y: f.maxY + 1))
             return (s.number(of: e), Rect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y), Size(width: (f.size.width * enlarged).rounded(), height: (f.size.height * enlarged).rounded()))
@@ -36,7 +36,9 @@ public struct SignSheet: Sendable, Hashable {
         return Layout(cells: cells, width: wide, height: y + high + gap)
     }
 
-    /// An empty box looks the same as every other, and the three buttons of a window are known to everybody.
+    /// The three buttons of a window are known to everybody.
     private static let pressed: Set<String> = ["Button", "MenuButton", "PopUpButton", "Link"]
+    /// An empty box looks the same as every other. But "bold" in a toolbar is a box too, only larger.
+    private static let toggled: Set<String> = ["CheckBox", "RadioButton"]
     private static let window: Set<String> = ["CloseButton", "MinimizeButton", "FullScreenButton", "ZoomButton"]
 }

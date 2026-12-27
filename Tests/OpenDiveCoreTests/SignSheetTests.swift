@@ -13,10 +13,10 @@ import Testing
     private static func at(_ x: Double, _ y: Double, _ side: Double = 20) -> Rect<ScreenSpace> { Rect(x: x, y: y, width: side, height: side) }
 
     @Test func onlySmallControlsWithoutANameGetOnIt() throws {
-        let s = Self.screen([("Button", "", Self.at(200, 100), ""), ("Button", "Save", Self.at(230, 100), ""), ("CheckBox", "", Self.at(260, 100), ""), ("Button", "", Self.at(110, 10), "CloseButton"),
-                             ("Button", " ", Self.at(290, 100), ""), ("Button", "", Self.at(300, 200, 200), ""), ("Button", "", nil, ""), ("Link", "", Self.at(1090, 100), "")])
+        let s = Self.screen([("Button", "", Self.at(200, 100), ""), ("Button", "Save", Self.at(230, 100), ""), ("CheckBox", "", Self.at(260, 100, 14), ""), ("Button", "", Self.at(110, 10), "CloseButton"),
+                             ("Button", " ", Self.at(290, 100), ""), ("Button", "", Self.at(300, 200, 200), ""), ("Button", "", nil, ""), ("Link", "", Self.at(1090, 100), ""), ("CheckBox", "", Self.at(330, 100, 28), "")])
         let plan = try #require(SignSheet.layout(of: s))
-        #expect(plan.cells.map(\.number) == [0, 4], "the last one is half outside the picture")
+        #expect(plan.cells.map(\.number) == [0, 4, 8], "the link is half outside the picture")
         // One point more on each side, in pixels of the picture; three pixels of the sheet for a point.
         #expect(plan.cells[0].source == Rect(x: 49.5, y: 49.5, width: 11, height: 11) && plan.cells[0].width == 60)
         #expect(SignSheet.layout(of: Self.screen([("Button", "Save", Self.at(230, 100), "")])) == nil)
