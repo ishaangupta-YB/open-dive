@@ -28,7 +28,7 @@ struct ProviderClient: ModelClient {
     var http = HTTPStream.shared
     /// What a request that was too long has taught us. Kept for the turns after it, or each would fail once first.
     private let learned: Learned
-    final class Learned: Sendable { let mostForScreens = Mutex<Int?>(nil) }
+    final class Learned: Sendable { let screens = Mutex<(most: Int, at: Int)?>(nil) }
 
     init(profile: ModelProfile, format: any WireFormat, key: APIKey?, plan: ChatGPTAccount? = nil, patience: Patience = Patience(), http: HTTPStream = .shared, learned: Learned = Learned()) {
         (self.profile, self.format, self.key, self.plan, self.patience, self.http, self.learned) = (profile, format, key, plan, patience, http, learned)
@@ -36,9 +36,10 @@ struct ProviderClient: ModelClient {
 
     /// The format, with what was learned.
     private var fitting: any WireFormat {
-        guard let most = learned.mostForScreens.withLock({ $0 }) else { return format }
+        guard let (most, at) = learned.screens.withLock({ $0 }) else { return format }
         var settings = format.settings
         settings.mostForScreens = most
+        settings.learnedAt = at
         return settings.provider.format.make(settings)
     }
 
@@ -47,7 +48,7 @@ struct ProviderClient: ModelClient {
         let first = fitting.settings.limits.firstWholeScreen(exchanges)
         guard first < exchanges.count - 1 else { return false }
         let sent = exchanges[first...].reduce(0) { $0 + $1.screen.estimatedTokens }
-        learned.mostForScreens.withLock { $0 = sent / 2 }
+        learned.screens.withLock { $0 = (sent / 2, exchanges.count - 1) }
         return true
     }
 

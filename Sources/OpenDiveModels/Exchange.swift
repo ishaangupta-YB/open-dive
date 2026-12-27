@@ -157,9 +157,12 @@ struct HistoryLimits: Sendable, Hashable {
 
     /// Rounds before this index are sent without their screen. Looks only at the past, so an answer once
     /// given for a round stays the same as the task grows.
-    func firstWholeScreen(_ exchanges: [Exchange]) -> Int {
+    func firstWholeScreen(_ exchanges: [Exchange]) -> Int { cut(exchanges).first }
+
+    /// Also the round whose request was the first to leave those screens out. Replies before it answered a longer history.
+    func cut(_ exchanges: [Exchange]) -> (first: Int, since: Int) {
         let sizes = tokens == nil ? [] : exchanges.map(\.screen.estimatedTokens)
-        var first = 0
+        var first = 0, since = 0
         func isOver(_ from: Int, _ through: Int) -> Bool {
             if let images, exchanges[from...through].count(where: { $0.screen.screenshot != nil }) > images { return true }
             if let tokens, sizes[from...through].reduce(0, +) > tokens { return true }
@@ -167,10 +170,11 @@ struct HistoryLimits: Sendable, Hashable {
         }
         for i in exchanges.indices where isOver(first, i) {
             // Keep the newer half, and always the newest.
+            since = i
             first = min(i, first + (i - first + 2) / 2)
             while first < i, isOver(first, i) { first += 1 }
         }
-        return first
+        return (first, since)
     }
 }
 
