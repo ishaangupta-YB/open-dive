@@ -54,6 +54,22 @@ import Testing
         #expect(enter(google, Thing("TextArea", "Search", value: "4711-AB-99213", in: 0, focused: true), trust: .standard).tier < .confirm)
     }
 
+    /// It happened: "=" lay behind the Dock, Return was the way out, and because the key for a wrong digit is called "Delete" it asked.
+    @Test func theCalculatorWorksThingsOut() {
+        func calculator(_ app: String = "com.apple.calculator", dialog: Bool = false) -> Snapshot {
+            Snapshot(app: app, [.init("Window", "Calculator"), .init("StaticText", "18×24"), .init("Button", "Delete"), .init("Button", "Clear"), .init("Button", "Multiply"), .init("Button", "Equals"), .init("Button", "")]
+                + (dialog ? [.init("Sheet", "Delete the history?"), .init("Button", "Delete All", in: 7)] : []))
+        }
+        func risk(_ s: Snapshot, _ action: Action) -> RiskAssessment { Policy.assess({ _ in action }, s, said: "work out 18 times 24", trust: .strict) }
+        let s = calculator()
+        #expect(risk(s, .key(.enter)).tier < .confirm && risk(s, s.click(2)).tier < .confirm)
+        // Only there, and not when it asks something itself.
+        let other = calculator("com.example.calculator"), asks = calculator(dialog: true)
+        #expect(risk(other, .key(.enter)).isImportant && risk(other, other.click(2)).isImportant)
+        #expect(risk(asks, .key(.enter)).isImportant && risk(asks, asks.click(8)).isImportant)
+        #expect(risk(s, .key(.enter, modifiers: .command)).tier >= .confirm)
+    }
+
     /// What the quieter setting must not let through.
     @Test func whatMattersIsStillAsked() {
         func click(_ label: String, app: String = "com.google.Chrome", url: String? = "https://shop.example/") -> RiskAssessment {
