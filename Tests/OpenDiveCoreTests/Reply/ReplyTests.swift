@@ -38,4 +38,14 @@ import Testing
         p.clear()
         #expect(p.shown.isEmpty && p.next == nil)
     }
+
+    /// A real model ended a task that cannot be done with "I couldn't find a … button", and the bar said "Done" with a tick above it.
+    @Test func whatCouldNotBeDoneIsNotCalledDone() {
+        for text in ["I couldn't find a \"Send to accounting\" button to press. Safari has three tabs.", "**I could not** log in", "Sorry, I can’t do that.", "Unfortunately, there is no button like that", "I'm sorry, but I was unable to open it", "There's no unread mail."] {
+            #expect(AnswerText.beginsWithNo(text), "\(text)")
+        }
+        for text in ["18% of 249 is 44.82.", "I sent it. I couldn't add the picture.", "No problem, it is saved.", "Note: there is no lamp left, so I ordered two chairs", "", "I can see three tabs", "The page says that I could not know"] {
+            #expect(!AnswerText.beginsWithNo(text), "\(text)")
+        }
+    }
 }
