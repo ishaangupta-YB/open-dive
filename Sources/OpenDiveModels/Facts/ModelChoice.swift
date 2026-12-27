@@ -21,7 +21,8 @@ extension Provider {
         let gateway = ["anthropic/claude-haiku-5.5", "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash-1214", "google/gemini-3.5-flash-lite", "anthropic/claude-sonnet-5.6",
                        "openai/gpt-6.1-terra", "google/gemini-helium", "anthropic/claude-opus-5.6", "openai/gpt-6.2-sol", "google/gemini-4-carbon"]
         let ids: [String] = switch id {
-        case "openai": ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"]
+        // Until OpenAI has said what the account may use.
+        case "openai", "chatgpt": ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"]
         case "anthropic": ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]
         case "gemini": ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-carbon"]
         case "deepseek": ["deepseek-flash"]

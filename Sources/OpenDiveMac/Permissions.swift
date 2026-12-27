@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import OpenDiveCore
+import OpenDiveModels
 import ScreenCaptureKit
 
 public enum Permissions {
@@ -54,6 +55,10 @@ public enum Permissions {
         let name = switch page { case .keyboard: "Keyboard-Settings.extension"; case .menuBar: "ControlCenter-Settings.extension"; case .voices: "Accessibility-Settings.extension?SpokenContent" }
         if let url = URL(string: "x-apple.systempreferences:com.apple.\(name)") { NSWorkspace.shared.open(url) }
     }
+
+    /// OpenAI's page, in the person's own browser, after they pressed "Continue with ChatGPT". Takes a sign-in and no address, so nothing else
+    /// can be opened this way.
+    @MainActor static func open(_ signIn: PlanSignIn) { NSWorkspace.shared.open(signIn.page) }
 
     /// Another copy of us that runs already opens its window, as if its icon had been clicked.
     @MainActor public static func bringForward(_ app: URL) { NSWorkspace.shared.open(app) }

@@ -93,16 +93,17 @@ private struct ModelPage: View {
                 if !desk.hasConsent { AgreeRow(desk: desk) }
                 KeyRow(desk: desk) { desk.test() }
                 if !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name)", destination: page).asLink() }
+                if desk.provider.id == "anthropic" { Hint("Claude plans such as Pro and Max cannot be used inside other apps. With Max, Ultra or Team you may have a monthly credit for keys: look at claude.ai, Settings, Billing.") }
             }
             Section {
                 ModelPicker(desk: desk)
                 KeyTest(desk: desk)
             }
-            if desk.provider.choices.count > 1 {
+            if desk.choices.count > 1 {
                 Section {
                     Choice("When it is stuck", hint: "Another model takes over after two failures. It costs more.",
                            selection: Binding(get: { model.preferences.strongerModel.map { ModelSpec($0).model } }, set: { desk.choose(stronger: $0) }),
-                           [(nil, "Give up")] + desk.provider.choices.filter { $0.id != desk.spec.model }.map { ($0.id, $0.label) })
+                           [(nil, "Give up")] + desk.choices.filter { $0.id != desk.spec.model }.map { ($0.id, $0.label) })
                 }
             }
             Section("Instructions for every task") {

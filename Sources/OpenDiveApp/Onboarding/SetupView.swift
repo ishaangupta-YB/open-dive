@@ -206,8 +206,8 @@ private struct ModelStep: View {
 
     var body: some View {
         let desk = model.desk
-        StepPage(step: .model, title: desk.provider.isLocal ? "Which model on this Mac?" : "Your key for \(desk.provider.name)",
-                 lead: desk.provider.isLocal ? "\(desk.provider.name) has to be running, with a model that can see pictures." : "It goes into your Keychain and is never shown again. \(desk.provider.name) charges you for what you use.") {
+        StepPage(step: .model, title: desk.provider.isPlan ? "Your ChatGPT plan" : desk.provider.isLocal ? "Which model on this Mac?" : "Your key for \(desk.provider.name)",
+                 lead: desk.provider.isPlan ? "Tasks count toward the limits of your plan. Nothing is charged to a key." : desk.provider.isLocal ? "\(desk.provider.name) has to be running, with a model that can see pictures." : "It goes into your Keychain and is never shown again. \(desk.provider.name) charges you for what you use.") {
             Card(spacing: 12) {
                 KeyRow(desk: desk, takesFocus: true) { desk.test() }
                 if !desk.provider.isLocal, !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name) ↗", destination: page).asLink().font(.second).accessibilityLabel("Get a key from \(desk.provider.name)") }

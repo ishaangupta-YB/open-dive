@@ -27,7 +27,7 @@ import Testing
     }
     static func account(_ server: MiniServer, _ vault: Vault, now: Date = noon) -> ChatGPTAccount {
         let at = "http://127.0.0.1:\(server.port)"
-        return ChatGPTAccount(vault: vault, addresses: .init(authorize: at, token: at + "/token", revoke: at + "/revoke", issuer: "https://issuer", keys: at + "/keys"), http: HTTPStream(), now: { now }, isSigned: { _, keys in keys["access_token"] != nil })
+        return ChatGPTAccount(vault: vault, addresses: .init(authorize: at, token: at + "/token", revoke: at + "/revoke", issuer: "https://issuer", keys: at + "/keys", models: at + "/models"), http: HTTPStream(), now: { now }, isSigned: { _, keys in keys["access_token"] != nil })
     }
     static func answer(_ signIn: PlanSignIn, state: String? = nil, _ more: String = "&code=c&client_id=oaiapp_1") -> URL { URL(string: "\(signIn.redirect)?state=\(state ?? signIn.state)\(more)")! }
     static func form(_ request: MiniServer.Request) -> [String: String] {
@@ -82,6 +82,17 @@ import Testing
             await #expect(throws: problem) { try await account.finish(signIn, with: Self.answer(signIn)) }
             #expect(await !account.isSignedIn, "\(problem)")
         }
+    }
+
+    @Test func theModelsAreThoseOfTheAccount() async throws {
+        let vault = Vault(), list: JSON = ["models": [["slug": "gpt-6.2-sol", "display_name": "GPT-6.2 Sol", "visibility": "list"], ["slug": "hidden", "visibility": "none"], ["slug": "gpt-9", "display_name": "GPT-9", "visibility": "list"]]]
+        let server = try MiniServer([Self.json(list), Self.json(["error": ["code": "subscription_sharing_user_not_eligible"]], status: 403), Self.json(["detail": "not in your region"], status: 403)])
+        try signedIn(vault, ends: 3_000)
+        let account = Self.account(server, vault)
+        #expect(try await account.models().map(\.id) == ["gpt-6.2-sol", "gpt-9"])
+        #expect(server.requests[0].line == "GET /models HTTP/1.1" && server.requests[0].headers["authorization"] == "Bearer access-0")
+        await #expect(throws: PlanProblem.notEligible) { try await account.models() }
+        await #expect(throws: PlanProblem.refused("not in your region")) { try await account.models() }
     }
 
     /// The signature is macOS's to check. What has to be right on every machine is that nothing passes without one.

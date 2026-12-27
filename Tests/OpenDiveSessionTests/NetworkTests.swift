@@ -8,7 +8,8 @@ import Testing
 
 /// S-32: nothing is sent to anybody but the model that was chosen. There is no telemetry and no crash upload to turn off.
 @Suite(.timeLimit(.minutes(1))) struct NetworkTests {
-    /// One file of the app can open a connection, and it only goes where a `Provider` says.
+    /// One file of the app can open a connection, and it only goes where a `Provider` says. Another one listens, on this Mac only and
+    /// only while the person signs in to their ChatGPT plan in the browser (ADR-0004).
     @Test func onlyTheModelClientCanConnect() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources").standardizedFileURL
         let networking = #"URLSession|URLConnection|NWConnection|NWBrowser|NWListener|import Network\b|CFSocket|CFStream|\bsocket\s*\(|\bconnect\s*\(|MetricKit|MXMetric|(?i)\b(telemetry|analytics|sentry|crashlytics)\b"#
@@ -20,7 +21,9 @@ import Testing
                 if code.range(of: networking, options: .regularExpression) != nil { using.insert(url.lastPathComponent) }
             }
         }
-        #expect(count > 80 && using == ["HTTPStream.swift"])
+        let listener = try String(contentsOf: root.appending(path: "OpenDiveMac/Plan/SignInListener.swift"), encoding: .utf8)
+        #expect(listener.contains(#"requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)"#) && !listener.contains("NWConnection("))
+        #expect(count > 80 && using == ["HTTPStream.swift", "SignInListener.swift"])
     }
 
     #if os(Linux)
