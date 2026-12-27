@@ -506,15 +506,10 @@ enum AXTree {
 
     private static let pressed: Set<String> = ["Button", "Link", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch"]
     private static let web = Names("AXDOMClassList", "AXDOMIdentifier", "AXURL")
-    /// Empty when there is nothing to say. The picture in a button often says more than the button.
+    /// Empty when there is nothing to say. What is inside a button, such as its picture, browsers do not tell.
     private static func webHint(_ e: AXUIElement) -> String? {
-        var names: [String] = [], addresses: [URL] = []
-        for part in [e] + (copy(e, "AXChildren") as? [AXUIElement] ?? []).prefix(3) {
-            guard let v = attributes(part, web) else { continue }
-            names += (v[0] as? [String] ?? []) + [v[1] as? String].compactMap(\.self)
-            if let url = v[2] as? URL { addresses.append(url) }
-        }
-        return WebHint.words(names: names, addresses: addresses) ?? ""
+        guard let v = attributes(e, web) else { return "" }
+        return WebHint.words(names: (v[0] as? [String] ?? []) + [v[1] as? String].compactMap(\.self), addresses: [v[2] as? URL].compactMap(\.self)) ?? ""
     }
 
     private static func attributes(_ e: AXUIElement, _ names: Names, _ error: inout AXError) -> [AnyObject]? {

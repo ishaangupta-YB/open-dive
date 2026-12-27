@@ -5,7 +5,8 @@
   none     no picture at all, only the list
   double   the window in front at twice the size
   grid     the whole picture, with the number of each nameless control on it
-  both     the window in front at twice the size, with the numbers"""
+  both     the window in front at twice the size, with the numbers
+  sheet    the whole picture, and below it every nameless control three times as large with its number"""
 import json, pathlib, sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -19,6 +20,26 @@ for path in sorted(source.glob("*.json")):
         image, view = Image.open(picture).convert("RGB"), s["sent"]
         screen, size = view["screen"], view["image"]
         scale = size["width"] / screen["size"]["width"]
+        if what == "sheet":
+            cells = []
+            for e in s["elements"]:
+                f = e.get("frame")
+                if e["role"] not in CONTROL or e["label"].strip() or not f or not 6 <= f["size"]["width"] <= 64 or not 6 <= f["size"]["height"] <= 64: continue
+                if any("zoom the window" in h for h in e["hints"]) or e["subrole"] in ("CloseButton", "MinimizeButton", "FullScreenButton", "ZoomButton"): continue
+                x, y = (f["origin"]["x"] - screen["origin"]["x"]) * scale, (f["origin"]["y"] - screen["origin"]["y"]) * scale
+                part = image.crop((round(x) - 2, round(y) - 2, round(x + f["size"]["width"] * scale) + 2, round(y + f["size"]["height"] * scale) + 2))
+                cells.append((e["id"]["index"], part.resize((part.width * 3, part.height * 3), Image.LANCZOS)))
+            if cells:
+                rows, x, y, high, font = [], 8, 30, 0, ImageFont.load_default(18)
+                for n, part in cells[:80]:
+                    if x + part.width + 60 > image.width: x, y, high = 8, y + high + 8, 0
+                    rows.append((x, y, n, part)); x += part.width + 60; high = max(high, part.height, 24)
+                full = Image.new("RGB", (image.width, image.height + y + high + 8), (255, 255, 255)); full.paste(image, (0, 0)); draw = ImageDraw.Draw(full)
+                draw.text((8, image.height + 6), "Controls without a name, enlarged, each after its id in the list. Not part of the screen:", fill=(0, 0, 0), font=font)
+                for x, y, n, part in rows: draw.text((x, image.height + y + part.height // 2 - 10), f"e{n}", fill=(180, 0, 0), font=font); full.paste(part, (x + 46, image.height + y))
+                image = full
+                s["sent"] = {**view, "screen": {"origin": screen["origin"], "size": {"width": image.width / scale, "height": image.height / scale}}, "image": {"width": image.width, "height": image.height}}
+            changed += bool(cells)
         if what in ("grid", "both"):
             big = what == "both"
             if big: image = image.resize((image.width * 2, image.height * 2), Image.LANCZOS)
@@ -27,12 +48,12 @@ for path in sorted(source.glob("*.json")):
                 f = e.get("frame")
                 if e["role"] not in CONTROL or e["label"].strip() or not f: continue
                 x, y = (f["origin"]["x"] - screen["origin"]["x"]) * zoom, (f["origin"]["y"] - screen["origin"]["y"]) * zoom
-                n = str(e["id"]["index"]); above = y - (18 if big else 10)
+                n = f"e{e['id']['index']}"; above = y - (18 if big else 10)
                 font = ImageFont.load_default(16 if big else 10)
                 box = draw.textbbox((x + 1, above), n, font=font)
                 draw.rectangle((box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1), fill=(255, 230, 0)); draw.text((x + 1, above), n, fill=(0, 0, 0), font=font)
             changed += 1
-        if what != "grid":
+        if what not in ("grid", "sheet"):
             zoom = 2 if what in ("double", "both") else 1
             if what == "double": image = image.resize((image.width * 2, image.height * 2), Image.LANCZOS)
             w = next((e["frame"] for e in s["elements"] if e["role"] in ("Window", "Sheet", "Dialog") and e.get("frame")), None) or screen
