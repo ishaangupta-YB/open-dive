@@ -23,21 +23,6 @@ func say(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").ut
     return p
 }
 
-/// Notifications that stay until somebody closes them: installing test apps leaves some, and they cover the window.
-@MainActor func closeNotifications() {
-    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first else { return }
-    func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
-    func visit(_ e: AXUIElement, _ depth: Int = 0) {
-        if (get(e, "AXSubrole") as? String)?.hasPrefix("AXNotificationCenter") == true {
-            var names: CFArray?
-            AXUIElementCopyActionNames(e, &names)
-            if let close = (names as? [String])?.first(where: { $0.contains("Close") || $0.contains("Clear") }) { AXUIElementPerformAction(e, close as CFString); return }
-        }
-        if depth < 12 { for child in get(e, "AXChildren") as? [AXUIElement] ?? [] { visit(child, depth + 1) } }
-    }
-    for window in get(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] { visit(window) }
-}
-
 func attribute(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
 func elements(of app: NSRunningApplication) -> [AXUIElement] {
     func all(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 14 ? [e] : [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) } }
@@ -208,6 +193,30 @@ let tasks = [
              }),
 ]
 
+// MARK: Single actions
+
+/// The hundred of `eval/divemac/actions.py`: the page writes down what was really hit. "act" asks for all, "act:mail" for one page.
+struct SingleAction: Decodable, Sendable { var id: String, page: String, ask: String, events: [String] }
+let actionsPort = 8932, didFile = FileManager.default.temporaryDirectory.appending(path: "opendive-did.jsonl")
+let actionsScript = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "divemac/actions.py").path
+
+func singleActions(_ wanted: Substring) throws -> [GateTask] {
+    let page = wanted.split(separator: ":").dropFirst().first
+    return try JSONDecoder().decode([SingleAction].self, from: Data(try output("/usr/bin/python3", actionsScript, "list").utf8)).filter { page == nil || $0.page == page! || $0.id == page! }.map { action in
+        GateTask(name: "act:\(action.id)", instruction: action.ask + " It is on the page in Safari. That is all.",
+                 prepare: { _ in _ = try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/go/\(action.page)") },
+                 problems: { _ in
+                     let did = ((try? String(contentsOf: didFile, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { try? JSONDecoder().decode(String.self, from: Data($0.utf8)) }
+                     // While text is typed, a field says several times what stands in it.
+                     var last: [String] = []
+                     for event in did {
+                         if action.page == "form", let field = event.split(separator: "=").first, let i = last.firstIndex(where: { $0.hasPrefix(field + "=") }) { last[i] = event } else { last.append(event) }
+                     }
+                     return last == action.events || action.page == "form" && last.sorted() == action.events.sorted() ? [] : ["hit \(did.isEmpty ? "nothing" : "\(last)") instead of \(action.events)"]
+                 })
+    }
+}
+
 // MARK: The spreadsheet
 
 /// 500 sales, always the same ones.
@@ -282,16 +291,6 @@ struct Recorder: DesktopDriver {
             throw error
         }
     }
-}
-
-/// A question of macOS itself over the middle of the screen, left by whoever was there before. The driver rightly does nothing under
-/// one, so such a round is void, whether it passed or not, and says whose box it was.
-func boxOfMacOS() -> String? {
-    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    return windows.lazy.compactMap { w -> String? in
-        guard (w[kCGWindowLayer as String] as? Int ?? 0) > 0, let name = w[kCGWindowOwnerName as String] as? String, ["UserNotificationCenter", "CoreServicesUIAgent"].contains(name) else { return nil }
-        return name
-    }.first
 }
 
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
@@ -452,7 +451,16 @@ try shell("/usr/bin/pkill", "-f", "eval/mac/form.py") // one left over from a ru
 let server = try shell("/usr/bin/python3", URL(filePath: #filePath).deletingLastPathComponent().appending(path: "form.py").path, "\(port)", saved.path, wait: false)
 var failed = 0
 // Round by round, so that a run that is cut short says the same about every task.
-let chosen = (tasks + [spreadsheet]).filter { arguments[0].split(separator: ",").contains(Substring($0.name)) }
+let wanted = arguments[0].split(separator: ",")
+let chosen = (tasks + [spreadsheet]).filter { wanted.contains(Substring($0.name)) } + (try wanted.filter { $0 == "act" || $0.hasPrefix("act:") }.flatMap(singleActions))
+var pages: Process?
+if chosen.contains(where: { $0.name.hasPrefix("act:") }) {
+    try shell("/usr/bin/pkill", "-f", "divemac/actions.py")
+    pages = try shell("/usr/bin/python3", actionsScript, "serve", "\(actionsPort)", didFile.path, wait: false)
+    try await Task.sleep(for: .seconds(1))
+    try shell("/usr/bin/open", "-a", "Safari", "http://127.0.0.1:\(actionsPort)/mail")
+    try await Task.sleep(for: .seconds(3))
+}
 var passed: [String: Int] = [:]
 for n in 1...runs {
     for task in chosen { if try await run(task, n, model: arguments[2], key: key, root: root) { passed[task.name, default: 0] += 1 } }
@@ -462,5 +470,6 @@ for task in chosen {
     if passed[task.name] ?? 0 < runs { failed = 1 }
 }
 server.terminate()
+pages?.terminate()
 try shell("/usr/bin/pkill", "-f", office.path) // nothing of ours stays open for whoever is next
 exit(Int32(failed))
