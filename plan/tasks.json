@@ -458,7 +458,7 @@
    "id": "P3B-B",
    "phase": "3B",
    "title": "Answers grow and are never rewritten",
-   "status": "review",
+   "status": "done",
    "depends": [
     "P2-D",
     "P2-B"
@@ -485,7 +485,7 @@
    "id": "P3B-C",
    "phase": "3B",
    "title": "Honest steps and certain repairs",
-   "status": "review",
+   "status": "done",
    "depends": [
     "P1-B",
     "P1-D",
