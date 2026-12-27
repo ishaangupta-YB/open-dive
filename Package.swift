@@ -36,7 +36,7 @@ var products: [Product] = [
 
 #if os(macOS)
 targets += [
-    .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore", "OpenDiveVoice"]),
+    .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveVoice"]),
     .target(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveVoice", "OpenDiveMac"]),
     // Two lines. Everything is in the library, so that tests and the stage can use it too.
     .executableTarget(name: "OpenDiveLauncher", dependencies: ["OpenDiveApp"]),
