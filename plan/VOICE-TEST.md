@@ -1,4 +1,4 @@
-# Try 0.2.1 on a real Mac: ten minutes
+# Try 0.2.2 on a real Mac: ten minutes
 
 For the user, on their own MacBook. A rented Mac has no fn key, no microphone, no room, no loudspeaker and no notch, so only this can prove the points below. Nothing here sends, pays or deletes anything.
 
@@ -15,7 +15,7 @@ For the user, on their own MacBook. A rented Mac has no fn key, no microphone, n
 | 7 | Click the small sign while it works | It opens into the whole bar |
 | 8 | Settings > Voice > After a tap: "Listen until I turn it off". Tap fn. Play a video from the loudspeaker in which people talk, for two minutes | It does nothing with what the video says |
 | 9 | Hold fn and lock the screen. Unlock | No orange dot, and nothing was done |
-| 10 | Settings > Permissions, Approvals, About | Every switch shows its real state; three ways of asking; version 0.2.1 and no other copy |
+| 10 | Settings > Permissions, Approvals, About | Every switch shows its real state; three ways of asking; version 0.2.2 and no other copy |
 | 11 | Say "Open the Calculator and work out eighteen times twenty four" | 432 stands in Calculator, and nothing asked for your OK |
 | 12 | Make a folder with a few **copies** of files, open it in Finder, and type: "Sort the files in this window into folders: Images, Documents, Tables" | It makes the folders and moves the files. Nothing is deleted; ⌘Z in Finder takes it back |
 
