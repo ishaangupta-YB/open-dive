@@ -246,6 +246,27 @@ extension Live { @Suite struct RuleTests {
         #expect(edges(end).above.count == 1 && edges(end).below.isEmpty, "\(edges(end))")
     }
 
+    /// Pages forget to name their signs, and still write in their code what they are.
+    @Test(arguments: ["Chrome", "Safari"]) func aSignWithoutANameSaysWhatThePageCallsIt(name: String) async throws {
+        let sign = "<svg width=20 height=20 aria-hidden=true><path d='M2 2h16v16z'/></svg>"
+        let server = try await PageServer("""
+            <!doctype html><title>Signs</title><style>button,a{display:inline-block;padding:6px}</style><p>
+            <button class="btn icon-trash">\(sign)</button><button id="archiveButton">\(sign)</button><button class="css-1x2">\(sign)</button>
+            <a href="/notifications">\(sign)</a><button><img src="/icons/printer.png" width=20 height=20></button><button class="icon-flag" title="Later">\(sign)</button>
+            """), desktop = MacDesktop()
+        let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
+        defer { stop() }
+        let s = try await eventually("the page", within: .seconds(20)) {
+            let s = try await desktop.observe(.elements)
+            guard s.app.processID == pid, s.outline().contains("hint: \"archive\"") else { throw ConformanceFailure(s.outline(maxElements: 60)) }
+            return s
+        }
+        let hints = s.elements.filter { ["Button", "Link"].contains($0.role) && $0.label.isEmpty }.compactMap(\.hint)
+        print("METRIC web_hints_\(name) \(hints)")
+        for hint in ["trash", "archive", "notifications", "printer"] { #expect(hints.contains(hint), "\(hint): \(s.outline(maxElements: 60))") }
+        #expect(!s.outline().contains("flag"), "what has a help text needs no guess")
+    }
+
     /// Its address lies over the field as a text of its own. A voice order failed on it: "it is covered by another StaticText of Safari".
     @Test func safarisAddressFieldCanBeClicked() async throws {
         let server = try await PageServer("<!doctype html><title>Address</title><p>Words"), desktop = MacDesktop()
