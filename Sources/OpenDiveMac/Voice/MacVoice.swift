@@ -1,4 +1,3 @@
-import AppKit
 @preconcurrency import AVFoundation
 import OpenDiveCore
 import OpenDiveVoice
@@ -38,7 +37,7 @@ public struct MacVoice: Sendable {
 
     /// Nothing is asked for or opened before the first `prepare`. `cloud` is asked for every sentence, and `name` is who gets the sound.
     public init(name: String = "", voice: @escaping @Sendable () async -> String? = { nil }, cloud: @escaping @Sendable () async -> CloudChoice? = { nil }) {
-        let transcriber = AppleTranscriber(names: { LikelyNames.list(await RunningApps.names()) }), speaker = SystemSpeaker(voice: voice), ears = CloudEars(transcriber, choice: cloud)
+        let transcriber = AppleTranscriber(), speaker = SystemSpeaker(voice: voice), ears = CloudEars(transcriber, choice: cloud)
         (self.ears, self.transcriber) = (ears, transcriber)
         // A Mac without a model for their language can still pass the sound on, if that is what they chose.
         @Sendable func orElsewhere(_ work: @Sendable () async throws -> Void) async throws {
@@ -57,14 +56,6 @@ public struct MacVoice: Sendable {
         }, source: Microphone(), transcriber: ears, speaker: CloudMouth(speaker, choice: cloud))
         parts.receiver = { await cloud()?.hearsElsewhere ?? false ? name : nil }
         self.parts = parts
-    }
-}
-
-@MainActor enum RunningApps {
-    /// The one in front first.
-    static func names() -> [String] {
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
-        return apps.sorted { $0.isActive && !$1.isActive }.compactMap(\.localizedName)
     }
 }
 

@@ -1,0 +1,33 @@
+# Look first: four checks on your own Mac
+
+About 40 minutes, in any order, on version 0.3.0. Nobody but you can do them: the rented Mac has no notch, no microphone and not your voice. Nothing here changes a setting unless it says so. Write the answers under each part, or tell them to Claude. Please leave out names, addresses and anything private.
+
+## 1. The icon in the menu bar (10 minutes)
+1. Apple menu  → About This Mac. **Which macOS?** ______ **Which Mac?** ______
+2. Open Open Dive. Look at the top right for its icon. **There?** yes / no. If yes, go to part 2.
+3. Only on macOS 27: click the small arrow at the left end of the icons. **Is it among the hidden ones?** yes / no
+4. System Settings → Menu Bar. Find Open Dive in the list. **How often is it there?** ____ **Is its switch on?** yes / no. If it is off, switch it on. **Is the icon there now?** yes / no
+5. Quit three other apps that have an icon at the top right. Quit Open Dive (⌘Q) and open it again. **There now?** yes / no. If yes, there was no room beside the notch.
+6. Still nothing? Open Terminal, paste this line and press Return. It only reads:
+   `defaults read group.com.apple.controlcenter trackedApplications | grep -i -B 3 -A 3 opendive`
+   **What does it print?** (Nothing and an error are answers too. We have not tried this line on a real Mac with the problem.)
+7. In Finder → Applications, **is there more than one Open Dive?** yes / no
+
+## 2. How it hears you (2 minutes)
+1. Open Dive → Settings → Voice. Switch on "Let me speak".
+2. Under "Who understands you" stands a line that begins with "On this Mac:". **What does it say?** ______________
+3. System Settings → General → Language & Region. **The first language in the list?** ______________
+4. Back in Settings → Voice, set "Answer aloud" to "Important updates". Under "Which voice" choose one after the other; each says a sentence. **Which do you like?** ______ If it says that only small voices are there: they are free to download, and the button beside it leads there.
+
+## 3. A question answered in text (5 minutes)
+1. Open a web page with some text, for example a news article.
+2. Press ⌃Space and type: `What does this page say? Give me the main points as a list.`
+3. **Did the answer grow without changing what stood there?** yes / no **Was it easy to read?** yes / no
+4. Leave it for a minute. **Is it still there?** yes / no. Copy it with the button and paste it into Notes. **Complete?** yes / no
+5. If it was not good, press ⌘⇧5, record it once more, and keep the film. We ask before anybody looks at it.
+
+## 4. Your voice, 48 sentences (20 minutes)
+Not yet. It needs a small recording page that is still being built, and the sentences will be in it. The recordings stay on your Mac: only the score comes back.
+
+## Failed tasks
+When something goes wrong in daily use, that one case helps us more than any benchmark. Tell us in one sentence what you asked and what happened. If you want us to see more, we will ask for each case by itself.

@@ -23,8 +23,4 @@ import Testing
         #expect(SystemVoice.choice(Self.plain, for: "en-US", wanted: "gone")?.name == "Samantha")
         #expect(SystemVoice.choice([], for: "en-US", wanted: nil) == nil)
     }
-    @Test func aListOfNamesIsShort() {
-        #expect(LikelyNames.list(["Mail", "mail", "Go", "Visual Studio Code", "One two three four", "123456", "Figma\u{200B}"]) == ["Mail", "Visual Studio Code", "Figma"])
-        #expect(LikelyNames.list((0..<99).map { "Name \($0)" }).count == LikelyNames.most)
-    }
 }

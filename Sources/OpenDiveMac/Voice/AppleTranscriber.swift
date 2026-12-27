@@ -12,13 +12,14 @@ public final class AppleTranscriber: Transcriber {
 
     /// Every change here is measured by itself: `eval/voice`.
     public struct Options: Sendable, Hashable {
-        /// Words as early as possible. Apple calls the results "less accurate".
+        /// Words as early as possible. Apple calls the results "less accurate". Without it the first word came 16 ms later on the test
+        /// Mac, and the last not at all (eval/results/voice-2026-12-27.md).
         public var isHasty: Bool
-        public init(isHasty: Bool = true) { self.isHasty = isHasty }
+        public init(isHasty: Bool = false) { self.isHasty = isHasty }
     }
 
     private let language: Locale, options: Options
-    /// What somebody is likely to name at this moment.
+    /// What somebody is likely to name at this moment. Nobody passes any yet: on the test Mac it got no more commands right and cost 90 ms.
     private let names: @Sendable () async -> [String]
     private let chosen = Mutex<Engine?>(nil)
     /// The one that `prepare` found.
@@ -124,11 +125,11 @@ public final class AppleTranscriber: Transcriber {
                         out.yield(Transcript(pieces.withLock { p in
                             p.whole = p.settled + report.text
                             if report.isFinal { p.settled = p.whole }
-                            return p.whole
+                            return p.whole.trimmingCharacters(in: .whitespaces)
                         }))
                     }
                     try Task.checkCancellation()
-                    out.yield(Transcript(pieces.withLock { $0.whole }, isFinal: true))
+                    out.yield(Transcript(pieces.withLock { $0.whole }.trimmingCharacters(in: .whitespaces), isFinal: true))
                 }
                 try await group.waitForAll()
             }
