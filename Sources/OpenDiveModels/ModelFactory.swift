@@ -6,8 +6,9 @@ public enum ModelFactory {
     /// What the model is told it operates.
     public enum Desktop: Sendable, Hashable { case mac, linux }
 
-    public static func client(_ spec: String, environment: [String: String], desktop: Desktop = .mac) throws -> any ModelClient {
-        try client(spec, keys: KeyStore(environment: environment), desktop: desktop)
+    /// `effort` instead of what the catalogue says, in the provider's own words. For measuring.
+    public static func client(_ spec: String, environment: [String: String], desktop: Desktop = .mac, effort: String? = nil) throws -> any ModelClient {
+        try client(spec, keys: KeyStore(environment: environment), desktop: desktop, effort: effort)
     }
 
     /// Opens the connection that the first request of a task will use, while the person still speaks (ADR-0012). It asks for the front
@@ -19,7 +20,7 @@ public enum ModelFactory {
         await http.greet(url)
     }
 
-    public static func client(_ spec: String, keys: KeyStore, desktop: Desktop = .mac, instructions: String = "") throws -> any ModelClient {
+    public static func client(_ spec: String, keys: KeyStore, desktop: Desktop = .mac, instructions: String = "", effort: String? = nil) throws -> any ModelClient {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2, let provider = Provider.named(parts[0]) else { throw ModelError.unknownProvider(parts.first ?? "") }
         var key: APIKey?
@@ -29,7 +30,8 @@ public enum ModelFactory {
             guard let value = try keys.key(for: provider) else { throw ModelError.missingKey(provider: provider.name, variable: provider.keys[0]) }
             key = APIKey(value: value, provider: provider)
         }
-        let info = ModelCatalogue.info(for: parts[1])
+        var info = ModelCatalogue.info(for: parts[1])
+        if let effort { info?.effort = effort }
         let settings = ModelSettings(provider: provider, model: parts[1], info: info, points: info?.points, desktop: desktop, instructions: instructions)
         let profile = ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict)
         // One for the whole task: a client may be made anew for every turn.
