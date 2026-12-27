@@ -205,6 +205,9 @@ func singleActions(_ wanted: Substring) throws -> [GateTask] {
     return try JSONDecoder().decode([SingleAction].self, from: Data(try output("/usr/bin/python3", actionsScript, "list").utf8)).filter { page == nil || $0.page == page! || $0.id == page! }.map { action in
         GateTask(name: "act:\(action.id)", instruction: action.ask + " It is on the page in Safari. That is all.",
                  prepare: { _ in
+                     // What the action before may have opened in its despair: it once began a screenshot to see better.
+                     for app in ["screencaptureui", "Preview", "TextEdit"] { try shell("/usr/bin/pkill", "-x", app) }
+                     NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first?.activate()
                      _ = try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/go/\(action.page)")
                      for _ in 0..<40 {
                          if try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/seen") == "yes" { return }
