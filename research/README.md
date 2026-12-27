@@ -1,6 +1,6 @@
 # Research summary
 
-Nine cited reports are in `notes/`. Our own measurements are in [spikes.md](spikes.md). Decisions are in [docs/adr](../docs/adr).
+Nine cited reports are in `notes/`. Our own measurements are in [spikes.md](spikes.md). Decisions are in [docs/adr](../docs/adr). What the user's test of 0.2.2 led to is in [phase-3b](phase-3b/README.md), with nine more notes; where it differs from what follows, it is newer.
 
 ## What Skydive is
 OpenAI's agent inside the ChatGPT desktop app, launched on 14 December 2026. One private model watches a live video of the screen, hears raw audio, and acts while you are still talking. It uses your real pointer in the foreground and answers with on-screen bubbles and arrows, not speech. No public API offers the same model. → [01](notes/01-skydive-product-spec.md)

@@ -1,6 +1,6 @@
 # Build plan
 
-21 tasks in 5 phases. `tasks.json` is the source of truth, [PROTOCOL.md](PROTOCOL.md) says how agents work, and [BOARD.md](BOARD.md) is where they talk.
+31 tasks in 6 phases. `tasks.json` is the source of truth, [PROTOCOL.md](PROTOCOL.md) says how agents work, and [BOARD.md](BOARD.md) is where they talk.
 
 `scripts/plan-check.py` runs in CI and fails if any of the 55 features or 44 security requirements has no owner, if two parallel tasks share files, or if a task finishes without a handoff or with unanswered messages.
 
@@ -58,6 +58,13 @@ P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session
 P3-A listening · P3-B conversation · P3-C speaking and cloud voice · P3-D bake-off
 
 **Gate:** end of speech to first visible action ≤ 700 ms at the median, and 0 self-triggered actions.
+
+## Phase 3B: It sees, proves, then hurries
+**Planned on 2026-12-27, after the user tested 0.2.2; not begun. It comes next.** [PHASE-3B.md](PHASE-3B.md) is the plan, [handoffs/PHASE-3B.md](handoffs/PHASE-3B.md) the start for whoever builds it.
+
+P3B-A look at the user's Mac · P3B-B answers · P3B-C honest steps · P3B-D real Mac suite · P3B-E seeing · P3B-F thinking · P3B-G hearing and speaking · P3B-H working while you speak · P3B-I ChatGPT plan · P3B-J look
+
+**Gate:** in PHASE-3B.md. Time to a correct, finished task is what counts. P3-D is done as part of P3B-G, and P5-C may be taken up after P3B-I.
 
 ## Phase 4: It runs locally, and faster
 P4-A local models · P4-B grounding · P4-C latency · P4-D input methods
