@@ -17,6 +17,8 @@ func place(_ name: String) -> AppPlace? {
     switch name {
     case "bar": .bar
     case "setup": .setup
+    case "main": .main()
+    case "main:history": .main(.history)
     default: name.hasPrefix("settings") ? .settings(SettingsPage(rawValue: String(name.dropFirst(9))) ?? .general) : nil
     }
 }

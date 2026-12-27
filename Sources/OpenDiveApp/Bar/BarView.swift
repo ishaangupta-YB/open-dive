@@ -165,7 +165,7 @@ private struct Controls: View {
             }
             Picker("Approvals", selection: Binding(get: { chosen.wrappedValue.approvals }, set: { mode in
                 // That one takes a second look, and Touch ID.
-                if mode == .never { model.app.show(.settings(.limits)) } else { chosen.wrappedValue.approvals = mode }
+                if mode == .never { model.app.show(.settings(.control)) } else { chosen.wrappedValue.approvals = mode }
             })) { ForEach(Preferences.Approvals.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) } }
             Divider()
             Text(verbatim: "This session: \(Face.money(state.sessionDollars))")

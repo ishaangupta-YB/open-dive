@@ -16,18 +16,10 @@ import OpenDiveCore
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        follow { [weak self] in if let self { draw(app.session.state) } }
+        follow { [weak self] in if let self { item.isVisible = app.preferences.value.showsInMenuBar; draw(app.session.state) } }
     }
 
     private static let name = "status"
-    /// False when macOS had no room for it, or was told not to show it.
-    static var isShown: Bool {
-        guard let window = NSApp.windows.first(where: { $0.className.contains("StatusBar") }), let screen = window.screen else { return false }
-        // Beside the notch, not under it.
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, window.frame.midX > left.maxX, window.frame.midX < right.minX { return false }
-        return screen.frame.intersects(window.frame) && window.occlusionState.contains(.visible)
-    }
-
     private func draw(_ state: SessionState) {
         let face = Face(state), words = "\(Brand.name): \(face.name)" + (state.isRecording ? ", recording for debugging" : "")
         item.button?.image = Self.picture(Logo.Sign(state), words)
@@ -86,7 +78,7 @@ import OpenDiveCore
     @objc private func showBar() { app.show(.bar) }
     @objc private func stop() { app.session.send(.stop) }
     @objc private func showSettings() { app.show(.settings()) }
-    @objc private func showHome() { app.show(.settings(.home)) }
+    @objc private func showHome() { app.show(.main()) }
     @objc private func speak() { (app.parts.lazy.compactMap { $0 as? BarPart }.first)?.model.switchInput() }
 }
 
@@ -97,9 +89,9 @@ import OpenDiveCore
     @MainActor private final class Target: NSObject {
         let app: AppContext
         init(_ app: AppContext) { self.app = app }
-        @objc func about() { app.show(.settings(.about)) }
+        @objc func about() { app.show(.settings(.advanced)) }
         @objc func settings() { app.show(.settings()) }
-        @objc func home() { app.show(.settings(.home)) }
+        @objc func home() { app.show(.main()) }
         @objc func bar() { app.show(.bar) }
     }
 

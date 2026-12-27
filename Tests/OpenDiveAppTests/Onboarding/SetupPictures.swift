@@ -69,43 +69,41 @@ extension Live { @Suite struct WindowPictures {
 
     @MainActor private func settings() async throws -> [(String, SettingsModel)] {
         var all: [(String, SettingsModel)] = []
-        func add(_ name: String, _ page: SettingsPage, provider: String = "openrouter", agreed: Bool = true, test: Bool = true, history: (any ActionHistory)? = nil, _ change: (inout Preferences) -> Void = { _ in }) async throws {
+        func add(_ name: String, _ place: AppPlace, provider: String = "openrouter", agreed: Bool = true, test: Bool = true, history: (any ActionHistory)? = nil, _ change: (inout Preferences) -> Void = { _ in }) async throws {
             let app = context(history: history), desk = desk(app)
             desk.choose(provider: provider)
             if agreed { desk.agree(); desk.save(key: "sk-test") }
             if test { desk.test(); try await soon("tested") { desk.standing != .checking } }
             change(&app.preferences.value)
             let model = SettingsModel(app, desk: desk)
-            model.page = page
+            switch place { case .settings(let page): model.page = page; case .main(let page): model.mainPage = page; default: break }
             all.append((name, model))
         }
-        try await add("settings-home", .home)
-        try await add("settings-home-voice", .home) { $0.voiceConsent = .now }
-        try await add("settings-permissions", .permissions)
-        try await add("settings-permissions-voice", .permissions) { $0.voiceConsent = .now }
-        try await add("settings-about", .about)
-        try await add("settings-general", .general)
-        try await add("settings-general-long", .general) {
+        try await add("main-home", .main())
+        try await add("main-home-voice", .main()) { $0.voiceConsent = .now }
+        try await add("main-history-empty", .main(.history))
+        try await add("main-history", .main(.history), history: PretendHistory.example)
+        try await add("settings-general", .settings(.general))
+        try await add("settings-general-long", .settings(.general)) {
             $0.instructions = "Write British English, and never use exclamation marks. When a form asks for a phone number, leave it empty. Use Firefox for the web and Numbers for tables.\nAsk before you close a window that has unsaved changes, whatever it is about, and tell me at the end what you left out."
             $0.display = "Studio Display with a rather long name (2)"
             $0.resume = .automatic
         }
-        try await add("settings-model", .model)
-        try await add("settings-model-deepseek", .model, provider: "deepseek", agreed: false, test: false)
-        try await add("settings-voice", .voice)
-        try await add("settings-voice-on", .voice) { ($0.voiceConsent, $0.replies) = (.now, .updates) }
-        try await add("settings-voice-service", .voice) { ($0.voiceConsent, $0.replies, $0.keepsListening, $0.cloudVoice) = (.now, .updates, true, .init(provider: "vercel", talks: "a/b", speaks: "c/d")) }
-        try await add("settings-privacy", .privacy)
-        try await add("settings-privacy-filled", .privacy) {
+        try await add("settings-model", .settings(.model))
+        try await add("settings-model-deepseek", .settings(.model), provider: "deepseek", agreed: false, test: false)
+        try await add("settings-voice", .settings(.voice))
+        try await add("settings-voice-on", .settings(.voice)) { ($0.voiceConsent, $0.replies) = (.now, .updates) }
+        try await add("settings-voice-service", .settings(.voice)) { ($0.voiceConsent, $0.replies, $0.keepsListening, $0.cloudVoice) = (.now, .updates, true, .init(provider: "vercel", talks: "a/b", speaks: "c/d")) }
+        try await add("settings-privacy", .settings(.privacy))
+        try await add("settings-privacy-filled", .settings(.privacy)) {
             $0.excludedApps = ["com.apple.mail", "com.apple.Notes", "com.example.gone-with-a-very-long-identifier.that-does-not-fit.on-one-line"]
             $0.excludedSites = ["bank.example", "a-very-long-subdomain-name.of-some-health-insurance-company.example"]
-            $0.recordsForDebugging = true
         }
-        try await add("settings-limits", .limits)
-        try await add("settings-limits-unasked", .limits) { ($0.neverAsks, $0.voiceConsent) = (true, .now) }
-        try await add("settings-limits-none", .limits) { ($0.maxTaskDollars, $0.maxSessionDollars) = (nil, 20) }
-        try await add("settings-history-empty", .history)
-        try await add("settings-history", .history, history: PretendHistory.example)
+        try await add("settings-control", .settings(.control))
+        try await add("settings-control-unasked", .settings(.control)) { ($0.neverAsks, $0.voiceConsent) = (true, .now) }
+        try await add("settings-control-none", .settings(.control)) { ($0.maxTaskDollars, $0.maxSessionDollars) = (nil, 20) }
+        try await add("settings-advanced", .settings(.advanced))
+        try await add("settings-advanced-recording", .settings(.advanced)) { $0.recordsForDebugging = true }
         return all
     }
 
@@ -114,11 +112,14 @@ extension Live { @Suite struct WindowPictures {
             for isDark in [false, true] { try await photograph(SetupView(model: model) {}, size: SetupView.size, title: "Set Up \(Brand.name)", isDark: isDark, to: name) }
         }
         // Taller than the screen, to see what lies below the edge.
-        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model", "settings-limits-unasked", "settings-voice-service"].contains(name) {
-            try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 1240), title: "\(Brand.name) Settings", isDark: false, to: name + "-whole")
+        for (name, model) in try await settings() where ["settings-privacy-filled", "settings-general", "settings-model", "settings-control-unasked", "settings-voice-service"].contains(name) {
+            try await photograph(SettingsView(model: model), size: NSSize(width: 780, height: 1240), title: "\(Brand.name) Settings", isDark: false, to: name + "-whole")
         }
         for (name, model) in try await settings() {
-            for isDark in [false, true] { try await photograph(SettingsView(model: model), size: NSSize(width: 740, height: 560), title: "\(Brand.name) Settings", isDark: isDark, to: name) }
+            for isDark in [false, true] {
+                if name.hasPrefix("main") { try await photograph(MainView(model: model), size: NSSize(width: 740, height: 540), title: "\(Brand.name) Settings", isDark: isDark, to: name) }
+                else { try await photograph(SettingsView(model: model), size: NSSize(width: 780, height: 580), title: "\(Brand.name) Settings", isDark: isDark, to: name) }
+            }
         }
     }
 } }

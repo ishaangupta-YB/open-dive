@@ -9,7 +9,7 @@ import OpenDiveVoice
 @MainActor @Observable final class SettingsModel {
     @ObservationIgnored let app: AppContext
     let desk: ModelDesk
-    var page = SettingsPage.general
+    var page = SettingsPage.general, mainPage = MainPage.home
     /// Single windows that are hidden (F-31), until they close. No preference, because a window has no lasting name.
     private(set) var hiddenWindows: [Screens.Window] = []
     private(set) var records: [ActionRecord] = []
@@ -79,7 +79,7 @@ import OpenDiveVoice
         // That app brings up its window a little after it has become the one in front, Finder later than Safari.
         for pause in [0, 150, 250, 400] {
             try? await Task.sleep(for: .milliseconds(pause))
-            app.show(.settings(.limits))
+            app.show(.settings(.control))
         }
     }
     /// Counts from the next step on, also in the middle of a task.

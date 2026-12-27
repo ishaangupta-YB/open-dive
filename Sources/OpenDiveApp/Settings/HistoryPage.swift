@@ -21,26 +21,12 @@ struct HistoryPage: View {
                 }
                 if let problem = model.historyProblem { Notice(problem, .warning) }
             }
-            if !model.grants.isEmpty {
-                Section("Always allowed") {
-                    ForEach(model.grants) { grant in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(grant.words)
-                                Text("Since \(grant.created.formatted(date: .abbreviated, time: .shortened))").font(.small).foregroundStyle(.theme(.mutedForeground))
-                            }
-                            Spacer()
-                            Button("Ask Again") { Task { await model.revoke(grant) } }.accessibilityLabel("Ask again before: \(grant.words)")
-                        }
-                    }
-                }
-            }
             if model.records.isEmpty {
                 Section {
                     VStack(spacing: 6) {
-                        Image(systemName: "clock.arrow.circlepath").font(.title).foregroundStyle(.theme(.mutedForeground)).accessibilityHidden(true)
+                        Image(systemName: "clock.arrow.circlepath").font(.title).foregroundStyle(.pane(.second)).accessibilityHidden(true)
                         Text("Nothing yet").font(.heading)
-                        Text(model.preferences.logDays == 0 ? "No history is kept." : "What \(Brand.name) does for you is listed here.").font(.second).foregroundStyle(.theme(.mutedForeground))
+                        Text(model.preferences.logDays == 0 ? "No history is kept." : "What \(Brand.name) does for you is listed here.").font(.second).foregroundStyle(.pane(.second))
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityElement(children: .combine)
                 }
@@ -49,14 +35,14 @@ struct HistoryPage: View {
                     Section {
                         ForEach(entry.steps) { step in
                             HStack(alignment: .firstTextBaseline) {
-                                Text(step.date.formatted(date: .omitted, time: .standard)).font(.second.monospacedDigit()).foregroundStyle(.theme(.mutedForeground))
+                                Text(step.date.formatted(date: .omitted, time: .standard)).font(.second.monospacedDigit()).foregroundStyle(.pane(.second))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(step.step).font(.step).lineLimit(3)
-                                    if !step.app.isEmpty { Text(step.app).font(.small).foregroundStyle(.theme(.mutedForeground)) }
+                                    if !step.app.isEmpty { Text(step.app).font(.small).foregroundStyle(.pane(.second)) }
                                 }
                                 .layoutPriority(1)
                                 Spacer(minLength: 12)
-                                Text(step.outcome).font(.second).foregroundStyle(.theme(.mutedForeground)).multilineTextAlignment(.trailing).lineLimit(3).frame(maxWidth: 190, alignment: .trailing)
+                                Text(step.outcome).font(.second).foregroundStyle(.pane(.second)).multilineTextAlignment(.trailing).lineLimit(3).frame(maxWidth: 190, alignment: .trailing)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -65,7 +51,7 @@ struct HistoryPage: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.instruction).lineLimit(2)
                             Spacer()
-                            Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.small).foregroundStyle(.theme(.mutedForeground))
+                            Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.small).foregroundStyle(.pane(.second))
                         }
                     }
                 }
