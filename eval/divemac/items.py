@@ -55,7 +55,9 @@ def inside(a, b): return b[0] <= a[0] + a[2] / 2 <= b[0] + b[2] and b[1] <= a[1]
 def row(e, all_):
     """Words on the same line, to its left: "Kestrel Foods"."""
     x, y, w, h = box(e)
-    words = [o for o in all_ if o["role"] == "StaticText" and o.get("label") and (b := box(o)) and b[1] < y + h / 2 < b[1] + b[3] and b[0] + b[2] <= x + 2]
+    # In System Settings the sidebar stands on the same lines and has nothing to do with them.
+    side = next((box(o)[0] + 230 for o in all_ if o["role"] == "Window"), 0) if any(o["label"] == "Desktop & Dock" for o in all_) else 0
+    words = [o for o in all_ if box(o) and box(o)[0] >= side and o["role"] == "StaticText" and o.get("label") and (b := box(o)) and b[1] < y + h / 2 < b[1] + b[3] and b[0] + b[2] <= x + 2]
     return " ".join(o["label"] for o in sorted(words, key=lambda o: box(o)[0])[:3])[:70]
 
 
