@@ -30,7 +30,7 @@ struct KeyRow: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        if desk.provider.isLocal {
+        if desk.provider.isPlan { PlanRow(desk: desk) } else if desk.provider.isLocal {
             LabeledContent("Key") { Text("None needed").foregroundStyle(.pane(.second)) }
         } else if case .environment(let name) = desk.origin {
             LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.second.monospaced()))").foregroundStyle(.pane(.second)) }
@@ -62,6 +62,32 @@ struct KeyRow: View {
     }
 }
 
+/// The person's own ChatGPT plan. The words follow https://developers.openai.com/siwc/ui-ux-guidelines, without OpenAI's logo.
+struct PlanRow: View {
+    @Bindable var desk: ModelDesk
+    private static let usage = URL(string: "https://chatgpt.com/settings/usage")!
+
+    var body: some View {
+        if desk.isSignedIn {
+            LabeledContent {
+                HStack {
+                    Link("Manage usage", destination: Self.usage).asLink()
+                    Button("Sign Out") { desk.signOut() }.accessibilityLabel("Sign out of ChatGPT")
+                }
+            } label: { Explained("Using ChatGPT plan", "Each request counts toward the limits of your plan, which all your apps share.") }
+                .alert("You’re using your ChatGPT plan", isPresented: $desk.saysPlanIsUsed) {
+                    Button("Got it") {}.keyboardShortcut(.defaultAction)
+                } message: { Text("Tasks of \(Brand.name) use your ChatGPT plan from now on. When its limit is reached the task stops, and nothing is charged to a key. You see and limit the usage in ChatGPT’s settings.") }
+        } else if desk.isSigningIn {
+            LabeledContent { HStack { ProgressView().controlSize(.small); Button("Cancel") { desk.cancelSignIn() } } } label: { Explained("Sign in in your browser", "It goes on here by itself once you are done there.") }
+        } else {
+            LabeledContent { Button("Continue with ChatGPT") { desk.signIn() }.isMainButton() } label: {
+                Explained("Use your ChatGPT plan", "You sign in at OpenAI in your browser. \(Brand.name) sees neither your password nor your chats. Voice is not part of it.")
+            }
+        }
+    }
+}
+
 /// The model by name, or typed in for one we do not know.
 struct ModelPicker: View {
     let desk: ModelDesk
@@ -69,7 +95,7 @@ struct ModelPicker: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let known = desk.provider.choices, isKnown = known.contains { $0.id == desk.spec.model }
+        let known = desk.choices, isKnown = known.contains { $0.id == desk.spec.model }
         if !known.isEmpty {
             Choice("Model", selection: Binding(get: { typed == nil && isKnown ? desk.spec.model : "" }, set: { id in
                 typed = id.isEmpty ? desk.spec.model : nil

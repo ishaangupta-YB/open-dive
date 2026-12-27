@@ -57,13 +57,13 @@ import Testing
 
     /// Board #29: these were never called directly.
     @Test func whatNobodyHasTriedIsNotCalledVerified() {
-        for id in ["openai", "anthropic", "gemini", "deepseek", "groq", "vultr", "ollama", "lmstudio", "llamacpp"] { #expect(!Provider.named(id)!.isVerifiedByUs, "\(id)") }
+        for id in ["openai", "chatgpt", "anthropic", "gemini", "deepseek", "groq", "vultr", "ollama", "lmstudio", "llamacpp"] { #expect(!Provider.named(id)!.isVerifiedByUs, "\(id)") }
         #expect(Set(Provider.all.map(\.fullName)).count == Provider.all.count, "two providers look the same")
     }
 
     @Test func offeredModelsAreKnownAndHaveAPrice() {
         for provider in Provider.all {
-            #expect(provider.choices.isEmpty == provider.isLocal && (provider.keyPage == nil) == provider.isLocal)
+            #expect(provider.choices.isEmpty == provider.isLocal && (provider.keyPage == nil) == (provider.isLocal || provider.isPlan))
             for choice in provider.choices { #expect(choice.speed != nil && choice.name != choice.id, "\(provider.id) \(choice.id)") }
             #expect(provider.choices.isEmpty || provider.choices[0].speed == .fastest)
         }

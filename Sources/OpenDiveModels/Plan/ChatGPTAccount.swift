@@ -73,9 +73,10 @@ public struct PlanSignIn: Sendable {
 public actor ChatGPTAccount {
     static let resource = "https://api.openai.com/v1", planScope = "chatgpt.tokens.use.direct"
     struct Addresses: Sendable {
-        var authorize: String, token: String, revoke: String, issuer: String, keys = ""
+        var authorize: String, token: String, revoke: String, issuer: String, keys = "", models = ""
         static let openAI = Addresses(authorize: "https://auth.openai.com/api/accounts/authorize", token: "https://auth.openai.com/api/accounts/oauth/token",
-                                      revoke: "https://auth.openai.com/api/accounts/oauth/revoke", issuer: "https://auth.openai.com", keys: "https://auth.openai.com/.well-known/jwks.json")
+                                      revoke: "https://auth.openai.com/api/accounts/oauth/revoke", issuer: "https://auth.openai.com", keys: "https://auth.openai.com/.well-known/jwks.json",
+                                      models: "https://api.openai.com/v1/models")
     }
     /// Kept as one, so that an old and a new token never stand side by side.
     struct Tokens: Codable, Hashable, Sendable { 
@@ -155,6 +156,22 @@ public actor ChatGPTAccount {
         renewal = task
         defer { if renewal == task { renewal = nil } }
         return try await task.value.access
+    }
+
+    /// What this account may use, in OpenAI's own order.
+    public func models() async throws -> [ModelChoice] {
+        let token = try await token(), answer: (status: Int, body: Data)
+        do { answer = try await http.fetch(addresses.models) { $0.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") } } catch is CancellationError { throw CancellationError() } catch { throw PlanProblem.cannotReach }
+        guard answer.status == 200 else {
+            if case .plan(let problem) = ModelError.from(status: answer.status, body: answer.body, retryAfter: nil, provider: "OpenAI", model: "") { throw problem }
+            throw answer.status >= 500 ? PlanProblem.cannotReach : .refused(JSON(parsing: answer.body)?["detail"]?.string ?? "")
+        }
+        return (JSON(parsing: answer.body)?["models"]?.array ?? []).filter { $0["visibility"]?.string == "list" }.compactMap { model in
+            guard let slug = model["slug"]?.string, !slug.isEmpty else { return nil }
+            var choice = ModelChoice(id: slug)
+            if let name = model["display_name"]?.string { choice.name = ScreenText.clean(name, limit: 60) }
+            return choice
+        }
     }
 
     /// To OpenAI's public address and to nobody else.
