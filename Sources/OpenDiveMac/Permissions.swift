@@ -49,10 +49,10 @@ public enum Permissions {
     }
 
     /// Pages of System Settings that are no permissions, but in the way of ours.
-    public enum Page: Sendable { case keyboard, menuBar }
+    public enum Page: Sendable { case keyboard, menuBar, voices }
     @MainActor public static func open(_ page: Page) {
-        let name = switch page { case .keyboard: "Keyboard-Settings"; case .menuBar: "ControlCenter-Settings" }
-        if let url = URL(string: "x-apple.systempreferences:com.apple.\(name).extension") { NSWorkspace.shared.open(url) }
+        let name = switch page { case .keyboard: "Keyboard-Settings.extension"; case .menuBar: "ControlCenter-Settings.extension"; case .voices: "Accessibility-Settings.extension?SpokenContent" }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.\(name)") { NSWorkspace.shared.open(url) }
     }
 
     /// Another copy of us that runs already opens its window, as if its icon had been clicked.

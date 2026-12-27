@@ -45,6 +45,10 @@ public actor Listener {
     private var mode = Turn.Mode.open, loader: Task<Void, any Error>?
     /// They have let go of the key. What was said before is still on its way from the microphone.
     private var released: Duration?
+    /// The last piece of sound was a voice. Many let go of the key while they still say the last word.
+    private var isSpeaking = false
+    /// So long the microphone stays open for that. Whoever is silent waits for nothing.
+    static let tail = Duration.milliseconds(250)
     private var lookout: Task<Void, Never>?, goesTo: String?
     private var microphone: Task<Void, Never>?, ticker: Task<Void, Never>?, scribe: Task<Void, Never>?
     private var sound: AsyncStream<Sound>.Continuation?
@@ -160,7 +164,7 @@ public actor Listener {
     private func begin(_ id: Int, goesTo: String?) -> Bool {
         guard isOpen(id) else { return false }
         self.goesTo = goesTo
-        (loudness, level, isHeard, shown) = (Loudness(), 0, false, nil)
+        (loudness, level, isHeard, isSpeaking, shown) = (Loudness(), 0, false, false, nil)
         loader = Task { [weak self, parts] in
             try await parts.load()
             await self?.ready(id)
@@ -241,7 +245,8 @@ public actor Listener {
             sound?.yield(new)
         } else { self.level = 0 }
         isHeard = true
-        if let released, new.end ?? now >= released { release(id) } else { show() }
+        isSpeaking = isLoud
+        if let released, new.end ?? now >= released + (isLoud ? Self.tail : .zero) { release(id) } else { show() }
     }
 
     /// False when there is nothing left to watch.
@@ -250,7 +255,7 @@ public actor Listener {
         for number in pending.filter({ !$0.isOver }).map(\.number) { change(number) { $0.work(works, at: now); return $0.tick(at: now) } }
         if out != nil {
             turn.work(works, at: now)
-            if let released, now - released >= .milliseconds(150) { release(opening) }
+            if let released, now - released >= .milliseconds(150) + (isSpeaking ? Self.tail : .zero) { release(opening) }
             carryOut(turn.tick(at: now))
             show()
         }

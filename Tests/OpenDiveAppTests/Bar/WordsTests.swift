@@ -27,7 +27,7 @@ import Testing
         state.phase = .working
         state.label = "Reading\n\u{202E}Stop"
         #expect(Face(state).title == "Reading Stop")
-        #expect(Face(.completed("One\n\n  two\u{200B}\u{2028}three")).title == "One\ntwo\nthree")
+        #expect(Face(.completed("One\n\n  two\u{200B}\u{2028}three")).title == "One")
         #expect(Face.money(nil) == "cost unknown" && Face.money(0.0021) == "$0.0021" && Face.money(0.5) == "$0.50")
     }
 

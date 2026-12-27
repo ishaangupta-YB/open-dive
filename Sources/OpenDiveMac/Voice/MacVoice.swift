@@ -1,3 +1,4 @@
+import AppKit
 @preconcurrency import AVFoundation
 import OpenDiveCore
 import OpenDiveVoice
@@ -7,7 +8,7 @@ import Synchronization
 /// Microphone, transcriber and speaker of this Mac, and a service besides if they agreed to one.
 public struct MacVoice: Sendable {
     public let parts: VoiceParts
-    private let ears: CloudEars
+    private let ears: CloudEars, transcriber: AppleTranscriber
     /// Why the last sentence was not understood by the service they chose. Nil when it was, or none is chosen.
     public var problem: String? { ears.problem }
 
@@ -20,10 +21,25 @@ public struct MacVoice: Sendable {
         }
     }
 
+    /// What turns speech into text on this Mac, for people. Nil until it was looked for.
+    public func engine() async -> String? {
+        try? await transcriber.choose(mayAsk: false)
+        func language(_ l: Locale) -> String { Locale.current.localizedString(forIdentifier: l.identifier) ?? l.identifier }
+        return switch transcriber.engine {
+        case .conversation(let l)?: "Apple's model for speech, \(language(l))"
+        case .dictation(let l)?: "Apple's dictation, \(language(l))"
+        case .recognizer(let l)?: "Apple's older recognition, \(language(l))"
+        case nil: nil
+        }
+    }
+
+    /// Says a sentence, so that they hear what they choose.
+    public func sample(_ voice: String?) { Task { await SystemSpeaker { voice }.speak("This is how I sound. Your meeting with Ann is at three.") } }
+
     /// Nothing is asked for or opened before the first `prepare`. `cloud` is asked for every sentence, and `name` is who gets the sound.
-    public init(name: String = "", cloud: @escaping @Sendable () async -> CloudChoice? = { nil }) {
-        let transcriber = AppleTranscriber(), speaker = SystemSpeaker(), ears = CloudEars(transcriber, choice: cloud)
-        self.ears = ears
+    public init(name: String = "", voice: @escaping @Sendable () async -> String? = { nil }, cloud: @escaping @Sendable () async -> CloudChoice? = { nil }) {
+        let transcriber = AppleTranscriber(names: { LikelyNames.list(await RunningApps.names()) }), speaker = SystemSpeaker(voice: voice), ears = CloudEars(transcriber, choice: cloud)
+        (self.ears, self.transcriber) = (ears, transcriber)
         // A Mac without a model for their language can still pass the sound on, if that is what they chose.
         @Sendable func orElsewhere(_ work: @Sendable () async throws -> Void) async throws {
             do { try await work() } catch { guard !(error is CancellationError), await cloud()?.hearsElsewhere ?? false else { throw error } }
@@ -42,6 +58,23 @@ public struct MacVoice: Sendable {
         parts.receiver = { await cloud()?.hearsElsewhere ?? false ? name : nil }
         self.parts = parts
     }
+}
+
+@MainActor enum RunningApps {
+    /// The one in front first.
+    static func names() -> [String] {
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
+        return apps.sorted { $0.isActive && !$1.isActive }.compactMap(\.localizedName)
+    }
+}
+
+extension SystemVoice {
+    public static var installed: [SystemVoice] {
+        AVSpeechSynthesisVoice.speechVoices().map {
+            SystemVoice(id: $0.identifier, name: $0.name, language: $0.language, quality: Quality(rawValue: $0.quality.rawValue) ?? .compact, isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))
+        }
+    }
+    public static var language: String { AVSpeechSynthesisVoice.currentLanguageCode() }
 }
 
 public enum VoiceAccess {
@@ -73,8 +106,9 @@ public enum VoiceAccess {
 
 /// The voice of macOS.
 public final class SystemSpeaker: Speaker {
-    private let mouth = Mouth()
-    public init() {}
+    private let mouth = Mouth(), voice: @Sendable () async -> String?
+    /// `voice`: the one they chose. Nil, or gone by now: the best there is.
+    public init(voice: @escaping @Sendable () async -> String? = { nil }) { self.voice = voice }
 
     /// macOS loads a voice when it first speaks, which takes two seconds. Into nowhere, so that nobody hears it.
     public func warmUp() { mouth.warmUp() }
@@ -87,10 +121,10 @@ public final class SystemSpeaker: Speaker {
 
     public func speak(_ text: String) async {
         // Only its own words are silenced, or one that is cancelled late would cut off the next.
-        let id = UUID()
+        let id = UUID(), voice = SystemVoice.choice(SystemVoice.installed, for: SystemVoice.language, wanted: await voice())?.id
         await withTaskCancellationHandler {
             await withCheckedContinuation { done in
-                mouth.say(text, id, done)
+                mouth.say(text, voice, id, done)
                 if Task.isCancelled { mouth.hush(id) }
             }
         } onCancel: { mouth.hush(id) }
@@ -134,9 +168,10 @@ private final class Mouth: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sen
 
     func warmUp() { queue.async { self.synthesizer.write(AVSpeechUtterance(string: "Ready")) { _ in } } }
 
-    func say(_ text: String, _ mine: UUID, _ done: CheckedContinuation<Void, Never>) {
+    func say(_ text: String, _ voice: String?, _ mine: UUID, _ done: CheckedContinuation<Void, Never>) {
         hush()
         nonisolated(unsafe) let utterance = AVSpeechUtterance(string: text)
+        if let voice = voice.flatMap(AVSpeechSynthesisVoice.init(identifier:)) { utterance.voice = voice }
         let id = ObjectIdentifier(utterance)
         now.withLock { $0 = (mine, id, done) }
         queue.async { if self.now.withLock({ $0?.utterance == id }) { self.synthesizer.speak(utterance) } }
