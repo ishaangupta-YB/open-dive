@@ -58,7 +58,13 @@ extension Live { @Suite struct ConsentTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "consent-\(UUID().uuidString)")
         let engine = LiveSession(SessionParts(driver: CountingDriver(desktop: desktop, looks: looks), watcher: MacWatcher(), keys: keys, preferences: { await store.value }, folder: folder))
         let app = AppContext(session: Session(engine), preferences: store, keys: keys, desktop: desktop, history: engine)
-        try await Task.sleep(for: .milliseconds(300)) // what an earlier test started
+        // What an earlier test in this process started is over when a whole second brings no line about captures.
+        for n in 0... {
+            let calm = Date()
+            try await Task.sleep(for: .seconds(1))
+            if try captures(since: calm).isEmpty { break }
+            guard n < 15 else { Issue.record("something from an earlier test keeps looking at the screen: \(try captures(since: calm).prefix(5))"); return }
+        }
         let start = Date()
 
         app.launch()
