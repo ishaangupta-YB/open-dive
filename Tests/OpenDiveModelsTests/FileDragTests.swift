@@ -26,6 +26,8 @@ import Testing
     @Test func whatIsChosenDoesNotGoAlong() {
         guard case .reject(let why)? = decode(["id": "e2", "to": "e4"], chosen: [0, 1, 2]).first else { Issue.record("Images would go along"); return }
         #expect(why.contains("\"e1\""))
+        // Three selected files and a drag of one: the model meant all of them, was refused four times, and gave up.
+        #expect(decode(["id": "e2", "to": "e4"], chosen: [2, 3]) == [.action(.drag(from: e(2), to: e(4)))])
         #expect(decode(["id": "e2", "to": "e4", "with": "e3"], chosen: [0, 1, 2]) == [.action(.click(e(2))), .action(.click(e(3), modifiers: .command)), .action(.drag(from: e(2), to: e(4)))])
     }
 
