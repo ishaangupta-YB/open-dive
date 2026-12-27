@@ -40,6 +40,15 @@ public actor MacDesktop: DesktopDriver {
     public nonisolated func observe(_ detail: ObservationDetail) async throws -> Snapshot {
         var snapshot = try await perception.observe(detail)
         snapshot.moves = moves.all
+        // Models that chose files went on to copy, open the folder, paste and go back: four steps for one, and four more screens to pay for.
+        // In columns the folders on the way are chosen as well, so every chosen file is looked at.
+        let places = detail == .elements ? [] : snapshot.elements.compactMap { e -> String? in
+            guard e.isSelected, !e.isFocused, case .file(let place)? = e.entry else { return nil }
+            return place
+        }
+        if snapshot.elements.contains(where: { e in !e.isSelected && places.contains { e.entry == .folder(in: $0) } }) {
+            snapshot.notes.append("Dragging one selected file onto a folder in this list moves all selected files there in one step.")
+        }
         return snapshot
     }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
