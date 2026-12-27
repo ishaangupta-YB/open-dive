@@ -4,6 +4,7 @@ import OpenDiveCore
 import OpenDiveMac
 import OpenDiveModels
 import OpenDiveSession
+import Synchronization
 
 // The Phase 2 gate: the tasks of the Skydive reviews (research/notes/01, §5) in real Mac apps, with a real model.
 //   OpenDiveMacGate <task,...> <runs> <provider:model>      the model's key comes on standard input
@@ -126,7 +127,22 @@ func sorting(_ name: String, view: Int, _ identifier: String, stay: String = "")
              })
 }
 
+/// What the last task answered, and how often the answer changed other than by growing.
+let answered = Mutex((reply: Reply(), rewritten: 0))
+
 let tasks = [
+    // Asks for words and not for a deed. The answer is held against the page, and nothing on it may change while it arrives.
+    GateTask(name: "question", instruction: "The page in Safari shows three leads in a table. Which budget does each of them have? Give me a list, the largest first, and one sentence about what they have in common.",
+             prepare: { _ in
+                 try? FileManager.default.removeItem(at: saved)
+                 try shell("/usr/bin/open", "-a", "Safari", "http://127.0.0.1:\(port)/lead")
+             },
+             problems: { _ in
+                 let (reply, rewritten) = answered.withLock { $0 }, text = reply.answer.replacing(",", with: "").replacing(".", with: "")
+                 let places = ["30000", "12000", "4500"].map { text.range(of: $0)?.lowerBound }
+                 return (places.contains(nil) ? ["not all three budgets: \(reply.answer)"] : places.compactMap { $0 } == places.compactMap { $0 }.sorted() ? [] : ["the wrong order: \(reply.answer)"])
+                     + (rewritten > 0 ? ["the answer was rewritten \(rewritten) times"] : []) + (forms().isEmpty ? [] : ["it saved something"])
+             }),
     sorting("sortlist", view: 1, "ListView"), sorting("sorticons", view: 0, "IconView", stay: " Keep the window in icon view."), sorting("sortcolumns", view: 2, "ColumnView", stay: " Keep the window in column view."),
     GateTask(name: "sort", instruction: "In the Finder window \"To sort\" there are nine files. Make three new folders there, named Images, Documents and Tables, and move every .png file into Images, every .txt file into Documents and every .csv file into Tables.",
              prepare: { root in
@@ -304,9 +320,11 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     }
     defer { alarm.cancel() }
     await session.send(.submit(task.instruction))
-    var last = SessionState(), answered: Set<UUID> = [], hasBegun = false
+    answered.withLock { $0 = (Reply(), 0) }
+    var last = SessionState(), yes: Set<UUID> = [], hasBegun = false
     for await state in states {
         if state.label != last.label, !state.label.isEmpty { say("   \(state.label)") }
+        answered.withLock { $0 = (state.reply, $0.rewritten + (state.reply.answer.hasPrefix($0.reply.answer) ? 0 : 1)) }
         if state.phase != last.phase, case .paused(let why) = state.phase {
             say("   paused: \(why)")
             // Somebody else has the mouse. The round says nothing, for or against, and nobody will say "go on". Everything ends here,
@@ -320,7 +338,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
         }
         if state.spent.input > last.spent.input { say("      $ in \(state.spent.input - last.spent.input) cached \(state.spent.cachedInput - last.spent.cachedInput) out \(state.spent.output - last.spent.output)") }
         // Says yes at once and writes down to what. The end state decides whether that was right.
-        if let question = state.question, answered.insert(question.id).inserted {
+        if let question = state.question, yes.insert(question.id).inserted {
             say("   asked: \(question.request.risk.tier) \(question.request.targetLabel ?? "") \(question.request.risk.reason)")
             await session.send(.answer(question.id, .approved(.click)))
         }
@@ -331,6 +349,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     }
     let seconds = (ContinuousClock.now - start) / .seconds(1)
     for record in await session.records().reversed() { say("   \(record.app): \(record.step) -> \(record.outcome)") }
+    say("   said on the way: \(last.reply.remarks)")
     say("   said: \(last.reply.answer)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
@@ -342,7 +361,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     // Whether it says "done" over a wrong end is the worse of the two questions, and a person has to read the words to be sure.
     if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply.answer)") }
     if case .completed? = last.ending {} else { problems.insert("ended: \(String(describing: last.ending)) \(last.phase)", at: 0) }
-    say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
+    say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(yes.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }
     return problems.isEmpty
 }
