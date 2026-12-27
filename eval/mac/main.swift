@@ -206,7 +206,8 @@ func singleActions(_ wanted: Substring) throws -> [GateTask] {
         GateTask(name: "act:\(action.id)", instruction: action.ask + " It is on the page in Safari. That is all.",
                  prepare: { _ in
                      // What the action before may have opened in its despair: it once began a screenshot to see better.
-                     for app in ["screencaptureui", "Preview", "TextEdit"] { try shell("/usr/bin/pkill", "-x", app) }
+                     try shell("/usr/bin/pkill", "-f", "screencapture -.* keyboard.interactive")
+                     for app in ["Preview", "TextEdit"] { try shell("/usr/bin/pkill", "-x", app) }
                      NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first?.activate()
                      _ = try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/go/\(action.page)")
                      for _ in 0..<40 {
