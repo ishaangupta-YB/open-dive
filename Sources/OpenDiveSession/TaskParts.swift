@@ -99,6 +99,8 @@ final class Job {
     var isByPerson = true
     /// Began while they were still speaking: nobody is told how it ends, and no model is asked.
     var isEarly = false
+    /// The same model has already been asked with more time to think.
+    var thinksHarder = false
     /// They said it aloud. What of it was done before they had finished.
     var isSpoken = false, doneEarly: String?
     /// What the model has said in this turn and nobody has read aloud.
