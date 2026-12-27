@@ -17,6 +17,8 @@ public struct SessionParts: Sendable {
     public var greet: @Sendable (_ spec: String) async -> Void
     /// What is good to know about an app, by its bundle ID. Nil, as it is in the app, tells the model nothing (P3B-F).
     public var guide: (@Sendable (_ bundleID: String) -> String?)?
+    /// The same model with more time to think, asked before the stronger one when a task is stuck. Nil, as it is in the app, asks the stronger one at once (P3B-F).
+    public var harder: (@Sendable (_ spec: String, _ keys: KeyStore, _ instructions: String) throws -> any ModelClient)?
     public var ownBundleID: String
     /// Where the session may keep its memory and log. Only the owner can read it. Whoever uses the same folder is
     /// the same session, so everything of ours on one Mac has to be given the same.

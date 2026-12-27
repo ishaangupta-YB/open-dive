@@ -784,7 +784,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
                                 approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
-                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) }, guide: parts.guide)
+                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) }, helpers: parts.harder == nil ? 1 : 2, guide: parts.guide)
         let speech = (job.isSpoken ? [SpeechNote.spoken] : []) + (job.doneEarly.map { [SpeechNote.opened($0)] } ?? [])
         let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)
@@ -879,6 +879,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// The model that goes on when the first is stuck (F-48). It gets the same screen, so it needs the same consent.
     private func relieve(_ id: UUID) -> (any ModelClient)? {
+        if let job = current(id), !job.isEarly, let harder = parts.harder, !job.thinksHarder {
+            job.thinksHarder = true
+            // The same receiver, so nothing new has to be agreed to.
+            if let receiver = try? Self.receiver(of: job.preferences.model), let model = try? harder(job.preferences.model, parts.keys, job.preferences.instructions) {
+                change { $0.label = "Thinking harder" }
+                return watched(model, for: receiver, id)
+            }
+        }
         guard let job = current(id), !job.isEarly, let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
         do {
             let receiver = try Self.receiver(of: spec)

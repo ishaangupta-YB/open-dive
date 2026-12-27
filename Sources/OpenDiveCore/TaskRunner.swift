@@ -84,6 +84,7 @@ public actor TaskRunner {
     private let driver: any DesktopDriver
     private var model: any ModelClient
     private var relief: (@Sendable () async -> (any ModelClient)?)?
+    private var helpersLeft: Int
     private let firstLook: ObservationDetail?
     /// What is good to know about an app, by its bundle ID, and which ones have been told. Off unless somebody passes it (P3B-F).
     private let guide: (@Sendable (_ bundleID: String) -> String?)?
@@ -128,10 +129,11 @@ public actor TaskRunner {
     private var usage = TokenUsage()
 
     /// - firstLook: a cheaper one, for when the first turn is decided without a model. Later ones have a picture.
-    /// - relief: gives the model that goes on, with the whole history, when this one is stuck. Asked once. Nil keeps this one.
+    /// - relief: gives the model that goes on, with the whole history, when this one is stuck. Asked `helpers` times at most; the first of two
+    ///   is the same model with more time to think. Nil keeps this one.
     public init(driver: any DesktopDriver, model: any ModelClient, policy: any ActionPolicy, approver: any Approver,
                 judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), firstLook: ObservationDetail? = nil,
-                onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }, relief: (@Sendable () async -> (any ModelClient)?)? = nil,
+                onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }, relief: (@Sendable () async -> (any ModelClient)?)? = nil, helpers: Int = 1,
                 guide: (@Sendable (String) -> String?)? = nil) {
         self.driver = driver
         self.model = model
@@ -141,6 +143,7 @@ public actor TaskRunner {
         self.firstLook = firstLook
         self.guide = guide
         self.relief = relief
+        helpersLeft = helpers
         emit = onEvent
     }
 
@@ -440,11 +443,13 @@ public actor TaskRunner {
         return .next
     }
 
-    /// Gives the task to the model that helps out, if there is one. Asked once.
+    /// Gives the task to whoever helps out next, if there is anybody left.
     private func relieve(why: String) async -> Bool {
         guard let ask = relief else { return false }
-        relief = nil
-        guard let other = try? await work.run({ await ask() }) else { return false }
+        helpersLeft -= 1
+        if helpersLeft <= 0 { relief = nil }
+        guard let other = try? await work.run({ await ask() }) else { relief = nil; return false }
+        let why = helpersLeft > 0 ? Self.again : why // the first of two is the same model with more time
         model = other
         (fruitless, revisits, seen, failedChecks) = (0, 0, [], 0)
         rounds.startAnew()
@@ -462,6 +467,7 @@ public actor TaskRunner {
         if !hadOtherReasons, await relieve(why: Self.stuck) { return .next }
         return .done(.stalled("no progress after \(times) attempts"))
     }
+    private static let again = "You are stuck. Do not go on as before. Think it through: what did the user ask for, what does the newest screen show, which of your steps had no effect or the wrong one, and what other way is there? Then act."
     private static let stuck = "You take over from another model that got stuck. Look at what it tried, and find another way."
 
     // MARK: One action
