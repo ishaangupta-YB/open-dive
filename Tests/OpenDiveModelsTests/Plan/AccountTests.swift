@@ -1,0 +1,140 @@
+import Foundation
+import OpenDiveCore
+import Synchronization
+import Testing
+@testable import OpenDiveModels
+
+/// Signing in to a pretended OpenAI. Nobody has tried it with a real account yet.
+@Suite(.timeLimit(.minutes(1))) struct AccountTests {
+    final class Vault: KeyVault {
+        let items = Mutex<[String: String]>([:])
+        func read(_ account: String) -> String? { items.withLock { $0[account] } }
+        func write(_ value: String, for account: String) { items.withLock { $0[account] = value } }
+        func delete(_ account: String) { items.withLock { $0[account] = nil } }
+        var text: String { items.withLock { "\($0)" } }
+    }
+
+    static let noon = Date(timeIntervalSince1970: 1_800_000_000), permission = "openid \(ChatGPTAccount.planScope)"
+    static func json(_ value: JSON, status: Int = 200) -> MiniServer.Reply { .init(status: status, steps: [.send(value.data)]) }
+    static func tokens(_ n: Int, scope: String = permission, id: String? = nil) -> JSON {
+        var all: JSON = ["access_token": "access-\(JSON.int(n).int!)", "refresh_token": "refresh-\(JSON.int(n).int!)", "expires_in": 3600, "scope": .string(scope)]
+        if let id { all["id_token"] = .string(id) }
+        return all
+    }
+    static func idToken(_ signIn: PlanSignIn, audience: String = "oaiapp_1", nonce: String? = nil, ends: Double = 1_800_000_600, subject: String = "user-1") -> String {
+        let claims: JSON = ["sub": .string(subject), "iss": "https://issuer", "aud": .string(audience), "nonce": .string(nonce ?? signIn.nonce), "exp": .double(ends)]
+        return ["{}".data(using: .utf8)!, claims.data, Data("signature".utf8)].map(\.base64URL).joined(separator: ".")
+    }
+    static func account(_ server: MiniServer, _ vault: Vault, now: Date = noon) -> ChatGPTAccount {
+        let at = "http://127.0.0.1:\(server.port)"
+        return ChatGPTAccount(vault: vault, addresses: .init(authorize: at, token: at + "/token", revoke: at + "/revoke", issuer: "https://issuer", keys: at + "/keys"), http: HTTPStream(), now: { now }, isSigned: { _, keys in keys["access_token"] != nil })
+    }
+    static func answer(_ signIn: PlanSignIn, state: String? = nil, _ more: String = "&code=c&client_id=oaiapp_1") -> URL { URL(string: "\(signIn.redirect)?state=\(state ?? signIn.state)\(more)")! }
+    static func form(_ request: MiniServer.Request) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: String(decoding: request.body, as: UTF8.self).split(separator: "&").map { let p = $0.split(separator: "=", omittingEmptySubsequences: false); return (String(p[0]), String(p[1]).removingPercentEncoding!) })
+    }
+
+    @Test func ourOwnDigestIsTheOneInTheStandard() {
+        func hex(_ s: String) -> String { Digest.written(Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
+        #expect(hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        #expect(hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        #expect(hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+        #expect(Digest.sha256(Data("abc".utf8)) == Digest.written(Data("abc".utf8)))
+    }
+
+    @Test func signingInAsksForThePlanUnderOurOwnName() async throws {
+        let vault = Vault()
+        // The answer needs the random word of this sign-in, so the server is made after it.
+        let signIn = try await ChatGPTAccount(vault: vault).begin(port: 1455)
+        let q = Dictionary(uniqueKeysWithValues: URLComponents(url: signIn.page, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
+        #expect(signIn.page.absoluteString.hasPrefix("https://auth.openai.com/api/accounts/authorize?"))
+        #expect(q["agent_name_hint"] == Brand.name && q["client_id"] == "dynamic_agent_client" && q["redirect_uri"] == "http://127.0.0.1:1455/auth/callback")
+        #expect(q["scope"]!.contains(ChatGPTAccount.planScope) && q["code_challenge_method"] == "S256" && q["code_challenge"] == Digest.sha256(Data(signIn.verifier.utf8)).base64URL)
+        #expect(!signIn.page.absoluteString.contains(signIn.verifier) && q["ext_agent_host_id"]!.hasPrefix("urn:uuid:"))
+
+        let server = try MiniServer([Self.json(Self.tokens(1, id: Self.idToken(signIn)))]), account = Self.account(server, vault)
+        try await account.finish(signIn, with: Self.answer(signIn))
+        let sent = Self.form(server.requests[0])
+        #expect(sent["code"] == "c" && sent["client_id"] == "oaiapp_1" && sent["code_verifier"] == signIn.verifier && sent["client_secret"] == nil)
+        #expect(await account.isSignedIn)
+        #expect(try await account.token() == "access-1" && server.requests.count == 2 && server.requests[1].line == "GET /keys HTTP/1.1")
+        // The second time we are known, and this Mac keeps its random name.
+        let again = try await account.begin(port: 1456)
+        #expect(again.client == "oaiapp_1" && again.host == signIn.host && again.state != signIn.state && !again.page.absoluteString.contains("agent_name_hint"))
+        #expect(throws: PlanProblem.answerNotOurs) { try again.read(Self.answer(again, "&code=c&client_id=oaiapp_2")) } // another account would answer
+        #expect(try again.read(Self.answer(again, "&code=c")).client == "oaiapp_1")
+        #expect(!vault.text.contains("@"), "nothing about the person is kept")
+    }
+
+    @Test func whatIsNotOursIsRefused() async throws {
+        let signIn = PlanSignIn(client: nil, host: "h", port: 9)
+        #expect(throws: PlanProblem.answerNotOurs) { try signIn.read(Self.answer(signIn, state: "guessed")) }
+        #expect(throws: PlanProblem.answerNotOurs) { try signIn.read(URL(string: signIn.redirect + "?code=c")!) }
+        #expect(throws: PlanProblem.answerNotOurs) { try signIn.read(URL(string: "\(signIn.redirect)?state=\(signIn.state)&state=x&code=c&client_id=a")!) }
+        #expect(throws: PlanProblem.answerNotOurs) { try signIn.read(URL(string: "http://127.0.0.1:9/other?state=\(signIn.state)&code=c&client_id=a")!) }
+        #expect(throws: PlanProblem.declined) { try signIn.read(Self.answer(signIn, "&error=access_denied")) }
+        #expect(throws: PlanProblem.answerNotOurs) { try signIn.read(Self.answer(signIn, "&code=c")) } // no name of our own was given
+
+        // An ID token for somebody else, for another sign-in, or too old. And one without the permission for the plan.
+        for (id, scope, problem) in [(Self.idToken(signIn, audience: "other"), Self.permission, PlanProblem.answerNotOurs), (Self.idToken(signIn, nonce: "old"), Self.permission, .answerNotOurs),
+                                     (Self.idToken(signIn, ends: 1_799_999_999), Self.permission, .answerNotOurs), ("x", Self.permission, .answerNotOurs), (Self.idToken(signIn), "openid email", .noPermission)] {
+            let vault = Vault(), server = try MiniServer([Self.json(Self.tokens(1, scope: scope, id: id))]), account = Self.account(server, vault)
+            await #expect(throws: problem) { try await account.finish(signIn, with: Self.answer(signIn)) }
+            #expect(await !account.isSignedIn, "\(problem)")
+        }
+    }
+
+    /// The signature is macOS's to check. What has to be right on every machine is that nothing passes without one.
+    @Test func aTokenThatNobodySignedIsRefused() async throws {
+        let signIn = PlanSignIn(client: nil, host: "h", port: 9), vault = Vault(), server = try MiniServer([Self.json(Self.tokens(1, id: Self.idToken(signIn)))]), at = "http://127.0.0.1:\(server.port)"
+        let account = ChatGPTAccount(vault: vault, addresses: .init(authorize: at, token: at, revoke: at, issuer: "https://issuer", keys: at), http: HTTPStream(), now: { Self.noon })
+        await #expect(throws: PlanProblem.answerNotOurs) { try await account.finish(signIn, with: Self.answer(signIn)) }
+        #expect(TokenSignature.der(Data([200, 1]), Data([1, 0, 1])) == Data([0x30, 10, 2, 3, 0, 200, 1, 2, 3, 1, 0, 1]))
+        #expect(TokenSignature.der(Data(repeating: 1, count: 256), Data([3])).prefix(8) == Data([0x30, 0x82, 1, 7, 2, 0x82, 1, 0]))
+    }
+
+    private func signedIn(_ vault: Vault, ends: Double = 0) throws {
+        vault.write(String(decoding: try JSONEncoder().encode(ChatGPTAccount.Tokens(client: "oaiapp_1", access: "access-0", refresh: "refresh-0", ends: Self.noon.addingTimeInterval(ends))), as: UTF8.self), for: "CHATGPT_PLAN")
+    }
+
+    @Test func manyAtOnceRenewOnce() async throws {
+        let vault = Vault(), server = try MiniServer([.init(steps: [.pause(milliseconds: 80), .send(Self.tokens(1).data)])])
+        try signedIn(vault, ends: 30)
+        let account = Self.account(server, vault)
+        let all = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<12 { group.addTask { try await account.token() } }
+            return try await group.reduce(into: Set<String>()) { $0.insert($1) }
+        }
+        #expect(all == ["access-1"] && server.requests.count == 1)
+        #expect(Self.form(server.requests[0])["refresh_token"] == "refresh-0" && vault.text.contains("refresh-1") && !vault.text.contains("refresh-0"))
+        // Good for an hour from then on.
+        #expect(try await account.token() == "access-1" && server.requests.count == 1)
+    }
+
+    @Test func aRevokedOneAsksToSignInAgainAndABadLineDoesNot() async throws {
+        let vault = Vault()
+        try signedIn(vault)
+        let busy = try MiniServer([.error(503)]), strict = try MiniServer([Self.json(["error": "invalid_grant"], status: 400)])
+        let down = Self.account(busy, vault)
+        await #expect(throws: PlanProblem.cannotReach) { try await down.token() }
+        #expect(await down.isSignedIn, "a bad connection is no reason to forget the person")
+        let revoked = Self.account(strict, vault)
+        await #expect(throws: PlanProblem.signInAgain) { try await revoked.token() }
+        #expect(await !revoked.isSignedIn)
+        await #expect(throws: PlanProblem.signInAgain) { try await revoked.token() }
+        #expect(busy.requests.count == 1 && strict.requests.count == 1)
+    }
+
+    @Test func signingOutForgetsAtOnceAndTellsOpenAI() async throws {
+        let vault = Vault(), server = try MiniServer([Self.json([:])])
+        try signedIn(vault, ends: 3_000)
+        let account = Self.account(server, vault)
+        await account.signOut()
+        #expect(await !account.isSignedIn && server.requests.count == 1)
+        #expect(Self.form(server.requests[0]) == ["token": "refresh-0", "token_type_hint": "refresh_token", "client_id": "oaiapp_1"])
+        // Also when nobody can be reached.
+        try signedIn(vault, ends: 3_000)
+        await ChatGPTAccount(vault: vault, addresses: .init(authorize: "", token: "", revoke: "http://127.0.0.1:1/x", issuer: ""), http: HTTPStream()).signOut()
+        #expect(!vault.text.contains("refresh-0"))
+    }
+}
