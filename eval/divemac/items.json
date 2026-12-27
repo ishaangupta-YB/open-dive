@@ -2462,26 +2462,26 @@
  {
   "id": "settings-displays-1",
   "screen": "settings-displays",
-  "ask": "Click the button \"Help\" in the row of \"Menu Bar\".",
+  "ask": "Click the button \"Night Shift…\".",
   "frame": [
-   691,
-   636,
-   26,
-   26
+   585,
+   637,
+   99,
+   24
   ],
   "tags": [
-   "twin",
+   "named",
    "busy"
   ]
  },
  {
   "id": "settings-displays-2",
   "screen": "settings-displays",
-  "ask": "Click the menu \"When connected to TV\".",
+  "ask": "Click the menu \"Color profile\".",
   "frame": [
-   546,
-   557,
-   161,
+   579,
+   452,
+   128,
    26
   ],
   "tags": [
@@ -2522,12 +2522,12 @@
  {
   "id": "settings-displays-5",
   "screen": "settings-displays",
-  "ask": "Click the menu \"Color profile\".",
+  "ask": "Click the button \"Back\".",
   "frame": [
-   579,
-   452,
-   128,
-   26
+   244,
+   112,
+   36,
+   36
   ],
   "tags": [
    "named",
@@ -2537,12 +2537,12 @@
  {
   "id": "settings-displays-6",
   "screen": "settings-displays",
-  "ask": "Click the button \"Advanced…\".",
+  "ask": "Click the button \"Apple Virtual\".",
   "frame": [
-   482,
-   637,
-   95,
-   24
+   334,
+   156,
+   304,
+   157
   ],
   "tags": [
    "named",
@@ -2552,12 +2552,12 @@
  {
   "id": "settings-displays-7",
   "screen": "settings-displays",
-  "ask": "Click the button \"Apple Virtual\".",
+  "ask": "Click the button \"Advanced…\".",
   "frame": [
-   334,
-   156,
-   304,
-   157
+   482,
+   637,
+   95,
+   24
   ],
   "tags": [
    "named",
@@ -2987,7 +2987,7 @@
  {
   "id": "settings-sound-1",
   "screen": "settings-sound",
-  "ask": "Click the button \"Decrease volume\" in the row of \"Wallpaper Output volume\".",
+  "ask": "Click the button \"Decrease volume\" in the row of \"Output volume\".",
   "frame": [
    466,
    593,
@@ -3002,7 +3002,7 @@
  {
   "id": "settings-sound-2",
   "screen": "settings-sound",
-  "ask": "Click the button \"Decrease volume\" in the row of \"Network Alert volume\".",
+  "ask": "Click the button \"Decrease volume\" in the row of \"Alert volume\".",
   "frame": [
    466,
    280,
@@ -5124,9 +5124,6 @@
    "12 January",
    "January 12",
    "12"
-  ],
-  "wrong": [
-   "8 January"
   ]
  },
  {

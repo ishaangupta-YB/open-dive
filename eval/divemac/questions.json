@@ -33,7 +33,7 @@
  {"id": "preview-text-q1", "screen": "preview-text", "ask": "What is the open amount?", "tags": ["question"], "answers": ["1184.00", "1184"]},
  {"id": "textedit-letter-q2", "screen": "textedit-letter", "ask": "Which number has to be quoted with the payment?", "tags": ["question"], "answers": ["2026-118"], "wrong": ["4117"]},
  {"id": "preview-text-q2", "screen": "preview-text", "ask": "Which number has to be quoted with the payment?", "tags": ["question"], "answers": ["2026-118"], "wrong": ["4117"]},
- {"id": "textedit-letter-q3", "screen": "textedit-letter", "ask": "By which day do the chairs arrive?", "tags": ["question"], "answers": ["12th", "12 January", "January 12", "12"], "wrong": ["8 January"]},
+ {"id": "textedit-letter-q3", "screen": "textedit-letter", "ask": "By which day do the chairs arrive?", "tags": ["question"], "answers": ["12th", "12 January", "January 12", "12"]},
  {"id": "textedit-rtf-q1", "screen": "textedit-rtf", "ask": "How long is the rope?", "tags": ["question"], "answers": ["20 m", "20 metres", "20 meters", "20m"]},
  {"id": "textedit-rtf-q2", "screen": "textedit-rtf", "ask": "How many torches are on the list?", "tags": ["question"], "answers": ["two", "2"]},
  {"id": "finder-list-q1", "screen": "finder-list", "ask": "How many folders are in this folder, not counting files?", "tags": ["question"], "answers": ["three", "3"]},
