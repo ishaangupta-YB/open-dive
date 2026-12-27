@@ -63,6 +63,30 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         do { for try await _ in open(request, head: 3, idle: 3) {} } catch {}
     }
 
+    /// A short question with a short answer, as sign-ins ask them. Reads at most 256 kB.
+    func send(form: [String: String], to address: String) async throws -> (status: Int, body: Data) {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        let body = Data(form.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }.joined(separator: "&").utf8)
+        return try await fetch(address, posting: body, as: "application/x-www-form-urlencoded")
+    }
+
+    func fetch(_ address: String, posting form: Data? = nil, as type: String? = nil, _ change: (inout URLRequest) throws -> Void = { _ in }) async throws -> (status: Int, body: Data) {
+        guard let url = URL(string: address), url.isPrivateTransport else { throw ModelError.insecureAddress(address) }
+        var request = URLRequest(url: url), status = 0, body = Data()
+        if let form { (request.httpMethod, request.httpBody) = ("POST", form) }
+        if let type { request.setValue(type, forHTTPHeaderField: "content-type") }
+        try change(&request)
+        for try await piece in open(request, head: 20, idle: 20) {
+            switch piece {
+            case .head(let code, _): status = code
+            case .body(let data): if body.count < 262_144 { body += data }
+            }
+        }
+        try Task.checkCancellation()
+        return (status, body)
+    }
+
     /// Nil once the reply has ended.
     private func progress(of id: Int) -> Int? { lock.withLock { replies[id]?.pieces } }
 

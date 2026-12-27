@@ -184,7 +184,8 @@ import Testing
         for case let file as URL in FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" {
             files += 1
             let text = try String(contentsOf: file, encoding: .utf8)
-            for word in banned { #expect(!text.contains(word), "\(file.lastPathComponent) mentions \(word)") }
+            // The one place for signing in to ChatGPT in the way OpenAI offers it to others (ADR-0004). Nothing of Codex or Claude is in it either.
+            for word in banned where !(word == "auth.openai.com" && file.lastPathComponent == "ChatGPTAccount.swift") { #expect(!text.contains(word), "\(file.lastPathComponent) mentions \(word)") }
         }
         #expect(files > 20)
     }
