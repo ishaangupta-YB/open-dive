@@ -214,6 +214,22 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
         #expect(text.contains("On it.") && text.contains("set \"Title\" to \"Shopping\": No effect seen"))
     }
 
+    /// The sheet goes along with its screen, in every format, and leaves with it.
+    @Test(arguments: Dialect.all) func theSheetOfSignsIsSentWithItsScreen(_ d: Dialect) throws {
+        var shown = notes(7, screenshot: picture)
+        #expect(!request(d, [.user("go"), .observation(shown)]).contains("second picture"))
+        shown.signs = SignSheet(data: Data("the signs".utf8), mimeType: "image/jpeg", size: Size(width: 100, height: 50))
+        let one = request(d, [.user("go"), .observation(shown)])
+        #expect(one.contains(Data("the signs".utf8).base64EncodedString()) && one.contains(picture.data.base64EncodedString()) && one.contains("second picture"))
+        var settings = d.client(port: 1).format.settings
+        settings.provider.maxImages = 2 // a picture and its sheet are two
+        var later = notes(8, title: "later", screenshot: picture)
+        later.signs = SignSheet(data: Data("new signs".utf8), mimeType: "image/jpeg", size: Size(width: 100, height: 50))
+        let history: [HistoryItem] = [.user("go"), .observation(shown), .modelTurn(try turn(d, [title], on: shown)), .result(.setValue(id(2), "Shopping"), .verified), .observation(later)]
+        let two = String(decoding: d.format.make(settings).body(for: Exchange.list(from: history)).data, as: UTF8.self)
+        #expect(two.contains(Data("new signs".utf8).base64EncodedString()) && !two.contains(Data("the signs".utf8).base64EncodedString()))
+    }
+
     /// Claude signs what it thinks together with all that was sent before it, and refuses it under a changed history. This keeps
     /// the server's book: which history each thought answered, and whether it is still what is sent in front of it.
     @Test(arguments: [3, nil], [6, 8, 9]) func noThoughtIsSentBackUnderAnotherHistory(pictures: Int?, tooLongAt: Int) throws {

@@ -7,7 +7,7 @@ import OpenDiveSession
 import Synchronization
 
 // The Phase 2 gate: the tasks of the Skydive reviews (research/notes/01, §5) in real Mac apps, with a real model.
-//   OpenDiveMacGate <task,...> <runs> <provider:model> [guides] [effort=low]     the model's key comes on standard input
+//   OpenDiveMacGate <task,...> <runs> <provider:model> [guides] [effort=low] [nosigns]     the model's key comes on standard input
 // Started by scripts/mac.py <id> gate. Every end state is read from the disk or the server, never from the screen, and
 // anything else that changed is a failure. Works in a folder of its own and leaves the person's files alone.
 
@@ -285,6 +285,7 @@ struct Recorder: DesktopDriver {
     func approach(_ place: Rect<ScreenSpace>) async throws { try await base.approach(place) }
     func releaseAll() async { await base.releaseAll() }
     func fingerprint() async throws -> Fingerprint? { try await base.fingerprint() }
+    func signs(in snapshot: Snapshot) async -> SignSheet? { await base.signs(in: snapshot) }
     func apply(_ preferences: Preferences) async { await base.apply(preferences) }
     func perform(_ action: Action, in snapshot: Snapshot) async throws {
         func name(_ target: Target) -> String {
@@ -328,7 +329,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     preferences.strongerModel = nil // the gate is about the default model; one step of the stronger one costs as much as ten tasks
     let folder = root.appending(path: "session")
     try? FileManager.default.removeItem(at: folder) // a new user every time
-    var parts = SessionParts(driver: Recorder(base: MacDesktop()), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]), preferences: { [preferences] in preferences }, folder: folder)
+    var parts = SessionParts(driver: Recorder(base: MacDesktop(showsSigns: !CommandLine.arguments.contains("nosigns"))), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]), preferences: { [preferences] in preferences }, folder: folder)
     // Something to compare with: the same tasks, and the model is told what is good to know about each app.
     if CommandLine.arguments.contains("guides") { parts.guide = AppGuides.text }
     if let effort = CommandLine.arguments.first(where: { $0.hasPrefix("effort=") })?.dropFirst(7) {
@@ -454,7 +455,7 @@ if arguments.first == "firstrun", arguments.count >= 3, let seconds = Double(arg
     say("GATE first run: \(isDone ? "finished" : "NOT finished")")
     exit(isDone ? 0 : 1)
 }
-guard arguments.count >= 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model> [guides] [effort=low], tasks: \(tasks.map(\.name) + [spreadsheet.name])"); exit(2) }
+guard arguments.count >= 3, let runs = Int(arguments[1]) else { say("GATE usage: <task,...> <runs> <provider:model> [guides] [effort=low] [nosigns], tasks: \(tasks.map(\.name) + [spreadsheet.name])"); exit(2) }
 let key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
 let root = FileManager.default.homeDirectoryForCurrentUser.appending(path: "od/gate")
 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

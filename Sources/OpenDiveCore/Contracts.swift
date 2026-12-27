@@ -25,6 +25,9 @@ public protocol DesktopDriver: Sendable {
     /// report. Nil when unavailable, including whenever a screenshot would be withheld.
     func fingerprint() async throws -> Fingerprint?
 
+    /// Cuts the controls without a name out of the snapshot's own picture. Asked for after the elements have their numbers.
+    func signs(in snapshot: Snapshot) async -> SignSheet?
+
     /// Takes what concerns it from the person's choices: what must stay hidden, which display, how fast to move.
     /// Called before each task and whenever they change. Until the first call nothing extra is hidden.
     func apply(_ preferences: Preferences) async
@@ -34,6 +37,7 @@ extension DesktopDriver {
     public func apply(_ preferences: Preferences) async {}
     public func approach(_ place: Rect<ScreenSpace>) async throws {}
     public func fingerprint() async throws -> Fingerprint? { nil }
+    public func signs(in snapshot: Snapshot) async -> SignSheet? { nil }
 }
 
 public enum ObservationDetail: Sendable, Hashable {

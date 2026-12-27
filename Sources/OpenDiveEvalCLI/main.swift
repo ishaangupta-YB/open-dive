@@ -173,7 +173,8 @@ func main(_ a: Arguments) async throws {
         var random = SplitMix(seed: 1227), failures = 0
         for (item, run) in (1...max(1, runs)).flatMap({ run in items.map { ($0, run) } }).shuffled(using: &random) where !done.contains("\(item.id) \(run)") {
             let screen = try JSONDecoder().decode(SavedScreen.self, from: Data(contentsOf: folder.appending(path: item.screen + ".json")))
-            let result = await ScreenScore.ask(item, run: run, on: screen, picture: try? Data(contentsOf: folder.appending(path: item.screen + ".sent.jpg")), model)
+            let result = await ScreenScore.ask(item, run: run, on: screen, picture: try? Data(contentsOf: folder.appending(path: item.screen + ".sent.jpg")),
+                                                 signs: try? Data(contentsOf: folder.appending(path: item.screen + ".signs.jpg")), model)
             try file.write(contentsOf: JSONEncoder().encode(result) + Data("\n".utf8))
             say("\(result.verdict.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)) \(item.id)  \(String(format: "%.1f s", result.seconds))  \(result.said.prefix(110))")
             failures = result.verdict == .broken ? failures + 1 : 0

@@ -90,7 +90,7 @@ struct Round {
     var trusted: [String]
     /// Not trusted.
     var screen: String
-    var shot: Screenshot?
+    var shot: Screenshot?, signs: SignSheet?
     var generation: Int
 
     static func list(_ exchanges: [Exchange], settings: ModelSettings) -> [Round] {
@@ -99,7 +99,7 @@ struct Round {
             let previous = i > 0 ? exchanges[i - 1] : nil
             let reply = StoredReply(previous?.reply, format: settings.id)
             return Round(previous: previous, reply: reply, trusted: (reply?.problem.map { ["Note: \($0)."] } ?? []) + exchange.before,
-                         screen: i < firstWhole ? Prompt.oldScreen : Prompt.screen(exchange.screen), shot: i < firstWhole ? nil : exchange.screen.screenshot,
+                         screen: i < firstWhole ? Prompt.oldScreen : Prompt.screen(exchange.screen), shot: i < firstWhole ? nil : exchange.screen.screenshot, signs: i < firstWhole ? nil : exchange.screen.signs,
                          generation: exchange.screen.generation)
         }
     }
@@ -164,7 +164,7 @@ struct HistoryLimits: Sendable, Hashable {
         let sizes = tokens == nil ? [] : exchanges.map(\.screen.estimatedTokens)
         var first = 0, since = 0
         func isOver(_ from: Int, _ through: Int) -> Bool {
-            if let images, exchanges[from...through].count(where: { $0.screen.screenshot != nil }) > images { return true }
+            if let images, exchanges[from...through].reduce(0, { $0 + ($1.screen.screenshot == nil ? 0 : 1) + ($1.screen.signs == nil ? 0 : 1) }) > images { return true }
             if let tokens, sizes[from...through].reduce(0, +) > tokens { return true }
             return false
         }
@@ -181,7 +181,7 @@ struct HistoryLimits: Sendable, Hashable {
 extension Snapshot {
     /// Rough on purpose: only for limits and for a first guess at the cost.
     var estimatedTokens: Int {
-        let image = screenshot.map { Int($0.viewport.image.width * $0.viewport.image.height / 800) } ?? 0
+        let image = [screenshot?.viewport.image, signs?.size].compactMap(\.self).reduce(0) { $0 + Int($1.width * $1.height / 800) }
         // Tables full of numbers have half as many letters to a token as prose.
         return outline().utf8.count * 2 / 5 + image
     }

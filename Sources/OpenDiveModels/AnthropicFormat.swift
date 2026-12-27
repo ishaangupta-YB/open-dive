@@ -38,6 +38,7 @@ struct AnthropicFormat: WireFormat {
             if let shot = round.shot {
                 screen.append(["type": "image", "source": ["type": "base64", "media_type": .string(shot.mimeType), "data": .string(shot.data.base64EncodedString())]])
             }
+            if let signs = round.signs { screen.append(["type": "image", "source": ["type": "base64", "media_type": .string(signs.mimeType), "data": .string(signs.data.base64EncodedString())]]) }
             if let previous = round.previous {
                 let kept = round.reply?.items.filter { i > thoughtsFrom || !Self.isThought($0) } ?? []
                 messages.append(["role": "assistant", "content": .array(kept.isEmpty ? [Self.text(previous.retold)] : kept)])

@@ -133,6 +133,8 @@ public struct Snapshot: Sendable, Hashable {
     public var app: AppInfo
     public var elements: [UIElement]
     public var screenshot: Screenshot?
+    /// The controls without a name, enlarged. Nil when there are none, or no picture.
+    public var signs: SignSheet?
     /// Some process is reading a password, so keys must not be sent anywhere.
     public var isSecureInputActive: Bool
     /// Part of the window could not be read, so what is missing here proves nothing.
