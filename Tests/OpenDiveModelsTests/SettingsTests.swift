@@ -255,7 +255,9 @@ import Testing
     }
 
     @Test func aSpentBudgetSaysWhereToRaiseIt() {
-        #expect("\(ModelError.budgetSpent(provider: "Vercel"))".contains("vercel.com, in AI Gateway under Budgets & Spend"))
+        #expect("\(ModelError.budgetSpent(provider: "Vercel"))".contains("vercel.com, under Budgets & Spend"))
+        // The bar shows three lines, and where to raise it stood in the fourth.
+        #expect("\(ModelError.budgetSpent(provider: "Vercel AI Gateway"))".count <= 125)
         #expect(!"\(ModelError.budgetSpent(provider: "P"))".contains("vercel") && !ModelError.budgetSpent(provider: "P").mayWorkElsewhere && !ModelError.budgetSpent(provider: "P").isRetryable)
     }
 

@@ -12,7 +12,7 @@ extension Live { @Suite struct FinderTests {
         guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return }
         for window in AXTree.copy(AXUIElementCreateApplication(finder.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] {
             let title = AXTree.copy(window, "AXTitle") as? String ?? ""
-            guard title == "T" || ["Finder test ", "Drag test ", "File drag ", "List test ", "Rows ", "Neighbours "].contains(where: title.hasPrefix) else { continue }
+            guard ["T", "AirDrop"].contains(title) || ["Finder test ", "Drag test ", "File drag ", "List test ", "Rows ", "Neighbours "].contains(where: title.hasPrefix) else { continue }
             if let button = AXTree.element(window, "AXCloseButton") { AXUIElementPerformAction(button, "AXPress" as CFString) }
         }
     }

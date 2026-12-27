@@ -12,7 +12,8 @@ for app in NSWorkspace.shared.runningApplications where app.activationPolicy == 
     if app.bundleIdentifier == "com.apple.finder" {
         for window in copy(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] {
             // "T" is the folder for temporary files, where every test works, and "To sort" the one of the gate.
-            let isOurs = ["T", "To sort"].contains(copy(window, "AXTitle") as? String)
+            // Keys that a test posts while Finder is in front can open AirDrop.
+            let isOurs = ["T", "To sort", "AirDrop"].contains(copy(window, "AXTitle") as? String)
             // A preview opens when a test's space bar reaches Finder, and then lies over everything.
             guard isOurs || copy(window, "AXSubrole") as? String == "Quick Look", let button = copy(window, "AXCloseButton") else { continue }
             AXUIElementPerformAction(button as! AXUIElement, "AXPress" as CFString)
