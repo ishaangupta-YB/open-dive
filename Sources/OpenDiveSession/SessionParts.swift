@@ -15,6 +15,8 @@ public struct SessionParts: Sendable {
     public var model: @Sendable (_ spec: String, _ keys: KeyStore, _ instructions: String) throws -> any ModelClient
     /// Opens the connection to the model's address without saying anything. Called when the person begins to speak.
     public var greet: @Sendable (_ spec: String) async -> Void
+    /// What is good to know about an app, by its bundle ID. Nil, as it is in the app, tells the model nothing (P3B-F).
+    public var guide: (@Sendable (_ bundleID: String) -> String?)?
     public var ownBundleID: String
     /// Where the session may keep its memory and log. Only the owner can read it. Whoever uses the same folder is
     /// the same session, so everything of ours on one Mac has to be given the same.

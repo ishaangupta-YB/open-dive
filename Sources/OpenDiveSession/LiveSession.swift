@@ -784,7 +784,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
                                 approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
-                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) })
+                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) }, guide: parts.guide)
         let speech = (job.isSpoken ? [SpeechNote.spoken] : []) + (job.doneEarly.map { [SpeechNote.opened($0)] } ?? [])
         let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)

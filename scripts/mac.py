@@ -6,7 +6,7 @@
   scripts/mac.py <sandbox id> screen shot.png       what the Mac shows, for instance a question nobody answered
   scripts/mac.py <sandbox id> build                 compiles the current commit, tests included
   scripts/mac.py <sandbox id> run <filter> [full] [mutate] [package]     see scripts/mac-tests.sh
-  scripts/mac.py <sandbox id> gate <task,...> [runs] [provider:model]      see eval/mac/main.swift. Needs the model's key here
+  scripts/mac.py <sandbox id> gate <task,...> [runs] [provider:model] [guides]     see eval/mac/main.swift. Needs the model's key here
   scripts/mac.py <sandbox id> firstrun [seconds] [press]     builds the app, opens it and writes down when each step of setup
                                                     is on show, while somebody at its screen goes through it. With "press" it does that
                                                     itself, with the permissions of the test app
@@ -166,13 +166,13 @@ class Mac:
         commit, folder = self.copy(), self.folder()
         self.follow(f"cd {folder} && rm -f test.log stacks.txt app.png; ./scripts/mac-tests.sh '{filter}' {' '.join(wanted)}", commit)
 
-    def gate(self, tasks, runs="1", model="openrouter:anthropic/claude-haiku-5.5"):
+    def gate(self, tasks, runs="1", model="openrouter:anthropic/claude-haiku-5.5", guides=""):
         commit, folder = self.copy(), self.folder()
         # The key goes through a pipe: into no file and no list of arguments.
         name = {"sybil": "SYBIL_KEY"}.get(model.split(":")[0], model.split(":")[0].upper() + "_API_KEY")
         if not os.environ.get(name): sys.exit(f"{name} is not set")
         pipe = f"{folder}.key"
-        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} < {pipe}", commit, pipe,
+        self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} {guides} < {pipe}", commit, pipe,
                     feed=lambda: self.box.exec(f'printf %s "$K" > {pipe}; rm -f {pipe}', login=True, env={"K": os.environ[name]}, timeout=600))
 
     def record(self, only=""):
