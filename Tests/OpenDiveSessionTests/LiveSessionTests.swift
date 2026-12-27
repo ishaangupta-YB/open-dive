@@ -13,7 +13,7 @@ import Testing
         let bench = Bench([{ h in [.usage(TokenUsage(input: 100, dollars: 0.01)), .text("Writing."), .action(.type("milk", into: h.find("Body")))] }, finish("I wrote the list.")], items: Self.page)
         let end = await bench.run("write a list")
         #expect(end.ending == .completed("I wrote the list.") && end.phase == .idle && end.instruction == nil && end.label.isEmpty)
-        #expect(end.reply == "Writing.\nI wrote the list." && end.steps == 1 && end.spent.dollars == 0.01 && end.sessionDollars == 0.01)
+        #expect(end.reply == Reply(answer: "I wrote the list.", remarks: ["Writing."]) && end.steps == 1 && end.spent.dollars == 0.01 && end.sessionDollars == 0.01)
         #expect(await bench.desk.items[0].value == "milk")
         let labels = bench.shelf.states.withLock { $0.map(\.label) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
         // "Looking at the screen" may be over before it could be said.

@@ -102,7 +102,7 @@ final class Job {
     /// They said it aloud. What of it was done before they had finished.
     var isSpoken = false, doneEarly: String?
     /// What the model has said in this turn and nobody has read aloud.
-    var unspoken = ""
+    var unspoken = "", isAnswering = false
     /// Corrections on their way to the runner.
     var hearing = 0
     var isHearing: Bool { hearing > 0 }
