@@ -157,4 +157,18 @@ extension FileMoveTests {
                           #"look closely: the .txt files are in 2 different folders: "letter.txt" in "To sort/Documents"; "notes.TXT" in "To sort/Downloads""#,
                           #"look closely: whole folders were moved, not only files: "Images""#])
     }
+
+    @Test func whatIsKnownOfAFileStandsOnItsLine() {
+        func e(_ i: Int, _ role: String, _ label: String, x: Double, y: Double, _ entry: FileEntry? = nil) -> UIElement {
+            UIElement(id: ElementID(generation: 1, index: i), role: role, label: label, frame: Rect(x: x, y: y, width: 40, height: 18), entry: entry)
+        }
+        var s = Snapshot(generation: 1, app: AppInfo(bundleID: "a", name: "A"), elements: [
+            e(0, "TextField", "Old", x: 40, y: 0, .folder(in: "x")), e(1, "DisclosureTriangle", "", x: 10, y: 0), e(2, "StaticText", "Today", x: 200, y: 0), e(3, "StaticText", "Folder)\ne9 x", x: 300, y: 0),
+            e(4, "TextField", "a.txt", x: 40, y: 20, .file(in: "x")), e(5, "StaticText", "3 items", x: 200, y: 60)])
+        s.moreBelow = [5]
+        #expect(s.outline().split(separator: "\n").dropFirst().map(String.init) == [#"e0 TextField "Old" folder (Today, Folder) e9 x)"#, #"e1 DisclosureTriangle """#, #"e4 TextField "a.txt" file"#, #"e5 StaticText "3 items""#, "(more below here: scroll down to see it)"])
+        // A mark on a text that moved up is not lost.
+        s.moreBelow = [3]
+        #expect(s.outline().contains("more below here"))
+    }
 }
