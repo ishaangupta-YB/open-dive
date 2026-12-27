@@ -96,7 +96,8 @@ private struct Keys: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(verbatim: text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.pane(.ink)).padding(.horizontal, 12).frame(minWidth: 40, minHeight: 30)
-            .background(Color.pane(.group).shadow(.inner(color: .black.opacity(0.14), radius: 1.5, y: -2)), in: .rect(cornerRadius: Theme.Radius.large)).fixedSize()
+            .background(Color.pane(.group).shadow(.inner(color: .black.opacity(0.14), radius: 1.5, y: -2)), in: .rect(cornerRadius: Theme.Radius.large))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.large).strokeBorder(.pane(.second).opacity(0.5), lineWidth: 1) }.fixedSize()
     }
 }
 
