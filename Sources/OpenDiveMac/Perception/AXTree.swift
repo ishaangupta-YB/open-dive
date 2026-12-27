@@ -192,6 +192,13 @@ enum AXTree {
             nodes[i].isListed = true
         }
         if isFinder { nameRows(&nodes) }
+        // An entry that takes the place of another while ⌥ is held lies exactly on it, and a click there reaches the other one.
+        for i in nodes.indices where nodes[i].item.role == "Menu" {
+            var taken: Set<Rect<ScreenSpace>> = []
+            for child in nodes[i].children where nodes[child].item.role == "MenuItem" {
+                if let frame = nodes[child].item.frame, !frame.size.isEmpty, !taken.insert(frame).inserted { nodes[child].isListed = false }
+            }
+        }
         // Not visible in a picture, so whoever compares this with one can already do so while these are asked.
         let controls = nodes.indices.filter { nodes[$0].isListed && !nodes[$0].item.isDescribed && nodes[$0].item.role != "StaticText" && !structural.contains(nodes[$0].item.role) }
         for (i, details) in zip(controls, ask(controls.map { nodes[$0].handle }, before: deadline, details)) {
