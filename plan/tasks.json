@@ -432,6 +432,283 @@
    ]
   },
   {
+   "id": "P3B-A",
+   "phase": "3B",
+   "title": "Look first, on the user's own Mac",
+   "status": "todo",
+   "depends": [
+    "P2-D"
+   ],
+   "owns": [
+    "plan/LOOK-FIRST.md"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "The cause of the missing menu bar icon is written down, or what was ruled out",
+    "The speech engine and the English in use are known",
+    "48 spoken commands are recorded once and stay on the user's Mac"
+   ],
+   "needs": [
+    "About 40 minutes at their own Mac",
+    "Consent for each failed task that is recorded"
+   ]
+  },
+  {
+   "id": "P3B-B",
+   "phase": "3B",
+   "title": "Answers grow and are never rewritten",
+   "status": "todo",
+   "depends": [
+    "P2-D",
+    "P2-B"
+   ],
+   "owns": [
+    "Sources/OpenDiveCore/Reply/",
+    "Tests/OpenDiveCoreTests/Reply/",
+    "Sources/OpenDiveApp/Overlay/",
+    "Sources/OpenDiveApp/Bar/BarView.swift",
+    "Sources/OpenDiveApp/Bar/Face.swift"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "A recorded 20-step task replayed: the answer only grows by appending and holds no remark; the activity line changes at most once in 1.2 s",
+    "Screen recording of a 1,500-word replay: no finished line changes, and the window never animates because of text",
+    "Headings, nested lists, a table, code and quotes are right in light and dark; cut at every character, no raw marks show",
+    "No remote image is loaded; nothing in an answer can be clicked",
+    "A 300-word answer is still there after 10 minutes, scrolls, copies as Markdown and is in the history after a restart",
+    "A question answered in text costs one turn, not several"
+   ]
+  },
+  {
+   "id": "P3B-C",
+   "phase": "3B",
+   "title": "Honest steps and certain repairs",
+   "status": "todo",
+   "depends": [
+    "P1-B",
+    "P1-D",
+    "P2-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveCore/Runner/Witness.swift",
+    "Sources/OpenDiveCore/Snapshot.swift",
+    "Sources/OpenDiveModels/Prompt.swift",
+    "Sources/OpenDiveModels/Providers.swift"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "The wrong button beside the nameless printer icon is never reported as success",
+    "A nameless control carries its help text or identifier, cleaned and marked as a hint",
+    "A covered or disabled target is refused by code, with the reason",
+    "A task that goes in circles reaches the stronger model before it ends, and the bar says so",
+    "An unproven step is still unproven in the next turn",
+    "A provider without a key is not thereby 'on this Mac'"
+   ]
+  },
+  {
+   "id": "P3B-D",
+   "phase": "3B",
+   "title": "The measuring stick: real Mac apps",
+   "status": "todo",
+   "depends": [
+    "P1-E"
+   ],
+   "owns": [
+    "eval/divemac/",
+    "Sources/OpenDiveEval/",
+    "Tests/OpenDiveEvalTests/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "About 300 saved targets and 100 questions from 20 to 25 real apps, 100 single actions, 40 whole tasks, end states read by code",
+    "Baseline of 0.2.2's perception for three quick models and one strong one, with intervals, false 'done', time per task and cost",
+    "The suite run against itself shows its noise",
+    "An answer to: is it the input or the model?"
+   ],
+   "needs": [
+    "A Daytona Mac for a few days",
+    "Test accounts for Slack, Notion, Figma and Discord, with made-up content",
+    "A model budget: say the sum before the baseline runs"
+   ]
+  },
+  {
+   "id": "P3B-E",
+   "phase": "3B",
+   "title": "It sees: picture, outline, zoom",
+   "status": "todo",
+   "depends": [
+    "P3B-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveMac/Perception/",
+    "Tests/OpenDiveMacTests/Perception/",
+    "Sources/OpenDiveModels/Tools.swift"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "Every change is a switch, measured alone on P3B-D, and stays only if it wins",
+    "Named targets at least 97%, nameless icons at least 85%, median step at most 20% slower",
+    "Picture limits fit each model and route; none is refused or shrunk silently",
+    "Masks and private windows proved again for crops and zooms; covering instead of withholding is reviewed by somebody else first"
+   ]
+  },
+  {
+   "id": "P3B-F",
+   "phase": "3B",
+   "title": "It thinks: effort, task record, finish check",
+   "status": "todo",
+   "depends": [
+    "P3B-C",
+    "P3B-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveCore/Runner/Ledger.swift",
+    "Sources/OpenDiveCore/Runner/Rounds.swift",
+    "Sources/OpenDiveCore/Runner/TaskState.swift",
+    "Sources/OpenDiveModels/Catalogue.swift",
+    "Sources/OpenDiveModels/Exchange.swift",
+    "Sources/OpenDiveModels/Guides/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "With thinking on, no provider refuses a long history",
+    "Paired gain on whole tasks whose interval leaves out zero, or equal success with 15% less time or cost",
+    "False 'done' at most 2%",
+    "No loss on the 40 gate tasks and the safety tasks",
+    "ADR-0004 names the default model after this measurement"
+   ]
+  },
+  {
+   "id": "P3B-G",
+   "phase": "3B",
+   "title": "It hears and speaks",
+   "status": "todo",
+   "depends": [
+    "P2-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveMac/Voice/",
+    "Tests/OpenDiveMacTests/Voice/",
+    "Sources/OpenDiveVoice/Listen/",
+    "Sources/OpenDiveVoice/Cloud/",
+    "Tests/OpenDiveVoiceTests/Listen/",
+    "Tests/OpenDiveVoiceTests/Cloud/",
+    "eval/voice/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "Settings shows the engine and language in use",
+    "The bake-off of research/phase-3b/speech_engines.md on the user's 48 recordings names the winner in ADR-0005",
+    "Names are matched in code against real apps, files and contacts; two close ones lead to a question",
+    "A voice is chosen by name; Markdown is never read aloud",
+    "A model is downloaded only after a yes that names its size"
+   ],
+   "needs": [
+    "48 recordings from P3B-A",
+    "A higher Vercel budget, or no cloud engine is tested"
+   ]
+  },
+  {
+   "id": "P3B-H",
+   "phase": "3B",
+   "title": "It works while you speak",
+   "status": "todo",
+   "depends": [
+    "P3B-B",
+    "P3B-D"
+   ],
+   "owns": [
+    "Sources/OpenDiveVoice/Turn/",
+    "Tests/OpenDiveVoiceTests/Turn/",
+    "Sources/OpenDiveSession/Speech.swift",
+    "Sources/OpenDiveSession/Utterance/",
+    "Tests/OpenDiveSessionTests/Utterance/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "No click, key, scroll or address before the final words, in every run",
+    "A repair word anywhere in the sentence drops all early work",
+    "Speech during a task holds the next step; added words do not cancel the turn",
+    "A log per sentence with times and no content",
+    "Drafts: shadow mode first; live only if finished tasks come sooner and success does not fall, otherwise removed",
+    "Unwanted early steps at most 1% on ordinary and 3% on hard sentences, over at least 300 sentences"
+   ],
+   "needs": [
+    "A yes to ADR-0012",
+    "A yes before unfinished words or the screen are sent early"
+   ]
+  },
+  {
+   "id": "P3B-I",
+   "phase": "3B",
+   "title": "ChatGPT plan, and the Claude key card",
+   "status": "todo",
+   "depends": [
+    "P3B-C"
+   ],
+   "owns": [
+    "Sources/OpenDiveModels/Plan/",
+    "Sources/OpenDiveModels/ProviderClient.swift",
+    "Sources/OpenDiveModels/OpenAIFormat.swift",
+    "Sources/OpenDiveMac/Plan/",
+    "Tests/OpenDiveModelsTests/Plan/"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "Fake-server tests: declined, wrong state, rotated token, two refreshes at once, revoked, limit reached",
+    "The bar says that the screen goes to OpenAI",
+    "Never a silent change to a paid key",
+    "Click accuracy measured again with our own pointing tools",
+    "No Claude.ai login, token or hidden Claude Code anywhere; the test that forbids them stays",
+    "ADR-0004 amended first"
+   ],
+   "needs": [
+    "A live test with their ChatGPT account",
+    "Open Dive stays free and open source"
+   ]
+  },
+  {
+   "id": "P3B-J",
+   "phase": "3B",
+   "title": "It looks right: menu bar, one sign, settings",
+   "status": "todo",
+   "depends": [
+    "P2-C",
+    "P3B-B"
+   ],
+   "owns": [
+    "Sources/OpenDiveApp/Settings/",
+    "Sources/OpenDiveApp/Onboarding/",
+    "Sources/OpenDiveApp/Look.swift",
+    "Sources/OpenDiveApp/Bar/MenuBar.swift",
+    "Sources/OpenDiveCore/Theme/",
+    "Resources/Brand/",
+    "scripts/make-logo.py"
+   ],
+   "features": [],
+   "security": [],
+   "accept": [
+    "The user chose logo and settings from pictures before they were built",
+    "One silhouette in the code; a test compares tile, glyph and pointer",
+    "The app never claims that the menu bar icon is visible when it cannot know; everything can be reached without it",
+    "Six settings pages on macOS's own controls, usable by keyboard alone",
+    "Text 4.5:1, controls and states 3:1, light and dark, computed by a test"
+   ],
+   "needs": [
+    "Their choice from pictures",
+    "The answer of P3B-A about the icon"
+   ]
+  },
+  {
    "id": "P4-A",
    "phase": 4,
    "title": "Local models",
