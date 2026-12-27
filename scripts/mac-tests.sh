@@ -13,6 +13,9 @@ wanted="$*"; failed=0
 export OPENDIVE_LIVE_DESKTOP=1 STOP_RUNS="${STOP_RUNS:-1000}" CONTROL_FULL=""
 if wants full; then CONTROL_FULL=1; fi
 
+# A whole run decides about a build that somebody gets. Swift 6.4 may leave a file as it was although a type in it has grown, and
+# then programs crash or, worse, pass: 30 tests failed for that on 2026-12-27.
+[ "$filter" = . ] && rm -rf .build/debug .build/*/debug
 swift build --build-tests || exit 1
 . ./scripts/with-screen.sh
 xcrun swiftc -o .build/tidy scripts/tidy.swift && .build/tidy
@@ -24,7 +27,13 @@ guard=$!
 # In between the screen is cleared again: folders the driver's tests opened come up over our windows as soon as another app quits.
 # Before both what needs no screen, and the speech model, which takes the whole processor while it loads: beside them typing
 # stops halfway and a stop takes longer than it may.
-script -q test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests --skip OpenDiveMacTests # line by line; the log decides, below
+# What measures a stop or a limit runs alone, as in scripts/test.sh: beside the attack tests, which keep every core busy, it says nothing.
+alone='TaskRunnerTests|LimitTests|NumberTests|stopWorksWhateverHangs|instantMeansInstant|stopInTheLastWord|closingWaitsForNo|aLostSentence|aStopDoesNotWait'
+rm -f test.log
+if [ "$filter" = . ]; then
+  script -aq test.log swift test --skip-build --no-parallel --filter "$alone" --skip OpenDiveAppTests --skip OpenDiveMacTests
+  script -aq test.log swift test --skip-build --skip "$alone" --skip OpenDiveAppTests --skip OpenDiveMacTests
+else script -aq test.log swift test --skip-build --filter "$filter" --skip OpenDiveAppTests --skip OpenDiveMacTests; fi # line by line; the log decides, below
 script -aq test.log swift test --skip-build --filter "OpenDiveMacTests.VoiceTests.*($filter)"
 script -aq test.log swift test --skip-build --filter "OpenDiveMacTests.*($filter)" --skip OpenDiveMacTests.VoiceTests
 .build/tidy
