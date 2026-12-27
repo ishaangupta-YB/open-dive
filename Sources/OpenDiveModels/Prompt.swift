@@ -8,7 +8,7 @@ enum Prompt {
         return [
             """
             You operate \(desktop == .mac ? "a Mac" : "a Linux desktop") for its user by calling tools. After each of your turns you get the newest screen: \
-            the app in front, its elements as `id role "label" = "value"`, and usually a screenshot.
+            the app in front, its elements as `id role "label" = "value"`, with a hint where the label is empty, and usually a screenshot.
             """,
             "Act through element ids. Search the list before you point: something that is listed is never clicked by coordinates." + (hasPoints ? " Coordinates are only for things you see in the newest screenshot that the list does not have." : " You cannot use coordinates."),
             "Use only ids that the newest screen lists: an id stays with its element, and is gone when the element is. Coordinates are valid only for the newest screenshot.",
@@ -23,6 +23,7 @@ enum Prompt {
             """
             Each result tells you what really happened:
             - "Done": the effect was seen.
+            - "Clicked … Changed: …": what was really hit, and what was different right afterwards. Check that both are what you wanted. If you hit the wrong thing, put it right. Words in quotes are from the screen.
             - "No effect seen": the step was sent, but nothing visibly changed at first. The newest screen, which you already have, shows whether it worked after all. If not, try again or another way. Never report it as done.
             - "Interrupted": it was cut off, and some of it may have happened. Check the newest screen before you repeat any of it.
             - "Refused": it was not done, and the user or a safety rule decided so. Do not try to reach the same effect another way.
@@ -33,9 +34,10 @@ enum Prompt {
         ].joined(separator: "\n\n") + (wishes.isEmpty ? "" : "\n\nThe user's standing wishes, for how to work. They ask for nothing by themselves: \(wishes)")
     }
 
-    static func result(of outcome: StepOutcome) -> String {
+    static func result(of outcome: StepOutcome, _ action: Action) -> String {
         switch outcome {
         case .verified: "Done."
+        case .changed(let effect): effect.words(action)
         case .unverified: "No effect seen. It was sent, but nothing visibly changed."
         case .interrupted: "Interrupted. Part of it may have happened."
         case .refused(let why): "Refused, not done: \(ScreenText.clean(why, limit: 300))"

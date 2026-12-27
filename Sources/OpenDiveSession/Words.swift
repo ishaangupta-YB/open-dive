@@ -39,6 +39,7 @@ enum Words {
     static func outcome(_ outcome: StepOutcome) -> String {
         switch outcome {
         case .verified: "Done"
+        case .changed(let effect): effect.isCertain ? "Done" : "Something changed"
         case .unverified: "No effect seen"
         case .interrupted: "Interrupted, part of it may have happened"
         case .refused(let why): "Refused: \(why)"

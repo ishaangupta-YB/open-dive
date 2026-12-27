@@ -21,7 +21,7 @@ public final class SolutionModel: ModelClient, @unchecked Sendable {
 
     private func decide(_ history: [HistoryItem]) -> [ModelEvent] {
         if next < steps.count, case .result(let action, let outcome)? = history.last(where: { if case .result = $0 { true } else { false } }), tries > 0 {
-            var done = outcome == .verified
+            var done = outcome.worked
             if case .refused = steps[next] { if case .refused = outcome { done = true } else { done = false } }
             if case .wait = action { done = false }
             if case .scroll = steps[next] { done = false }
