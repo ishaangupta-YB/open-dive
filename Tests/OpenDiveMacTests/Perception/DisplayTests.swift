@@ -69,6 +69,9 @@ extension Live { @Suite struct DisplayTests {
     @Test func theSinglePictureIsAsExactAsTheStream() async throws {
         let fixture = FixtureApp(), display = try #require(WindowServer.displays().first)
         defer { fixture.stop() }
+        // The window of the test before is drawn for a while after its app is gone, and no list has it any more. That was board #97: once it
+        // stood below ours in the picture, and twice it was the "private app" that "shows in it".
+        _ = try await eventually("the windows of the test before are gone") { try await unprotectedPicture().leak() == nil ? true : nil }
         try await fixture.start("patch", ["100", "120", "200", "100"], in: MacDesktop())
         let stream = try await ScreenStream.start(.init(display: display.id, area: display.frame, limits: .standard, apps: [], windows: []))
         defer { stream.stop() }
