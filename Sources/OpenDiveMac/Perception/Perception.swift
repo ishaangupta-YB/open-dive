@@ -33,6 +33,8 @@ actor Perception {
     /// A window that closes, hides, minimises or moves is drawn for a while where no list of windows has it any more. macOS leaves private
     /// ones out of the picture nearly always, but not always (board #97), and then only our cover is left, which needs the place.
     private static let privateRest: UInt64 = 600
+    /// How often a picture had to wait for that, for the tests.
+    private(set) var privateWaits = 0
     /// Text that the last picture proved invisible. Readings without a picture leave it out too, so that the
     /// same screen is described in the same way.
     private var unseen: Set<Text> = []
@@ -244,9 +246,10 @@ actor Perception {
         return scene
     }
 
-    /// Ours do not count: they hold no secrets, and the pointer moves all the time.
+    /// Only what is really kept from us. Ours do not count: they hold no secrets, and the pointer moves all the time. Nor does an app that has
+    /// only just started and that nobody knows yet: it is hidden as well, but every start of an app would then cost 0.6 s.
     private func notePrivate(_ windows: [ScreenWindow], hidden: Set<pid_t>, _ rules: ViewingRules) {
-        let places = Dictionary(windows.filter { $0.processID != getpid() && (hidden.contains($0.processID) || rules.windows.contains($0.id)) }.map { ($0.id, $0.frame) }) { a, _ in a }
+        let places = Dictionary(windows.filter { $0.processID != getpid() && (rules.windows.contains($0.id) || hidden.contains($0.processID) && identity(of: $0.processID) != nil) }.map { ($0.id, $0.frame) }) { a, _ in a }
         if places != privatePlaces { (privatePlaces, privateSince) = (places, .now) }
     }
 
@@ -317,6 +320,7 @@ actor Perception {
             // Something private has just gone or moved. The picture waits until nothing of that can be on the screen any more.
             while privateSince + Self.privateRest > .now {
                 restless += 1
+                privateWaits += 1
                 guard restless <= 3 else { throw Withheld(reason: "a private window keeps moving") }
                 let end = privateSince + Self.privateRest
                 while end > .now { try await Task.sleep(for: .milliseconds(10)) }
