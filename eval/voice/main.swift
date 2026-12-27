@@ -7,7 +7,7 @@ import OpenDiveMac
 
 // The voice bake-off (P3-D), after research/notes/06, section 10. The same recordings go into every engine and code compares the words.
 //
-//   OpenDiveVoiceBench <folder of eval/voice/speak.sh> <engine,...> [noise in dB,...] [commands]
+//   OpenDiveVoiceBench <folder of eval/voice/speak.sh or record.html> <engine,...> [noise in dB,...] [commands]
 //
 // Engines: mac (only on a Mac), hears:<model> and talks:<model> at Vercel's gateway with VERCEL_API_KEY. Noise: clean, 20, 10, 5.
 // Writes one line for each recording to stdout and a table to stderr.
@@ -19,7 +19,9 @@ let arguments = CommandLine.arguments
 guard arguments.count >= 3 else { print("usage: OpenDiveVoiceBench <folder> <engine,...> [clean,20,10,5] [commands]"); exit(2) }
 let folder = URL(filePath: arguments[1]), engines = arguments[2].split(separator: ",").map(String.init)
 let noises = arguments.count > 3 ? arguments[3].split(separator: ",").map(String.init) : ["clean"], most = arguments.count > 4 ? Int(arguments[4])! : 1_000
-let commands = try JSONDecoder().decode([Command].self, from: Data(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "commands.json")))
+// Recordings of a person (record.html) bring their own sentences along, with the names of their apps, people and files.
+let theirs = folder.appending(path: "commands.json"), ours = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "commands.json")
+let commands = try JSONDecoder().decode([Command].self, from: Data(contentsOf: FileManager.default.fileExists(atPath: theirs.path) ? theirs : ours))
 let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".wav") }.sorted()
 
 // MARK: Sound

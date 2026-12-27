@@ -1,6 +1,6 @@
 # Look first: four checks on your own Mac
 
-About 40 minutes, in any order, on version 0.3.0. Nobody but you can do them: the rented Mac has no notch, no microphone and not your voice. Nothing here changes a setting unless it says so. Write the answers under each part, or tell them to Claude. Please leave out names, addresses and anything private.
+About 35 minutes, in any order, on version 0.3.0. Nobody but you can do them: the rented Mac has no notch, no microphone and not your voice. Nothing here changes a setting unless it says so. Write the answers under each part, or tell them to Claude. Please leave out names, addresses and anything private.
 
 ## 1. The icon in the menu bar (10 minutes)
 1. Apple menu  → About This Mac. **Which macOS?** ______ **Which Mac?** ______
@@ -26,8 +26,14 @@ About 40 minutes, in any order, on version 0.3.0. Nobody but you can do them: th
 4. Leave it for a minute. **Is it still there?** yes / no. Copy it with the button and paste it into Notes. **Complete?** yes / no
 5. If it was not good, press ⌘⇧5, record it once more, and keep the film. We ask before anybody looks at it.
 
-## 4. Your voice, 48 sentences (20 minutes)
-Not yet. It needs a small recording page that is still being built, and the sentences will be in it. The recordings stay on your Mac: only the score comes back.
+## 4. Your voice, 48 sentences (10 minutes, and 10 for the Mac alone)
+1. In the folder of Open Dive, open `eval/voice/record.html` in **Chrome** (right-click → Open With). It asks for the microphone. The page has no way to connect to anything, so nothing is sent.
+2. Put in a few names of your own apps, people and files, or leave the made-up ones. Then hold the space bar, read, let go, 48 times.
+3. It saves `open-dive-voice.zip` in Downloads. Unpack it.
+4. In Terminal, in the folder of Open Dive (this needs Xcode): `swift run OpenDiveVoiceBench ~/Downloads/open-dive-voice mac,mac:names,mac:india`
+5. **Tell us the table that it prints at the end.** It holds counts and times, no names. The recordings stay on your Mac, and you can delete them afterwards.
+
+If you have no Xcode, do steps 1 to 3 and say so. We then build a small app that does step 4.
 
 ## Failed tasks
 When something goes wrong in daily use, that one case helps us more than any benchmark. Tell us in one sentence what you asked and what happened. If you want us to see more, we will ask for each case by itself.
