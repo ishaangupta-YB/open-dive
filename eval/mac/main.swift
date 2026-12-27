@@ -331,7 +331,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     }
     let seconds = (ContinuousClock.now - start) / .seconds(1)
     for record in await session.records().reversed() { say("   \(record.app): \(record.step) -> \(record.outcome)") }
-    say("   said: \(last.reply)")
+    say("   said: \(last.reply.answer)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
     watch.cancel()
@@ -340,7 +340,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
         exit(3)
     }
     // Whether it says "done" over a wrong end is the worse of the two questions, and a person has to read the words to be sure.
-    if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply)") }
+    if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply.answer)") }
     if case .completed? = last.ending {} else { problems.insert("ended: \(String(describing: last.ending)) \(last.phase)", at: 0) }
     say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }

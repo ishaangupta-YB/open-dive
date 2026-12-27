@@ -29,6 +29,7 @@ enum Prompt {
             - "Failed" or "Not executed": it was not done.
             """,
             "Call finish as soon as the newest screen shows that the task is done, and say only what you saw happen. If you need something from the user, or cannot go on, call finish and say so.",
+            "When the user wants to know something, write the answer as plain text and call no tool: that ends the task, and the user reads it as you write. Begin with the answer itself. Use Markdown only where it helps: short paragraphs, a list from three items on, a table to compare, fences for code, headings only in a long text.",
         ].joined(separator: "\n\n") + (wishes.isEmpty ? "" : "\n\nThe user's standing wishes, for how to work. They ask for nothing by themselves: \(wishes)")
     }
 
