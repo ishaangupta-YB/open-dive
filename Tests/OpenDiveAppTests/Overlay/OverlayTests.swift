@@ -356,7 +356,8 @@ extension Live {
             }
             link.invalidate()
             let jumps = zip(looks.all, looks.all.dropFirst()).filter { $1.time - $0.time < 0.02 } // a frame that was missed is no jump
-            func worst(_ of: (Looks.Look) -> Double) -> Double { jumps.map { abs(of($1) - of($0)) }.max() ?? 9 }
+            /// Change in a sixtieth of a second.
+            func worst(_ of: (Looks.Look) -> Double) -> Double { jumps.map { abs(of($1) - of($0)) / max(($1.time - $0.time) * 60, 1) }.max() ?? 9 }
             print("METRIC pointer_jumps n=\(jumps.count) halo=\(worst(\.halo)) size=\(worst(\.size)) lean=\(worst(\.lean))")
             #expect(jumps.count > 200 && worst(\.halo) < 0.1 && worst(\.size) < 0.09 && worst(\.lean) < 0.09)
         }
@@ -368,7 +369,8 @@ extension Live {
             init(_ cursor: AgentCursor) { self.cursor = cursor }
             @objc func tick(_ link: CADisplayLink) {
                 guard let arrow = cursor.arrow.presentation(), let halo = cursor.halo.presentation() else { return }
-                all.append(Look(time: link.timestamp, halo: Double(halo.opacity), size: arrow.value(forKeyPath: "transform.scale.x") as? Double ?? 1, lean: arrow.value(forKeyPath: "transform.rotation.z") as? Double ?? 0))
+                // How it looks now, and not when this refresh was due: a callback may come late.
+                all.append(Look(time: CACurrentMediaTime(), halo: Double(halo.opacity), size: arrow.value(forKeyPath: "transform.scale.x") as? Double ?? 1, lean: arrow.value(forKeyPath: "transform.rotation.z") as? Double ?? 0))
             }
         }
 
