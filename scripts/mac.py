@@ -169,7 +169,7 @@ class Mac:
     def gate(self, tasks, runs="1", model="openrouter:anthropic/claude-haiku-5.5"):
         commit, folder = self.copy(), self.folder()
         # The key goes through a pipe: into no file and no list of arguments.
-        name = model.split(":")[0].upper() + "_API_KEY"
+        name = {"sybil": "SYBIL_KEY"}.get(model.split(":")[0], model.split(":")[0].upper() + "_API_KEY")
         if not os.environ.get(name): sys.exit(f"{name} is not set")
         pipe = f"{folder}.key"
         self.follow(f"cd {folder} && swift build --product OpenDiveMacGate < /dev/null && ./scripts/with-screen.sh .build/debug/OpenDiveMacGate {tasks} {runs} {model} < {pipe}", commit, pipe,
