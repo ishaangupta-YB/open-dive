@@ -202,4 +202,27 @@ extension Live.FinderTests {
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Images/a.txt").path))
         try await show(.icons, in: desktop)
     }
+
+    /// Finder's Edit menu tells of "Move Item Here" all the time, and shows it only while ⌥ is held.
+    @Test func hiddenEntriesOfAMenuAreNotListed() async throws {
+        let folder = try folder(["Images"], ["a.txt"]), desktop = MacDesktop()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await open(folder, in: desktop)
+        var s = try await desktop.observe(.elements)
+        #expect(await why(.click(.element(try file("a.txt", s, in: folder).id)), s, desktop) == nil)
+        #expect(await why(.key(.character("c"), modifiers: .command), try await desktop.observe(.elements), desktop) == nil)
+        s = try await desktop.observe(.elements)
+        // Into a folder that is chosen and not open: nothing can move, and the reason is said.
+        #expect(await why(.click(.element(try file("Images", s, in: folder).id)), s, desktop) == nil)
+        #expect(await why(.key(.character("v"), modifiers: [.command, .option]), try await desktop.observe(.elements), desktop)?.contains("folder that is open") == true)
+        s = try await desktop.observe(.elements)
+        let edit = try #require(s.elements.filter { $0.role == "MenuBarItem" }[safe: 3])
+        #expect(await why(.click(.element(edit.id)), s, desktop) == nil)
+        try await Task.sleep(for: .milliseconds(500))
+        s = try await desktop.observe(.elements)
+        let entries = s.elements.filter { $0.role == "MenuItem" && $0.frame?.size.isEmpty == false }
+        print("METRIC menu \(entries.map(\.label))")
+        #expect(entries.count > 5 && Set(entries.map(\.frame)).count == entries.count)
+        _ = await why(.key(.escape), s, desktop)
+    }
 }
