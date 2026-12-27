@@ -85,6 +85,9 @@ public actor TaskRunner {
     private var model: any ModelClient
     private var relief: (@Sendable () async -> (any ModelClient)?)?
     private let firstLook: ObservationDetail?
+    /// What is good to know about an app, by its bundle ID, and which ones have been told. Off unless somebody passes it (P3B-F).
+    private let guide: (@Sendable (_ bundleID: String) -> String?)?
+    private var guided: Set<String> = []
     private let work = Work()
     private let witness: Witness
     private let gate: Gate
@@ -128,13 +131,15 @@ public actor TaskRunner {
     /// - relief: gives the model that goes on, with the whole history, when this one is stuck. Asked once. Nil keeps this one.
     public init(driver: any DesktopDriver, model: any ModelClient, policy: any ActionPolicy, approver: any Approver,
                 judge: (any ActionJudge)? = nil, limits: RunLimits = RunLimits(), firstLook: ObservationDetail? = nil,
-                onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }, relief: (@Sendable () async -> (any ModelClient)?)? = nil) {
+                onEvent: @escaping @Sendable (RunnerEvent) -> Void = { _ in }, relief: (@Sendable () async -> (any ModelClient)?)? = nil,
+                guide: (@Sendable (String) -> String?)? = nil) {
         self.driver = driver
         self.model = model
         witness = Witness(driver: driver, work: work, limits: limits)
         gate = Gate(driver: driver, policy: policy, approver: approver, judge: judge, work: work, witness: witness, deadline: deadline, patience: limits.rest)
         self.limits = limits
         self.firstLook = firstLook
+        self.guide = guide
         self.relief = relief
         emit = onEvent
     }
@@ -297,6 +302,8 @@ public actor TaskRunner {
             inbox.append(.note("Your last step showed no effect at first. Since then something has changed. The newest screen shows whether it is what you wanted."))
         }
         unproven = nil
+        // Once for each app, before its first screen. By the bundle ID, which no page and no document can choose.
+        if guided.insert(planned.app.bundleID).inserted, let words = guide?(planned.app.bundleID) { inbox.append(.note(words)) }
         turns += 1
         history += inbox
         inbox = []
