@@ -32,7 +32,8 @@ struct Ledger: Sendable {
     mutating func doubt(_ summary: String) -> String? {
         guard !hasDoubted, let why = objection(to: summary) else { return nil }
         hasDoubted = true
-        return "Not finished yet. \(why) Check on the newest screen what is really there now. If something is left to do, do it. Then finish with a summary that says exactly what was done and what was not."
+        let once = last?.outcome == .unverified && last?.action.mayActWithoutTrace == true ? " Do not do the same step again only to be sure." : ""
+        return "Not finished yet. \(why) Check on the newest screen what is really there now. If something is left to do, do it.\(once) Then finish with a summary that says exactly what was done and what was not."
     }
 
     /// What speaks against these words.

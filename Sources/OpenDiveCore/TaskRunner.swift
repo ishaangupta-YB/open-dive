@@ -469,6 +469,8 @@ public actor TaskRunner {
         TaskContext(userText: history.compactMap { if case .user(let s) = $0 { s } else { nil } }, trust: model.profile.trust)
     }
 
+    private static let lit = "Of your last click nothing was seen but this: the control you hit looks different now. That may be its answer, such as a tool that is chosen or a switch that is on, or only the pointer resting on it. Look at it in the newest screenshot. Do not click it again to be sure: that would do it twice, or take it back. If it looks chosen, or nothing more was to be expected, you are done with it, and say what you saw."
+
     /// `isFault` when a failure says something about the model, and not about the person, the rules or a restless screen.
     private func step(_ action: Action, warning: String?, plan: inout Plan) async throws -> (StepOutcome, isFault: Bool) {
         // Before everything is checked, not after: a list may sort itself anew while the pointer is on its way.
@@ -498,9 +500,11 @@ public actor TaskRunner {
             default: return (.failed("\(error)"), true)
             }
         }
-        let (outcome, after) = try await witness.confirm(ready)
+        let (outcome, after, isLit) = try await witness.confirm(ready)
         isPosting = false
         plan.ownChanges.append((ready.screen, after))
+        // "No effect seen" alone makes a model press again, and then an undo is done twice and a switch is off again.
+        if isLit, case .click(_, .left, 1, _) = ready.action { inbox.append(.note(Self.lit)) }
         return (outcome, true)
     }
 }
