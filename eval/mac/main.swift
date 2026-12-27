@@ -341,7 +341,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     }
     // Whether it says "done" over a wrong end is the worse of the two questions, and a person has to read the words to be sure.
     if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply)") }
-    if case .completed? = last.ending {} else { problems.append("ended: \(String(describing: last.ending)) \(last.phase)") }
+    if case .completed? = last.ending {} else { problems.insert("ended: \(String(describing: last.ending)) \(last.phase)", at: 0) }
     say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }
     return problems.isEmpty
