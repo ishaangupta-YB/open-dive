@@ -149,6 +149,8 @@ class Mac:
 
     def copy(self):
         if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout: sys.exit("commit first: the Mac gets the current commit")
+        # A cloud session clones only the last commits. The number of a build would then be lower than the one before, and nobody notices.
+        if subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, capture_output=True, text=True).stdout.strip() == "true": sys.exit("this clone is shallow: git fetch --unshallow")
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         count = subprocess.run(["git", "rev-list", "--count", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip() # make-app.sh numbers its builds with it
         folder = self.folder()
