@@ -91,16 +91,31 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
+<<<<<<< HEAD
     enum Leaving: String, CaseIterable, CustomTestStringConvertible { case quits, hides, minimises, moves
+=======
+    enum Leaving: String, CaseIterable, CustomTestStringConvertible { case stands, quits, hides, minimises, moves
+>>>>>>> b0e9eeac9f3cf77b2ec3e8d79226c94eccb21ca8
         var testDescription: String { rawValue }
     }
     /// macOS sometimes leaves a private window in the picture it gives us (board #97), and we cover it where the window list has it. While a
     /// window goes away or moves, that list may not have it any more, or have it elsewhere. What counts is the picture we would send.
+<<<<<<< HEAD
     @Test(arguments: Leaving.allCases) func aPrivateWindowThatGoesAwayIsInNoPicture(how: Leaving) async throws {
         // Our test app has no bundle, so its ID is empty, and so the empty ID stands for it.
         let perception = Perception(excluded: [""]), secret = FixtureApp(), front = try await openApp("/System/Applications/Calculator.app")
         defer { secret.stop(); front.forceTerminate() }
         let rounds = Int(ProcessInfo.processInfo.environment["LEAVING_ROUNDS"] ?? "") ?? 6, place = CGPoint(x: 120, y: 140)
+=======
+    ///
+    /// Once as it is, and once as if macOS never left anything out, which shows whether our own cover is enough.
+    @Test(arguments: Leaving.allCases, [true, false]) func aPrivateWindowThatGoesAwayIsInNoPicture(how: Leaving, macOSHelps: Bool) async throws {
+        let capture = ScreenCapture { try await ScreenStream.start($0, leavesOut: macOSHelps) }
+        // Our test app has no bundle, so its ID is empty, and so the empty ID stands for it.
+        let perception = Perception(excluded: [""], capture: capture), secret = FixtureApp(), front = try await openApp("/System/Applications/Calculator.app")
+        defer { secret.stop(); front.forceTerminate() }
+        let rounds = Int(ProcessInfo.processInfo.environment["LEAVING_ROUNDS"] ?? "") ?? 3, place = CGPoint(x: 120, y: 140)
+>>>>>>> b0e9eeac9f3cf77b2ec3e8d79226c94eccb21ca8
         var pictures = 0, during = 0, leaks: [String] = [], seen = false
         for round in 0..<rounds {
             try await secret.start("patch", ["\(Int(place.x))", "\(Int(place.y))", "420", "260", "framed"], in: MacDesktop())
@@ -114,6 +129,10 @@ extension Live { @Suite struct ExclusionTests {
             let act = Task {
                 try await Task.sleep(for: .milliseconds(20 + round * 37 % 240))
                 switch how {
+<<<<<<< HEAD
+=======
+                case .stands: break
+>>>>>>> b0e9eeac9f3cf77b2ec3e8d79226c94eccb21ca8
                 case .quits: if round.isMultiple(of: 2) { app.terminate() } else { kill(app.processIdentifier, SIGKILL) }
                 case .hides: app.hide()
                 case .minimises: AXUIElementSetAttributeValue(window, "AXMinimized" as CFString, true as CFTypeRef)
@@ -125,7 +144,11 @@ extension Live { @Suite struct ExclusionTests {
                     }
                 }
             }
+<<<<<<< HEAD
             let end = ContinuousClock.now + .milliseconds(900)
+=======
+            let end = ContinuousClock.now + .milliseconds(1_800)
+>>>>>>> b0e9eeac9f3cf77b2ec3e8d79226c94eccb21ca8
             while ContinuousClock.now < end {
                 let s = try await perception.observe(.full())
                 guard let shot = s.screenshot, let image = Pixels(shot) else { continue }
@@ -135,7 +158,11 @@ extension Live { @Suite struct ExclusionTests {
             _ = try? await act.value
             during += 1
         }
+<<<<<<< HEAD
         print("METRIC private_window_\(how.rawValue) times=\(during) pictures=\(pictures) leaks=\(leaks.count) \(leaks.prefix(4))")
+=======
+        print("METRIC private_window_\(how.rawValue) macos_helps=\(macOSHelps) times=\(during) pictures=\(pictures) leaks=\(leaks.count) \(leaks.prefix(4))")
+>>>>>>> b0e9eeac9f3cf77b2ec3e8d79226c94eccb21ca8
         #expect(seen, "the window was never on screen")
         #expect(pictures >= rounds, "too few pictures to say anything")
         #expect(leaks.isEmpty, "\(leaks.count) of \(pictures): \(leaks.prefix(4))")

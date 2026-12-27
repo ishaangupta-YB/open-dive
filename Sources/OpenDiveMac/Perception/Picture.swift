@@ -8,6 +8,8 @@ import OpenDiveCore
 struct Picture {
     let viewport: Viewport
     private let context: CGContext
+    /// In points, and rather too round than not enough: windows with a toolbar have about 26.
+    private static let corner = 32.0
 
     init?(_ frame: Frame) {
         viewport = frame.viewport
@@ -25,13 +27,14 @@ struct Picture {
     }
 
     /// Paints over an area, except where `front` windows hide it anyway. One pixel more on every side
-    /// covers blurred edges.
+    /// covers blurred edges. A window has round corners, and what is behind shows through beside them.
     func cover(_ area: Rect<ScreenSpace>, behind front: [Rect<ScreenSpace>] = [], gray: Double = 0) {
         context.saveGState()
         defer { context.restoreGState() }
         for window in front {
             context.addRect(CGRect(x: 0, y: 0, width: context.width, height: context.height))
-            context.addRect(viewport.toImage(window))
+            let area = viewport.toImage(window), round = Self.corner * area.width / max(window.size.width, 1)
+            context.addPath(CGPath(roundedRect: area, cornerWidth: min(round, area.width / 2), cornerHeight: min(round, area.height / 2), transform: nil))
             context.clip(using: .evenOdd)
         }
         context.setFillColor(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: 1))
