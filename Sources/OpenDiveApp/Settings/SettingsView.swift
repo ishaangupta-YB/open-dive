@@ -112,6 +112,12 @@ private struct ModelPage: View {
                         if model.preferences.instructions.isEmpty { Text("For example: Write British English. Use Firefox for the web.").foregroundStyle(.pane(.second)).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true) }
                     }
                     .accessibilityLabel("Instructions for every task")
+                    // A tab inside these words means nothing, and somebody without a mouse would be caught here.
+                    .onKeyPress(keys: [.tab]) { press in
+                        let window = NSApp.keyWindow
+                        if press.modifiers.contains(.shift) { window?.selectPreviousKeyView(nil) } else { window?.selectNextKeyView(nil) }
+                        return .handled
+                    }
                 Hint("Sent to the model with each task. They cannot switch off a question or a limit.")
             }
             Section {
