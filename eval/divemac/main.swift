@@ -73,7 +73,8 @@ for scene in scenes where wanted?.contains(scene.name) ?? true {
             if isStill, next.screenshot != nil { break }
         }
         // The same screen again as the app sends it. The two can differ only by what moves by itself.
-        let sent = try await desktop.observe(.full(.standard)).screenshot
+        var sent = try await desktop.observe(.full(.standard)).screenshot
+        for _ in 0..<10 where sent == nil { try await Task.sleep(for: .milliseconds(300)); sent = try await desktop.observe(.full(.standard)).screenshot }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let saved = Saved(name: scene.name, app: last.app, elements: last.elements, viewport: last.screenshot?.viewport, sent: sent?.viewport, isPartial: last.isPartial, notes: last.notes, moreAbove: last.moreAbove.sorted(), moreBelow: last.moreBelow.sorted())

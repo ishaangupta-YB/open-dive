@@ -20,8 +20,8 @@
   {"name": "settings-dock", "app": "com.apple.systempreferences", "open": ["x-apple.systempreferences:com.apple.Desktop-Settings.extension"], "wait": 3, "keep": true},
   {"name": "settings-notifications", "app": "com.apple.systempreferences", "open": ["x-apple.systempreferences:com.apple.Notifications-Settings.extension"], "wait": 3, "keep": true},
   {"name": "calendar", "app": "com.apple.iCal", "open": ["-a", "Calendar"], "wait": 3},
-  {"name": "reminders", "app": "com.apple.reminders", "open": ["-a", "Reminders"], "wait": 3, "press": ["Continue"]},
-  {"name": "notes", "app": "com.apple.Notes", "open": ["-a", "Notes"], "wait": 3, "press": ["Continue"]},
+  {"name": "reminders", "app": "com.apple.reminders", "open": ["-a", "Reminders"], "wait": 3, "press": ["Not Now"]},
+  {"name": "notes", "app": "com.apple.Notes", "open": ["-a", "Notes"], "wait": 3, "press": ["Cancel"]},
   {"name": "maps", "app": "com.apple.Maps", "open": ["-a", "Maps"], "wait": 3},
   {"name": "music", "app": "com.apple.Music", "open": ["-a", "Music"], "wait": 3},
   {"name": "dictionary", "app": "com.apple.Dictionary", "open": ["-a", "Dictionary"], "wait": 3},
@@ -44,8 +44,8 @@
   {"name": "preview-text", "app": "com.apple.Preview", "open": ["-a", "Preview", "/tmp/divemac/Letter.pdf"], "wait": 2},
   {"name": "terminal", "app": "com.apple.Terminal", "open": ["-a", "Terminal", "/tmp/divemac/code"], "wait": 2},
   {"name": "xcode", "app": "com.apple.dt.Xcode", "open": ["-a", "Xcode"], "wait": 6},
-  {"name": "vscode", "app": "com.microsoft.VSCode", "open": ["-a", "Visual Studio Code", "/tmp/divemac/code/stock.py"], "wait": 8},
+  {"name": "vscode", "app": "com.microsoft.VSCode", "open": ["-a", "Visual Studio Code", "/tmp/divemac/code/stock.py"], "wait": 8, "press": ["Continue without Signing In"]},
   {"name": "obsidian", "app": "md.obsidian", "open": ["-a", "Obsidian"], "wait": 6},
   {"name": "vlc", "app": "org.videolan.vlc", "open": ["-a", "VLC"], "wait": 4},
-  {"name": "libreoffice", "app": "org.libreoffice.script", "open": ["-a", "/Users/lume/od/LibreOffice.app", "/tmp/divemac/Budget.csv", "--args", "--norestore", "--nologo"], "wait": 9}
+  {"name": "libreoffice", "app": "org.libreoffice.script", "open": ["-a", "/Users/lume/od/LibreOffice.app", "/tmp/divemac/Budget.csv", "--args", "--norestore", "--nologo"], "wait": 9, "press": ["OK"]}
 ]
