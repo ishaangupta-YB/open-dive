@@ -5,6 +5,8 @@ import Foundation
 /// was read once never changes.
 public struct Reply: Sendable, Hashable {
     public private(set) var remarks: [String] = []
+    /// Our own words on why it could not go on better, such as that the stronger model has no key. Also among the remarks.
+    public private(set) var notice: String?
     /// In Markdown, cleaned.
     public private(set) var answer = ""
     /// Nothing more comes in this task.
@@ -26,6 +28,11 @@ public struct Reply: Sendable, Hashable {
         guard !text.isEmpty, text != remarks.last else { return }
         remarks.append(text)
         remarks.removeFirst(max(0, remarks.count - Self.mostRemarks))
+    }
+
+    public mutating func explain(_ text: String) {
+        remark(text)
+        notice = remarks.last
     }
 
     /// The next piece of an answer that is still being written.

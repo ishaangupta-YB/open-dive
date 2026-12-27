@@ -847,7 +847,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             }
             return watched(model, for: receiver, id)
         } catch {
-            change { $0.reply.remark("This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
+            change { $0.reply.explain("This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
             return nil
         }
     }

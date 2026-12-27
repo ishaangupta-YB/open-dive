@@ -22,7 +22,7 @@ import Testing
         #expect(Set(answers).count > 20, "it was shown while it arrived")
         #expect(!answers.contains { $0.contains("Now I press") })
         #expect(end.reply == Reply(answer: Self.long, remarks: (1...20).map { "Now I press button \($0)." }) && end.steps == 20)
-        #expect(end.ending == .completed(Self.long))
+        #expect(end.ending == .completed(Self.long) && end.reply.notice == nil)
     }
 
     @Test func anAnswerInWordsCostsOneTurn() async {

@@ -246,7 +246,7 @@ private struct EndingRow: View {
                         if !face.title.isEmpty { Text(verbatim: face.title).font(.result).lineSpacing(3) }
                         if !face.hint.isEmpty { Text(verbatim: face.hint).font(.second).foregroundStyle(.theme(.mutedForeground)) }
                         // Why the stronger model could not help, for instance.
-                        if !isGood, let last = remarks.last { Text(verbatim: last).font(.second).foregroundStyle(.theme(.mutedForeground)) }
+                        if !isGood, let notice = state.reply.notice { Text(verbatim: notice).font(.second).foregroundStyle(.theme(.mutedForeground)) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
