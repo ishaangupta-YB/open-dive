@@ -34,6 +34,7 @@ public struct ModelInfo: Sendable, Hashable {
     /// How it writes points through our own tools, where that was measured. Otherwise it is calibrated.
     var points: CoordinateConvention?
     /// Keeps a request below the size where the price jumps.
+    /// Also where a cached token costs next to nothing: then one miss of the cache late in a long task costs as much as all turns before it.
     var screenTokens: Int?
 }
 
@@ -60,7 +61,7 @@ public enum ModelCatalogue {
         ModelInfo(id: "gemini-helium", name: "Gemini Helium", speed: .balanced, trust: .standard, effort: "minimal", price: Price(1.50, cached: 0.075, 7.50)),
         ModelInfo(id: "gemini-4-carbon", name: "Gemini 4 Carbon", speed: .strongest, trust: .standard, effort: "low", price: Price(4, cached: 0.20, 20)),
         ModelInfo(id: "deepseek-flash", name: "DeepSeek V4.1 Flash", speed: .fastest, trust: .strict, effort: "none",
-                  price: Price(0.15, cached: 0.003, 0.60, peakHours: [1, 2, 3, 6, 7, 8, 9]), points: .imagePixels),
+                  price: Price(0.15, cached: 0.003, 0.60, peakHours: [1, 2, 3, 6, 7, 8, 9]), points: .imagePixels, screenTokens: 30_000),
         ModelInfo(id: "qwen3-8-27b", name: "Qwen 3.8 27B", speed: .fastest, trust: .strict, effort: "none", price: Price(0.80, cached: 0.80, 4)),
         ModelInfo(id: "gemma-4-31b-it", name: "Gemma 4 31B", speed: .fastest, trust: .strict, effort: "none", price: Price(0.14, cached: 0.14, 0.40), points: .normalized(max: 1000)),
         ModelInfo(id: "particle-1", name: "Particle-1", speed: .fastest, trust: .strict, effort: "none", price: Price(0.07, cached: 0.07, 0.50), points: .imagePixels),
