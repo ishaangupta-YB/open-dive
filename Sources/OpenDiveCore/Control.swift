@@ -56,18 +56,55 @@ public struct AppCandidate: Hashable, Sendable {
 
     public enum Match: Hashable, Sendable { case none, one(AppCandidate), several([String]) }
 
-    /// The bundle ID, then the exact name, then a match that ignores case and accents. Two different apps
-    /// under one name are never guessed between.
+    /// The bundle ID, then the exact name, then a match that ignores case and accents, then how people say and mishear it: "vs code",
+    /// "chrome", "text edit", "safary". Two different apps under one name are never guessed between. An app that keeps secrets has
+    /// to be called by its name.
     public static func find(_ wanted: String, in apps: [AppCandidate]) -> Match {
         let wanted = wanted.hasSuffix(".app") ? String(wanted.dropLast(4)) : wanted
         if let exact = apps.first(where: { $0.bundleID == wanted }) { return .one(exact) }
         let key = ScreenText.matchKey(wanted)
-        for isMatch in [{ $0.names.contains(wanted) }, { ([$0.bundleID] + $0.names).contains { ScreenText.matchKey($0) == key } }] as [(AppCandidate) -> Bool] {
+        for isMatch in [{ $0.names.contains(wanted) }, { ([$0.bundleID] + $0.names).contains { ScreenText.matchKey($0) == key } },
+                        { !$0.keepsSecrets && $0.names.contains { SpokenName(key).means(SpokenName(ScreenText.matchKey($0))) } },
+                        { !$0.keepsSecrets && $0.names.contains { SpokenName(key).soundsLike(SpokenName(ScreenText.matchKey($0))) } }] as [(AppCandidate) -> Bool] {
             var hits: [AppCandidate] = []
             for app in apps where isMatch(app) && !hits.contains(where: { $0.bundleID == app.bundleID }) { hits.append(app) }
             if hits.count > 1 { return .several(hits.map(\.bundleID)) }
             if let hit = hits.first { return .one(hit) }
         }
         return .none
+    }
+
+    private var keepsSecrets: Bool { ([bundleID] + names).contains(where: Places.isSecretStore) }
+}
+
+/// A name as somebody says it, against the one that stands on the app.
+private struct SpokenName {
+    let words: [Substring], letters: [Character]
+    init(_ key: String) {
+        words = key.split { !$0.isLetter && !$0.isNumber }
+        letters = Array(words.joined())
+    }
+
+    /// The same without spaces, all of the words of a longer name, or its beginning in initials.
+    func means(_ app: SpokenName) -> Bool {
+        guard !words.isEmpty else { return false }
+        if letters == app.letters || String(letters) == "systempreferences" && String(app.letters) == "systemsettings" { return true }
+        if words.contains(where: { $0.count > 2 }), words.count < app.words.count, words.allSatisfy(app.words.contains) { return true }
+        return app.words.count > 2 && (2..<app.words.count).contains { n in
+            Array((app.words.prefix(n).compactMap(\.first).map(String.init) + app.words.dropFirst(n).map(String.init)).joined()) == letters
+        }
+    }
+
+    /// One wrong letter in five, two in nine. The first one is hardly ever misheard, and "Mail" is not "Maps".
+    func soundsLike(_ app: SpokenName) -> Bool {
+        let most = letters.count < 5 ? 0 : letters.count < 9 ? 1 : 2
+        guard most > 0, letters.first == app.letters.first, abs(letters.count - app.letters.count) <= most else { return false }
+        var last = Array(0...app.letters.count)
+        for (i, a) in letters.enumerated() {
+            var now = [i + 1]
+            for (j, b) in app.letters.enumerated() { now.append(min(last[j] + (a == b ? 0 : 1), last[j + 1] + 1, now[j] + 1)) }
+            last = now
+        }
+        return last[app.letters.count] <= most
     }
 }

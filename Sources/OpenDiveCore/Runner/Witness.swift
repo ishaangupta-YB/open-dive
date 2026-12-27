@@ -1,3 +1,4 @@
+import Foundation
 /// The one answer to "did it work?". An action counts as done only when its effect can be seen, in what
 /// accessibility says or, where that says nothing, in the pixels.
 ///
@@ -67,7 +68,8 @@ struct Witness: Sendable {
             guard let field = before.element(id) else { return false }
             return after.elements.contains { isStill(field, $0) && $0.value == text }
         case .openApp(let name):
-            return after.app.name.caseInsensitiveCompare(name) == .orderedSame || after.app.bundleID == name
+            // It may have been called "chrome". Whoever finds the app and whoever looks whether it is there go by the same rule.
+            return AppCandidate.find(name, in: [AppCandidate(names: [after.app.name], bundleID: after.app.bundleID, url: URL(filePath: "/"))]) != .none
         default:
             return !after.looksSame(as: before)
         }
