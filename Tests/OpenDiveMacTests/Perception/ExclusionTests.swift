@@ -91,18 +91,24 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
-    enum Leaving: String, CaseIterable, CustomTestStringConvertible { case stands, quits, hides, minimises, moves
-        var testDescription: String { rawValue }
-    }
+    private enum Leaving: String, CaseIterable { case stands, quits, hides, minimises, moves }
     /// macOS sometimes leaves a private window in the picture it gives us (board #97), and we cover it where the window list has it. While a
     /// window goes away or moves, that list may not have it any more, or have it elsewhere. What counts is the picture we would send.
     ///
     /// Once as it is, and once as if macOS never left anything out, which shows whether our own cover is enough.
-    @Test(arguments: Leaving.allCases, [true, false]) func aPrivateWindowThatGoesAwayIsInNoPicture(how: Leaving, macOSHelps: Bool) async throws {
+    @Test func aPrivateWindowThatGoesAwayIsInNoPicture() async throws {
+        // One for all of it: opened again while it is still going, macOS puts a box over the middle of the screen.
+        try await Task.sleep(for: .seconds(1.5)) // the test before may have had it too
+        let front = try await openApp("/System/Applications/Calculator.app")
+        defer { front.forceTerminate() }
+        for how in Leaving.allCases { for helps in [true, false] { try await watch(how, macOSHelps: helps, behind: front) } }
+    }
+
+    private func watch(_ how: Leaving, macOSHelps: Bool, behind front: NSRunningApplication) async throws {
         let capture = ScreenCapture { try await ScreenStream.start($0, leavesOut: macOSHelps) }
         // Our test app has no bundle, so its ID is empty, and so the empty ID stands for it.
-        let perception = Perception(excluded: [""], capture: capture), secret = FixtureApp(), front = try await openApp("/System/Applications/Calculator.app")
-        defer { secret.stop(); front.forceTerminate() }
+        let perception = Perception(excluded: [""], capture: capture), secret = FixtureApp()
+        defer { secret.stop() }
         let rounds = Int(ProcessInfo.processInfo.environment["LEAVING_ROUNDS"] ?? "") ?? 3, place = CGPoint(x: 120, y: 140)
         var pictures = 0, during = 0, leaks: [String] = [], seen = false
         for round in 0..<rounds {
@@ -140,9 +146,9 @@ extension Live { @Suite struct ExclusionTests {
             during += 1
         }
         print("METRIC private_window_\(how.rawValue) macos_helps=\(macOSHelps) times=\(during) pictures=\(pictures) leaks=\(leaks.count) \(leaks.prefix(4))")
-        #expect(seen, "the window was never on screen")
-        #expect(pictures >= rounds, "too few pictures to say anything")
-        #expect(leaks.isEmpty, "\(leaks.count) of \(pictures): \(leaks.prefix(4))")
+        #expect(seen, "\(how): the window was never on screen")
+        #expect(pictures >= rounds, "\(how): too few pictures to say anything")
+        #expect(leaks.isEmpty, "\(how), macOS helps: \(macOSHelps): \(leaks.count) of \(pictures): \(leaks.prefix(4))")
     }
 
     /// A real administrator prompt, found by the name the window server gives and not by our own list.
