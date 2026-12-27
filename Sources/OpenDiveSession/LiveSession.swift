@@ -160,7 +160,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         change {
             $0.phase = $0.hearing == nil && $0.understanding == nil ? .idle : .listening
             $0.ending = nil
-            $0.reply = ""
+            $0.reply = Reply()
         }
     }
 
@@ -205,7 +205,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             $0.phase = .working
             $0.label = "Getting ready"
             $0.instruction = text
-            $0.reply = ""
+            $0.reply = Reply()
             $0.ending = nil
             $0.question = nil
             $0.cursor = nil
@@ -263,7 +263,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func finish(_ job: Job, _ result: TaskResult) {
         remember(job, ending: Words.ending(result))
-        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / ")), for: job)
+        let answer: String? = if case .completed(let text) = result { text } else { nil }
+        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / "), answer: answer), for: job)
         guard self.job == nil else { return } // the next one has begun, and the state is about that
         guard !job.isEarly else {
             return change {
@@ -280,9 +281,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
             $0.cursor = nil
             $0.sendingTo = nil
             switch result {
-            case .completed(let text) where !text.isEmpty && !$0.reply.contains(text): $0.reply = Self.joined($0.reply, text)
+            case .completed(let text): $0.reply.add(text)
             default: break
             }
+            $0.reply.complete()
         }
         if job.preferences.replies != .off, let words = Words.aloud(result) { speak(words) }
     }
@@ -419,7 +421,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .answered(let text):
             // It answered a question, and nothing was done. A task that runs goes on.
             let text = ScreenText.clean(text, limit: 600)
-            if job != nil { change { $0.reply = Self.joined($0.reply, text) } } else { change { ($0.phase, $0.reply, $0.ending) = (.idle, text, .completed(text)) } }
+            if job != nil { change { $0.reply.add(text); $0.reply.breakParagraph() } } else { change { ($0.phase, $0.reply, $0.ending) = (.idle, Reply(answer: text), .completed(text)) } }
         case .closed(let problem): deafen(problem, isClosed: true)
         }
     }
@@ -593,7 +595,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let answer = await approver.approve(request)
         if await approver.hasGivenUp, current(id) != nil {
             let question = "You said no three times. What would you like me to do instead?"
-            change { $0.reply = Self.joined($0.reply, question) }
+            change { $0.reply.add(question) }
             await end(job, .stalled("you said no three times"))
         }
         return answer
@@ -842,15 +844,21 @@ public actor LiveSession: SessionEngine, ActionHistory {
             change { $0.label = "Trying a stronger model" }
             return watched(model, for: receiver, id)
         } catch {
-            change { $0.reply = Self.joined($0.reply, "This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
+            change { $0.reply.remark("This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
             return nil
         }
     }
 
     // MARK: What happens
 
-    private static let looking = "Looking at the screen"
-    private static func joined(_ a: String, _ b: String) -> String { a.isEmpty ? b : a.hasSuffix("\n") ? a + b : a + "\n" + b }
+    private static let looking = "Looking at the screen", answering = "Writing the answer"
+
+    /// What it said without going on to answer was a remark.
+    private func keepRemark(_ job: Job) {
+        let text = job.unspoken
+        job.unspoken = ""
+        if !text.allSatisfy(\.isWhitespace) { change { $0.reply.remark(text) } }
+    }
 
     private func handle(_ event: RunnerEvent, _ job: Job) async {
         switch event {
@@ -861,16 +869,22 @@ public actor LiveSession: SessionEngine, ActionHistory {
             change {
                 // This may arrive after the model was already asked.
                 if !job.hasAsked { $0.label = Self.looking }
-                if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
+                $0.reply.breakParagraph()
             }
-        case .text(let text):
-            change { $0.reply += text }
-            job.unspoken += text
+            keepRemark(job)
+            job.isAnswering = false
+        case .text(let text): if !job.isAnswering { job.unspoken += text }
+        case .answer(let piece):
+            (job.isAnswering, job.unspoken) = (true, "")
+            change {
+                $0.label = Self.answering
+                $0.reply.grow(piece)
+            }
         case .approaching(let place): change { $0.cursor = .init(at: place.center, step: $0.steps + 1) }
         case .acting(let step):
             // What it says before it does something. The last words of a task are its ending.
             if job.preferences.replies == .full, !job.unspoken.allSatisfy(\.isWhitespace) { speak(Words.aloud(job.unspoken), waits: true) }
-            job.unspoken = ""
+            keepRemark(job)
             job.step = step
             job.lastTier = step.tier
             job.appID = step.app.bundleID

@@ -88,7 +88,7 @@ enum Words {
 
     /// Short enough to listen to.
     static func aloud(_ text: String) -> String {
-        let text = ScreenText.clean(text)
+        let text = ScreenText.clean(Markdown(AnswerText.clean(text)).opening)
         guard text.count > 240 else { return text }
         let start = text.prefix(240)
         return start.lastIndex(where: ".!?".contains).map { String(start[...$0]) } ?? start + "…"

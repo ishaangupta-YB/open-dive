@@ -19,6 +19,8 @@ public struct RunLimits: Sendable {
     /// Consecutive turns that begin on a screen already seen in this task. Catches going in circles and
     /// waiting forever, where every single step looks fine.
     public var maxRevisits = 6
+    /// So many characters without a tool are no remark any more: it is an answer, and is shown while it arrives.
+    public var remarkLength = 280
     /// How long to let a scroll or an animation come to rest before showing the screen to the model.
     public var rest: Duration = .milliseconds(400)
     public init() {}
@@ -51,7 +53,10 @@ public enum RunnerEvent: Sendable, Hashable {
     }
 
     case observing
+    /// What the model says before it does something, or the beginning of an answer nobody can tell yet.
     case text(String)
+    /// The next piece of the answer. The first one repeats what this turn has said so far.
+    case answer(String)
     /// The model asked for something impossible. Nothing was done.
     case rejected(String)
     /// The pointer sets off for where the next step will be. Nothing is decided yet.
@@ -107,6 +112,8 @@ public actor TaskRunner {
     private var seen: Set<Int> = []
     private var revisits = 0
     private var lastTurnActed = false
+    /// It said once what it would do, and did nothing.
+    private var hasAnnounced = false
     /// True from the moment an action may have reached the screen until its outcome is known.
     private var isPosting = false
     private var usage = TokenUsage()
@@ -273,6 +280,7 @@ public actor TaskRunner {
         var hasDragged = false
         var hasShown = false
         var summary: String?
+        var said = "", isAnswer = false
         var record: Int?, steps: [String] = []
         events: for try await event in model.next(history) {
             try Task.checkCancellation()
@@ -280,6 +288,12 @@ public actor TaskRunner {
             case .text(let s):
                 history.append(.assistantText(s))
                 emit(.text(s))
+                said += s
+                // Not when it claims something nobody saw: that is settled at the end of the turn.
+                if isAnswer { emit(.answer(s)) } else if !acted, !looked, said.count >= limits.remarkLength, ledger.objection(to: said) == nil {
+                    isAnswer = true
+                    emit(.answer(said))
+                }
             case .turn(let t):
                 if let record { history[record] = .modelTurn(t) } else {
                     record = history.count
@@ -337,6 +351,14 @@ public actor TaskRunner {
         // A cancelled stream just ends, which must not look like a normal finish.
         try Task.checkCancellation()
 
+        // Words without a step are the answer, and the person has read them. To ask for them again would only change them.
+        if summary == nil, !acted, !looked, case let words = said.trimmingCharacters(in: .whitespacesAndNewlines), !words.isEmpty {
+            if hasAnnounced || !Ledger.announces(words) { summary = words } else {
+                hasAnnounced = true
+                history.append(.note("You said what you will do, but called no tool, so nothing was done. Do it now. If nothing is left to do, say what came of it."))
+                return stalled() ?? .next
+            }
+        }
         if summary == nil {
             switch rounds.note(steps) {
             case .fine: break

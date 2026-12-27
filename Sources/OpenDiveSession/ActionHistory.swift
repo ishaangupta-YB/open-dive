@@ -23,14 +23,17 @@ public struct ActionRecord: Sendable, Hashable, Identifiable, Codable {
     public var outcome: String
     /// What the person had asked for.
     public var instruction: String
+    /// What a finished task answered, in Markdown and whole. Only in the line that tells how it ended.
+    public var answer: String?
 
-    public init(id: UUID = UUID(), date: Date = Date(), app: String, step: String, outcome: String, instruction: String) {
+    public init(id: UUID = UUID(), date: Date = Date(), app: String, step: String, outcome: String, instruction: String, answer: String? = nil) {
         self.id = id
         self.date = date
         self.app = app
         self.step = step
         self.outcome = outcome
         self.instruction = instruction
+        self.answer = answer
     }
 }
 
@@ -44,6 +47,7 @@ struct ActionLog: Sendable {
         var record = record
         record.app = ScreenText.clean(record.app, limit: 60)
         (record.step, record.outcome, record.instruction) = (Self.line(record.step, isOurs: true), Self.line(record.outcome), Self.line(record.instruction))
+        record.answer = record.answer.map(Redaction.answer)
         try folder.make(Self.days)
         try folder.append(Self.encoder.encode(record) + Data("\n".utf8), to: "\(Self.days)/\(Self.day(record.date)).jsonl")
     }
