@@ -204,7 +204,14 @@ func singleActions(_ wanted: Substring) throws -> [GateTask] {
     let page = wanted.split(separator: ":").dropFirst().first
     return try JSONDecoder().decode([SingleAction].self, from: Data(try output("/usr/bin/python3", actionsScript, "list").utf8)).filter { page == nil || $0.page == page! || $0.id == page! }.map { action in
         GateTask(name: "act:\(action.id)", instruction: action.ask + " It is on the page in Safari. That is all.",
-                 prepare: { _ in _ = try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/go/\(action.page)") },
+                 prepare: { _ in
+                     _ = try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/go/\(action.page)")
+                     for _ in 0..<40 {
+                         if try output("/usr/bin/curl", "-s", "http://127.0.0.1:\(actionsPort)/seen") == "yes" { return }
+                         try await Task.sleep(for: .milliseconds(250))
+                     }
+                     throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "the page never came"])
+                 },
                  problems: { _ in
                      let did = ((try? String(contentsOf: didFile, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { try? JSONDecoder().decode(String.self, from: Data($0.utf8)) }
                      // While text is typed, a field says several times what stands in it.
@@ -460,6 +467,16 @@ if chosen.contains(where: { $0.name.hasPrefix("act:") }) {
     try await Task.sleep(for: .seconds(1))
     try shell("/usr/bin/open", "-a", "Safari", "http://127.0.0.1:\(actionsPort)/mail")
     try await Task.sleep(for: .seconds(3))
+    // What Safari still had open would lead the model astray.
+    if let safari = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first {
+        safari.activate()
+        try await Task.sleep(for: .milliseconds(500))
+        if let bar = attribute(AXUIElementCreateApplication(safari.processIdentifier), "AXMenuBar") {
+            func all(_ e: AXUIElement) -> [AXUIElement] { [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap(all) }
+            for item in all(bar as! AXUIElement) where attribute(item, "AXTitle") as? String == "Close Other Tabs" { AXUIElementPerformAction(item, "AXPress" as CFString) }
+        }
+        try await Task.sleep(for: .seconds(1))
+    }
 }
 var passed: [String: Int] = [:]
 for n in 1...runs {

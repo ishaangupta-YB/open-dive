@@ -5,7 +5,7 @@
   actions.py serve <port> <file>   the pages at /<page>; every event becomes a line in the file. /go/<page> empties it and moves the open tab there
 
 An event is the name of the control, with "=value" where it has one. Anything more or less than the wanted events is wrong."""
-import html, http.server, json, random, sys
+import html, http.server, json, sys, time
 
 SIGN = {"reply": "M9 4 4 8l5 4M4 8h6a5 5 0 0 1 5 5", "archive": "M2 3h12v3H2zM3 6v7h10V6M6 9h4", "trash": "M3 4h10M6 4V2h4v2M4 4l1 10h6l1-10", "flag": "M4 15V2h8l-2 3 2 3H4", "print": "M4 6V2h8v4M2 6h12v6H2zM4 10h8v4H4z",
         "star": "M8 1l2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z", "bell": "M4 11V7a4 4 0 0 1 8 0v4l1 1H3zM7 14h2", "clock": "M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1M8 4v4l3 2", "pen": "M2 14l1-4 8-8 3 3-8 8z", "eraser": "M2 10l6-6 6 5-5 5H6z",
@@ -82,11 +82,14 @@ def actions():
     return all_
 
 
-turn = [0, "mail"]
+turn, seen = [int(time.time()), "mail"], [0]  # never a number that an open tab has from an earlier run
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/seen":  # whether the page of this turn has been fetched
+            self.send_response(200); self.end_headers()
+            return self.wfile.write(b"yes" if seen[0] == turn[0] else b"no")
         if self.path.startswith("/go/") or self.path == "/now":
             if self.path != "/now":
                 turn[:] = [turn[0] + 1, self.path[4:]]
@@ -94,6 +97,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Cache-Control", "no-store"); self.end_headers()
             return self.wfile.write(json.dumps(turn).encode())
         body = pages().get(self.path.strip("/").split("?")[0])
+        if self.path == f"/{turn[1]}?{turn[0]}": seen[0] = turn[0]
         self.send_response(200 if body else 404); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store"); self.end_headers()
         self.wfile.write(((STYLE + body + SCRIPT.replace("NOW", str(turn[0]))) if body else "no such page").encode())
 
