@@ -4,7 +4,7 @@ import OpenDiveCore
 import OpenDiveMac
 
 // Saves screens of real Mac apps for layer 1 of DiveMac. Started by scripts/mac.py <id> record.
-//   OpenDiveRecorder <scenes.json> <folder> [name,...|all] [1512x982@2]
+//   OpenDiveRecorder <scenes.json> <folder> [name,...|all] [1512x982@2] [times]
 // The last one makes a second display of that size, @2 for Retina, moves every window there and adds the size to the name of the scene.
 // Every scene: open something, press a few keys if it says so, wait until it is still, look, save, close it again.
 
@@ -106,6 +106,24 @@ for var scene in scenes where wanted?.contains(scene.name) ?? true {
         try encoder.encode(saved).write(to: folder.appending(path: scene.name + ".json"))
         if let shot = last.screenshot { try shot.data.write(to: folder.appending(path: scene.name + (shot.mimeType == "image/png" ? ".png" : ".jpg"))) }
         if let sent { try sent.data.write(to: folder.appending(path: scene.name + ".sent." + (sent.mimeType == "image/png" ? "png" : "jpg"))) }
+        if arguments.contains("times") {
+            for isSharp in [false, true] {
+                let other = MacDesktop(isSharp: isSharp), clock = ContinuousClock()
+                var looks: [Double] = [], prints: [Double] = [], sheet: SignSheet?
+                for i in 0..<14 {
+                    let start = clock.now, s = try await other.observe(.full(.standard))
+                    sheet = await other.signs(in: s)
+                    let seen = clock.now
+                    _ = try await other.fingerprint()
+                    if i > 1, s.screenshot != nil { looks.append((seen - start) / .milliseconds(1)); prints.append((clock.now - seen) / .milliseconds(1)) }
+                }
+                looks.sort(); prints.sort()
+                if !looks.isEmpty { say("TIMES \(scene.name) sharp=\(isSharp): look and sheet p50 \(Int(looks[looks.count / 2])) ms, fingerprint p50 \(Int(prints[prints.count / 2])) ms, sheet \(sheet?.data.count ?? 0) bytes") }
+                if let sheet { try sheet.data.write(to: folder.appending(path: scene.name + (isSharp ? ".sharp" : ".soft") + ".jpg")) }
+                await other.releaseAll()
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
         let nameless = last.elements.count { $0.label.isEmpty && ["Button", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Link"].contains($0.role) }
         say("SCENE \(scene.name): \(last.elements.count) elements, \(nameless) nameless controls (\(last.elements.count { $0.hint != nil && $0.label.isEmpty }) with a hint), picture \(last.screenshot.map { "\(Int($0.viewport.image.width))x\(Int($0.viewport.image.height))" } ?? "WITHHELD")\(last.isPartial ? ", partial" : "") \(last.notes)")
         if scene.keep != true { NSRunningApplication.runningApplications(withBundleIdentifier: scene.app).first.map { if scene.app != "com.apple.finder" { _ = $0.forceTerminate() } } }

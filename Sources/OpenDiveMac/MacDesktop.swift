@@ -26,12 +26,12 @@ public actor MacDesktop: DesktopDriver {
     private nonisolated let showsSigns: Bool
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
-    public init(excluded: Set<String> = [], showsSigns: Bool = true) { self.init(excluded: excluded, showsSigns: showsSigns) { Permissions.accessibility } }
+    public init(excluded: Set<String> = [], showsSigns: Bool = true, isSharp: Bool = false) { self.init(excluded: excluded, showsSigns: showsSigns, isSharp: isSharp) { Permissions.accessibility } }
 
-    init(excluded: Set<String> = [], showsSigns: Bool = true, access: @escaping @Sendable () -> ControlAccess) {
+    init(excluded: Set<String> = [], showsSigns: Bool = true, isSharp: Bool = false, access: @escaping @Sendable () -> ControlAccess) {
         self.access = access
         self.showsSigns = showsSigns
-        perception = Perception(excluded: excluded)
+        perception = Perception(excluded: excluded, isSharp: isSharp)
     }
 
     /// Outside the actor on purpose: it must work while an accessibility call is stuck.
@@ -55,7 +55,7 @@ public actor MacDesktop: DesktopDriver {
         return snapshot
     }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
-    public nonisolated func signs(in snapshot: Snapshot) async -> SignSheet? { showsSigns ? SignSheet.draw(snapshot) : nil }
+    public nonisolated func signs(in snapshot: Snapshot) async -> SignSheet? { showsSigns ? await perception.signs(in: snapshot) : nil }
     public nonisolated func apply(_ preferences: Preferences) async {
         input.pace.withLock { $0 = preferences.pace }
         perception.apply(preferences)

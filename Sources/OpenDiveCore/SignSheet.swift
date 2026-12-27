@@ -19,9 +19,9 @@ public struct SignSheet: Sendable, Hashable {
     public static let labelHeight = 26.0
     private static let enlarged = 3.0, gap = 10.0, inset = 6.0, least = 60.0, width = 1200.0, most = 60
 
-    /// Nil when every control has a name, which is how it should be.
-    public static func layout(of s: Snapshot) -> Layout? {
-        guard let view = s.screenshot?.viewport else { return nil }
+    /// Nil when every control has a name, which is how it should be. `larger` is the same picture with more pixels, when there is one.
+    public static func layout(of s: Snapshot, from larger: Viewport? = nil) -> Layout? {
+        guard let view = larger ?? s.screenshot?.viewport else { return nil }
         let signs = s.elements.compactMap { e -> (Int, Rect<ImageSpace>, Size)? in
             guard pressed.contains(e.role) || toggled.contains(e.role) && max(e.frame?.size.width ?? 0, e.frame?.size.height ?? 0) > 17, !window.contains(e.subrole), !e.isSecure, e.label.allSatisfy(\.isWhitespace), let f = e.frame, view.screen.contains(f),
                   (6...64).contains(f.size.width), (6...64).contains(f.size.height) else { return nil }

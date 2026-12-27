@@ -4,9 +4,9 @@ import OpenDiveCore
 
 extension SignSheet {
     /// Costs a few milliseconds, and only on screens with controls that have no name.
-    static func draw(_ snapshot: Snapshot) -> SignSheet? {
-        guard let plan = layout(of: snapshot), let shot = snapshot.screenshot, let source = CGImageSourceCreateWithData(shot.data as CFData, nil),
-              let picture = CGImageSourceCreateImageAtIndex(source, 0, nil),
+    static func draw(_ snapshot: Snapshot, from larger: (image: CGImage, viewport: Viewport)? = nil) -> SignSheet? {
+        guard let plan = layout(of: snapshot, from: larger?.viewport), let shot = snapshot.screenshot,
+              let picture = larger?.image ?? CGImageSourceCreateWithData(shot.data as CFData, nil).flatMap({ CGImageSourceCreateImageAtIndex($0, 0, nil) }),
               let context = CGContext(data: nil, width: Int(plan.width), height: Int(plan.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
