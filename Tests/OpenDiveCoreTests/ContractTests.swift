@@ -39,11 +39,11 @@ import Testing
             case .user: "user"
             case .observation: "observation"
             case .modelTurn(let t): "turn \(t.payload[0])"
-            case .result(_, let o): "result \(o)"
+            case .result(_, let o): "result \(o.worked)"
             default: "\(item)"
             }
         }
-        #expect(kinds == ["user", "observation", "turn 2", "result verified"])
+        #expect(kinds == ["user", "observation", "turn 2", "result true"])
     }
 
     @Test func aCorrectionDuringAnActionComesAfterItsResult() async throws {
@@ -115,7 +115,7 @@ import Testing
             if repaints { await desk.when(click: "Brush") { $0.pixels = [9, 80, 0] } }
             let runner = Self.runner(desk, Self.click("Brush"))
             _ = await runner.run("x")
-            #expect(await runner.transcript.contains { if case .result(_, .verified) = $0 { true } else { false } } == repaints)
+            #expect(await runner.transcript.contains { if case .result(_, let o) = $0 { o.worked } else { false } } == repaints)
         }
     }
 

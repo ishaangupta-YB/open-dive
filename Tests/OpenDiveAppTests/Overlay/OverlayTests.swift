@@ -157,7 +157,7 @@ extension Live {
             defer { overlay.close(); card.panel.close() }
             /// The marks, and whether the card with the words is there.
             func shows(_ marks: [Mark.ID], words: Bool) -> Bool? { overlay.layout.items.map(\.id) == marks && card.panel.isThere == words ? true : nil }
-            engine.change { $0.phase = .working; $0.label = "Reading"; $0.reply.grow("Hello"); $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
+            engine.change { $0.phase = .working; $0.label = "Reading"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
             try await eventually("both") { shows([1], words: true) }
             let area = try #require(NSScreen.main?.visibleFrame)
             #expect(card.panel.frame.maxX > area.maxX - 30 && card.panel.frame.minY < area.minY + 30, "in the lower right corner")
@@ -174,7 +174,7 @@ extension Live {
             card.onClose()
             try await eventually("the command") { engine.commands == [.erase(1)] ? true : nil }
             #expect(shows([1], words: false) == true, "clearing the reply is nobody else's business")
-            engine.change { $0.reply.grow(" again") }
+            engine.change { $0.reply.grow("Hello") }
             engine.change { $0.marks = [] }
             try await eventually("nothing") { shows([], words: false) }
             func end(_ answer: String) { engine.change { $0.phase = .idle; $0.reply = Reply(answer: answer); $0.ending = .completed(answer) } }

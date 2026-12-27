@@ -16,7 +16,8 @@ public struct Provider: Sendable, Hashable {
     /// Images accepted per request.
     var maxImages: Int?
     /// Runs on the person's own computer: free, and nothing leaves it.
-    public var isLocal: Bool { keys.isEmpty }
+    /// Said on purpose for each: one without a key may just as well be a service somebody has signed in to.
+    public var isLocal = false
 
     enum Thinking: Sendable, Hashable {
         case none
@@ -44,8 +45,8 @@ public struct Provider: Sendable, Hashable {
         Provider(id: "sandbase-anthropic", name: "Sandbase", format: .anthropic, url: "https://api.sandbase.ai/v1/messages", keys: ["SANDBASE_API_KEY"]),
         Provider(id: "sandbase-openai", name: "Sandbase", format: .openAI, url: "https://api.sandbase.ai/v1/responses", keys: ["SANDBASE_API_KEY"]),
         Provider(id: "sandbase-gemini", name: "Sandbase", format: .gemini, url: "https://api.sandbase.ai/v1beta/interactions", keys: ["SANDBASE_API_KEY"]),
-        Provider(id: "ollama", name: "Ollama", format: .chat, url: "http://127.0.0.1:11434/v1/chat/completions"),
-        Provider(id: "lmstudio", name: "LM Studio", format: .chat, url: "http://127.0.0.1:1234/v1/chat/completions"),
-        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:9931/v1/chat/completions"),
+        Provider(id: "ollama", name: "Ollama", format: .chat, url: "http://127.0.0.1:11434/v1/chat/completions", isLocal: true),
+        Provider(id: "lmstudio", name: "LM Studio", format: .chat, url: "http://127.0.0.1:1234/v1/chat/completions", isLocal: true),
+        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:9931/v1/chat/completions", isLocal: true),
     ]
 }

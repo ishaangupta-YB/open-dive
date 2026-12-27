@@ -106,12 +106,15 @@ public actor TaskRunner {
     /// The last thing that was moved before this task.
     private var movesBefore: Int?
     private var resumeSignal: CheckedContinuation<Void, Never>?
+    private var hadOtherReasons = false
     private var fruitless = 0, failedChecks = 0, turns = 0, actions = 0
     private var ledger = Ledger()
     private var rounds = Rounds()
     private var seen: Set<Int> = []
     private var revisits = 0
     private var lastTurnActed = false
+    /// The screen on which a step had no effect that we could see. Slow pages show it a second later.
+    private var unproven: Snapshot?
     /// It said once what it would do, and did nothing.
     private var hasAnnounced = false
     /// True from the moment an action may have reached the screen until its outcome is known.
@@ -251,7 +254,7 @@ public actor TaskRunner {
 
     private func takeTurn() async throws -> Turn {
         emit(.observing)
-        if failedChecks >= limits.checksBeforeRelief, relief != nil { _ = await relieve(why: "You take over from another model that got stuck. Look at what it tried, and find another way.") }
+        if failedChecks >= limits.checksBeforeRelief, relief != nil { _ = await relieve(why: Self.stuck) }
         if lastTurnActed { try await witness.waitUntilStill() }
         lastTurnActed = false
         let detail = (turns == 0 ? firstLook : nil) ?? .full(model.profile.imageLimits)
@@ -266,16 +269,28 @@ public actor TaskRunner {
             inbox.append(.note("Your last scroll went too far to be sure: nothing you saw before is left, so there may be things in between that you have not seen. Scroll back by about half of it to check."))
         }
         scrolledFrom = []
+        if let before = unproven, !planned.looksSame(as: before) {
+            ledger.sawLateEffect()
+            inbox.append(.note("Your last step showed no effect at first. Since then something has changed. The newest screen shows whether it is what you wanted."))
+        }
+        unproven = nil
         turns += 1
         history += inbox
         inbox = []
         history.append(.observation(planned))
         var plan = Plan(screen: planned, pixels: await witness.pixels())
         revisits = seen.insert(planned.looks(with: plan.pixels)).inserted ? 0 : revisits + 1
-        if revisits >= limits.maxRevisits { return .done(.stalled("going in circles: the screen has been the same \(revisits) times")) }
+        if revisits >= limits.maxRevisits {
+            let times = revisits
+            guard await relieve(why: Self.stuck) else { return .done(.stalled("going in circles: the screen has been the same \(times) times")) }
+            history += inbox // it decides now, on this screen
+            inbox = []
+        }
 
         var allVerified = true
         var acted = false
+        /// Something was hit that the model did not name. It has to see what that was before it may say that it is done.
+        var isUnseen = false
         var looked = false
         var hasDragged = false
         var hasShown = false
@@ -317,7 +332,7 @@ public actor TaskRunner {
                 allVerified = false
                 failedChecks += 1
                 emit(.rejected(why))
-                if let end = stalled() { return end }
+                if let end = await stalled() { return end }
                 break events
             case .action(let action, let warning):
                 if let most = limits.maxActions, actions >= most { return .done(.limitReached("step limit")) }
@@ -335,14 +350,16 @@ public actor TaskRunner {
                 history.append(.result(action, outcome))
                 ledger.note(action, outcome)
                 emit(.outcome(action, outcome))
-                if outcome == .verified {
+                if outcome.worked {
+                    if case .changed(let effect) = outcome { isUnseen = !effect.isCertain }
                     if case .scroll = action, let before = plan.ownChanges.last?.before { scrolledFrom.append(before) }
-                    if !action.isIdle { (fruitless, failedChecks) = (0, 0) }
+                    if !action.isIdle { (fruitless, failedChecks, hadOtherReasons) = (0, 0, false) }
                 } else {
                     // The rest of the batch assumed this worked.
                     allVerified = false
                     if isFault { failedChecks += 1 }
-                    if let end = stalled() { return end }
+                    if outcome == .unverified { unproven = plan.ownChanges.last?.before }
+                    if let end = await stalled(isFault: isFault) { return end }
                     break events
                 }
             case .finished(let s): summary = s
@@ -356,17 +373,21 @@ public actor TaskRunner {
             if hasAnnounced || !Ledger.announces(words) { summary = words } else {
                 hasAnnounced = true
                 history.append(.note("You said what you will do, but called no tool, so nothing was done. Do it now. If nothing is left to do, say what came of it."))
-                return stalled() ?? .next
+                return await stalled() ?? .next
             }
         }
         if summary == nil {
             switch rounds.note(steps) {
             case .fine: break
             case .tell(let what): history.append(.note(what))
-            case .stuck(let times): return .done(.stalled("the same steps \(times) times without an end"))
+            case .stuck(let times): return await relieve(why: Self.stuck) ? .next : .done(.stalled("the same steps \(times) times without an end"))
             }
         }
         if let summary {
+            if allVerified, isUnseen {
+                history.append(.note("Not finished yet. Your last step hit something you had not named. Its result says what that was and what changed. If that is not what the user wanted, put it right."))
+                return .next
+            }
             if allVerified {
                 if let doubt = ledger.doubt(summary) {
                     failedChecks += 1
@@ -381,7 +402,7 @@ public actor TaskRunner {
             }
             history.append(.note("Not finished: the last action had no confirmed effect. Look again before finishing."))
         } else if !acted, !hasShown { // explaining is what was asked for; `maxRevisits` ends it if it never does
-            if let end = stalled() { return end }
+            if let end = await stalled() { return end }
             if !looked { history.append(.note("Continue with an action, or finish.")) }
         }
         return .next
@@ -393,17 +414,23 @@ public actor TaskRunner {
         relief = nil
         guard let other = try? await work.run({ await ask() }) else { return false }
         model = other
-        (fruitless, revisits, seen) = (0, 0, [])
+        (fruitless, revisits, seen, failedChecks) = (0, 0, [], 0)
         rounds.startAnew()
         inbox.append(.note(why))
         return true
     }
 
-    /// Counts a step that got nowhere. Looking again counts too, so a model cannot look forever.
-    private func stalled() -> Turn? {
+    /// Counts a step that got nowhere. Looking again counts too, so a model cannot look forever. Whoever helps out is asked before
+    /// the task is given up, unless the person, a rule or a restless screen was in the way: a stronger model would meet the same.
+    private func stalled(isFault: Bool = true) async -> Turn? {
         fruitless += 1
-        return fruitless >= limits.maxFruitlessSteps ? .done(.stalled("no progress after \(fruitless) attempts")) : nil
+        if !isFault { hadOtherReasons = true }
+        guard fruitless >= limits.maxFruitlessSteps else { return nil }
+        let times = fruitless
+        if !hadOtherReasons, await relieve(why: Self.stuck) { return .next }
+        return .done(.stalled("no progress after \(times) attempts"))
     }
+    private static let stuck = "You take over from another model that got stuck. Look at what it tried, and find another way."
 
     // MARK: One action
 

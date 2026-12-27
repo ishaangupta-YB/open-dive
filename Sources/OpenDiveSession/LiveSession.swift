@@ -841,7 +841,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 job.trust = .strict
                 job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: .strict)
             }
-            change { $0.label = "Trying a stronger model" }
+            change {
+                $0.label = "Trying a stronger model"
+                $0.reply.remark("The model got stuck, so a stronger one goes on: \(ModelSpec(spec).model). It costs more.")
+            }
             return watched(model, for: receiver, id)
         } catch {
             change { $0.reply.remark("This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
@@ -897,7 +900,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             // Without a step it was turned down before it began, perhaps after a question.
             let label = job.step?.label ?? job.asked?.targetLabel, app = job.step?.app.name ?? job.asked?.app.name ?? ""
             let words = Words.done(action, on: label)
-            if outcome == .verified { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
+            if outcome.worked { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
             note(ActionRecord(app: app, step: words, outcome: Words.outcome(outcome) + (job.asked == nil || job.step == nil ? "" : job.wentUnasked ? ", without asking you" : ", after you agreed"),
                               instruction: job.said.joined(separator: " / ")), for: job)
             (job.step, job.asked) = (nil, nil)

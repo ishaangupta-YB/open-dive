@@ -26,8 +26,8 @@ public struct UIElement: Hashable, Sendable, Codable {
     /// For example "SearchField". Empty when the app gives none.
     public var subrole: String
     public var label: String
-    /// Everything else the app says about it: description, help, developer identifier. Not shown to the
-    /// model. The policy reads it, because a button's label may hide what the button does.
+    /// Everything else the app says about it: description, help, developer identifier. Shown to the
+    /// model only for something without a name, as `hint`. The policy reads it, because a button's label may hide what the button does.
     public var hints: [String]
     /// Always nil for secure fields. The driver must not read the value at all.
     public var value: String?
@@ -268,6 +268,7 @@ public struct Snapshot: Sendable, Hashable {
         for e in listed.map({ elements[$0] }) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
             var line = "e\(number(of: e)) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
+            if let hint = e.hint { line += " (hint: \"\(hint)\")" }
             if e.isSecure { line += " (hidden value)" }
             else if let v = e.value, !v.isEmpty { line += " = \"\(ScreenText.clean(v, limit: maxTextLength))\"" }
             if e.isFocused { line += " focused" }

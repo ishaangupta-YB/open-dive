@@ -17,8 +17,15 @@ struct Ledger: Sendable {
     mutating func note(_ action: Action, _ outcome: StepOutcome) {
         hasWritten = hasWritten || action.mayWrite && outcome.mayHaveHappened
         guard !action.isPassive else { return }
-        if outcome == .verified { worked += 1 }
+        if outcome.worked { worked += 1 }
         last = (action, outcome)
+    }
+
+    /// The effect of the last step came later than we waited for it.
+    mutating func sawLateEffect() {
+        guard let last, last.outcome == .unverified else { return }
+        self.last = (last.action, .verified)
+        worked += 1
     }
 
     /// What to tell the model instead of accepting its summary. Nil when nothing speaks against it.
@@ -34,10 +41,13 @@ struct Ledger: Sendable {
         let isLong = summary.count > Self.long
         guard let last else { return Self.claimsDeed(summary) ? "Your answer says that you did something, but no step of this task did anything." : nil }
         let denies = Self.denies(summary)
+        // After a click that hit something else "not done" is the truth.
+        let isSure = if case .changed(let effect) = last.outcome { effect.isCertain } else { true }
         let why: String
         switch last.outcome {
-        case .verified where denies && !isLong:
+        case .verified where denies && !isLong && isSure, .changed where denies && !isLong && isSure:
             why = "Your summary says that something was not done, but your last step (\(last.action.kind)) was seen to work\(worked > 1 ? ", like \(worked - 1) before it" : "")."
+        case .unverified where !denies: why = "Your last step (\(last.action.kind)) was sent, but nobody saw it have any effect, and your summary does not say so."
         case .refused where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was refused and was not done."
         case .failed where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) failed and was not done."
         case .interrupted where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was interrupted, and only part of it may have happened."
@@ -104,7 +114,7 @@ struct Ledger: Sendable {
 
 extension StepOutcome {
     /// Not refused, and not failed before anything was sent.
-    fileprivate var mayHaveHappened: Bool { switch self { case .verified, .unverified, .interrupted: true; case .refused, .failed: false } }
+    fileprivate var mayHaveHappened: Bool { switch self { case .verified, .changed, .unverified, .interrupted: true; case .refused, .failed: false } }
 }
 
 extension Action {

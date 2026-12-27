@@ -129,7 +129,9 @@ public struct Markdown: Sendable, Hashable {
                     var rows: [[Line]] = []
                     i += 2
                     while i < lines.count, case .row? = starts(lines[i]) { rows.append(cells(lines[i], count: sides.count, isOpen: isLast(i))); i += 1 }
-                    out.append(.table(sides: sides, header: header, rows: rows))
+                    // A longer row makes its column wider and moves all the others, so a table is shown when it is whole.
+                    let mayGoOn = isOpen && (i >= lines.count || i == lines.count - 1 && lines[i].allSatisfy(\.isWhitespace))
+                    if !mayGoOn { out.append(.table(sides: sides, header: header, rows: rows)) }
                 } else if isOpen, i + 2 >= lines.count {
                     i = lines.count // whether it is a table shows with the next line
                 } else {

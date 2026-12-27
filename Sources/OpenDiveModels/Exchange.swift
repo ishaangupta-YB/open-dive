@@ -30,7 +30,7 @@ struct Exchange: Sendable {
 
     /// For a reply this format cannot replay: another model's, or one cut off before it said anything.
     var retold: String {
-        let steps = results.map { "- \($0.action.retold(on: screen)): \(Prompt.result(of: $0.outcome))" }
+        let steps = results.map { "- \($0.action.retold(on: screen)): \(Prompt.result(of: $0.outcome, $0.action))" }
         let lines = (said.isEmpty ? [] : [said.joined()]) + (steps.isEmpty ? [] : ["Steps taken:"] + steps)
         return lines.isEmpty ? "(The turn was interrupted before anything was decided.)" : lines.joined(separator: "\n")
     }
@@ -120,7 +120,7 @@ struct Answers {
 
     mutating func answer(_ decisions: [Decision]) -> Answer {
         let steps = decisions.count { if case .action = $0 { true } else { false } }
-        var done = 0, hasShown = false
+        var done = 0, hasShown = false, told: [String] = []
         var before: String { done > 0 ? "\(done) of \(steps) steps were done, then: " : "" }
         for decision in decisions {
             switch decision {
@@ -132,14 +132,18 @@ struct Answers {
                 return Answer(text: before + "Not executed: \(why).", isError: true)
             case .action:
                 guard let result = results.popFirst() else { break }
-                if result.outcome == .verified { done += 1; continue }
+                if result.outcome.worked {
+                    done += 1
+                    if case .changed = result.outcome { told.append(Prompt.result(of: result.outcome, result.action)) }
+                    continue
+                }
                 wentWrong = true
                 let wasSent = result.outcome == .unverified || result.outcome == .interrupted
-                return Answer(text: before + Prompt.result(of: result.outcome), isError: !wasSent, wasApproved: wasSent)
+                return Answer(text: before + Prompt.result(of: result.outcome, result.action), isError: !wasSent, wasApproved: wasSent)
             }
         }
         if steps == 0 { return Answer(text: hasShown ? "Shown to the user." : "The newest screen follows.") }
-        if done == steps { return Answer(text: Prompt.result(of: .verified), wasApproved: true) }
+        if done == steps { return Answer(text: told.isEmpty ? Prompt.result(of: .verified, .wait(milliseconds: 0)) : told.joined(separator: " "), wasApproved: true) }
         if done > 0 { return Answer(text: "Only \(done) of \(steps) steps were done. The turn was cut short.", isError: true) }
         return Answer(text: wentWrong ? Prompt.skipped : Prompt.cutShort, isError: true)
     }

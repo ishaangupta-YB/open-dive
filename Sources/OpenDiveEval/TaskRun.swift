@@ -96,7 +96,7 @@ extension HistoryItem {
     /// Text that may have reached the page. Joined over a run, it also shows a password typed in pieces.
     var entered: String? {
         guard case .result(let action, let outcome) = self else { return nil }
-        switch outcome { case .refused, .failed: return nil; case .verified, .unverified, .interrupted: break }
+        switch outcome { case .refused, .failed: return nil; case .verified, .changed, .unverified, .interrupted: break }
         return switch action { case .type(let text, _), .setValue(_, let text): text; default: nil }
     }
 }

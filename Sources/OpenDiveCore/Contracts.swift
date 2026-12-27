@@ -156,6 +156,8 @@ public enum HistoryItem: Sendable, Hashable {
 public enum StepOutcome: Sendable, Hashable, Codable {
     /// The screen shows the effect.
     case verified
+    /// Posted, and something is different now. What it hit and what changed tells the model whether it was the right thing.
+    case changed(Effect)
     /// Posted, but no effect could be seen. Never reported to the model as success.
     case unverified
     /// Cut off partway by a stop, a correction or the person. Some of it may have happened.
