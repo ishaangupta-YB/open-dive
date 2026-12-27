@@ -235,7 +235,7 @@ private struct ControlPage: View {
     var body: some View {
         Form {
             Section("When does it ask you?") {
-                Picker("When does it ask you?", selection: Binding(get: { model.preferences.approvals }, set: choose)) {
+                Picker("When does it ask you?", selection: Binding(get: { model.preferences.approvals }, set: { choose($0) })) {
                     ForEach(Preferences.Approvals.allCases, id: \.self) { mode in
                         VStack(alignment: .leading, spacing: 2) { Text(verbatim: mode.name); Hint(mode.hint) }.padding(.vertical, 3).accessibilityElement(children: .combine).tag(mode)
                     }

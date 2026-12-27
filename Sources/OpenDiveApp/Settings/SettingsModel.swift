@@ -9,7 +9,8 @@ import OpenDiveVoice
 @MainActor @Observable final class SettingsModel {
     @ObservationIgnored let app: AppContext
     let desk: ModelDesk
-    var page = SettingsPage.general, mainPage = MainPage.home
+    var page = SettingsPage.general
+    var mainPage = MainPage.home
     /// Single windows that are hidden (F-31), until they close. No preference, because a window has no lasting name.
     private(set) var hiddenWindows: [Screens.Window] = []
     private(set) var records: [ActionRecord] = []
