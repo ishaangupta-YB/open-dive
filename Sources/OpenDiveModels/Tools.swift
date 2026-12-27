@@ -43,7 +43,7 @@ extension Tool {
         Tool(name: "set_value", about: "Replace everything in a text field, choose an entry of a popup by its exact name, or move a slider. Not for menus or checkboxes: click those.",
              parameters: [element, need("text", "string", "The new value, or the name of the entry")]),
         Tool(name: "scroll_element", about: "Scroll a listed element.", parameters: [element] + scrolling),
-        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Of files and folders, exactly this one and those in `with` travel; they need not be selected before. This is how files are moved: one call for each folder, not copy and paste. From one cell of a sheet to another it selects everything between. To select rows or text, click the first, then the last with modifiers shift.",
+        Tool(name: "drag_element", about: "Drag one listed element onto another, such as a file onto a folder. Of files and folders, this one and those in `with` travel; they need not be selected before. Without `with`, files that are selected together travel together. This is how files are moved: one call for each folder, not copy and paste. From one cell of a sheet to another it selects everything between. To select rows or text, click the first, then the last with modifiers shift.",
              parameters: [element, need("to", "string", "Id of the element to drop it on. Two may have the same name: a file goes to one marked folder, not to the sidebar"),
                           may("with", "string", "Ids of more files or folders that go to the same place, separated by spaces, such as e14 e15")]),
         Tool(name: "open_app", about: "Open an installed application or bring it to the front. Not for a section, tab or page inside one.", parameters: [need("name", "string", "Its name, such as Notes")]),
@@ -103,8 +103,8 @@ struct ToolDecoder {
     private func byName(_ decision: Decision) -> Decision {
         guard case .action(.drag(let from, let to)) = decision, let screen, let file = screen.file(at: from) else { return decision }
         guard case .element = from, case .element = to else {
-            let onto = screen.element(for: to).map { ", and its end is on e\(screen.number(of: $0))" } ?? ""
-            return .reject("files are not dragged by coordinates. The start is on e\(screen.number(of: file))\(onto). Use drag_element with the ids you mean")
+            let onto = screen.file(at: to).map { "e\(screen.number(of: $0))" } ?? "the folder's id"
+            return .reject("files are not dragged by coordinates, which are easily off by a row. What you pointed at is drag_element with \"id\": \"e\(screen.number(of: file))\", \"to\": \"\(onto)\". Check that these are the ones you mean, and call that")
         }
         return decision
     }
@@ -197,9 +197,12 @@ struct ToolDecoder {
         let chosen = screen.elements.filter { $0.isSelected && screen.file(at: .element($0.id))?.id == $0.id && Self.place($0) == Self.place(first) }.map(\.id)
         let drag = Decision.action(.drag(from: .element(first.id), to: to))
         if Set(chosen) == Set(named.map(\.id)) || named.count == 1 && !chosen.contains(first.id) { return [drag] }
-        if named.count == 1, chosen.count > 1 {
-            let more = screen.elements.filter { chosen.contains($0.id) && $0.id != first.id }.prefix(40).map { "e\(screen.number(of: $0))" }.joined(separator: " ")
-            throw Problem("other files are selected too. Say which ones travel: pass \"with\": \"\(more)\" for all of them, or click the one alone first")
+        if named.count == 1, chosen.count > 1, chosen.contains(first.id) {
+            let others = screen.elements.filter { chosen.contains($0.id) && $0.id != first.id }
+            // Who selects three files and drags one means all three. But a folder among them once went along into another by accident.
+            guard others.contains(where: { if case .folder? = $0.entry { true } else { false } }) else { return [drag] }
+            let more = others.prefix(40).map { "e\(screen.number(of: $0))" }.joined(separator: " ")
+            throw Problem("a folder is selected too, and would travel along. Say which ones travel: pass \"with\": \"\(more)\" for all of them, or click the one alone first")
         }
         // A click on the only chosen name would begin to rename it.
         let start: [Decision] = chosen == [first.id] ? [] : [.action(.click(.element(first.id)))]
