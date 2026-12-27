@@ -6,6 +6,8 @@ public enum ModelError: ModelFailure, Hashable, Sendable {
     case missingKey(provider: String, variable: String)
     case badKey(provider: String)
     case noCredit(provider: String)
+    /// There may be credit left: somebody set a limit on what may be spent, and it is reached.
+    case budgetSpent(provider: String)
     case rateLimited(provider: String, retryAfter: Double?)
     /// Models that cost nothing have limits of their own. `isForToday` when waiting a minute does not help.
     case freeLimit(provider: String, retryAfter: Double?, isForToday: Bool)
@@ -65,6 +67,9 @@ extension ModelError: CustomStringConvertible {
         case .missingKey(let p, let v): "no API key for \(p). Add one in settings, or set \(v)"
         case .badKey(let p): "\(p) did not accept the API key. Check that it is complete and still active"
         case .noCredit(let p): "the \(p) account has no credit left, or this key reached its limit"
+        case .budgetSpent(let p):
+            "the budget set at \(p) is used up, so no model answers there until it is raised"
+                + (p.hasPrefix("Vercel") ? " on vercel.com, in AI Gateway under Budgets & Spend" : " in your account") + ". Raise it, or choose another provider in Settings"
         case .rateLimited(let p, let s): "\(p) is limiting requests. Try again \(Self.inTime(s))"
         case .freeLimit(let p, let s, false): "this free model at \(p) is busy, or you reached its limit of requests per minute. Try again \(Self.inTime(s)), or choose a paid model"
         case .freeLimit(let p, let s, true): "you have used up today's free requests at \(p). They are back \(s == nil ? "tomorrow" : Self.inTime(s)). To go on now, choose a paid model, or add credit at \(p), which can raise the limit"
@@ -105,6 +110,7 @@ extension ModelError {
         if says("content_policy", "content_filter", "moderation") || blocked.contains(code) { return .declined(provider: p, reason: ScreenText.clean(reason, limit: 300)) }
         if says("free tier users do not have access", "byok_requires_paid_credits") { return .needsCredit(provider: p, model: model) } // Vercel's
         if says("matching your data policy") { return .privacySettings(provider: p, model: model) } // OpenRouter's
+        if says("budget exceeded", "quota_for_entity_exceeded") { return .budgetSpent(provider: p) } // Vercel's
         if status == 402 || says("insufficient_quota", "insufficient balance", "credit balance", "billing_error", "insufficient credits", "key limit exceeded", "requires more credits", "quota_exceeded") {
             return .noCredit(provider: p)
         }

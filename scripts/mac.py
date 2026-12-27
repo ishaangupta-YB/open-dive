@@ -189,7 +189,7 @@ class Mac:
         done = 0
         while "mac-tests: exit" not in (text := (self.read(log) or b"").decode(errors="replace")):
             for line in text[done:].splitlines():
-                if any(m in line for m in ("error:", "✘", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
+                if any(m in line for m in ("error:", "✘", "↳", "METRIC", "MUTATION", "RUN", "GATE", "Test run with", "waiting for the screen")): print(line[:300], flush=True)
             done = text.rfind("\n") + 1
             time.sleep(6)
         print(text[done:][-1500:])

@@ -238,6 +238,8 @@ import Testing
         (429, #"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#, .noCredit(provider: "P")),
         (400, #"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}"#, .noCredit(provider: "P")),
         (403, #"{"error":{"message":"Key limit exceeded (total limit)","code":403}}"#, .noCredit(provider: "P")),
+        // As Vercel sent it on 2026-12-27.
+        (402, #"{"error":{"message":"Team budget exceeded. Current spend: $3.00, limit: $3.00. To keep sending requests, a team owner or AI Gateway Budget Manager needs to raise the team budget in AI Gateway Budgets & Spend (https://vercel.com/d?to=x).","type":"quota_for_entity_exceeded"}}"#, .budgetSpent(provider: "P")),
         (429, #"{"error":{"type":"rate_limit_error","message":"slow down"}}"#, .rateLimited(provider: "P", retryAfter: nil)),
         (400, #"{"error":{"message":"foo/bar is not a valid model ID","code":400}}"#, .modelNotFound(provider: "P", model: "m")),
         (404, "", .modelNotFound(provider: "P", model: "m")),
@@ -250,6 +252,11 @@ import Testing
         (400, #"{"error":"plain words"}"#, .badRequest(provider: "P", reason: "plain words")),
     ]) func theReasonIsNamedCorrectly(_ status: Int, _ body: String, _ expected: ModelError) {
         #expect(ModelError.from(status: status, body: Data(body.utf8), retryAfter: nil, provider: "P", model: "m") == expected)
+    }
+
+    @Test func aSpentBudgetSaysWhereToRaiseIt() {
+        #expect("\(ModelError.budgetSpent(provider: "Vercel"))".contains("vercel.com, in AI Gateway under Budgets & Spend"))
+        #expect(!"\(ModelError.budgetSpent(provider: "P"))".contains("vercel") && !ModelError.budgetSpent(provider: "P").mayWorkElsewhere && !ModelError.budgetSpent(provider: "P").isRetryable)
     }
 
     @Test func noConnectionIsNotBlamedOnTheProvider() {
