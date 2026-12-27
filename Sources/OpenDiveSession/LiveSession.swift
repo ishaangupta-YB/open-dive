@@ -859,7 +859,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.requests.insert(nextRequest)
         change {
             $0.sendingTo = receiver.isOnThisMac ? nil : receiver.name
-            if !job.hasAsked { $0.label = "Thinking" }
+            // Each time: the line named the last step for as long as the model thought about the next one, so it said "Opening Safari" while
+            // the page had long been read. The bar lets no line go sooner than it can be read.
+            $0.label = "Thinking"
         }
         job.hasAsked = true
         job.times?.note(.asked)
