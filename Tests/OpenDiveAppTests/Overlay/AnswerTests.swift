@@ -38,7 +38,7 @@ extension Live {
         /// 1,500 words with everything in them.
         static let long = (1...13).map { "# Part \($0)\n\n" + everything + "\n\nThis part ends here, with a few more words so that it is long enough to be a page of text that somebody would really read from its beginning to its end. " }.joined(separator: "\n")
 
-        private func picture(_ view: some View, width: Double = 340) throws -> NSBitmapImageRep {
+        private func drawn(_ view: some View, width: Double = 340) throws -> NSBitmapImageRep {
             let host = NSHostingView(rootView: view.frame(width: width).padding(12).foregroundStyle(.theme(.popoverForeground)).background(.theme(.popover)))
             host.appearance = NSApp.appearance
             host.frame.size = host.fittingSize
@@ -52,7 +52,7 @@ extension Live {
             _ = NSApplication.shared
             NSApp.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
             defer { NSApp.appearance = nil }
-            let image = try picture(AnswerView(Self.everything))
+            let image = try drawn(AnswerView(Self.everything))
             try save(try #require(image.cgImage), "answer-\(isDark ? "dark" : "light").png")
             // Nothing in it is a link, and nobody made it load one.
             for case .paragraph(let line) in Markdown("[a](https://x.example) ![b](https://x.example/b.png)").blocks { #expect(line.styled.runs.allSatisfy { $0.link == nil }) }
@@ -65,7 +65,7 @@ extension Live {
             defer { NSApp.appearance = nil }
             var before: NSBitmapImageRep?, compared = 0
             for n in stride(from: 3, through: Self.everything.count, by: 7) {
-                let now = try picture(AnswerView(String(Self.everything.prefix(n)), isOpen: n < Self.everything.count))
+                let now = try drawn(AnswerView(String(Self.everything.prefix(n)), isOpen: n < Self.everything.count))
                 if let before, let a = before.bitmapData, let b = now.bitmapData {
                     // The last two lines of the one before may still have been growing.
                     let rows = before.pixelsHigh - Int(56 * Double(before.pixelsHigh) / before.size.height)

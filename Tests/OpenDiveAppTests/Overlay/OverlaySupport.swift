@@ -148,3 +148,10 @@ extension Overlay {
         for panel in panels.values { panel.orderOut(nil) }
     }
 }
+
+/// For somebody to look at, in `dist`.
+func save(_ image: CGImage, _ name: String) throws {
+    let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../dist").standardizedFileURL
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
+}
