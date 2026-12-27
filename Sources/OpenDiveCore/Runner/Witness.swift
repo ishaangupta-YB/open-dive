@@ -8,15 +8,17 @@ struct Witness: Sendable {
     let work: Work
     let limits: RunLimits
 
-    func confirm(_ done: Gate.Cleared) async throws -> (StepOutcome, Snapshot) {
-        if done.action.isIdle { return (.verified, done.screen) } // done once performed; a hover often shows nothing
+    /// `isLit`: nothing was seen to happen, but the control itself looks different.
+    func confirm(_ done: Gate.Cleared) async throws -> (outcome: StepOutcome, after: Snapshot, isLit: Bool) {
+        if done.action.isIdle { return (.verified, done.screen, false) } // done once performed; a hover often shows nothing
         let baseline = VisualBaseline(earlier: done.earlier, now: done.latest, target: done.target?.frame)
         let deadline = ContinuousClock.now + limits.settle
         while true {
             let after = try await look()
-            if Self.hasEffect(done.action, before: done.screen, after: after) { return (Self.outcome(done, after), after) }
-            if let baseline, baseline.shows(changeIn: await pixels()) { return (Self.outcome(done, after), after) }
-            guard ContinuousClock.now < deadline else { return (.unverified, after) }
+            if Self.hasEffect(done.action, before: done.screen, after: after) { return (Self.outcome(done, after), after, false) }
+            let picture = baseline == nil ? nil : await pixels()
+            if let baseline, baseline.shows(changeIn: picture) { return (Self.outcome(done, after), after, false) }
+            guard ContinuousClock.now < deadline else { return (.unverified, after, baseline?.showsOnlyTarget(changedIn: picture) ?? false) }
             try await Task.sleep(for: limits.settlePoll)
         }
     }

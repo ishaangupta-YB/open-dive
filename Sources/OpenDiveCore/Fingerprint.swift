@@ -57,4 +57,11 @@ struct VisualBaseline: Sendable {
         guard let after, let changed = after.changedCells(from: before) else { return false }
         return !changed.subtracting(restless).subtracting(target.map { before.cells(touching: $0) } ?? []).isEmpty
     }
+
+    /// The control looks different, and nothing else does. No proof: the pointer rests on it.
+    func showsOnlyTarget(changedIn after: Fingerprint?) -> Bool {
+        guard let after, let target, let changed = after.changedCells(from: before) else { return false }
+        let own = before.cells(touching: target), all = changed.subtracting(restless)
+        return !all.isEmpty && all.isSubset(of: own)
+    }
 }

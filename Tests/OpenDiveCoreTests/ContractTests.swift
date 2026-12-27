@@ -106,6 +106,25 @@ import Testing
         #expect(base?.shows(changeIn: print([0, 0, 99, 90])) == true)
         #expect(base?.shows(changeIn: nil) == false)
         #expect(VisualBaseline(earlier: nil, now: print([0, 0, 0, 0]), target: nil) == nil)
+
+        #expect(base?.showsOnlyTarget(changedIn: print([255, 0, 0, 90])) == true)
+        #expect(base?.showsOnlyTarget(changedIn: print([255, 0, 0, 0])) == true, "the video goes on")
+        #expect(base?.showsOnlyTarget(changedIn: print([255, 99, 0, 90])) == false, "something else as well")
+        #expect(base?.showsOnlyTarget(changedIn: print([0, 0, 0, 90])) == false, "nothing at all")
+    }
+
+    /// "No effect seen" alone made a model press "undo" twice (DiveMac, 2026-12-27).
+    @Test func aControlThatOnlyLooksDifferentIsNoSuccessAndNoReasonToPressAgain() async {
+        for lights in [true, false] {
+            let desk = FakeDesktop(items: [.init("Button", "Undo", frame: Rect(x: 0, y: 0, width: 1, height: 1))])
+            await desk.configure { $0.pixels = [0, 0, 0] }
+            if lights { await desk.when(click: "Undo") { $0.pixels = [90, 0, 0] } }
+            let runner = Self.runner(desk, Self.click("Undo"))
+            _ = await runner.run("x")
+            let transcript = await runner.transcript
+            #expect(transcript.contains { if case .result(_, .unverified) = $0 { true } else { false } }, "it is not called a success")
+            #expect(transcript.contains { if case .note(let n) = $0 { n.contains("Do not click it again") } else { false } } == lights)
+        }
     }
 
     @Test func aRepaintedCanvasIsAVerifiedEffect() async {
