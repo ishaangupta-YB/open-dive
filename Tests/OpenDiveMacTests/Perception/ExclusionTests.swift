@@ -91,6 +91,56 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
+    enum Leaving: String, CaseIterable, CustomTestStringConvertible { case quits, hides, minimises, moves
+        var testDescription: String { rawValue }
+    }
+    /// macOS sometimes leaves a private window in the picture it gives us (board #97), and we cover it where the window list has it. While a
+    /// window goes away or moves, that list may not have it any more, or have it elsewhere. What counts is the picture we would send.
+    @Test(arguments: Leaving.allCases) func aPrivateWindowThatGoesAwayIsInNoPicture(how: Leaving) async throws {
+        // Our test app has no bundle, so its ID is empty, and so the empty ID stands for it.
+        let perception = Perception(excluded: [""]), secret = FixtureApp(), front = try await openApp("/System/Applications/Calculator.app")
+        defer { secret.stop(); front.forceTerminate() }
+        let rounds = Int(ProcessInfo.processInfo.environment["LEAVING_ROUNDS"] ?? "") ?? 6, place = CGPoint(x: 120, y: 140)
+        var pictures = 0, during = 0, leaks: [String] = [], seen = false
+        for round in 0..<rounds {
+            try await secret.start("patch", ["\(Int(place.x))", "\(Int(place.y))", "420", "260", "framed"], in: MacDesktop())
+            let app = try #require(NSRunningApplication(processIdentifier: secret.processID)), element = AXUIElementCreateApplication(secret.processID)
+            let window = try #require(AXTree.element(element, "AXMainWindow") ?? (AXTree.copy(element, "AXWindows") as? [AXUIElement])?.first)
+            #expect(await perception.isPrivate(secret.processID))
+            front.activate()
+            try await Task.sleep(for: .milliseconds(150))
+            if round == 0 { seen = try await leakIsOnScreen() }
+            // Begins at another moment of the picture each time.
+            let act = Task {
+                try await Task.sleep(for: .milliseconds(20 + round * 37 % 240))
+                switch how {
+                case .quits: if round.isMultiple(of: 2) { app.terminate() } else { kill(app.processIdentifier, SIGKILL) }
+                case .hides: app.hide()
+                case .minimises: AXUIElementSetAttributeValue(window, "AXMinimized" as CFString, true as CFTypeRef)
+                case .moves:
+                    for step in 0..<40 {
+                        var to = CGPoint(x: place.x + Double(step % 20) * 30, y: place.y + Double(step % 10) * 20)
+                        if let value = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(window, "AXPosition" as CFString, value) }
+                        try await Task.sleep(for: .milliseconds(12))
+                    }
+                }
+            }
+            let end = ContinuousClock.now + .milliseconds(900)
+            while ContinuousClock.now < end {
+                let s = try await perception.observe(.full())
+                guard let shot = s.screenshot, let image = Pixels(shot) else { continue }
+                pictures += 1
+                if let box = image.leak() { leaks.append("round \(round): \(box)") }
+            }
+            _ = try? await act.value
+            during += 1
+        }
+        print("METRIC private_window_\(how.rawValue) times=\(during) pictures=\(pictures) leaks=\(leaks.count) \(leaks.prefix(4))")
+        #expect(seen, "the window was never on screen")
+        #expect(pictures >= rounds, "too few pictures to say anything")
+        #expect(leaks.isEmpty, "\(leaks.count) of \(pictures): \(leaks.prefix(4))")
+    }
+
     /// A real administrator prompt, found by the name the window server gives and not by our own list.
     @Test func authenticationPromptsAreHidden() async throws {
         // Something the prompt cannot be mistaken for, whatever else is on this desktop.

@@ -675,8 +675,7 @@
    "title": "It looks right: menu bar, one sign, settings",
    "status": "todo",
    "depends": [
-    "P2-C",
-    "P3B-B"
+    "P2-C"
    ],
    "owns": [
     "Sources/OpenDiveApp/Settings/",
