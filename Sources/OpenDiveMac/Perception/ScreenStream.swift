@@ -50,7 +50,8 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     private init(_ setup: Setup) { self.setup = setup }
 
     /// Throws `cannotHide` rather than starting when something that must stay private could be seen.
-    static func start(_ setup: Setup) async throws -> ScreenStream {
+    /// `leavesOut` is false only in a test, which plays a macOS that puts private windows into the picture all the same.
+    static func start(_ setup: Setup, leavesOut: Bool = true) async throws -> ScreenStream {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == setup.display }) else { throw CaptureError.noFrame }
         let apps = content.applications.filter { setup.apps.contains($0.processID) }
@@ -58,7 +59,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         let present = Set(WindowServer.windows().map(\.processID))
         guard Set(apps.map(\.processID)).isSuperset(of: setup.apps.intersection(present)) else { throw CaptureError.cannotHide }
 
-        let me = ScreenStream(setup), filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: windows)
+        let me = ScreenStream(setup), filter = SCContentFilter(display: display, excludingApplications: leavesOut ? apps : [], exceptingWindows: leavesOut ? windows : [])
         let area = Rect<ScreenSpace>(display.frame), scale = Double(filter.pointPixelScale)
         let size = Viewport.fittedImageSize(for: Size(width: area.size.width * scale, height: area.size.height * scale),
                                             maxLongEdge: setup.limits.maxLongEdge, maxPixels: setup.limits.maxPixels)
