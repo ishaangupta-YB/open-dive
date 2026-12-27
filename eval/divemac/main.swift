@@ -44,7 +44,7 @@ try FileManager.default.createDirectory(at: folder, withIntermediateDirectories:
 _ = await MainActor.run { NSApplication.shared }
 let large = arguments.count > 4 ? arguments[4] : nil
 let sides = large?.split(separator: "@")[0].split(separator: "x").compactMap { Int($0) } ?? []
-let second = sides.count == 2 ? VirtualDisplay(width: sides[0], height: sides[1], retina: large?.hasSuffix("@2") ?? false) : nil
+let second = sides.count == 2 ? VirtualDisplay(width: sides[0], height: sides[1], retina: large?.hasSuffix("@2") ?? false, serial: sides[0]) : nil // macOS remembers the mode of a serial number
 if large != nil {
     guard let second else { say("SCENE no such display"); exit(2) }
     second.move(x: Int32(CGDisplayBounds(CGMainDisplayID()).width), y: 0) // beside the first, never a mirror of it (board #55)
