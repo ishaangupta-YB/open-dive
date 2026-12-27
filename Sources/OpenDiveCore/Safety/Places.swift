@@ -40,6 +40,8 @@ public enum Places {
         case money
         /// Amounts here are content, not prices.
         case documents
+        /// Return works out the result, whatever has the focus, and "Delete" takes back a digit.
+        case calculator
     }
 
     static func kinds(ofApp bundleID: String) -> Set<Kind> {
@@ -94,7 +96,7 @@ public enum Places {
                 "org.libreoffice.script", "org.openoffice.script", "com.apple.preview", "com.apple.textedit", "com.apple.notes", "com.apple.ical", "com.apple.reminders", "com.apple.calculator",
             ]),
         ]
-        var map: [String: Set<Kind>] = [:]
+        var map: [String: Set<Kind>] = ["com.apple.calculator": [.calculator]]
         for (kind, ids) in lists { for id in ids { map[id, default: []].insert(kind) } }
         return map
     }()

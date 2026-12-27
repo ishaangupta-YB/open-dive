@@ -20,6 +20,7 @@ extension Scene {
     /// show may take it too: a selected row is no focus, and what a field or a button is called removes nothing.
     /// `field` is where text was just typed, if that is known better than the focus.
     func reach(of key: Key, from field: UIElement? = nil, withCommand: Bool = false) -> Reach {
+        if key == .enter, !withCommand, apps.contains(.calculator), !snapshot.elements.contains(where: Self.isDialog) { return Reach(elements: []) }
         let focus = field.map { [$0] } ?? receivers
         guard !focus.isEmpty else { return Reach(elements: pressable, isUnknown: true) }
         // What a page writes inside the thing with the focus says more than the name it gives it.

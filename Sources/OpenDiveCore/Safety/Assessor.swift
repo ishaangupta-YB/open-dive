@@ -179,6 +179,7 @@ struct Assessor {
         case .upload: .init(.confirm, name, kind: .upload)
         case .terms: .init(scene.pages.contains(.signing) ? .confirmPhysically : .confirm, name, kind: .terms)
         case .delete where scene.apps.contains(.disks): .init(.confirmPhysically, name, kind: .delete, consequence: gone)
+        case .delete where scene.apps.contains(.calculator) && label.lowercased() == "delete": nil
         case .delete, .discard: .init(.confirm, name, kind: .delete)
         case .purge: .init(.confirmPhysically, name, kind: .delete, consequence: gone)
         case .pay, .subscribe: .init(.confirmPhysically, name, kind: .pay, consequence: "This spends or moves money.")
