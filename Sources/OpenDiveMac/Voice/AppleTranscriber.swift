@@ -10,12 +10,23 @@ import Synchronization
 public final class AppleTranscriber: Transcriber {
     public enum Engine: Sendable, Hashable { case conversation(Locale), dictation(Locale), recognizer(Locale) }
 
-    private let language: Locale
+    /// Every change here is measured by itself: `eval/voice`.
+    public struct Options: Sendable, Hashable {
+        /// Words as early as possible. Apple calls the results "less accurate".
+        public var isHasty: Bool
+        public init(isHasty: Bool = true) { self.isHasty = isHasty }
+    }
+
+    private let language: Locale, options: Options
+    /// What somebody is likely to name at this moment.
+    private let names: @Sendable () async -> [String]
     private let chosen = Mutex<Engine?>(nil)
     /// The one that `prepare` found.
     public var engine: Engine? { chosen.withLock { $0 } }
 
-    public init(language: Locale = Locale(identifier: Locale.preferredLanguages.first ?? "en-US")) { self.language = language }
+    public init(language: Locale = Locale(identifier: Locale.preferredLanguages.first ?? "en-US"), options: Options = Options(), names: @escaping @Sendable () async -> [String] = { [] }) {
+        (self.language, self.options, self.names) = (language, options, names)
+    }
 
     /// Finds the best engine for the language. The first time macOS may have to load the model from Apple, or ask the person;
     /// nothing goes there. `mayAsk`: false takes only what is on this Mac and allowed already.
@@ -41,11 +52,12 @@ public final class AppleTranscriber: Transcriber {
 
     public func transcribe(_ sound: AsyncStream<Sound>) -> AsyncThrowingStream<Transcript, any Error> {
         AsyncThrowingStream { out in
-            let task = Task { [engine] in
+            let task = Task { [engine, options, names] in
+                let names = await names()
                 do {
                     switch engine {
-                    case .recognizer(let locale)?: try await Self.recognize(sound, in: locale, out)
-                    case let engine?: if #available(macOS 26, *) { try await Self.analyze(sound, with: engine, out) }
+                    case .recognizer(let locale)?: try await Self.recognize(sound, in: locale, names, out)
+                    case let engine?: if #available(macOS 26, *) { try await Self.analyze(sound, with: engine, options, names, out) }
                     case nil: throw VoiceProblem.failed("speech recognition was not ready")
                     }
                     out.finish()
@@ -60,8 +72,8 @@ public final class AppleTranscriber: Transcriber {
     // MARK: SpeechAnalyzer
 
     @available(macOS 26, *) private static func analyzer(for language: Locale, mayLoad: Bool) async -> Engine? {
-        if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language), await install(module(.conversation(locale)).module, mayLoad) { return .conversation(locale) }
-        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: language), await install(module(.dictation(locale)).module, mayLoad) { return .dictation(locale) }
+        if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language), await install(module(.conversation(locale), Options()).module, mayLoad) { return .conversation(locale) }
+        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: language), await install(module(.dictation(locale), Options()).module, mayLoad) { return .dictation(locale) }
         return nil
     }
 
@@ -74,22 +86,27 @@ public final class AppleTranscriber: Transcriber {
 
     @available(macOS 26, *) private struct Report: Sendable { var text: String, isFinal: Bool }
 
-    @available(macOS 26, *) private static func module(_ engine: Engine) -> (module: any SpeechModule, reports: @Sendable (@Sendable (Report) -> Void) async throws -> Void) {
+    @available(macOS 26, *) private static func module(_ engine: Engine, _ options: Options) -> (module: any SpeechModule, reports: @Sendable (@Sendable (Report) -> Void) async throws -> Void) {
         switch engine {
         case .conversation(let locale):
-            let module = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+            let module = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: options.isHasty ? [.volatileResults, .fastResults] : [.volatileResults], attributeOptions: [])
             return (module, { report in for try await r in module.results { report(Report(text: String(r.text.characters), isFinal: r.isFinal)) } })
         case .dictation(let locale), .recognizer(let locale):
-            let module = DictationTranscriber(locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation], reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [])
+            let module = DictationTranscriber(locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation], reportingOptions: options.isHasty ? [.volatileResults, .frequentFinalization] : [.volatileResults], attributeOptions: [])
             return (module, { report in for try await r in module.results { report(Report(text: String(r.text.characters), isFinal: r.isFinal)) } })
         }
     }
 
-    @available(macOS 26, *) private static func analyze(_ sound: AsyncStream<Sound>, with engine: Engine, _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
-        let (module, reports) = module(engine)
+    @available(macOS 26, *) private static func analyze(_ sound: AsyncStream<Sound>, with engine: Engine, _ options: Options, _ names: [String], _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
+        let (module, reports) = module(engine, options)
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { throw VoiceProblem.failed("the speech model is gone") }
         // The model stays for a while, so that the next sentence does not wait for it.
         let analyzer = SpeechAnalyzer(modules: [module], options: .init(priority: .userInitiated, modelRetention: .lingering))
+        if !names.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = names
+            try await analyzer.setContext(context)
+        }
         let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
         try await withTaskCancellationHandler {
             try await withThrowingTaskGroup(of: Void.self) { group in
@@ -138,7 +155,7 @@ public final class AppleTranscriber: Transcriber {
         var recognizer: SFSpeechRecognizer?, task: SFSpeechRecognitionTask?, pieces = Pieces()
     }
 
-    private static func recognize(_ sound: AsyncStream<Sound>, in locale: Locale, _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
+    private static func recognize(_ sound: AsyncStream<Sound>, in locale: Locale, _ names: [String], _ out: AsyncThrowingStream<Transcript, any Error>.Continuation) async throws {
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.supportsOnDeviceRecognition else { throw VoiceProblem.noModel(language: name(of: locale)) }
         let it = Recognition()
         it.queue.maxConcurrentOperationCount = 1
@@ -147,6 +164,7 @@ public final class AppleTranscriber: Transcriber {
         it.request.requiresOnDeviceRecognition = true // never Apple's servers
         it.request.shouldReportPartialResults = true
         it.request.addsPunctuation = true
+        it.request.contextualStrings = names
         let (reports, report) = AsyncThrowingStream.makeStream(of: Transcript.self)
         it.task = recognizer.recognitionTask(with: it.request) { [weak it] result, error in
             if let it, let result {
