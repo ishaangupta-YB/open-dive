@@ -214,6 +214,42 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
         #expect(text.contains("On it.") && text.contains("set \"Title\" to \"Shopping\": No effect seen"))
     }
 
+    /// Claude signs what it thinks together with all that was sent before it, and refuses it under a changed history. This keeps
+    /// the server's book: which history each thought answered, and whether it is still what is sent in front of it.
+    @Test(arguments: [3, nil], [6, 8, 9]) func noThoughtIsSentBackUnderAnotherHistory(pictures: Int?, tooLongAt: Int) throws {
+        let d = try #require(Dialect.all.first { $0.format == .anthropic })
+        var settings = d.client(port: 1).format.settings
+        settings.provider.maxImages = pictures
+        func withoutThoughts(_ messages: [JSON]) -> Data {
+            JSON.array(messages.map { message in
+                var message = message
+                message["content"] = .array((message["content"]?.array ?? []).filter { $0["type"] != "thinking" })
+                return message
+            }).data
+        }
+        var history: [HistoryItem] = [.user("go")], signed: [String: Data] = [:], cuts = 0, kept = 0
+        for g in 1...13 {
+            history.append(.observation(notes(g, title: "v\(g)", screenshot: picture)))
+            if g == tooLongAt { // the provider says so, and the client learns half of what it sent
+                settings.mostForScreens = Exchange.list(from: history).reduce(0) { $0 + $1.screen.estimatedTokens } / 2
+                settings.learnedAt = g - 1
+            }
+            let sent = d.format.make(settings).body(for: Exchange.list(from: history))["messages"]!.array!
+            for (i, message) in sent.enumerated() {
+                #expect(message["content"]?.array?.isEmpty == false)
+                for block in message["content"]?.array ?? [] where block["type"] == "thinking" {
+                    kept += 1
+                    #expect(signed[block["thinking"]!.string!] == withoutThoughts(Array(sent[..<i])), "turn \(g) sends back a thought from another history")
+                }
+            }
+            if sent.count > 2, sent[sent.count - 2]["content"]?[0]?["type"] != "thinking" { cuts += 1 }
+            signed["thought \(g)"] = withoutThoughts(sent)
+            history.append(.modelTurn(try turn(d, [.thinking("thought \(g)"), title], on: notes(g))))
+            history.append(.result(.setValue(id(2, g), "Shopping"), .verified))
+        }
+        #expect(cuts > 0 && kept > 0, "\(cuts) cuts, \(kept) thoughts sent back")
+    }
+
     /// Old pictures go in blocks, so that the cache breaks rarely, and the newest is always there.
     @Test(arguments: Dialect.all) func aPictureLimitIsKeptWithFewCacheBreaks(_ d: Dialect) throws {
         var format = d.client(port: 1).format.settings
