@@ -42,13 +42,18 @@ extension Live { @Suite struct MacDesktopTests {
     @Test func wholeLoopEditsARealDocument() async throws {
         let app = try await Self.openEditor()
         defer { app.forceTerminate() }
-        let body: @Sendable ([HistoryItem]) -> Target = { h in .element(h.lastSnapshot.elements.first { $0.role == "TextArea" }!.id) }
+        // Thrown and not unwrapped: a crash ends the process, and with it every test after this one.
+        struct NoTextArea: Error { var screen: String }
+        let body: @Sendable ([HistoryItem]) throws -> Target = { h in
+            guard let e = h.lastSnapshot.elements.first(where: { $0.role == "TextArea" }) else { throw NoTextArea(screen: h.lastSnapshot.outline()) }
+            return .element(e.id)
+        }
         let desktop = MacDesktop()
         let result = await Self.runner(desktop, [
-            { h in [.action(.type("Héllo ✈️ 你好\nline two", into: body(h)))] },
+            { h in try [.action(.type("Héllo ✈️ 你好\nline two", into: body(h)))] },
             { h in [.action(.key(.character("a"), modifiers: .command)), .action(.key(.delete))] },
             { h in
-                guard case .element(let id) = body(h) else { return [] }
+                guard case .element(let id) = try body(h) else { return [] }
                 return [.action(.setValue(id, "final")), .finished(summary: "edited")]
             },
         ]).run("edit the document")
