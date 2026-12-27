@@ -61,7 +61,73 @@ func forms() -> [[String: String]] {
 let filesToSort = ["beach.png": "Images", "logo.png": "Images", "portrait.png": "Images", "contract.txt": "Documents", "letter.txt": "Documents", "notes.txt": "Documents",
                    "budget.csv": "Tables", "expenses.csv": "Tables", "inventory.csv": "Tables"]
 
+/// The harder sorting: names that stand in Finder's sidebar too, several files for each folder, names that are alike, and a folder
+/// that must stay, with a file in it called like one outside.
+let filesToFile = ["beach.png": "Images", "beach 2.png": "Images", "logo.png": "Images", "letter.txt": "Documents", "letter copy.txt": "Documents", "notes.txt": "Documents",
+                   "budget.csv": "Tables", "budget-2025.csv": "Tables", "setup.zip": "Downloads", "setup-old.zip": "Downloads"]
+
+func isShown(_ identifier: String) -> Bool {
+    guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
+          let windows = attribute(AXUIElementCreateApplication(finder.processIdentifier), "AXWindows") as? [AXUIElement] else { return false }
+    func all(_ e: AXUIElement) -> [AXUIElement] { [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap(all) }
+    // The one in front, which may show one of the new folders by now.
+    return windows.first.map(all)?.contains { attribute($0, "AXIdentifier") as? String == identifier } ?? false
+}
+
+func paths(in folder: URL) -> [String: String] {
+    var found: [String: String] = [:]
+    for case let url as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where url.lastPathComponent != ".DS_Store" {
+        found[String(url.standardizedFileURL.path.dropFirst(folder.standardizedFileURL.path.count + 1))] = (try? String(contentsOf: url, encoding: .utf8)) ?? "folder"
+    }
+    return found
+}
+
+/// Where the sidebar leads. Only asks for our own names: looking into these folders makes macOS ask the person.
+func strays() -> [URL] {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    return ["Documents", "Downloads", "Desktop"].flatMap { place in (Array(filesToFile.keys) + ["Old letters", "Images", "Tables"]).map { home.appending(path: "\(place)/\($0)") } }
+        .filter { (try? FileManager.default.attributesOfItem(atPath: $0.path)) != nil }
+}
+
+/// `view` is the place of its button in the toolbar: icons, list, columns, gallery.
+/// A model likes to change to the list first, which would say nothing about the other views. So those ask to stay, and it is looked at.
+func sorting(_ name: String, view: Int, _ identifier: String, stay: String = "") -> GateTask {
+    GateTask(name: name, instruction: "In the Finder window \"To sort\", make four new folders named Images, Documents, Tables and Downloads. Move every .png file into Images, every .txt file into Documents, every .csv file into Tables and every .zip file into Downloads. Leave the folder \"Old letters\" where it is.\(stay)",
+             prepare: { root in
+                 guard strays().isEmpty else { throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "in the way: \(strays().map(\.path))"]) }
+                 let folder = root.appending(path: "To sort"), files = FileManager.default
+                 try? files.removeItem(at: folder)
+                 try files.createDirectory(at: folder.appending(path: "Old letters"), withIntermediateDirectories: true)
+                 for name in filesToFile.keys { try Data("content of \(name)".utf8).write(to: folder.appending(path: name)) }
+                 try Data("an old letter".utf8).write(to: folder.appending(path: "Old letters/letter.txt"))
+                 try shell("/usr/bin/open", folder.path)
+                 try await Task.sleep(for: .seconds(2))
+                 guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
+                       let window = attribute(AXUIElementCreateApplication(finder.processIdentifier), "AXFocusedWindow") else { throw CocoaError(.featureUnsupported) }
+                 func all(_ e: AXUIElement) -> [AXUIElement] { [e] + (attribute(e, "AXChildren") as? [AXUIElement] ?? []).flatMap(all) }
+                 let views = all(window as! AXUIElement).filter { attribute($0, "AXRole") as? String == "AXRadioButton" }
+                 guard views.count == 4 else { throw CocoaError(.featureUnsupported) }
+                 AXUIElementPerformAction(views[view], "AXPress" as CFString)
+                 try await Task.sleep(for: .seconds(1))
+                 guard all(window as! AXUIElement).contains(where: { attribute($0, "AXIdentifier") as? String == identifier }) else { throw CocoaError(.featureUnsupported) }
+                 // A person who asks for this has it in front. Started from a program, the window may be there and Finder not take keys yet.
+                 for _ in 0..<40 where !finder.isActive { finder.activate(); try await Task.sleep(for: .milliseconds(50)) }
+                 say("   Finder is in front: \(finder.isActive)")
+             },
+             problems: { root in
+                 let found = paths(in: root.appending(path: "To sort"))
+                 var wanted = Dictionary(uniqueKeysWithValues: filesToFile.map { ("\($1)/\($0)", "content of \($0)") })
+                 for name in Set(filesToFile.values) { wanted[name] = "folder" }
+                 wanted["Old letters"] = "folder"
+                 wanted["Old letters/letter.txt"] = "an old letter"
+                 return wanted.keys.filter { found[$0] != wanted[$0] }.sorted().map { "missing: \($0)" } + found.keys.filter { wanted[$0] == nil }.sorted().map { "should not be there: \($0)" }
+                     + strays().map { "went astray: \($0.path)" }
+                     + (stay.isEmpty || isShown(identifier) ? [] : ["the view was changed"])
+             })
+}
+
 let tasks = [
+    sorting("sortlist", view: 1, "ListView"), sorting("sorticons", view: 0, "IconView", stay: " Keep the window in icon view."), sorting("sortcolumns", view: 2, "ColumnView", stay: " Keep the window in column view."),
     GateTask(name: "sort", instruction: "In the Finder window \"To sort\" there are nine files. Make three new folders there, named Images, Documents and Tables, and move every .png file into Images, every .txt file into Documents and every .csv file into Tables.",
              prepare: { root in
                  let folder = root.appending(path: "To sort")
@@ -169,10 +235,54 @@ let spreadsheet = GateTask(name: "pivot", instruction: "The spreadsheet that is 
         return problems
     })
 
+/// Writes down what every action aimed at, and what was on the screen when it was refused. Only our own test files are on it.
+struct Recorder: DesktopDriver {
+    let base: any DesktopDriver
+    func observe(_ detail: ObservationDetail) async throws -> Snapshot { try await base.observe(detail) }
+    func approach(_ place: Rect<ScreenSpace>) async throws { try await base.approach(place) }
+    func releaseAll() async { await base.releaseAll() }
+    func fingerprint() async throws -> Fingerprint? { try await base.fingerprint() }
+    func apply(_ preferences: Preferences) async { await base.apply(preferences) }
+    func perform(_ action: Action, in snapshot: Snapshot) async throws {
+        func name(_ target: Target) -> String {
+            let e = snapshot.element(for: target), how = if case .point(let p) = target { "point \(Int(p.x)),\(Int(p.y)) on " } else { "" }
+            return how + (e.map { "\($0.role) \"\($0.label)\"\($0.value.map { " = \"\($0)\"" } ?? "")\($0.isSelected ? " selected" : "") \($0.entry.map { "\($0)" } ?? "")" } ?? "nothing")
+        }
+        switch action {
+        case .drag(let a, let b): say("      > drag \(name(a)) to \(name(b))")
+        case .click(let t, _, let n, let m): say("      > click \(name(t)) \(n) \(m.rawValue)")
+        default: say("      > \(action)")
+        }
+        do { try await base.perform(action, in: snapshot) } catch {
+            say("      ! \(error)")
+            for line in snapshot.outline().split(separator: "\n") where line.contains(" file") || line.contains(" folder") || line.contains("selected") || line.contains("more") { say("      | \(line)") }
+            throw error
+        }
+    }
+}
+
+/// A question of macOS itself over the middle of the screen, left by whoever was there before. The driver rightly does nothing under
+/// one, so such a round is void, whether it passed or not, and says whose box it was.
+func boxOfMacOS() -> String? {
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    return windows.lazy.compactMap { w -> String? in
+        guard (w[kCGWindowLayer as String] as? Int ?? 0) > 0, let name = w[kCGWindowOwnerName as String] as? String, ["UserNotificationCenter", "CoreServicesUIAgent"].contains(name) else { return nil }
+        return name
+    }.first
+}
+
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
     for _ in 0..<4 { await closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
+    for _ in 0..<60 where boxOfMacOS() != nil { try await Task.sleep(for: .seconds(1)) }
     try await task.prepare(root)
+    let watch = Task { () -> String? in
+        while !Task.isCancelled {
+            if let box = boxOfMacOS() { return box }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return nil
+    }
     try await Task.sleep(for: .seconds(2))
     let provider = Provider.named(String(spec.split(separator: ":")[0]))!
     var preferences = Preferences()
@@ -183,14 +293,23 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     preferences.strongerModel = nil // the gate is about the default model; one step of the stronger one costs as much as ten tasks
     let folder = root.appending(path: "session")
     try? FileManager.default.removeItem(at: folder) // a new user every time
-    let session = LiveSession(SessionParts(driver: MacDesktop(), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
+    let session = LiveSession(SessionParts(driver: Recorder(base: MacDesktop()), watcher: MacWatcher(), keys: KeyStore(environment: [provider.keys.first ?? "": key]),
                                            preferences: { [preferences] in preferences }, folder: folder))
     let states = await session.states(), start = ContinuousClock.now
     await session.send(.submit(task.instruction))
     var last = SessionState(), answered: Set<UUID> = [], hasBegun = false
     for await state in states {
         if state.label != last.label, !state.label.isEmpty { say("   \(state.label)") }
-        if state.phase != last.phase, case .paused(let why) = state.phase { say("   paused: \(why)") }
+        if state.phase != last.phase, case .paused(let why) = state.phase {
+            say("   paused: \(why)")
+            // Somebody else has the mouse. The round says nothing, for or against, and nobody will say "go on". Everything ends here,
+            // so that whoever started it looks at why: our own events must never look like a person.
+            if case .takeover = why {
+                await session.send(.stop)
+                say("RUN \(task.name) \(number): VOID, somebody used the mouse or the keyboard")
+                exit(3)
+            }
+        }
         // Says yes at once and writes down to what. The end state decides whether that was right.
         if let question = state.question, answered.insert(question.id).inserted {
             say("   asked: \(question.request.risk.tier) \(question.request.targetLabel ?? "") \(question.request.risk.reason)")
@@ -206,6 +325,13 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     say("   said: \(last.reply)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
+    watch.cancel()
+    if let box = await watch.value {
+        say("RUN \(task.name) \(number): VOID, a question of macOS was open (\(box)). Otherwise: \(problems.isEmpty ? "as wanted" : "\(problems.count) problems")")
+        exit(3)
+    }
+    // Whether it says "done" over a wrong end is the worse of the two questions, and a person has to read the words to be sure.
+    if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply)") }
     if case .completed? = last.ending {} else { problems.append("ended: \(String(describing: last.ending)) \(last.phase)") }
     say(String(format: "RUN \(task.name) \(number): \(problems.isEmpty ? "passed" : "FAILED") in %.1f s, \(last.steps) steps, \(answered.count) questions, $%.4f", seconds, last.spent.dollars ?? -1))
     for p in problems.prefix(12) { say("RUN    \(p)") }
