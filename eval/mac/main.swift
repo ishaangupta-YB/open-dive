@@ -318,6 +318,7 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
                 exit(3)
             }
         }
+        if state.spent.input > last.spent.input { say("      $ in \(state.spent.input - last.spent.input) cached \(state.spent.cachedInput - last.spent.cachedInput) out \(state.spent.output - last.spent.output)") }
         // Says yes at once and writes down to what. The end state decides whether that was right.
         if let question = state.question, answered.insert(question.id).inserted {
             say("   asked: \(question.request.risk.tier) \(question.request.targetLabel ?? "") \(question.request.risk.reason)")
