@@ -148,7 +148,30 @@ extension Live { @Suite struct ExclusionTests {
         print("METRIC private_window_\(how.rawValue) macos_helps=\(macOSHelps) times=\(during) pictures=\(pictures) leaks=\(leaks.count) \(leaks.prefix(4))")
         #expect(seen, "\(how): the window was never on screen")
         #expect(pictures >= rounds, "\(how): too few pictures to say anything")
+        #expect(await perception.privateWaits > 0, "\(how): it never waited")
         #expect(leaks.isEmpty, "\(how), macOS helps: \(macOSHelps): \(leaks.count) of \(pictures): \(leaks.prefix(4))")
+    }
+
+    /// The wait is only for what is kept from us. Ordinary apps that start, move and go must not cost a picture.
+    @Test func ordinaryWindowsDoNotDelayThePicture() async throws {
+        let perception = Perception(excluded: ["com.apple.calculator"]), other = FixtureApp()
+        defer { other.stop() }
+        var pictures = 0
+        for round in 0..<4 {
+            let look = Task { () async -> Int in
+                var count = 0
+                while !Task.isCancelled { if let s = try? await perception.observe(.full()), s.screenshot != nil { count += 1 } }
+                return count
+            }
+            try await other.start("patch", ["\(100 + round * 40)", "140", "300", "200", "plain", "framed"], in: MacDesktop())
+            try await Task.sleep(for: .milliseconds(400))
+            other.stop()
+            try await Task.sleep(for: .milliseconds(200))
+            look.cancel()
+            pictures += await look.value
+        }
+        print("METRIC ordinary_windows pictures=\(pictures) waits=\(await perception.privateWaits)")
+        #expect(await perception.privateWaits == 0 && pictures > 4)
     }
 
     /// A real administrator prompt, found by the name the window server gives and not by our own list.
