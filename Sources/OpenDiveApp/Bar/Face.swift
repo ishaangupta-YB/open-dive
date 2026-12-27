@@ -97,7 +97,7 @@ struct Badge: View {
             outline
             if face.symbol.hasPrefix("cursorarrow") {
                 let arrow = size * (face.outline == .ring ? 0.42 : 0.68)
-                PointerShape().fill(.theme(.agent)).frame(width: arrow, height: arrow).offset(x: arrow * 0.04, y: arrow * 0.04)
+                GlyphShape().fill(.theme(.agent)).frame(width: arrow, height: arrow)
             } else {
                 Image(systemName: face.symbol)
                     .font(.system(size: size * (face.outline == .triangle ? 0.36 : 0.42), weight: .semibold)).foregroundStyle(face.ink)
