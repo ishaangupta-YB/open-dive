@@ -35,3 +35,5 @@ Faults planted and caught: the open end of a text not held back; words that do n
 **Next agent**
 - `Reply` has no way to change or remove words, on purpose.
 - An open table is held back until it is whole. An answer that ends in the middle of one shows it when the task ends.
+
+**Reviewed** on 2026-12-27 by the watching session, with build 697 (0.3.0): done. Open, and not of this task: `itIsAboveAFullScreenApp` failed in that whole run because TextEdit, still opening, said yes to full screen and stayed as it was (the test asks again now; 5 of 5); `everyCharacterArrivesExactlyOnce` once refused a field under the test window's own completion list; `readingIsFast` fails now and then when the virtual display goes silent.

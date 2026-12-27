@@ -28,3 +28,5 @@ Faults planted and caught: every click certain; `isLocal` true by default.
 
 **Next agent**
 - Words from the screen may stand in a tool's result, in quotes. They may not stand in a note of ours (`.note`): the model trusts those.
+
+**Reviewed** on 2026-12-27 by the watching session, with build 697 (0.3.0): done. Open, and not of this task: `itIsAboveAFullScreenApp` failed in that whole run because TextEdit, still opening, said yes to full screen and stayed as it was (the test asks again now; 5 of 5); `everyCharacterArrivesExactlyOnce` once refused a field under the test window's own completion list; `readingIsFast` fails now and then when the virtual display goes silent.
