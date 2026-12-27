@@ -30,8 +30,8 @@ import Testing
         #expect(bottom.r < 80 && bottom.b > 200, "\(bottom)")
         #expect(other.g > 100 && other.r < 80 && other.b < 80, "\(other)")
         for c in plan.cells {
-            let left = Int(c.x - SignSheet.labelWidth), red = (left..<Int(c.x) - 4).flatMap { x in (Int(c.y)..<Int(c.y + c.height)).map { shown.color(x, $0) } }.count { $0.r > $0.g + 60 && $0.r > $0.b + 60 }
-            #expect(red > 20, "no number beside \(c.number)")
+            let red = (Int(c.frame.minX) + 3..<Int(c.frame.maxX) - 3).flatMap { x in (Int(c.y + c.height) + 2..<Int(c.frame.maxY) - 2).map { shown.color(x, $0) } }.count { $0.r > $0.g + 60 && $0.r > $0.b + 60 }
+            #expect(red > 20, "no number below \(c.number)")
         }
     }
 }

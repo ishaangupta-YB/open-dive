@@ -32,7 +32,8 @@ import Testing
         }
         let plan = try #require(SignSheet.layout(of: Self.screen(many)))
         #expect(plan.cells.count == 60)
-        let places = plan.cells.map { Rect<ImageSpace>(x: $0.x - SignSheet.labelWidth, y: $0.y, width: $0.width + SignSheet.labelWidth, height: $0.height) }
+        let places = plan.cells.map(\.frame)
+        for c in plan.cells { #expect(c.frame.contains(Rect(x: c.x, y: c.y, width: c.width, height: c.height + SignSheet.labelHeight)), "the number has its place below the sign") }
         for (i, a) in places.enumerated() {
             #expect(a.minX >= 0 && a.minY >= 0 && a.maxX <= plan.width && a.maxY <= plan.height)
             for b in places[..<i] { #expect(a.intersection(b) == nil) }
