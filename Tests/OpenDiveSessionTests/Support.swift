@@ -38,7 +38,7 @@ final class Bench: Sendable {
     let folder: URL, ownsFolder: Bool
     let session: LiveSession
 
-    static let quick = SessionTiming(handLeaves: .zero, question: .seconds(30), quietCheck: .milliseconds(5), markCheck: .milliseconds(5),
+    static let quick = SessionTiming(handLeaves: .zero, steady: .zero, question: .seconds(30), quietCheck: .milliseconds(5), markCheck: .milliseconds(5),
                                      settle: .milliseconds(20), settlePoll: .milliseconds(2), rest: .milliseconds(10))
 
     init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], driver: (any DesktopDriver)? = nil, folder: URL? = nil, timing: SessionTiming = quick, voice: VoiceParts? = nil,

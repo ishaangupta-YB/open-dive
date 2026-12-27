@@ -347,7 +347,7 @@ import Testing
     // MARK: Before the sentence is over (F-08)
 
     @Test func anAppBeginsToOpenAfterThreeReportsThatAgree() {
-        func begins(_ reports: String...) -> [String] { var early = EarlyStart(); return reports.compactMap { early.hear($0) } }
+        func begins(_ reports: String...) -> [String] { var early = EarlyStart(steady: .zero); return reports.compactMap { if case .begin(let c) = early.hear($0) { c } else { nil } } }
         #expect(begins("open", "open notes", "open notes and", "Open Notes and write", "open notes and write a", "open notes and write a list") == ["Open Notes"], "once")
         #expect(begins("open notes and", "open notes and", "open notes and") == [], "the same report again is no new one")
         #expect(begins("open notes and", "open nodes and write", "open notes and write a") == [], "they do not agree")
@@ -359,6 +359,35 @@ import Testing
         }
         // The next sentence is a new one.
         #expect(begins("open notes and a", "open notes and a b", "open notes and a b c", "", "open mail and a", "open mail and a b", "open mail and a b c") == ["Open Notes", "Open Mail"])
+    }
+
+    /// ADR-0012: nothing begins on a sentence that is taken back, and what has begun ends.
+    @Test func aRepairAnywhereDropsEarlyWork() {
+        let start = ContinuousClock.now
+        for repaired in ["open mail and no wait open", "open mail and write actually open notes", "open notes and calendar instead", "don't open mail and", "if it rains open mail and", "when ann writes open mail and", "open mail and I mean notes", "open mail and scratch that", "open mail and don’t send"] {
+            var early = EarlyStart(steady: .zero)
+            for n in 1...4 { #expect(early.hear(repaired + String(repeating: " x", count: n), at: start + .seconds(n)) == .nothing, "\(repaired)") }
+        }
+        var early = EarlyStart()
+        #expect(["open mail and", "open mail and write", "open mail and write to"].map { early.hear($0, at: start) } == [.nothing, .nothing, .nothing], "three reports in a burst")
+        #expect(early.hear("open mail and write to", at: start + .milliseconds(290)) == .nothing)
+        #expect(early.hear("open mail and write to", at: start + .milliseconds(300)) == .begin("Open Mail"))
+        #expect(early.hear("open mail and write to ann no", at: start + .seconds(1)) == .drop)
+        #expect(early.hear("open mail and write to ann no open", at: start + .seconds(2)) != .begin("Open Mail"))
+        for plain in ["open notes and write a list", "open mail and tell her that tuesday works"] { #expect(!EarlyStart.isRepaired(plain)) }
+    }
+
+    /// The same through the whole session: the app that hangs while it opens is let go of at the first "no".
+    @Test func aNoInTheMiddleEndsWhatHadBegun() async {
+        let room = Room(voice: ScriptedVoice { _ in "Open Mail and, no, open Notes." })
+        await room.bench.desk.configure { $0.hangs = true }
+        await room.session.send(.talk)
+        await room.until { room.voice.sentence == 1 }
+        await beginning(room)
+        await room.bench.until { $0.phase == .working }
+        room.voice.understand("open mail and write to Ann now no")
+        await room.bench.until { !$0.hasTask && $0.hearing != nil }
+        await room.session.send(.use(.typing))
     }
 
     private func beginning(_ room: Room, _ words: String = "open mail and", then: String = " write to Ann now") async {

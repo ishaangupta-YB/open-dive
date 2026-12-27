@@ -5,22 +5,47 @@ import OpenDiveCore
 /// mouse, and is what most sentences begin with: "open Notes and write a shopping list".
 ///
 /// Three reports in a row have to agree on the app, and the sentence has to have gone on after its name. Until then "open notes"
-/// may become "open notes from last week".
+/// may become "open notes from last week". And it has to stand for a moment, because reports can come in a burst.
 struct EarlyStart {
-    private var command: String?, agreed = 0, isSpent = false, last = ""
+    /// How long the app has to stay the same.
+    var steady: Duration = .milliseconds(300)
+    private var command: String?, agreed = 0, since: ContinuousClock.Instant?, isSpent = false, hasBegun = false, last = ""
 
-    /// The command to carry out now, once for a sentence. An empty text is the beginning of the next one.
-    mutating func hear(_ text: String) -> String? {
-        guard !text.isEmpty else { self = .init(); return nil }
-        guard !isSpent, text != last else { return nil }
-        last = text
-        let new = Self.command(in: text)
-        agreed = new == nil ? 0 : new == command ? agreed + 1 : 1
-        command = new
-        guard agreed >= 3 else { return nil }
-        isSpent = true
-        return new
+    init(steady: Duration = .milliseconds(300)) { self.steady = steady }
+
+    enum Verdict: Equatable {
+        case nothing, begin(String)
+        /// They have taken it back or said it differently. What was begun because of this sentence ends, and nothing new begins.
+        case drop
     }
+
+    /// Once for a sentence. An empty text is the beginning of the next one. The same text again only lets time pass.
+    mutating func hear(_ text: String, at now: ContinuousClock.Instant = .now) -> Verdict {
+        guard !text.isEmpty else { self = .init(steady: steady); return .nothing }
+        if text != last {
+            last = text
+            if Self.isRepaired(text) {
+                defer { (isSpent, hasBegun, command) = (true, false, nil) }
+                return hasBegun ? .drop : .nothing
+            }
+            let new = Self.command(in: text)
+            if new != command { since = now }
+            agreed = new == nil ? 0 : new == command ? agreed + 1 : 1
+            command = new
+        }
+        guard !isSpent, agreed >= 3, let command, let since, now - since >= steady else { return .nothing }
+        (isSpent, hasBegun) = (true, true)
+        return .begin(command)
+    }
+
+    /// Anywhere in the sentence, also in what they dictate: to begin later costs a second, to go on with the wrong thing costs more.
+    /// "If" and "when" make it depend on something that nobody has looked at yet.
+    static func isRepaired(_ text: String) -> Bool {
+        let words = ScreenText.clean(text, limit: 2_000).lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }.map(String.init)
+        if words.contains(where: repairs.contains) { return true }
+        return zip(words, words.dropFirst()).contains { ["scratch that", "i mean", "cancel that", "forget it", "never mind", "not that"].contains("\($0) \($1)") }
+    }
+    private static let repairs: Set<String> = ["no", "nope", "wait", "actually", "instead", "sorry", "rather", "nevermind", "don't", "dont", "if", "when", "unless"]
 
     private static let goesOn: Set<String> = ["and", "then"]
 

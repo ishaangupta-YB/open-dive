@@ -40,6 +40,8 @@ struct SessionTiming: Sendable {
     var handLeaves: Duration = .seconds(1)
     /// How long the end of a sentence waits for an app that is being opened because of its beginning.
     var early: Duration = .seconds(5)
+    /// How long a name has to stay the same before its app is opened while they still speak.
+    var steady: Duration = .milliseconds(300)
     /// A pause this short before the talk key went down was only the hand reaching for it.
     var reach: Duration = .seconds(1)
     /// A question nobody answers for this long is a no.
