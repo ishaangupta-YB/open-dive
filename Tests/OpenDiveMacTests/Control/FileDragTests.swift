@@ -113,7 +113,12 @@ extension Live.FinderTests {
         // Escape does not close it, and left open it lies over everybody's tests.
         let stop = try s.id("Stop")
         #expect(await why(.click(.element(stop)), s, desktop) == nil)
-        for _ in 0..<60 where s.app.windowTitle != folder.lastPathComponent { try await Task.sleep(for: .milliseconds(50)); s = try await desktop.observe(.elements) }
+        // Once, in a full run on 2026-12-27, Finder ignored the press on a box that had just come up. The box then lay over every test after this one.
+        for look in 1...90 where s.app.windowTitle != folder.lastPathComponent {
+            try await Task.sleep(for: .milliseconds(50))
+            s = try await desktop.observe(.elements)
+            if look % 30 == 0, let stop = try? s.id("Stop") { print("METRIC finder question: pressed again"); _ = await why(.click(.element(stop)), s, desktop) }
+        }
         #expect(s.app.windowTitle == folder.lastPathComponent, "still in front: \(s.outline())")
         #expect(try String(contentsOf: folder.appending(path: "Documents/a.txt"), encoding: .utf8) == "old")
         try await show(.icons, in: desktop)
