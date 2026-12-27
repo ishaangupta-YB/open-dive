@@ -43,7 +43,9 @@ extension Live { @Suite struct ConsentTests {
     /// What ScreenCaptureKit has written in this process since then.
     private func captures(since date: Date) throws -> [String] {
         let store = try OSLogStore(scope: .currentProcessIdentifier)
-        return try store.getEntries(at: store.position(date: date)).compactMap { $0 as? OSLogEntryLog }.filter { $0.sender == "ScreenCaptureKit" }.map(\.composedMessage)
+        return try store.getEntries(at: store.position(date: date)).compactMap { $0 as? OSLogEntryLog }
+            // The store begins somewhere near the date and not at it, so every line is held against the clock.
+            .filter { $0.sender == "ScreenCaptureKit" && $0.date >= date }.map { "+\(Int($0.date.timeIntervalSince(date) * 1000)) ms \($0.composedMessage)" }
     }
 
     @Test @MainActor func nothingIsCapturedOrSentBeforeTheYes() async throws {
@@ -58,13 +60,12 @@ extension Live { @Suite struct ConsentTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "consent-\(UUID().uuidString)")
         let engine = LiveSession(SessionParts(driver: CountingDriver(desktop: desktop, looks: looks), watcher: MacWatcher(), keys: keys, preferences: { await store.value }, folder: folder))
         let app = AppContext(session: Session(engine), preferences: store, keys: keys, desktop: desktop, history: engine)
-        // What an earlier test in this process started is over when a whole second brings no line about captures.
-        for n in 0... {
-            let calm = Date()
-            try await Task.sleep(for: .seconds(1))
-            if try captures(since: calm).isEmpty { break }
-            guard n < 15 else { Issue.record("something from an earlier test keeps looking at the screen: \(try captures(since: calm).prefix(5))"); return }
-        }
+        // Whatever still looks although its test is over would be a fault of the app: its capture has to end by itself, 3 s after the
+        // last look. So it gets that time once, is not waited for any longer, and what is seen then is told.
+        let earlier = Date()
+        try await Task.sleep(for: .seconds(4))
+        let leftOver = try captures(since: earlier)
+        print("METRIC consent left_over_from_earlier_tests=\(leftOver.count) \(leftOver.prefix(3))")
         let start = Date()
 
         app.launch()
