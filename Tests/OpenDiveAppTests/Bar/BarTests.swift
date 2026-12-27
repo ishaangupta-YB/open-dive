@@ -305,7 +305,8 @@ extension Live {
             #expect(try await !isOurs(inside), "another window is in front of it")
             other.stop()
             try await Task.sleep(for: .milliseconds(200))
-            #expect(try await isOurs(inside))
+            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            #expect(try await isOurs(inside), "at \(inside), ours is process \(stage.processID): \(list.prefix(14).map { "\($0["kCGWindowOwnerName"] ?? "?") \($0["kCGWindowOwnerPID"] ?? 0) layer \($0["kCGWindowLayer"] ?? 0) \(($0["kCGWindowBounds"] as? [String: Any])?.sorted { $0.key < $1.key }.map { "\($0.value)" } ?? [])" })")
             AXUIElementPerformAction(copy(window, "AXCloseButton") as! AXUIElement, "AXPress" as CFString)
             try await Task.sleep(for: .milliseconds(600))
             #expect(try await !isOurs(inside), "closed")
