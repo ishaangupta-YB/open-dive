@@ -249,12 +249,16 @@ extension Live { @Suite struct RuleTests {
     /// Pages forget to name their signs, and still write in their code what they are.
     @Test(arguments: ["Chrome", "Safari"]) func aSignWithoutANameSaysWhatThePageCallsIt(name: String) async throws {
         let sign = "<svg width=20 height=20 aria-hidden=true><path d='M2 2h16v16z'/></svg>"
-        let server = try await PageServer("""
+        let folder = FileManager.default.temporaryDirectory.appending(path: "opendive-signs"), page = folder.appending(path: "signs.html"), desktop = MacDesktop()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Browsers leave a picture that is not there out of the tree.
+        try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")).write(to: folder.appending(path: "printer.png"))
+        try """
             <!doctype html><title>Signs</title><style>button,a{display:inline-block;padding:6px}</style><p>
             <button class="btn icon-trash">\(sign)</button><button id="archiveButton">\(sign)</button><button class="css-1x2">\(sign)</button>
-            <a href="/notifications">\(sign)</a><button><img src="/icons/printer.png" width=20 height=20></button><button class="icon-flag" title="Later">\(sign)</button>
-            """), desktop = MacDesktop()
-        let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
+            <a href="/notifications">\(sign)</a><button><img src="printer.png" width=20 height=20></button><button class="icon-flag" title="Later">\(sign)</button>
+            """.write(to: page, atomically: true, encoding: .utf8)
+        let (pid, stop) = try await browser(name, page.absoluteString)
         defer { stop() }
         let s = try await eventually("the page", within: .seconds(20)) {
             let s = try await desktop.observe(.elements)
