@@ -525,14 +525,12 @@
    "security": [],
    "accept": [
     "About 300 saved targets and 100 questions from 20 to 25 real apps, 100 single actions, 40 whole tasks, end states read by code",
-    "Baseline of 0.2.2's perception for three quick models and one strong one, with intervals, false 'done', time per task and cost",
+    "Baseline of 0.2.2's perception with the free models we may use, sample size and interval stated; what could not be measured without money is named",
     "The suite run against itself shows its noise",
-    "An answer to: is it the input or the model?"
+    "An answer to 'input or model?' as far as free models allow it"
    ],
    "needs": [
-    "A Daytona Mac for a few days",
-    "Test accounts for Slack, Notion, Figma and Discord, with made-up content",
-    "A model budget: say the sum before the baseline runs"
+    "The Daytona Mac"
    ]
   },
   {
@@ -611,8 +609,7 @@
     "A model is downloaded only after a yes that names its size"
    ],
    "needs": [
-    "48 recordings from P3B-A",
-    "A higher Vercel budget, or no cloud engine is tested"
+    "48 recordings from P3B-A"
    ]
   },
   {
@@ -639,11 +636,8 @@
     "Speech during a task holds the next step; added words do not cancel the turn",
     "A log per sentence with times and no content",
     "Drafts: shadow mode first; live only if finished tasks come sooner and success does not fall, otherwise removed",
-    "Unwanted early steps at most 1% on ordinary and 3% on hard sentences, over at least 300 sentences"
-   ],
-   "needs": [
-    "A yes to ADR-0012",
-    "A yes before unfinished words or the screen are sent early"
+    "Unwanted early steps at most 1% on ordinary and 3% on hard sentences, over at least 300 sentences",
+    "Early sending is a switch in Settings, off by default, and the consent text names what is sent"
    ]
   },
   {
@@ -672,8 +666,7 @@
     "ADR-0004 amended first"
    ],
    "needs": [
-    "A live test with their ChatGPT account",
-    "Open Dive stays free and open source"
+    "A live test with their ChatGPT account"
    ]
   },
   {

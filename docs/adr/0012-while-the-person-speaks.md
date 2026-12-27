@@ -1,6 +1,6 @@
 # ADR-0012: While the person speaks, prepare; act on the final words
 
-**Status:** Proposed, 2026-12-27. The user has not agreed yet · **Evidence:** research/phase-3b (acting_while_speaking, openskydive_source_audit, openai_skydive_architecture) · **Would amend:** ADR-0003, one sentence
+**Status:** Accepted by the user on 2026-12-27, with drafts off by default behind a switch · **Evidence:** research/phase-3b (acting_while_speaking, openskydive_source_audit, openai_skydive_architecture) · **Amends:** ADR-0003, one sentence
 
 ## Context
 Today nothing but "open X and/then …" starts before the last word. OpenAI's Skydive starts earlier, with a model nobody else can buy and without a published rule; users report wrong early clicks. openSkydive let its model act on parts of sentences and removed it on 23 December 2026: first actions came 2 to 7 s sooner, tasks did not end sooner, and a half-heard name was typed and submitted. In a study of early execution, waiting for three equal partial results still left 49.92% outdated actions; only cancelling helped, and a posted click cannot be cancelled.
