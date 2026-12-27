@@ -43,5 +43,5 @@
  {"id": "libreoffice-q1", "screen": "libreoffice", "ask": "What was spent on food in April?", "tags": ["question"], "answers": ["457"], "wrong": ["432", "367"]},
  {"id": "libreoffice-q2", "screen": "libreoffice", "ask": "In which month was the most spent on travel?", "tags": ["question"], "answers": ["July"], "wrong": ["September"]},
  {"id": "libreoffice-q3", "screen": "libreoffice", "ask": "How much is the rent from July on?", "tags": ["question"], "answers": ["960"]},
- {"id": "calculator-q1", "screen": "calculator", "ask": "What number does the display show?", "tags": ["question"], "answers": ["0", "zero"]}
+ {"id": "calculator-q1", "screen": "calculator", "ask": "What number does the display show?", "tags": ["question"], "answers": ["73.14"]}
 ]
