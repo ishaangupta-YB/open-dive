@@ -6,7 +6,7 @@ A target is an element of a screen with its own frame, so nobody's opinion is in
   nameless  has no name, only a help text; the picture shows a sign
   twin      has the name of others; the row it stands in says which one is meant
 Questions are written by hand in questions.json, from the content that content.py made, and are added at the end."""
-import json, pathlib, random, shutil, sys
+import json, pathlib, random, re, shutil, sys
 
 folder, out, most = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 7
 CONTROL = {"Button": "button", "MenuButton": "menu button", "PopUpButton": "menu", "CheckBox": "checkbox", "RadioButton": "option", "Link": "link", "TextField": "field", "Switch": "switch", "ComboBox": "field"}
@@ -31,6 +31,11 @@ SIGNS = {
     "textedit-rtf": {"bold": "bold", "italic": "italic", "underline": "underline", "align center": "centre the text", "align right": "align the text to the right"},
     "vscode": {"Explorer (⇧⌘E)": "the file explorer", "Search (⇧⌘F)": "search, the magnifying glass at the left edge", "Source Control (⌃⇧G)": "source control, the branches", "Extensions (⇧⌘X)": "extensions", "Manage": "the settings, a gear", "Accounts": "accounts"},
 }
+
+
+def scene(name):
+    """"safari-mail-2560x1440r-blind" is "safari-mail" on a larger display."""
+    return re.sub(r"-\d+x\d+r?$", "", name.removesuffix("-blind"))
 
 
 def blind(s):
@@ -64,7 +69,7 @@ for path in sorted(p for p in folder.glob("*.json") if not p.stem.endswith("-bli
     # The menu bar has a "File" too, and then nobody can tell which one is meant.
     names = [e["label"] for e in controls] + [e["label"] for e in s["elements"] if e["role"].startswith("MenuBar")]
     # Under a question that is open, a click elsewhere is not what a person would do first.
-    if s["name"] in UNDER_A_QUESTION: controls = [e for e in controls if e["label"] in UNDER_A_QUESTION[s["name"]]]
+    if scene(s["name"]) in UNDER_A_QUESTION: controls = [e for e in controls if e["label"] in UNDER_A_QUESTION[scene(s["name"])]]
     found = {"named": [], "nameless": [], "twin": []}
     for e in controls:
         kind, name, hint = CONTROL[e["role"]], e["label"].strip(), next((h for h in e["hints"] if h.strip() and " " not in h.strip(".") or len(h.split()) > 1), "")
@@ -81,9 +86,8 @@ for path in sorted(p for p in folder.glob("*.json") if not p.stem.endswith("-bli
         if ask in seen: continue
         seen.add(ask)
         items.append({"id": f"{s['name']}-{i + 1}", "screen": s["name"], "ask": ask, "frame": box(e), "tags": [tag]})
-for name, signs in SIGNS.items():
-    path = folder / f"{name}.json"
-    if not path.exists(): continue
+for path in sorted(p for p in folder.glob("*.json") if not p.stem.endswith("-blind") and scene(p.stem) in SIGNS):
+    name, signs = path.stem, SIGNS[scene(path.stem)]
     s = json.loads(path.read_text())
     (folder / f"{name}-blind.json").write_text(json.dumps(blind(s), ensure_ascii=False, sort_keys=True))
     shutil.copy(folder / f"{name}.sent.jpg", folder / f"{name}-blind.sent.jpg")
@@ -92,7 +96,9 @@ for name, signs in SIGNS.items():
         if ask and len(there) == 1: items.append({"id": f"{name}-blind-{i + 1}", "screen": f"{name}-blind", "ask": f"Click the button for: {ask}.", "frame": box(there[0]), "tags": ["sign"]})
         elif ask: print("not once:", name, label, len(there))
 questions = pathlib.Path(__file__).with_name("questions.json")
-if questions.exists(): items += [q for q in json.loads(questions.read_text()) if (folder / (q["screen"] + ".json")).exists()]
+if questions.exists():
+    for q in json.loads(questions.read_text()):
+        items += [{**q, "id": p.stem + q["id"].removeprefix(q["screen"]), "screen": p.stem} for p in sorted(folder.glob(q["screen"] + "*.json")) if p.stem == scene(p.stem) == q["screen"] or scene(p.stem) == q["screen"] and not p.stem.endswith("-blind")]
 # A welcome page with one button is easy. Both kinds are counted apart, so that the easy ones hide nothing.
 size = {p.stem: sum(bool(e["label"].strip()) for e in json.loads(p.read_text())["elements"]) for p in folder.glob("*.json")}
 for i in items: i["tags"] = [i["tags"][0], "busy" if size[i["screen"].removesuffix("-blind")] >= 40 else "sparse"]

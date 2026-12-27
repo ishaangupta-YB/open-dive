@@ -3630,261 +3630,6 @@
   ]
  },
  {
-  "id": "chrome-mail-blind-1",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: reply.",
-  "frame": [
-   46,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-2",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: archive.",
-  "frame": [
-   114,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-3",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: delete, a dustbin.",
-  "frame": [
-   148,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-4",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: flag.",
-  "frame": [
-   182,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-5",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: print.",
-  "frame": [
-   216,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-6",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: star.",
-  "frame": [
-   284,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-7",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: attach a file, a paper clip.",
-  "frame": [
-   318,
-   163,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "chrome-mail-blind-8",
-  "screen": "chrome-mail-blind",
-  "ask": "Click the button for: bookmark this tab.",
-  "frame": [
-   1101,
-   103,
-   24,
-   24
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-1",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: reply.",
-  "frame": [
-   44,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-2",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: archive.",
-  "frame": [
-   112,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-3",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: delete, a dustbin.",
-  "frame": [
-   146,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-4",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: flag.",
-  "frame": [
-   180,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-5",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: print.",
-  "frame": [
-   214,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-6",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: star.",
-  "frame": [
-   282,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-7",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: attach a file, a paper clip.",
-  "frame": [
-   316,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-8",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: show the sidebar.",
-  "frame": [
-   115,
-   37,
-   42,
-   38
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
-  "id": "safari-mail-blind-9",
-  "screen": "safari-mail-blind",
-  "ask": "Click the button for: reload this page.",
-  "frame": [
-   866,
-   43,
-   24,
-   29
-  ],
-  "tags": [
-   "sign",
-   "busy"
-  ]
- },
- {
   "id": "calculator-blind-1",
   "screen": "calculator-blind",
   "ask": "Click the button for: divide.",
@@ -4073,6 +3818,126 @@
    38,
    36,
    36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-1",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: reply.",
+  "frame": [
+   46,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-2",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: archive.",
+  "frame": [
+   114,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-3",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: delete, a dustbin.",
+  "frame": [
+   148,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-4",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: flag.",
+  "frame": [
+   182,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-5",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   216,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-6",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: star.",
+  "frame": [
+   284,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-7",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: attach a file, a paper clip.",
+  "frame": [
+   318,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-8",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: bookmark this tab.",
+  "frame": [
+   1101,
+   103,
+   24,
+   24
   ],
   "tags": [
    "sign",
@@ -4497,6 +4362,141 @@
   "tags": [
    "sign",
    "sparse"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-1",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: reply.",
+  "frame": [
+   44,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-2",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: archive.",
+  "frame": [
+   112,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-3",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: delete, a dustbin.",
+  "frame": [
+   146,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-4",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: flag.",
+  "frame": [
+   180,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-5",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   214,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-6",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: star.",
+  "frame": [
+   282,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-7",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: attach a file, a paper clip.",
+  "frame": [
+   316,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-8",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: show the sidebar.",
+  "frame": [
+   115,
+   37,
+   42,
+   38
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-9",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: reload this page.",
+  "frame": [
+   866,
+   43,
+   24,
+   29
+  ],
+  "tags": [
+   "sign",
+   "busy"
   ]
  },
  {
