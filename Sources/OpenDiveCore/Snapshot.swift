@@ -251,7 +251,20 @@ public struct Snapshot: Sendable, Hashable {
         }), showsPlaces = places.count > 1
         // Of a chosen file the name says everything. Its row beside it only led models to drag that, or to look for its name.
         let rows = Set(elements.indices.filter { name(inRow: elements[$0]) != nil && !elements[$0].isFocused })
-        let listed = elements.indices.filter { !empty.contains($0) && !rows.contains($0) }.prefix(maxElements)
+        // Date, size and kind stand on the line of their file: four lines for every file made a screen twice as long, and every later turn pays again.
+        var facts: [Int: [Int]] = [:], told: Set<Int> = []
+        for i in elements.indices {
+            guard let entry = elements[i].entry, entry != .sidebar, elements[i].role == "TextField", let frame = elements[i].frame else { continue }
+            for j in elements.indices.dropFirst(i + 1).prefix(8) {
+                let e = elements[j]
+                guard e.entry == nil, e.role == "StaticText" || e.role == "DisclosureTriangle" else { break }
+                guard e.role == "StaticText" else { continue }
+                guard let there = e.frame, there.minX > frame.minX, frame.minY <= there.center.y, there.center.y < frame.maxY, e.value?.isEmpty ?? true, !e.label.isEmpty, !moreAbove.contains(j), !moreBelow.contains(j) else { break }
+                facts[i, default: []].append(j)
+                told.insert(j)
+            }
+        }
+        let listed = elements.indices.filter { !empty.contains($0) && !rows.contains($0) && !told.contains($0) }.prefix(maxElements)
         for e in listed.map({ elements[$0] }) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
             var line = "e\(number(of: e)) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
@@ -266,11 +279,12 @@ public struct Snapshot: Sendable, Hashable {
             case .sidebar: line += " (sidebar, not in the list)"
             case nil: break
             }
+            if let more = facts[e.id.index] { line += " (" + more.map { ScreenText.clean(elements[$0].label, limit: 60) }.joined(separator: ", ") + ")" }
             lines.append(line)
             if moreBelow.contains(e.id.index) { lines.append("(more below here: scroll down to see it)") }
         }
         if !empty.isEmpty { lines.append("(\(empty.count) empty cells not listed)") }
-        if listed.count + empty.count + rows.count < elements.count { lines.append("(\(elements.count - listed.count - empty.count - rows.count) more elements not listed)") }
+        if listed.count + empty.count + rows.count + told.count < elements.count { lines.append("(\(elements.count - listed.count - empty.count - rows.count - told.count) more elements not listed)") }
         return lines.joined(separator: "\n")
     }
 }

@@ -142,9 +142,12 @@ struct FileDrag: Sendable {
         func arrived() -> Int {
             items.count { item in item.id.folder.map { now in destination.map { $0 == now } ?? (now != item.from) } ?? false }
         }
+        var asked = 0
         for _ in 0..<60 {
             if arrived() == items.count { return try await rest() }
-            if isAsking() { throw DriverError.partlyDone("Finder is asking something") }
+            // A window that tells how far it is comes and goes by itself. A question stays.
+            asked = isAsking() ? asked + 1 : 0
+            if asked > 24 { throw DriverError.partlyDone("Finder is asking something") }
             try await Task.sleep(for: .milliseconds(50))
         }
         let count = arrived(), elsewhere = items.count { $0.id.folder != $0.from } - count

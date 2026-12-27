@@ -226,8 +226,9 @@ enum AXTree {
     /// policy: it holds the kind and the size as well. It gets no name, because it has none when it is looked at again.
     private static func nameRows(_ nodes: inout [Node]) {
         for i in nodes.indices where nodes[i].isInSidebar && nodes[i].item.entry == nil && !structural.contains(nodes[i].item.role) { nodes[i].item.entry = .sidebar }
-        // The small picture before every name. Without a name of its own a model took it for a box to tick.
-        for i in nodes.indices where nodes[i].item.role == "Image" && nodes[i].item.label.isEmpty { nodes[i].isListed = false }
+        // The small picture before every name. Without a name of its own a model took it for a box to tick, and those in the sidebar are called
+        // "clock" or "document", which says less than the name beside them.
+        for i in nodes.indices where nodes[i].item.role == "Image" && (nodes[i].item.label.isEmpty || nodes[i].isInSidebar) { nodes[i].isListed = false }
         for i in nodes.indices where nodes[i].item.isSelected && nodes[i].item.label.isEmpty {
             var open = nodes[i].children, name: Int?
             while name == nil, !open.isEmpty {
