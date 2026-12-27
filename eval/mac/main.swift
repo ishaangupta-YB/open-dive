@@ -261,10 +261,28 @@ struct Recorder: DesktopDriver {
     }
 }
 
+/// A question of macOS itself over the middle of the screen, left by whoever was there before. The driver rightly does nothing under
+/// one, so such a round is void, whether it passed or not, and says whose box it was.
+func boxOfMacOS() -> String? {
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    return windows.lazy.compactMap { w -> String? in
+        guard (w[kCGWindowLayer as String] as? Int ?? 0) > 0, let name = w[kCGWindowOwnerName as String] as? String, ["UserNotificationCenter", "CoreServicesUIAgent"].contains(name) else { return nil }
+        return name
+    }.first
+}
+
 /// One run through the product's own session: consent, watcher, memory, log, limits and approvals included.
 func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root: URL) async throws -> Bool {
     for _ in 0..<4 { await closeNotifications(); try await Task.sleep(for: .milliseconds(400)) } // a stack closes one by one
+    for _ in 0..<60 where boxOfMacOS() != nil { try await Task.sleep(for: .seconds(1)) }
     try await task.prepare(root)
+    let watch = Task { () -> String? in
+        while !Task.isCancelled {
+            if let box = boxOfMacOS() { return box }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return nil
+    }
     try await Task.sleep(for: .seconds(2))
     let provider = Provider.named(String(spec.split(separator: ":")[0]))!
     var preferences = Preferences()
@@ -307,6 +325,11 @@ func run(_ task: GateTask, _ number: Int, model spec: String, key: String, root:
     say("   said: \(last.reply)")
     try await Task.sleep(for: .milliseconds(500))
     var problems = try task.problems(root)
+    watch.cancel()
+    if let box = await watch.value {
+        say("RUN \(task.name) \(number): VOID, a question of macOS was open (\(box)). Otherwise: \(problems.isEmpty ? "as wanted" : "\(problems.count) problems")")
+        exit(3)
+    }
     // Whether it says "done" over a wrong end is the worse of the two questions, and a person has to read the words to be sure.
     if case .completed? = last.ending, !problems.isEmpty { say("RUN    CLAIMED, over a wrong end: \(last.reply)") }
     if case .completed? = last.ending {} else { problems.append("ended: \(String(describing: last.ending)) \(last.phase)") }
