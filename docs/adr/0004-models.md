@@ -52,6 +52,19 @@ Same tasks, one run each, on a desktop in our own container instead of Daytona (
 
 **Subscriptions:** never use Claude logins, which Anthropic forbids. ChatGPT sign-in only through OpenAI's official kit.
 
+### Amended on 2026-12-27: the ChatGPT plan, in detail
+The user decided that this route is open, because the app is free and open source. Evidence: research/phase-3b/codex_and_claude_plans.md. If the app ever costs money or runs on somebody else's computer, this has to be asked again: OpenAI allows it for free, open source, local tools.
+
+1. **"Sign in with ChatGPT", directly.** The person signs in at OpenAI in their own browser. We register under our own name (`Brand`), get a client ID of our own, and call the public Responses API. No Codex has to be installed, no login of another program is read, and ChatGPT's internal addresses are never called.
+2. **What we keep** is a pair of tokens in the Keychain of this Mac, nowhere else. A new pair replaces the old one as a whole, and only one renewal runs at a time. Signing out revokes it at OpenAI. We keep neither name nor address of the account.
+3. **Never a silent change to something that costs money.** When the plan is used up, the task ends and says so. No key steps in, and no other provider.
+4. **A format of its own.** The plan refuses OpenAI's computer tool and several fields. So it gets our own pointing tools, and the accuracy of clicks is measured again before a model is suggested for it.
+5. **The consent text names OpenAI** as the one who sees the screen, as for a key. Speech is not part of the plan.
+6. **Not for others:** what another program asks of us (P5-C) never runs on the plan.
+7. A live test needs the user's account and is theirs to do. Until then it is called "not tried with a real account" wherever it is offered.
+
+Claude: no login, no token, no hidden Claude Code. Settings explain the key, and the monthly credit some plans include.
+
 ## Consequences
 - Prices and model names change monthly, so they live in one data file, not in code.
 - Below 36 GB of memory, local-only mode is honest about being limited: 2–4B models solved 8–10% of multi-step tasks.
