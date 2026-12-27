@@ -114,34 +114,6 @@
  {
   "id": "automator-1",
   "screen": "automator",
-  "ask": "Click the button \"Calendar Alarm\".",
-  "frame": [
-   379,
-   288,
-   120,
-   104
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "automator-2",
-  "screen": "automator",
-  "ask": "Click the button \"Quick Action\".",
-  "frame": [
-   502,
-   184,
-   120,
-   104
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "automator-3",
-  "screen": "automator",
   "ask": "Click the button \"Image Capture Plugin\".",
   "frame": [
    502,
@@ -154,7 +126,7 @@
   ]
  },
  {
-  "id": "automator-4",
+  "id": "automator-2",
   "screen": "automator",
   "ask": "Click the button \"Print Plugin\".",
   "frame": [
@@ -168,7 +140,49 @@
   ]
  },
  {
+  "id": "automator-3",
+  "screen": "automator",
+  "ask": "Click the button \"Dictation Command\".",
+  "frame": [
+   625,
+   288,
+   120,
+   104
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "automator-4",
+  "screen": "automator",
+  "ask": "Click the button \"Calendar Alarm\".",
+  "frame": [
+   379,
+   288,
+   120,
+   104
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
   "id": "automator-5",
+  "screen": "automator",
+  "ask": "Click the button \"Quick Action\".",
+  "frame": [
+   502,
+   184,
+   120,
+   104
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "automator-6",
   "screen": "automator",
   "ask": "Click the button \"Open an Existing Document...\".",
   "frame": [
@@ -182,25 +196,11 @@
   ]
  },
  {
-  "id": "automator-6",
+  "id": "automator-7",
   "screen": "automator",
   "ask": "Click the button \"Folder Action\".",
   "frame": [
    256,
-   288,
-   120,
-   104
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "automator-7",
-  "screen": "automator",
-  "ask": "Click the button \"Dictation Command\".",
-  "frame": [
-   625,
    288,
    120,
    104
@@ -422,9 +422,9 @@
  {
   "id": "chrome-mail-2",
   "screen": "chrome-mail",
-  "ask": "Click the button \"Flag\".",
+  "ask": "Click the button \"Star\".",
   "frame": [
-   182,
+   284,
    163,
    34,
    30
@@ -436,12 +436,12 @@
  {
   "id": "chrome-mail-3",
   "screen": "chrome-mail",
-  "ask": "Click the button \"New Tab\".",
+  "ask": "Click the button \"Forward\".",
   "frame": [
-   624,
-   52,
-   28,
-   41
+   80,
+   163,
+   34,
+   30
   ],
   "tags": [
    "named"
@@ -450,12 +450,12 @@
  {
   "id": "chrome-mail-4",
   "screen": "chrome-mail",
-  "ask": "Click the field \"Address and search bar\".",
+  "ask": "Click the option \"Orders\".",
   "frame": [
-   209,
-   103,
-   884,
-   24
+   136,
+   52,
+   256,
+   41
   ],
   "tags": [
    "named"
@@ -478,12 +478,12 @@
  {
   "id": "chrome-mail-6",
   "screen": "chrome-mail",
-  "ask": "Click the button \"Trash\".",
+  "ask": "Click the button \"You\".",
   "frame": [
-   148,
-   163,
+   1146,
+   98,
    34,
-   30
+   34
   ],
   "tags": [
    "named"
@@ -492,9 +492,9 @@
  {
   "id": "chrome-mail-7",
   "screen": "chrome-mail",
-  "ask": "Click the button \"Star\".",
+  "ask": "Click the button \"Print\".",
   "frame": [
-   284,
+   216,
    163,
    34,
    30
@@ -548,11 +548,11 @@
  {
   "id": "chrome-orders-4",
   "screen": "chrome-orders",
-  "ask": "Click the field \"Address and search bar\".",
+  "ask": "Click the button \"Bookmark this tab\".",
   "frame": [
-   209,
+   1101,
    103,
-   884,
+   24,
    24
   ],
   "tags": [
@@ -576,12 +576,12 @@
  {
   "id": "chrome-orders-6",
   "screen": "chrome-orders",
-  "ask": "Click the field \"Search orders\".",
+  "ask": "Click the menu \"Tab search\".",
   "frame": [
-   174,
-   208,
-   154,
-   22
+   114,
+   58,
+   28,
+   28
   ],
   "tags": [
    "named"
@@ -590,65 +590,9 @@
  {
   "id": "chrome-orders-7",
   "screen": "chrome-orders",
-  "ask": "Click the button \"New Tab\".",
+  "ask": "Click the button \"You\".",
   "frame": [
-   386,
-   52,
-   28,
-   41
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-settings-1",
-  "screen": "chrome-settings",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   80,
-   64,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "chrome-settings-2",
-  "screen": "chrome-settings",
-  "ask": "Click the button \"Bookmark this tab\".",
-  "frame": [
-   1101,
-   103,
-   24,
-   24
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-settings-3",
-  "screen": "chrome-settings",
-  "ask": "Click the button \"Save changes\".",
-  "frame": [
-   46,
-   409,
-   109,
-   30
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-settings-4",
-  "screen": "chrome-settings",
-  "ask": "Click the menu \"Chrome\".",
-  "frame": [
-   1182,
+   1146,
    98,
    34,
    34
@@ -658,13 +602,13 @@
   ]
  },
  {
-  "id": "chrome-settings-5",
+  "id": "chrome-settings-1",
   "screen": "chrome-settings",
-  "ask": "Click the button \"Close account…\".",
+  "ask": "Click the button \"Leave\".",
   "frame": [
-   217,
-   409,
-   123,
+   700,
+   421,
+   62,
    30
   ],
   "tags": [
@@ -672,21 +616,7 @@
   ]
  },
  {
-  "id": "chrome-settings-6",
-  "screen": "chrome-settings",
-  "ask": "Click the checkbox \"Send me a weekly summary\".",
-  "frame": [
-   50,
-   310,
-   13,
-   14
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-settings-7",
+  "id": "chrome-settings-2",
   "screen": "chrome-settings",
   "ask": "Click the button \"Stay\".",
   "frame": [
@@ -702,26 +632,26 @@
  {
   "id": "chrome-shop-1",
   "screen": "chrome-shop",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the button \"Basket (2)\".",
   "frame": [
-   80,
-   64,
-   16,
-   16
+   151,
+   204,
+   86,
+   30
   ],
   "tags": [
-   "nameless"
+   "named"
   ]
  },
  {
   "id": "chrome-shop-2",
   "screen": "chrome-shop",
-  "ask": "Click the menu \"Tab search\".",
+  "ask": "Click the option \"Inbox\".",
   "frame": [
-   114,
-   58,
-   28,
-   28
+   374,
+   52,
+   256,
+   41
   ],
   "tags": [
    "named"
@@ -730,12 +660,12 @@
  {
   "id": "chrome-shop-3",
   "screen": "chrome-shop",
-  "ask": "Click the button \"Bookmark this tab\".",
+  "ask": "Click the button \"You\".",
   "frame": [
-   1101,
-   103,
-   24,
-   24
+   1146,
+   98,
+   34,
+   34
   ],
   "tags": [
    "named"
@@ -743,48 +673,6 @@
  },
  {
   "id": "chrome-shop-4",
-  "screen": "chrome-shop",
-  "ask": "Click the menu \"File\".",
-  "frame": [
-   148,
-   103,
-   53,
-   24
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-shop-5",
-  "screen": "chrome-shop",
-  "ask": "Click the option \"Orders\".",
-  "frame": [
-   136,
-   52,
-   256,
-   41
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-shop-6",
-  "screen": "chrome-shop",
-  "ask": "Click the option \"Account settings\".",
-  "frame": [
-   612,
-   52,
-   256,
-   41
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "chrome-shop-7",
   "screen": "chrome-shop",
   "ask": "Click the button \"Reload\".",
   "frame": [
@@ -798,21 +686,49 @@
   ]
  },
  {
-  "id": "clock-1",
-  "screen": "clock",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "chrome-shop-5",
+  "screen": "chrome-shop",
+  "ask": "Click the menu \"Tab search\".",
   "frame": [
-   192,
-   48,
-   16,
-   16
+   114,
+   58,
+   28,
+   28
   ],
   "tags": [
-   "nameless"
+   "named"
   ]
  },
  {
-  "id": "clock-2",
+  "id": "chrome-shop-6",
+  "screen": "chrome-shop",
+  "ask": "Click the button \"New Tab\".",
+  "frame": [
+   1100,
+   52,
+   28,
+   41
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "chrome-shop-7",
+  "screen": "chrome-shop",
+  "ask": "Click the field \"Address and search bar\".",
+  "frame": [
+   209,
+   103,
+   884,
+   24
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "clock-1",
   "screen": "clock",
   "ask": "Click the menu button \"Add a clock\".",
   "frame": [
@@ -826,21 +742,7 @@
   ]
  },
  {
-  "id": "clock-3",
-  "screen": "clock",
-  "ask": "Click the option \"Alarms\".",
-  "frame": [
-   542,
-   38,
-   98,
-   36
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "clock-4",
+  "id": "clock-2",
   "screen": "clock",
   "ask": "Click the option \"Timers\".",
   "frame": [
@@ -854,7 +756,7 @@
   ]
  },
  {
-  "id": "clock-5",
+  "id": "clock-3",
   "screen": "clock",
   "ask": "Click the option \"Stopwatch\".",
   "frame": [
@@ -868,7 +770,7 @@
   ]
  },
  {
-  "id": "clock-6",
+  "id": "clock-4",
   "screen": "clock",
   "ask": "Click the option \"World Clock\".",
   "frame": [
@@ -882,17 +784,31 @@
   ]
  },
  {
-  "id": "console-1",
-  "screen": "console",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "clock-5",
+  "screen": "clock",
+  "ask": "Click the option \"Alarms\".",
   "frame": [
-   204,
-   183,
-   16,
-   16
+   542,
+   38,
+   98,
+   36
   ],
   "tags": [
-   "nameless"
+   "named"
+  ]
+ },
+ {
+  "id": "console-1",
+  "screen": "console",
+  "ask": "Click the field \"Search\".",
+  "frame": [
+   929,
+   172,
+   204,
+   38
+  ],
+  "tags": [
+   "named"
   ]
  },
  {
@@ -912,12 +828,12 @@
  {
   "id": "console-3",
   "screen": "console",
-  "ask": "Click the checkbox \"Errors and Faults\".",
+  "ask": "Click the button \"Show/Hide Sources\".",
   "frame": [
-   465,
-   225.5,
-   111,
-   19
+   337,
+   224,
+   37,
+   22
   ],
   "tags": [
    "named"
@@ -925,20 +841,6 @@
  },
  {
   "id": "console-4",
-  "screen": "console",
-  "ask": "Click the field \"Search\".",
-  "frame": [
-   929,
-   172,
-   204,
-   38
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "console-5",
   "screen": "console",
   "ask": "Click the button \"Start streaming\".",
   "frame": [
@@ -952,21 +854,21 @@
   ]
  },
  {
-  "id": "console-6",
+  "id": "console-5",
   "screen": "console",
-  "ask": "Click the button \"Show/Hide Sources\".",
+  "ask": "Click the checkbox \"Errors and Faults\".",
   "frame": [
-   337,
-   224,
-   37,
-   22
+   465,
+   225.5,
+   111,
+   19
   ],
   "tags": [
    "named"
   ]
  },
  {
-  "id": "console-7",
+  "id": "console-6",
   "screen": "console",
   "ask": "Click the checkbox \"Start\".",
   "frame": [
@@ -982,62 +884,6 @@
  {
   "id": "contacts-1",
   "screen": "contacts",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   208,
-   309,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "contacts-2",
-  "screen": "contacts",
-  "ask": "Click the field \"Search\".",
-  "frame": [
-   886,
-   298,
-   182,
-   38
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "contacts-3",
-  "screen": "contacts",
-  "ask": "Click the button \"Edit\".",
-  "frame": [
-   775,
-   291,
-   48,
-   52
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "contacts-4",
-  "screen": "contacts",
-  "ask": "Click the button \"Sidebar\".",
-  "frame": [
-   244,
-   291,
-   48,
-   52
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "contacts-5",
-  "screen": "contacts",
   "ask": "Click the button \"Contact Photo & Poster\".",
   "frame": [
    700,
@@ -1050,7 +896,7 @@
   ]
  },
  {
-  "id": "contacts-6",
+  "id": "contacts-2",
   "screen": "contacts",
   "ask": "Click the menu button \"add\".",
   "frame": [
@@ -1064,7 +910,7 @@
   ]
  },
  {
-  "id": "contacts-7",
+  "id": "contacts-3",
   "screen": "contacts",
   "ask": "Click the button \"search\".",
   "frame": [
@@ -1078,27 +924,55 @@
   ]
  },
  {
-  "id": "dictionary-1",
-  "screen": "dictionary",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "contacts-4",
+  "screen": "contacts",
+  "ask": "Click the field \"Search\".",
   "frame": [
-   359,
-   66,
-   16,
-   16
+   886,
+   298,
+   182,
+   38
   ],
   "tags": [
-   "nameless"
+   "named"
+  ]
+ },
+ {
+  "id": "contacts-5",
+  "screen": "contacts",
+  "ask": "Click the button \"Sidebar\".",
+  "frame": [
+   244,
+   291,
+   48,
+   52
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "dictionary-1",
+  "screen": "dictionary",
+  "ask": "Click the button \"Search\" in the row of \"Dictionary\".",
+  "frame": [
+   744,
+   70,
+   15,
+   9
+  ],
+  "tags": [
+   "twin"
   ]
  },
  {
   "id": "dictionary-2",
   "screen": "dictionary",
-  "ask": "Click the option \"Apple\".",
+  "ask": "Click the option \"Thesaurus\".",
   "frame": [
-   501,
+   419,
    107,
-   55,
+   82,
    22
   ],
   "tags": [
@@ -1107,20 +981,6 @@
  },
  {
   "id": "dictionary-3",
-  "screen": "dictionary",
-  "ask": "Click the option \"Dictionary\".",
-  "frame": [
-   339,
-   107,
-   80,
-   22
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "dictionary-4",
   "screen": "dictionary",
   "ask": "Click the button \"Smaller Text\".",
   "frame": [
@@ -1134,21 +994,7 @@
   ]
  },
  {
-  "id": "dictionary-5",
-  "screen": "dictionary",
-  "ask": "Click the button \"Bigger Text\".",
-  "frame": [
-   682,
-   56,
-   36,
-   36
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "dictionary-6",
+  "id": "dictionary-4",
   "screen": "dictionary",
   "ask": "Click the option \"Wikipedia\".",
   "frame": [
@@ -1162,14 +1008,28 @@
   ]
  },
  {
-  "id": "dictionary-7",
+  "id": "dictionary-5",
   "screen": "dictionary",
-  "ask": "Click the button \"Search\".",
+  "ask": "Click the option \"All\".",
   "frame": [
-   744,
-   70,
-   15,
-   9
+   302,
+   107,
+   37,
+   22
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "dictionary-6",
+  "screen": "dictionary",
+  "ask": "Click the button \"Bigger Text\".",
+  "frame": [
+   682,
+   56,
+   36,
+   36
   ],
   "tags": [
    "named"
@@ -1177,34 +1037,6 @@
  },
  {
   "id": "diskutility-1",
-  "screen": "diskutility",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   142,
-   212,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "diskutility-2",
-  "screen": "diskutility",
-  "ask": "Click the field for: _NS:29.",
-  "frame": [
-   455,
-   282,
-   163,
-   30
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "diskutility-3",
   "screen": "diskutility",
   "ask": "Click the button \"First Aid\".",
   "frame": [
@@ -1218,35 +1050,7 @@
   ]
  },
  {
-  "id": "diskutility-4",
-  "screen": "diskutility",
-  "ask": "Click the menu button \"View\".",
-  "frame": [
-   346,
-   194,
-   60,
-   66
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "diskutility-5",
-  "screen": "diskutility",
-  "ask": "Click the button \"Partition\".",
-  "frame": [
-   908,
-   194,
-   63,
-   66
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "diskutility-6",
+  "id": "diskutility-2",
   "screen": "diskutility",
   "ask": "Click the button \"Info\".",
   "frame": [
@@ -1260,7 +1064,21 @@
   ]
  },
  {
-  "id": "diskutility-7",
+  "id": "diskutility-3",
+  "screen": "diskutility",
+  "ask": "Click the button \"Partition\".",
+  "frame": [
+   908,
+   194,
+   63,
+   66
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "diskutility-4",
   "screen": "diskutility",
   "ask": "Click the button \"Eject\".",
   "frame": [
@@ -1274,17 +1092,45 @@
   ]
  },
  {
-  "id": "finder-list-1",
-  "screen": "finder-list",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "diskutility-5",
+  "screen": "diskutility",
+  "ask": "Click the button \"add APFS volume\".",
   "frame": [
-   244,
-   114,
-   16,
-   16
+   769,
+   202,
+   36,
+   36
   ],
   "tags": [
-   "nameless"
+   "named"
+  ]
+ },
+ {
+  "id": "diskutility-6",
+  "screen": "diskutility",
+  "ask": "Click the button \"Erase\".",
+  "frame": [
+   971,
+   194,
+   48,
+   66
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "finder-list-1",
+  "screen": "finder-list",
+  "ask": "Click the option \"column view\".",
+  "frame": [
+   770,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "named"
   ]
  },
  {
@@ -1332,12 +1178,12 @@
  {
   "id": "finder-list-5",
   "screen": "finder-list",
-  "ask": "Click the option \"column view\".",
+  "ask": "Click the button \"Search\".",
   "frame": [
-   770,
-   104,
-   36,
-   36
+   1054,
+   103,
+   39,
+   38
   ],
   "tags": [
    "named"
@@ -1345,20 +1191,6 @@
  },
  {
   "id": "finder-list-6",
-  "screen": "finder-list",
-  "ask": "Click the option \"icon view\".",
-  "frame": [
-   695,
-   104,
-   37,
-   36
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "finder-list-7",
   "screen": "finder-list",
   "ask": "Click the menu button \"Action\".",
   "frame": [
@@ -1372,17 +1204,31 @@
   ]
  },
  {
-  "id": "firefox-mail-1",
-  "screen": "firefox-mail",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "finder-list-7",
+  "screen": "finder-list",
+  "ask": "Click the option \"icon view\".",
   "frame": [
-   61,
-   40,
-   16,
-   16
+   695,
+   104,
+   37,
+   36
   ],
   "tags": [
-   "nameless"
+   "named"
+  ]
+ },
+ {
+  "id": "firefox-mail-1",
+  "screen": "firefox-mail",
+  "ask": "Click the button \"Manage diagnostic and interaction data\".",
+  "frame": [
+   412,
+   471,
+   464,
+   38
+  ],
+  "tags": [
+   "named"
   ]
  },
  {
@@ -1416,20 +1262,6 @@
  {
   "id": "firefox-mail-4",
   "screen": "firefox-mail",
-  "ask": "Click the button \"Manage diagnostic and interaction data\".",
-  "frame": [
-   412,
-   471,
-   464,
-   38
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "firefox-mail-5",
-  "screen": "firefox-mail",
   "ask": "Click the link \"Read our Privacy Notice\".",
   "frame": [
    412,
@@ -1444,20 +1276,6 @@
  {
   "id": "fontbook-1",
   "screen": "fontbook",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   204,
-   73,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "fontbook-2",
-  "screen": "fontbook",
   "ask": "Click the button \"Search\" in the row of \"All Fonts 362 typefaces\".",
   "frame": [
    899,
@@ -1470,7 +1288,7 @@
   ]
  },
  {
-  "id": "fontbook-3",
+  "id": "fontbook-2",
   "screen": "fontbook",
   "ask": "Click the field \"Search\" in the row of \"All Fonts 362 typefaces\".",
   "frame": [
@@ -1484,7 +1302,7 @@
   ]
  },
  {
-  "id": "fontbook-4",
+  "id": "fontbook-3",
   "screen": "fontbook",
   "ask": "Click the option \"View as Samples\".",
   "frame": [
@@ -1498,7 +1316,7 @@
   ]
  },
  {
-  "id": "fontbook-5",
+  "id": "fontbook-4",
   "screen": "fontbook",
   "ask": "Click the checkbox \"Show info pane\".",
   "frame": [
@@ -1512,11 +1330,11 @@
   ]
  },
  {
-  "id": "fontbook-6",
+  "id": "fontbook-5",
   "screen": "fontbook",
-  "ask": "Click the checkbox \"Show filter bar\".",
+  "ask": "Click the option \"View as List\".",
   "frame": [
-   556,
+   675,
    63,
    36,
    36
@@ -1526,7 +1344,7 @@
   ]
  },
  {
-  "id": "fontbook-7",
+  "id": "fontbook-6",
   "screen": "fontbook",
   "ask": "Click the button \"Hide Sidebar\".",
   "frame": [
@@ -1534,6 +1352,20 @@
    55,
    47,
    52
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "fontbook-7",
+  "screen": "fontbook",
+  "ask": "Click the option \"View as Grid\".",
+  "frame": [
+   600,
+   63,
+   37,
+   36
   ],
   "tags": [
    "named"
@@ -1570,15 +1402,15 @@
  {
   "id": "libreoffice-1",
   "screen": "libreoffice",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the field \"F11\".",
   "frame": [
-   182,
-   75,
-   16,
-   16
+   368,
+   346,
+   66,
+   12
   ],
   "tags": [
-   "nameless"
+   "named"
   ]
  },
  {
@@ -1668,12 +1500,12 @@
  {
   "id": "mail-1",
   "screen": "mail",
-  "ask": "Click the button \"Help\".",
+  "ask": "Click the button \"Cancel\".",
   "frame": [
-   424,
-   510,
-   26,
-   26
+   789,
+   511,
+   66,
+   24
   ],
   "tags": [
    "named"
@@ -1688,20 +1520,6 @@
    221,
    392,
    22
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "mail-3",
-  "screen": "mail",
-  "ask": "Click the button \"Cancel\".",
-  "frame": [
-   789,
-   511,
-   66,
-   24
   ],
   "tags": [
    "named"
@@ -1724,15 +1542,15 @@
  {
   "id": "notes-1",
   "screen": "notes",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the menu button \"More\".",
   "frame": [
-   204,
-   73,
-   16,
-   16
+   1042,
+   62,
+   38,
+   38
   ],
   "tags": [
-   "nameless"
+   "named"
   ]
  },
  {
@@ -1752,20 +1570,6 @@
  {
   "id": "notes-3",
   "screen": "notes",
-  "ask": "Click the button \"Folders\".",
-  "frame": [
-   324,
-   55,
-   44,
-   52
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "notes-4",
-  "screen": "notes",
   "ask": "Click the button \"Search\".",
   "frame": [
    1094,
@@ -1778,11 +1582,25 @@
   ]
  },
  {
-  "id": "notes-5",
+  "id": "notes-4",
   "screen": "notes",
   "ask": "Click the button \"Add Folder\".",
   "frame": [
    280,
+   55,
+   44,
+   52
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "notes-5",
+  "screen": "notes",
+  "ask": "Click the button \"Folders\".",
+  "frame": [
+   324,
    55,
    44,
    52
@@ -1800,20 +1618,6 @@
    55,
    44,
    52
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "notes-7",
-  "screen": "notes",
-  "ask": "Click the menu button \"More\".",
-  "frame": [
-   1042,
-   62,
-   38,
-   38
   ],
   "tags": [
    "named"
@@ -1892,33 +1696,19 @@
  {
   "id": "photos-2",
   "screen": "photos",
-  "ask": "Click the button for: count_button.",
+  "ask": "Click the button \"Sidebar\".",
   "frame": [
-   210,
-   377,
-   10,
-   18
+   212,
+   30,
+   44,
+   52
   ],
   "tags": [
-   "nameless"
+   "named"
   ]
  },
  {
   "id": "photos-3",
-  "screen": "photos",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   104,
-   48,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "photos-4",
   "screen": "photos",
   "ask": "Click the button \"Search\".",
   "frame": [
@@ -1932,39 +1722,25 @@
   ]
  },
  {
-  "id": "photos-5",
-  "screen": "photos",
-  "ask": "Click the button \"Sidebar\".",
+  "id": "preview-text-1",
+  "screen": "preview-text",
+  "ask": "Click the button \"Search\".",
   "frame": [
-   212,
-   30,
-   44,
-   52
+   666,
+   41,
+   39,
+   38
   ],
   "tags": [
    "named"
   ]
  },
  {
-  "id": "preview-text-1",
-  "screen": "preview-text",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   68,
-   52,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
   "id": "preview-text-2",
   "screen": "preview-text",
-  "ask": "Click the button \"zoom in\".",
+  "ask": "Click the option \"highlight\".",
   "frame": [
-   402,
+   454,
    42,
    36,
    36
@@ -1990,9 +1766,9 @@
  {
   "id": "preview-text-4",
   "screen": "preview-text",
-  "ask": "Click the option \"highlight\".",
+  "ask": "Click the button \"zoom in\".",
   "frame": [
-   454,
+   402,
    42,
    36,
    36
@@ -2003,34 +1779,6 @@
  },
  {
   "id": "preview-text-5",
-  "screen": "preview-text",
-  "ask": "Click the menu button \"View\".",
-  "frame": [
-   104,
-   34,
-   60,
-   52
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "preview-text-6",
-  "screen": "preview-text",
-  "ask": "Click the button \"Search\".",
-  "frame": [
-   666,
-   41,
-   39,
-   38
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "preview-text-7",
   "screen": "preview-text",
   "ask": "Click the button \"zoom out\".",
   "frame": [
@@ -2046,20 +1794,6 @@
  {
   "id": "reminders-1",
   "screen": "reminders",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   184,
-   55,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "reminders-2",
-  "screen": "reminders",
   "ask": "Click the field for: Quickly find reminders.",
   "frame": [
    655,
@@ -2072,7 +1806,7 @@
   ]
  },
  {
-  "id": "reminders-3",
+  "id": "reminders-2",
   "screen": "reminders",
   "ask": "Click the button \"Show\" in the row of \"0 Completed\".",
   "frame": [
@@ -2086,14 +1820,28 @@
   ]
  },
  {
+  "id": "reminders-4",
+  "screen": "reminders",
+  "ask": "Click the button \"Sidebar\".",
+  "frame": [
+   444,
+   37,
+   44,
+   52
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
   "id": "reminders-5",
   "screen": "reminders",
-  "ask": "Click the field \"Reminders\".",
+  "ask": "Click the button \"All, 0 reminders\".",
   "frame": [
-   178,
-   410,
-   240,
-   18
+   142,
+   158,
+   164,
+   60
   ],
   "tags": [
    "named"
@@ -2101,6 +1849,20 @@
  },
  {
   "id": "reminders-6",
+  "screen": "reminders",
+  "ask": "Click the button \"Add List\".",
+  "frame": [
+   400,
+   37,
+   44,
+   52
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "reminders-7",
   "screen": "reminders",
   "ask": "Click the button \"Close\".",
   "frame": [
@@ -2114,63 +1876,7 @@
   ]
  },
  {
-  "id": "reminders-7",
-  "screen": "reminders",
-  "ask": "Click the button \"Completed\".",
-  "frame": [
-   311,
-   158,
-   164,
-   60
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
   "id": "safari-mail-1",
-  "screen": "safari-mail",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   84,
-   48,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "safari-mail-2",
-  "screen": "safari-mail",
-  "ask": "Click the field \"smart search field\".",
-  "frame": [
-   413,
-   48,
-   447,
-   31
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "safari-mail-3",
-  "screen": "safari-mail",
-  "ask": "Click the button \"Archive\".",
-  "frame": [
-   112,
-   144,
-   34,
-   30
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "safari-mail-4",
   "screen": "safari-mail",
   "ask": "Click the option \"Lamps\".",
   "frame": [
@@ -2184,11 +1890,39 @@
   ]
  },
  {
-  "id": "safari-mail-5",
+  "id": "safari-mail-2",
   "screen": "safari-mail",
-  "ask": "Click the option \"Account settings\".",
+  "ask": "Click the button \"New Tab\".",
   "frame": [
-   763,
+   1176,
+   30,
+   37,
+   52
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "safari-mail-3",
+  "screen": "safari-mail",
+  "ask": "Click the field \"smart search field\".",
+  "frame": [
+   413,
+   48,
+   447,
+   31
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "safari-mail-4",
+  "screen": "safari-mail",
+  "ask": "Click the option \"Orders\".",
+  "frame": [
+   273,
    82,
    244,
    32
@@ -2198,11 +1932,11 @@
   ]
  },
  {
-  "id": "safari-mail-6",
+  "id": "safari-mail-5",
   "screen": "safari-mail",
-  "ask": "Click the button \"Clip\".",
+  "ask": "Click the button \"Archive\".",
   "frame": [
-   316,
+   112,
    144,
    34,
    30
@@ -2212,14 +1946,28 @@
   ]
  },
  {
+  "id": "safari-mail-6",
+  "screen": "safari-mail",
+  "ask": "Click the option \"New lead\".",
+  "frame": [
+   28,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
   "id": "safari-mail-7",
   "screen": "safari-mail",
-  "ask": "Click the menu button \"Tab Group picker\".",
+  "ask": "Click the button \"Tab Overview\".",
   "frame": [
-   155,
-   37,
-   20,
-   38
+   1213,
+   30,
+   43,
+   52
   ],
   "tags": [
    "named"
@@ -2228,15 +1976,15 @@
  {
   "id": "safari-orders-1",
   "screen": "safari-orders",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the button \"Edit\" in the row of \"4104 Bauer & Sohn 06 Nov\".",
   "frame": [
-   84,
-   48,
-   16,
-   16
+   508,
+   434,
+   45,
+   28
   ],
   "tags": [
-   "nameless"
+   "twin"
   ]
  },
  {
@@ -2256,20 +2004,6 @@
  {
   "id": "safari-orders-3",
   "screen": "safari-orders",
-  "ask": "Click the button \"Edit\" in the row of \"4109 Bauer & Sohn 01 Nov\".",
-  "frame": [
-   508,
-   644,
-   45,
-   28
-  ],
-  "tags": [
-   "twin"
-  ]
- },
- {
-  "id": "safari-orders-4",
-  "screen": "safari-orders",
   "ask": "Click the option \"New lead\".",
   "frame": [
    28,
@@ -2282,7 +2016,7 @@
   ]
  },
  {
-  "id": "safari-orders-5",
+  "id": "safari-orders-4",
   "screen": "safari-orders",
   "ask": "Click the option \"Lamps\".",
   "frame": [
@@ -2296,7 +2030,7 @@
   ]
  },
  {
-  "id": "safari-orders-6",
+  "id": "safari-orders-5",
   "screen": "safari-orders",
   "ask": "Click the button \"Share\".",
   "frame": [
@@ -2310,7 +2044,7 @@
   ]
  },
  {
-  "id": "safari-orders-7",
+  "id": "safari-orders-6",
   "screen": "safari-orders",
   "ask": "Click the button \"show sidebar\".",
   "frame": [
@@ -2324,91 +2058,21 @@
   ]
  },
  {
-  "id": "safari-settings-1",
-  "screen": "safari-settings",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "safari-orders-7",
+  "screen": "safari-orders",
+  "ask": "Click the button \"Reload this page\".",
   "frame": [
-   84,
-   48,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "safari-settings-2",
-  "screen": "safari-settings",
-  "ask": "Click the field \"Name\".",
-  "frame": [
-   85,
-   185,
-   157,
-   22
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "safari-settings-3",
-  "screen": "safari-settings",
-  "ask": "Click the menu \"Language\".",
-  "frame": [
-   111,
-   255,
-   95,
-   21
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "safari-settings-4",
-  "screen": "safari-settings",
-  "ask": "Click the button \"Stay\".",
-  "frame": [
-   644,
-   403,
-   48,
-   28
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "safari-settings-5",
-  "screen": "safari-settings",
-  "ask": "Click the option \"Dark\".",
-  "frame": [
-   100,
-   355,
-   50,
-   18
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
-  "id": "safari-settings-6",
-  "screen": "safari-settings",
-  "ask": "Click the button \"Tab Overview\".",
-  "frame": [
-   1213,
-   30,
+   866,
    43,
-   52
+   24,
+   29
   ],
   "tags": [
    "named"
   ]
  },
  {
-  "id": "safari-settings-7",
+  "id": "safari-settings-1",
   "screen": "safari-settings",
   "ask": "Click the button \"Leave\".",
   "frame": [
@@ -2422,17 +2086,31 @@
   ]
  },
  {
-  "id": "safari-shop-1",
-  "screen": "safari-shop",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "id": "safari-settings-2",
+  "screen": "safari-settings",
+  "ask": "Click the button \"Stay\".",
   "frame": [
-   84,
+   644,
+   403,
    48,
-   16,
-   16
+   28
   ],
   "tags": [
-   "nameless"
+   "named"
+  ]
+ },
+ {
+  "id": "safari-shop-1",
+  "screen": "safari-shop",
+  "ask": "Click the menu button \"Tab Group picker\".",
+  "frame": [
+   155,
+   37,
+   20,
+   38
+  ],
+  "tags": [
+   "named"
   ]
  },
  {
@@ -2480,9 +2158,9 @@
  {
   "id": "safari-shop-5",
   "screen": "safari-shop",
-  "ask": "Click the option \"Orders\".",
+  "ask": "Click the option \"Inbox\".",
   "frame": [
-   273,
+   518,
    82,
    244,
    32
@@ -2494,12 +2172,12 @@
  {
   "id": "safari-shop-6",
   "screen": "safari-shop",
-  "ask": "Click the button \"Tab Overview\".",
+  "ask": "Click the button \"Go back\".",
   "frame": [
-   1213,
-   30,
-   43,
-   52
+   191,
+   38,
+   36,
+   36
   ],
   "tags": [
    "named"
@@ -2508,12 +2186,12 @@
  {
   "id": "safari-shop-7",
   "screen": "safari-shop",
-  "ask": "Click the button \"Go back\".",
+  "ask": "Click the button \"Tab Overview\".",
   "frame": [
-   191,
-   38,
-   36,
-   36
+   1213,
+   30,
+   43,
+   52
   ],
   "tags": [
    "named"
@@ -2620,15 +2298,15 @@
  {
   "id": "settings-displays-1",
   "screen": "settings-displays",
-  "ask": "Click the button \"Night Shift…\".",
+  "ask": "Click the button \"Help\" in the row of \"Menu Bar\".",
   "frame": [
-   585,
-   637,
-   99,
-   24
+   691,
+   636,
+   26,
+   26
   ],
   "tags": [
-   "named"
+   "twin"
   ]
  },
  {
@@ -3208,15 +2886,15 @@
  {
   "id": "shortcuts-1",
   "screen": "shortcuts",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the button \"Search\" in the row of \"All Shortcuts\".",
   "frame": [
-   204,
-   67,
-   16,
-   16
+   946,
+   71,
+   15,
+   9
   ],
   "tags": [
-   "nameless"
+   "twin"
   ]
  },
  {
@@ -3236,15 +2914,15 @@
  {
   "id": "shortcuts-3",
   "screen": "shortcuts",
-  "ask": "Click the button \"Search\" in the row of \"All Shortcuts\".",
+  "ask": "Click the button \"Browse Gallery\".",
   "frame": [
-   946,
-   71,
-   15,
-   9
+   695,
+   457,
+   115,
+   24
   ],
   "tags": [
-   "twin"
+   "named"
   ]
  },
  {
@@ -3264,12 +2942,12 @@
  {
   "id": "shortcuts-5",
   "screen": "shortcuts",
-  "ask": "Click the button \"Browse Gallery\".",
+  "ask": "Click the option \"list view\".",
   "frame": [
-   695,
-   457,
-   115,
-   24
+   892,
+   57,
+   36,
+   36
   ],
   "tags": [
    "named"
@@ -3278,9 +2956,9 @@
  {
   "id": "shortcuts-6",
   "screen": "shortcuts",
-  "ask": "Click the button \"Sidebar\".",
+  "ask": "Click the button \"new folder\".",
   "frame": [
-   321,
+   277,
    49,
    44,
    52
@@ -3348,20 +3026,6 @@
  {
   "id": "terminal-1",
   "screen": "terminal",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   123,
-   87,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "terminal-2",
-  "screen": "terminal",
   "ask": "Click the button \"Split pane\".",
   "frame": [
    928,
@@ -3374,35 +3038,7 @@
   ]
  },
  {
-  "id": "textedit-letter-1",
-  "screen": "textedit-letter",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   346,
-   239,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
   "id": "textedit-rtf-1",
-  "screen": "textedit-rtf",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
-  "frame": [
-   375,
-   38,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "textedit-rtf-2",
   "screen": "textedit-rtf",
   "ask": "Click the checkbox \"align right\".",
   "frame": [
@@ -3416,11 +3052,25 @@
   ]
  },
  {
+  "id": "textedit-rtf-2",
+  "screen": "textedit-rtf",
+  "ask": "Click the checkbox \"align left\".",
+  "frame": [
+   692,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
   "id": "textedit-rtf-3",
   "screen": "textedit-rtf",
-  "ask": "Click the checkbox \"highlight\".",
+  "ask": "Click the menu button \"highlight color\".",
   "frame": [
-   887,
+   908,
    70,
    20,
    20
@@ -3460,9 +3110,9 @@
  {
   "id": "textedit-rtf-6",
   "screen": "textedit-rtf",
-  "ask": "Click the checkbox \"align left\".",
+  "ask": "Click the checkbox \"highlight\".",
   "frame": [
-   692,
+   887,
    70,
    20,
    20
@@ -3488,33 +3138,19 @@
  {
   "id": "vscode-1",
   "screen": "vscode",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the menu \"More Actions...\" in the row of \"  stock.py\".",
   "frame": [
+   1209,
    96,
-   39,
-   16,
-   16
-  ],
-  "tags": [
-   "nameless"
-  ]
- },
- {
-  "id": "vscode-2",
-  "screen": "vscode",
-  "ask": "Click the menu \"More Actions...\" in the row of \" Do you want to install the recommended 'Python' extension from Micro\".",
-  "frame": [
-   1177,
-   608,
    22,
-   22
+   23
   ],
   "tags": [
    "twin"
   ]
  },
  {
-  "id": "vscode-3",
+  "id": "vscode-2",
   "screen": "vscode",
   "ask": "Click the button \"Toggle Chat\" in the row of \" \".",
   "frame": [
@@ -3528,7 +3164,35 @@
   ]
  },
  {
+  "id": "vscode-3",
+  "screen": "vscode",
+  "ask": "Click the button \"Clear Notification (⌘Backspace)\".",
+  "frame": [
+   1203,
+   608,
+   22,
+   22
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
   "id": "vscode-4",
+  "screen": "vscode",
+  "ask": "Click the option \"Source Control (⌃⇧G)\".",
+  "frame": [
+   48,
+   183,
+   36,
+   36
+  ],
+  "tags": [
+   "named"
+  ]
+ },
+ {
+  "id": "vscode-5",
   "screen": "vscode",
   "ask": "Click the checkbox \"Toggle Panel (⌘J)\".",
   "frame": [
@@ -3542,7 +3206,7 @@
   ]
  },
  {
-  "id": "vscode-5",
+  "id": "vscode-6",
   "screen": "vscode",
   "ask": "Click the button \"LF\".",
   "frame": [
@@ -3556,7 +3220,7 @@
   ]
  },
  {
-  "id": "vscode-6",
+  "id": "vscode-7",
   "screen": "vscode",
   "ask": "Click the button \"Python\".",
   "frame": [
@@ -3570,35 +3234,35 @@
   ]
  },
  {
-  "id": "vscode-7",
-  "screen": "vscode",
-  "ask": "Click the button \"Spaces: 4\".",
+  "id": "weather-1",
+  "screen": "weather",
+  "ask": "Click the button \"Dublin, 10:20 PM, 11°, Windy, High: 11°, Low: 6°\".",
   "frame": [
-   938,
-   701,
-   67,
-   24
+   186,
+   367,
+   252,
+   96
   ],
   "tags": [
    "named"
   ]
  },
  {
-  "id": "weather-1",
+  "id": "weather-2",
   "screen": "weather",
-  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "ask": "Click the button \"Close\".",
   "frame": [
-   232,
-   98,
-   16,
-   16
+   400,
+   193,
+   20,
+   20
   ],
   "tags": [
-   "nameless"
+   "named"
   ]
  },
  {
-  "id": "weather-2",
+  "id": "weather-3",
   "screen": "weather",
   "ask": "Click the button \"7AM, Mostly Cloudy, 8°\".",
   "frame": [
@@ -3612,7 +3276,7 @@
   ]
  },
  {
-  "id": "weather-3",
+  "id": "weather-4",
   "screen": "weather",
   "ask": "Click the field \"Search\".",
   "frame": [
@@ -3626,28 +3290,14 @@
   ]
  },
  {
-  "id": "weather-4",
-  "screen": "weather",
-  "ask": "Click the button \"12AM, Drizzle, 10% chance of rain, 10°\".",
-  "frame": [
-   639,
-   377.5,
-   33,
-   16
-  ],
-  "tags": [
-   "named"
-  ]
- },
- {
   "id": "weather-5",
   "screen": "weather",
-  "ask": "Click the button \"Sidebar\".",
+  "ask": "Click the button \"11PM, Windy, 11°\".",
   "frame": [
-   404,
-   80,
-   44,
-   52
+   582,
+   377.5,
+   31,
+   16
   ],
   "tags": [
    "named"
@@ -3656,12 +3306,12 @@
  {
   "id": "weather-6",
   "screen": "weather",
-  "ask": "Click the button \"Go to System Settings\".",
+  "ask": "Click the button \"2AM, Windy, 9°\".",
   "frame": [
-   202,
-   303,
-   220,
-   28
+   750,
+   377.5,
+   27,
+   16
   ],
   "tags": [
    "named"
@@ -3670,12 +3320,12 @@
  {
   "id": "weather-7",
   "screen": "weather",
-  "ask": "Click the button \"4AM, Partly Cloudy, 9°\".",
+  "ask": "Click the button \"Sidebar\".",
   "frame": [
-   856.5,
-   377.5,
-   27,
-   16
+   404,
+   80,
+   44,
+   52
   ],
   "tags": [
    "named"
@@ -3735,6 +3385,958 @@
   ],
   "tags": [
    "named"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-1",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: reply.",
+  "frame": [
+   46,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-2",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: archive.",
+  "frame": [
+   114,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-3",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: delete, a dustbin.",
+  "frame": [
+   148,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-4",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: flag.",
+  "frame": [
+   182,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-5",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   216,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-6",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: star.",
+  "frame": [
+   284,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-7",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: attach a file, a paper clip.",
+  "frame": [
+   318,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-8",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: bookmark this tab.",
+  "frame": [
+   1101,
+   103,
+   24,
+   24
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-1",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: reply.",
+  "frame": [
+   44,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-2",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: archive.",
+  "frame": [
+   112,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-3",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: delete, a dustbin.",
+  "frame": [
+   146,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-4",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: flag.",
+  "frame": [
+   180,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-5",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   214,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-6",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: star.",
+  "frame": [
+   282,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-7",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: attach a file, a paper clip.",
+  "frame": [
+   316,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-8",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: show the sidebar.",
+  "frame": [
+   115,
+   37,
+   42,
+   38
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-9",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: reload this page.",
+  "frame": [
+   866,
+   43,
+   24,
+   29
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-1",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: divide.",
+  "frame": [
+   362,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-2",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: multiply.",
+  "frame": [
+   362,
+   554,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-3",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: subtract.",
+  "frame": [
+   362,
+   608,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-4",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: add.",
+  "frame": [
+   362,
+   662,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-5",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: per cent.",
+  "frame": [
+   308,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-6",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: equals.",
+  "frame": [
+   362,
+   716,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-7",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: delete the last digit.",
+  "frame": [
+   200,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calculator-blind-8",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: seven.",
+  "frame": [
+   200,
+   554,
+   48,
+   48
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calendar-blind-1",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: next month.",
+  "frame": [
+   1096,
+   97,
+   27,
+   27
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calendar-blind-2",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: previous month.",
+  "frame": [
+   997,
+   97,
+   27,
+   27
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calendar-blind-3",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: search.",
+  "frame": [
+   1089,
+   37,
+   39,
+   38
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calendar-blind-4",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: inbox.",
+  "frame": [
+   341,
+   38,
+   37,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "calendar-blind-5",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: calendars.",
+  "frame": [
+   304,
+   38,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "dictionary-blind-1",
+  "screen": "dictionary-blind",
+  "ask": "Click the button for: bigger text.",
+  "frame": [
+   682,
+   56,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "dictionary-blind-2",
+  "screen": "dictionary-blind",
+  "ask": "Click the button for: smaller text.",
+  "frame": [
+   645,
+   56,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "diskutility-blind-1",
+  "screen": "diskutility-blind",
+  "ask": "Click the button for: eject.",
+  "frame": [
+   307,
+   445,
+   20,
+   20
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "diskutility-blind-2",
+  "screen": "diskutility-blind",
+  "ask": "Click the button for: add a volume.",
+  "frame": [
+   769,
+   202,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "diskutility-blind-3",
+  "screen": "diskutility-blind",
+  "ask": "Click the button for: remove a volume.",
+  "frame": [
+   806,
+   202,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "finder-list-blind-1",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: show the files as a list.",
+  "frame": [
+   733,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "finder-list-blind-2",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: show the files in columns.",
+  "frame": [
+   770,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "finder-list-blind-3",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: show the files as icons.",
+  "frame": [
+   695,
+   104,
+   37,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "finder-list-blind-4",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: search.",
+  "frame": [
+   1054,
+   103,
+   39,
+   38
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "fontbook-blind-1",
+  "screen": "fontbook-blind",
+  "ask": "Click the button for: show the fonts as a grid.",
+  "frame": [
+   600,
+   63,
+   37,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "fontbook-blind-2",
+  "screen": "fontbook-blind",
+  "ask": "Click the button for: show the fonts as a list.",
+  "frame": [
+   675,
+   63,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "fontbook-blind-3",
+  "screen": "fontbook-blind",
+  "ask": "Click the button for: show information about the font.",
+  "frame": [
+   839,
+   67,
+   28,
+   28
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-1",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: bold.",
+  "frame": [
+   429,
+   136,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-2",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: italic.",
+  "frame": [
+   460,
+   136,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-3",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: underline.",
+  "frame": [
+   491,
+   136,
+   42,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-4",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: save.",
+  "frame": [
+   216,
+   101,
+   42,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-5",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   297,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-6",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: cut.",
+  "frame": [
+   367,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-7",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: copy.",
+  "frame": [
+   398,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-8",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: undo.",
+  "frame": [
+   549,
+   101,
+   42,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-9",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: insert a chart.",
+  "frame": [
+   966,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-10",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: insert a link.",
+  "frame": [
+   1078,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-11",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: sort from A to Z.",
+  "frame": [
+   834,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "notes-blind-1",
+  "screen": "notes-blind",
+  "ask": "Click the button for: share.",
+  "frame": [
+   998,
+   62,
+   38,
+   38
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "notes-blind-2",
+  "screen": "notes-blind",
+  "ask": "Click the button for: search.",
+  "frame": [
+   1094,
+   62,
+   39,
+   38
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "preview-text-blind-1",
+  "screen": "preview-text-blind",
+  "ask": "Click the button for: make the page smaller.",
+  "frame": [
+   328,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "preview-text-blind-2",
+  "screen": "preview-text-blind",
+  "ask": "Click the button for: make the page bigger.",
+  "frame": [
+   402,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "preview-text-blind-3",
+  "screen": "preview-text-blind",
+  "ask": "Click the button for: mark text with a pen.",
+  "frame": [
+   454,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-1",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: bold.",
+  "frame": [
+   329,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-2",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: italic.",
+  "frame": [
+   350,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-3",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: underline.",
+  "frame": [
+   371,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-4",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: centre the text.",
+  "frame": [
+   713,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-5",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: align the text to the right.",
+  "frame": [
+   734,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "vscode-blind-1",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: the file explorer.",
+  "frame": [
+   48,
+   95,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "vscode-blind-2",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: search, the magnifying glass at the left edge.",
+  "frame": [
+   48,
+   139,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "vscode-blind-3",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: source control, the branches.",
+  "frame": [
+   48,
+   183,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "vscode-blind-4",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: extensions.",
+  "frame": [
+   48,
+   271,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
+  ]
+ },
+ {
+  "id": "vscode-blind-6",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: accounts.",
+  "frame": [
+   48,
+   613,
+   36,
+   36
+  ],
+  "tags": [
+   "sign"
   ]
  },
  {
@@ -4305,8 +4907,7 @@
    "question"
   ],
   "answers": [
-   "0",
-   "zero"
+   "73.14"
   ]
  }
 ]
