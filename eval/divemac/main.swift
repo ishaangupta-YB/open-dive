@@ -24,7 +24,7 @@ struct Scene: Decodable {
 
 /// What is saved beside the picture.
 struct Saved: Encodable {
-    var name: String, app: AppInfo, elements: [UIElement], viewport: Viewport?, isPartial: Bool, notes: [String], moreAbove: [Int], moreBelow: [Int]
+    var name: String, app: AppInfo, elements: [UIElement], viewport: Viewport?, sent: Viewport?, isPartial: Bool, notes: [String], moreAbove: [Int], moreBelow: [Int]
 }
 
 func say(_ s: String) { FileHandle.standardOutput.write(Data((s + "\n").utf8)) }
@@ -69,11 +69,14 @@ for scene in scenes where wanted?.contains(scene.name) ?? true {
             last = next
             if isStill, next.screenshot != nil { break }
         }
+        // The same screen again as the app sends it. The two can differ only by what moves by itself.
+        let sent = try await desktop.observe(.full(.standard)).screenshot
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let saved = Saved(name: scene.name, app: last.app, elements: last.elements, viewport: last.screenshot?.viewport, isPartial: last.isPartial, notes: last.notes, moreAbove: last.moreAbove.sorted(), moreBelow: last.moreBelow.sorted())
+        let saved = Saved(name: scene.name, app: last.app, elements: last.elements, viewport: last.screenshot?.viewport, sent: sent?.viewport, isPartial: last.isPartial, notes: last.notes, moreAbove: last.moreAbove.sorted(), moreBelow: last.moreBelow.sorted())
         try encoder.encode(saved).write(to: folder.appending(path: scene.name + ".json"))
         if let shot = last.screenshot { try shot.data.write(to: folder.appending(path: scene.name + (shot.mimeType == "image/png" ? ".png" : ".jpg"))) }
+        if let sent { try sent.data.write(to: folder.appending(path: scene.name + ".sent." + (sent.mimeType == "image/png" ? "png" : "jpg"))) }
         let nameless = last.elements.count { $0.label.isEmpty && ["Button", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Link"].contains($0.role) }
         say("SCENE \(scene.name): \(last.elements.count) elements, \(nameless) nameless controls (\(last.elements.count { $0.hint != nil && $0.label.isEmpty }) with a hint), picture \(last.screenshot.map { "\(Int($0.viewport.image.width))x\(Int($0.viewport.image.height))" } ?? "WITHHELD")\(last.isPartial ? ", partial" : "") \(last.notes)")
         if scene.keep != true { NSRunningApplication.runningApplications(withBundleIdentifier: scene.app).first.map { if scene.app != "com.apple.finder" { _ = $0.forceTerminate() } } }

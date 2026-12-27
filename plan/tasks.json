@@ -512,7 +512,7 @@
    "id": "P3B-D",
    "phase": "3B",
    "title": "The measuring stick: real Mac apps",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P1-E"
    ],
@@ -673,7 +673,7 @@
    "id": "P3B-J",
    "phase": "3B",
    "title": "It looks right: menu bar, one sign, settings",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P2-C",
     "P3B-B"
