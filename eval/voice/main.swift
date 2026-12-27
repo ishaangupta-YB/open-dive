@@ -61,7 +61,11 @@ struct NoEars: Transcriber {
 
 func engine(_ name: String) async throws -> any Transcriber {
     #if os(macOS)
-    if name == "mac" { let mac = AppleTranscriber(language: Locale(identifier: "en-US")); try await mac.prepare(); FileHandle.standardError.write(Data("mac: \(mac.engine!)\n".utf8)); return mac }
+    // mac, mac:calm, mac:names, mac:calm:names. The names are those of a likely moment: running apps and a few people. A third of the
+    // commands hold one of them, and the others show whether the list does harm.
+    if name.hasPrefix("mac") {
+        let likely = ["Finder", "Safari", "Mail", "Calendar", "Notes", "Messages", "Visual Studio Code", "GitHub", "System Settings", "Slack", "Figma", "Notion", "Spotify", "Preview", "TextEdit", "Terminal", "Priya Sharma", "Annika", "Marcus", "Dana", "Bluetooth", "Downloads", "Xcode", "Numbers", "Keynote"]
+        let mac = AppleTranscriber(language: Locale(identifier: name.contains(":india") ? "en-IN" : "en-US"), options: .init(isHasty: !name.contains(":calm")), names: { name.contains(":names") ? likely : [] }); try await mac.prepare(); FileHandle.standardError.write(Data("mac: \(mac.engine!)\n".utf8)); return mac }
     #endif
     let parts = name.split(separator: ":", maxSplits: 1).map(String.init)
     guard parts.count == 2, ["hears", "talks"].contains(parts[0]), let key = ProcessInfo.processInfo.environment["VERCEL_API_KEY"] else { print("no such engine, or no key: \(name)"); exit(2) }
@@ -92,7 +96,7 @@ func percentile(_ v: [Double], _ p: Double) -> Double { let s = v.sorted(); retu
 
 var runs: [Run] = []
 for name in engines {
-    let ears = try await engine(name), isLive = !name.hasPrefix("hears:") // where partial results matter, it hears at the speed of speech
+    let ears = try await engine(name), isLive = !name.hasPrefix("hears:") && ProcessInfo.processInfo.environment["FAST"] == nil // where partial results matter, it hears at the speed of speech
     for noise in noises {
         for (place, file) in files.enumerated() {
             let parts = file.dropLast(4).split(separator: "-"), number = Int(parts.last!)!
