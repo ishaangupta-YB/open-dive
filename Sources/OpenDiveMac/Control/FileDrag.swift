@@ -32,13 +32,13 @@ struct FileDrag: Sendable {
         let onto = snapshot.file(at: to)
         if case .file? = onto?.entry { throw DriverError.unsupported("that is a file and not a folder, so nothing can be dropped into it") }
         let source = AXHandle(ref: try await handle(first.id))
-        guard let mine = AXTree.copy(source.ref, "AXURL") as? URL else { throw DriverError.targetChanged("it is gone") }
+        guard let mine = Finder.address(of: source.ref) else { throw DriverError.targetChanged("it is gone") }
         // The folders on the way to a column are chosen too, each in its own list.
         let live = first.isSelected ? Self.chosen(around: source.ref) : [mine]
         guard live.contains(mine) else { throw DriverError.targetChanged("other items are chosen now") }
         var items: [FileMoves.Item] = [], seen: Set<URL> = []
         for file in snapshot.elements where file.id == first.id || first.isSelected && file.isSelected {
-            guard snapshot.file(at: .element(file.id))?.id == file.id, let url = try await AXTree.copy(handle(file.id), "AXURL") as? URL, live.contains(url), seen.insert(url).inserted else { continue }
+            guard snapshot.file(at: .element(file.id))?.id == file.id, let url = try await Finder.address(of: handle(file.id)), live.contains(url), seen.insert(url).inserted else { continue }
             guard file.id != onto?.id else { throw DriverError.unsupported("the folder to drop them on is one of the chosen items itself; click the items that should move first") }
             let isFolder = if case .folder? = file.entry { true } else { false }
             guard let item = FileMoves.Item(url, name: file.label, isFolder: isFolder) else { return nil }
@@ -53,13 +53,13 @@ struct FileDrag: Sendable {
         count = list.map(Self.length) ?? 0
         chosen = live
         self.items = items
-        destination = if let onto { try await (AXTree.copy(handle(onto.id), "AXURL") as? URL).flatMap { FileID($0.path) } } else { nil }
+        destination = if let onto { try await Finder.address(of: handle(onto.id)).flatMap { FileID($0.path) } } else { nil }
     }
 
     /// Finder's own answer right before the button goes down. Also counts what is chosen further down, where nobody sees it.
     func isExactlyChosen() throws {
         let now = Self.chosen(around: source.ref)
-        guard let mine = AXTree.copy(source.ref, "AXURL") as? URL else { throw DriverError.targetChanged("it is gone") }
+        guard let mine = Finder.address(of: source.ref) else { throw DriverError.targetChanged("it is gone") }
         guard now.contains(mine) else {
             // Dragged without being chosen, it goes alone.
             guard chosen.count == 1 else { throw DriverError.targetChanged("other items are chosen now") }
@@ -71,7 +71,7 @@ struct FileDrag: Sendable {
     /// After a click on one of several chosen files Finder waits whether it becomes a double click, and only then lets go of the others.
     /// Whoever drags before that takes them along.
     static func isAlone(_ file: AXUIElement) async throws -> Bool {
-        guard let url = AXTree.copy(file, "AXURL") as? URL else { return true }
+        guard let url = Finder.address(of: file) else { return true }
         for _ in 0..<25 {
             if chosen(around: file) == [url] { return true }
             try await Task.sleep(for: .milliseconds(50))
@@ -79,7 +79,7 @@ struct FileDrag: Sendable {
         return false
     }
 
-    static func isChosen(_ file: AXUIElement) -> Bool { (AXTree.copy(file, "AXURL") as? URL).map(chosen(around: file).contains) ?? false }
+    static func isChosen(_ file: AXUIElement) -> Bool { Finder.address(of: file).map(chosen(around: file).contains) ?? false }
 
     /// Makes this the only chosen file, by telling the list. False when the list does not take it.
     static func choose(_ file: AXUIElement, by input: InputPoster) throws -> Bool {
@@ -106,10 +106,10 @@ struct FileDrag: Sendable {
     }
 
     private static func url(in e: AXUIElement) -> URL? {
-        var level = [e]
-        for _ in 0..<4 {
-            if let hit = level.lazy.compactMap({ AXTree.copy($0, "AXURL") as? URL }).first { return hit }
-            level = level.flatMap { AXTree.copy($0, "AXChildren") as? [AXUIElement] ?? [] }
+        if let url = AXTree.first("AXURL", in: e) as? URL { return url }
+        // A row that has lost its address: the first cell with a name.
+        for cell in [e] + (AXTree.copy(e, "AXChildren") as? [AXUIElement] ?? []) {
+            for part in AXTree.copy(cell, "AXChildren") as? [AXUIElement] ?? [] { if let url = Finder.address(of: part) { return url } }
         }
         return nil
     }
@@ -142,9 +142,12 @@ struct FileDrag: Sendable {
         func arrived() -> Int {
             items.count { item in item.id.folder.map { now in destination.map { $0 == now } ?? (now != item.from) } ?? false }
         }
+        var asked = 0
         for _ in 0..<60 {
             if arrived() == items.count { return try await rest() }
-            if isAsking() { throw DriverError.partlyDone("Finder is asking something") }
+            // A window that tells how far it is comes and goes by itself. A question stays.
+            asked = isAsking() ? asked + 1 : 0
+            if asked > 24 { throw DriverError.partlyDone("Finder is asking something") }
             try await Task.sleep(for: .milliseconds(50))
         }
         let count = arrived(), elsewhere = items.count { $0.id.folder != $0.from } - count
