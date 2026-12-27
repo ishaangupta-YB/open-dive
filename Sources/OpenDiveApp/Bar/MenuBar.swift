@@ -4,7 +4,7 @@ import OpenDiveCore
 /// The icon in the menu bar: what is going on, and the way to everything when the bar is hidden.
 @MainActor final class MenuBar: NSObject, NSMenuDelegate {
     private let app: AppContext
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
     init(_ app: AppContext) {
         self.app = app
@@ -30,21 +30,31 @@ import OpenDiveCore
 
     private func draw(_ state: SessionState) {
         let face = Face(state), words = "\(Brand.name): \(face.name)" + (state.isRecording ? ", recording for debugging" : "")
-        let symbol = state.isRecording ? "record.circle" : face.outline == .triangle ? "exclamationmark.triangle" : face.outline == .ring ? "cursorarrow.motionlines" : face.symbol
-        // At rest it is the logo, else whatever is going on.
-        item.button?.image = symbol.hasPrefix("cursorarrow") && face.outline == .none ? Self.logo(words) : NSImage(systemSymbolName: symbol, accessibilityDescription: words)
+        item.button?.image = Self.picture(Logo.Sign(state), words)
         item.button?.toolTip = words
     }
 
-    private static func logo(_ words: String) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+    /// The diver, and beside it what goes on. In one colour, which macOS chooses for the bar it stands on.
+    static func picture(_ sign: Logo.Sign, _ words: String) -> NSImage {
+        let mark = CGRect(x: 18, y: 4.5, width: 9, height: 9)
+        let image = NSImage(size: NSSize(width: sign == .none ? 18 : mark.maxX + 1, height: 18), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            // The icon of the app in one colour: a tile, and the pointer is the hole in it. A thin outline would be lost among the others.
-            let tile = CGRect(x: 1, y: 1, width: 16, height: 16)
-            context.addPath(CGPath(roundedRect: tile, cornerWidth: 4.5, cornerHeight: 4.5, transform: nil))
-            var into = CGAffineTransform(translationX: 1, y: 1)
-            if let pointer = LogoShape.pointer(16).copy(using: &into) { context.addPath(pointer) }
-            context.fillPath(using: .evenOdd)
+            var place = CGAffineTransform(translationX: 1.5, y: 1.5)
+            if let diver = LogoShape.path(Logo.glyph, 15).copy(using: &place) { context.addPath(diver) }
+            func bar(_ x: Double, _ y: Double, _ width: Double, _ height: Double) { context.addPath(CGPath(roundedRect: CGRect(x: mark.minX + x, y: mark.minY + y, width: width, height: height), cornerWidth: 0.9, cornerHeight: 0.9, transform: nil)) }
+            switch sign {
+            case .none: break
+            case .working: context.addEllipse(in: mark.insetBy(dx: 1.5, dy: 1.5))
+            case .paused: bar(1, 0, 2.6, 9); bar(5.4, 0, 2.6, 9)
+            case .needsYou: bar(3.4, -1.5, 2.2, 7.5); context.addEllipse(in: CGRect(x: mark.midX - 1.3, y: mark.maxY - 1, width: 2.6, height: 2.6))
+            case .listening: for (x, height) in [(0.0, 4.0), (3.5, 9), (7, 5.5)] { bar(x, (9 - height) / 2, 2, height) }
+            case .recording: context.addEllipse(in: mark.insetBy(dx: 2.5, dy: 2.5))
+            }
+            context.fillPath()
+            if sign == .recording {
+                context.setLineWidth(1.3)
+                context.strokeEllipse(in: mark.insetBy(dx: 0.4, dy: 0.4))
+            }
             return true
         }
         image.isTemplate = true

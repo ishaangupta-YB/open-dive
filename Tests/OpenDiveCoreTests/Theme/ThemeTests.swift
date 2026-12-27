@@ -70,6 +70,46 @@ import Testing
         #expect(Logo.wave.first!.x == 0 && Logo.wave.last!.x == 1 && Logo.wave.count == 7)
     }
 
+    /// The owner chose one sign for everything. Two arrows in five drawings is what they had complained about.
+    @Test func thereIsOneArrow() {
+        /// Sides and radii in parts of the longest side: what is left when place, size and turn are taken away.
+        func shape(_ c: [Logo.Corner]) -> [Double] {
+            func side(_ i: Int, _ j: Int) -> Double { hypot(c[i].x - c[j].x, c[i].y - c[j].y) }
+            let all = [side(0, 1), side(1, 2), side(2, 3), side(3, 0), side(0, 2), side(1, 3)] + c.map(\.radius), longest = all.max()!
+            return all.map { $0 / longest }
+        }
+        func way(_ c: [Logo.Corner]) -> Double { atan2(c[0].y - c[2].y, c[0].x - c[2].x) }
+        for other in [Logo.glyph, Logo.cursor] { for (a, b) in zip(shape(Logo.pointer), shape(other)) { #expect(abs(a - b) < 1e-9) } }
+        // The sign in our windows dives the same way as the one on the tile. The one on the screen shows where it clicks.
+        #expect(abs(way(Logo.pointer) - way(Logo.glyph)) < 1e-9)
+        #expect(Logo.cursor[0].x == 0 && Logo.cursor[0].y == 0)
+        #expect(Logo.cursor.dropFirst().allSatisfy { $0.x > 0 && $0.y > 0 })
+        let all = Logo.bounds(Logo.glyph), cursor = Logo.bounds(Logo.cursor)
+        #expect(abs(max(all.width, all.height) - 1) < 1e-9)
+        #expect(abs(all.x + all.width / 2 - 0.5) < 1e-9)
+        #expect(abs(all.y + all.height / 2 - 0.5) < 1e-9)
+        // Its rounded tip may lie only a little beside the place it shows: two points at its size of 24.
+        #expect(cursor.x > 0 && cursor.x * 24 < 2)
+        #expect(cursor.y > 0 && cursor.y * 24 < 2)
+        #expect(cursor.x + cursor.width < 1)
+    }
+
+    @Test func everyStateHasAMarkInTheMenuBar() {
+        func sign(_ phase: SessionState.Phase, _ change: (inout SessionState) -> Void = { _ in }) -> Logo.Sign {
+            var state = SessionState()
+            state.phase = phase
+            change(&state)
+            return Logo.Sign(state)
+        }
+        #expect(sign(.idle) == .none)
+        #expect(sign(.working) == .working)
+        #expect(sign(.paused(.asked)) == .paused)
+        #expect(sign(.listening) == .listening)
+        #expect(sign(.failed("x")) == .needsYou)
+        #expect(sign(.working) { $0.isRecording = true } == .recording)
+        #expect(sign(.failed("x")) { $0.isRecording = true } == .recording)
+    }
+
     @Test func thePersonChoosesLightOrDark() throws {
         #expect(Preferences().appearance == .system)
         for choice in Preferences.Appearance.allCases {

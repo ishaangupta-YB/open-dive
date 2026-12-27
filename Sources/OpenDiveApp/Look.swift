@@ -45,25 +45,26 @@ extension AnyTransition {
 
 // MARK: Signs
 
-/// The agent's pointer as a shape.
-struct PointerShape: Shape {
+/// The diver without its tile: the sign of the app inside its own windows.
+struct GlyphShape: Shape {
     nonisolated func path(in r: CGRect) -> Path {
         let size = min(r.width, r.height)
-        return Path(Pointer.path(size)).offsetBy(dx: r.midX - size / 2, dy: r.midY - size / 2)
+        return Path(LogoShape.path(Logo.glyph, size)).offsetBy(dx: r.midX - size / 2, dy: r.midY - size / 2)
     }
 }
 
 /// The pieces of the logo, from the numbers in `Logo`.
 enum LogoShape {
-    struct Diver: Shape { nonisolated func path(in r: CGRect) -> Path { Path(LogoShape.pointer(r.width)).offsetBy(dx: r.minX, dy: r.minY) } }
+    struct Diver: Shape { nonisolated func path(in r: CGRect) -> Path { Path(LogoShape.path(Logo.pointer, r.width)).offsetBy(dx: r.minX, dy: r.minY) } }
     /// Everything below the wave, or above it. `by` moves the edge down, in parts of the side.
     struct Water: Shape {
         var isBelow = true, by = 0.0
         nonisolated func path(in r: CGRect) -> Path { Path(LogoShape.water(r.width, isBelow: isBelow, by: by)).offsetBy(dx: r.minX, dy: r.minY) }
     }
 
-    nonisolated static func pointer(_ side: Double) -> CGPath {
-        let c = Logo.pointer.map { (at: CGPoint(x: $0.x * side, y: $0.y * side), radius: $0.radius * side) }, path = CGMutablePath()
+    /// Any of the arrows in `Logo`, in a square of `side`.
+    nonisolated static func path(_ corners: [Logo.Corner], _ side: Double) -> CGPath {
+        let c = corners.map { (at: CGPoint(x: $0.x * side, y: $0.y * side), radius: $0.radius * side) }, path = CGMutablePath()
         path.move(to: CGPoint(x: (c[3].at.x + c[0].at.x) / 2, y: (c[3].at.y + c[0].at.y) / 2))
         for i in 0..<4 { path.addArc(tangent1End: c[i].at, tangent2End: c[(i + 1) % 4].at, radius: c[i].radius) }
         path.closeSubpath()
