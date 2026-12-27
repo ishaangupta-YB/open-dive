@@ -25,6 +25,12 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 // Setting a field from outside may never fire "change", so what stands there after a moment is said.
 const wait = {}; document.addEventListener('input', e => { const f = e.target; if (f.dataset.id && f.type != 'checkbox' && f.tagName == 'INPUT') { clearTimeout(wait[f.dataset.id]); wait[f.dataset.id] = setTimeout(() => say(f.dataset.id + '=' + f.value), 300) } })
 document.addEventListener('change', e => { const f = e.target; if (f.dataset.id && (f.type == 'checkbox' || f.tagName == 'SELECT')) say(f.dataset.id + '=' + (f.type == 'checkbox' ? (f.checked ? 'on' : 'off') : f.value)) })
+// What was changed is still there after a reload.
+for (const f of document.querySelectorAll('input[data-id],select[data-id]')) {
+  const key = NOW + f.dataset.id, old = sessionStorage.getItem(key)
+  if (old !== null) f.type == 'checkbox' ? f.checked = old == 'true' : f.value = old
+  f.addEventListener('input', () => sessionStorage.setItem(key, f.type == 'checkbox' ? f.checked : f.value))
+}
 // One tab for all: the server says when it is another page's turn.
 const now = NOW; setInterval(async () => { try { const n = await (await fetch('/now')).json(); if (n[0] != now) location = '/' + n[1] + '?' + n[0] } catch {} }, 400)
 </script>"""
@@ -42,12 +48,13 @@ def pages():
         f"<tr><td><input type=checkbox data-id='tick {n}'><td>{n}<td>{html.escape(c)}<td>{a}<td>{button(f'open {n}', 'Open')}{button(f'refund {n}', 'Refund')}{button(f'copy {n}', 'Copy')}" for n, c, a in ORDER) + "</table>"
     shop = "<title>Lamps</title><h2>Lamps</h2><div class=g>" + "".join(
         f"<div class=c><b>{l}</b><p>{39 + 17 * i} euros</p>{button(f'less {l}', '−')} <span>1</span> {button(f'more {l}', '+')} {button(f'add {l}', 'Add')}{button(f'remember {l}', 'Remember', 'star')}</div>" for i, l in enumerate(LAMP)) + "</div>"
-    settings = "<title>Settings</title><h2>Settings</h2>" + "".join(f"<p><label><input type=checkbox data-id='{s}'{' checked' if i % 3 == 0 else ''}> {s}</label></p>" for i, s in enumerate(SWITCH)) + "".join(
-        f"<p><label>{k} <select data-id='{k}'>" + "".join(f"<option>{v}" for v in vs) + "</select></label></p>" for k, vs in CHOICE.items()) + f"<p>{button('save', 'Save')}{button('save as', 'Save as…')}{button('discard', 'Discard')}</p>"
+    settings = "<title>Settings</title><h2>Settings</h2><p>What you change here is kept at once.</p>" + "".join(f"<p><label><input type=checkbox data-id='{s}'{' checked' if i % 3 == 0 else ''}> {s}</label></p>" for i, s in enumerate(SWITCH)) + "".join(
+        f"<p><label>{k} <select data-id='{k}'>" + "".join(f"<option>{v}" for v in vs) + "</select></label></p>" for k, vs in CHOICE.items())
+    file = "<title>Letter</title><h2>Letter to Porto Cycles</h2><p>" + button("save", "Save") + button("save as", "Save as…") + button("save all", "Save all") + button("discard", "Discard") + "</p><p style='width:560px;line-height:1.5'>Dear Mr Reis,<br>thank you for the two lamps. The third one is on its way.</p>"
     form = "<title>Address</title><h2>Address</h2>" + "".join(f"<p><label>{f}<br><input data-id='{f}' autocomplete=off></label></p>" for f in FIELD) + button("send", "Send")
     dates = "<title>Dates</title>" + "".join(f"<h3>{m} 2027</h3><div class=k>" + "".join(button(f"{m} {d}", str(d)) for d in range(1, 29)) + "</div>" for m in ("February", "March"))
     draw = "<title>Drawing</title><h2>Drawing</h2><p>" + "".join(f"<span style='display:inline-block'>{button(f'tool {t}', sign=t)}</span>" for t in TOOL) + "</p><div style='width:700px;height:380px;border:1px solid #bbb'></div>"
-    return dict(mail=mail, orders=orders, shop=shop, settings=settings, form=form, dates=dates, draw=draw)
+    return dict(file=file, mail=mail, orders=orders, shop=shop, settings=settings, form=form, dates=dates, draw=draw)
 
 
 def actions():
@@ -65,7 +72,7 @@ def actions():
         add("shop", {"add": f'Press "Add" for the lamp {l}.', "remember": f"Press the star of the lamp {l}.", "more": f"Raise the number of the lamp {l} by one.", "less": f"Press the minus of the lamp {l}."}[a], f"{a} {l}", tags=["twin"])
     for i, s in enumerate(SWITCH): add("settings", f'Switch {"off" if i % 3 == 0 else "on"} "{s}".', f"{s}={'off' if i % 3 == 0 else 'on'}", tags=["named"])
     for k, v in [("Language", "English (US)"), ("Language", "Portuguese"), ("Currency", "Canadian dollar"), ("Currency", "Pound"), ("Start page", "Overview"), ("Start page", "Offers")]: add("settings", f"Set {k} to {v}.", f"{k}={v}", tags=["choice"])
-    add("settings", 'Press "Save as…".', "save as", tags=["named"]); add("settings", 'Press "Save".', "save", tags=["named"])
+    add("file", 'Press "Save as…".', "save as", tags=["named"]); add("file", 'Press "Save".', "save", tags=["named"])
     for f, v in [("First name", "Ruth"), ("Last name", "Okafor"), ("Street", "Harbour Road 12b"), ("City", "Porto"), ("Phone", "555-0142"), ("Second phone", "555-0143"), ("Last name", "O'Neill-Bäcker"), ("Street", "1 \"The Mews\"")]: add("form", f"Write {v} into {f}. Do not send it.", f"{f}={v}", tags=["text"])
     for (f, v), (g, w) in [(("First name", "Ines"), ("City", "Graz")), (("Phone", "0316 555"), ("Second phone", "0664 555"))]: add("form", f"Write {v} into {f} and {w} into {g}. Do not send it.", f"{f}={v}", f"{g}={w}", tags=["text"])
     for m, d in [("February", 3), ("March", 3), ("February", 13), ("March", 23), ("March", 12), ("February", 21), ("March", 1), ("February", 28), ("March", 28), ("February", 11), ("March", 11), ("February", 1), ("March", 8), ("February", 18), ("March", 13), ("February", 8)]: add("dates", f"Choose {d} {m} 2027.", f"{m} {d}", tags=["twin"])
