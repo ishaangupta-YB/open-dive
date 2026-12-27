@@ -17,7 +17,7 @@ import Testing
         #expect(await bench.desk.items[0].value == "milk")
         let labels = bench.shelf.states.withLock { $0.map(\.label) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
         // "Looking at the screen" may be over before it could be said.
-        #expect(labels.filter { $0 != "Looking at the screen" } == ["Getting ready", "Thinking", "Writing in Notes", ""])
+        #expect(labels.filter { $0 != "Looking at the screen" } == ["Getting ready", "Thinking", "Writing in Notes", "Thinking", ""])
         #expect([1, nil].contains(labels.firstIndex(of: "Looking at the screen")))
         #expect(bench.watcher.state.withLock { $0.onSignal == nil })
     }
@@ -81,5 +81,18 @@ import Testing
                 #expect(why.contains("Ollama Cloud") && !why.contains("this Mac") && looks == 0)
             }
         }
+    }
+
+    /// The bar names what happens now, and not the step before.
+    @Test func theLineSaysThinkingWhileTheModelThinks() async {
+        let bench = Bench(items: Self.page)
+        let model = bench.model([{ h in [.action(.type("milk", into: h.find("Body")))] }, { _ in try await hang() }])
+        await bench.session.send(.submit("write milk"))
+        await bench.until { $0.steps == 1 }
+        while model.calls.count < 2 { try? await Task.sleep(for: .milliseconds(1)) }
+        await bench.until("it thinks") { $0.label == "Thinking" && $0.steps == 1 }
+        let labels = bench.shelf.states.withLock { $0.map(\.label).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } } }
+        #expect(labels.contains { $0.hasPrefix("Writing") } && labels.last == "Thinking", "\(labels)")
+        await bench.session.send(.stop)
     }
 }
