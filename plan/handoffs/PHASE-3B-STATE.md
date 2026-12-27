@@ -13,6 +13,15 @@ Written before the container is restarted. Read this first, then `PHASE-3B.md` h
 3. Pictures of the installed app while an answer arrives. Not done: the first tries were too slow.
 Then: `git add` the image under `download/`, a commit of its own marked "not for main" with version, build, commit and SHA-256. Builds 675, 677 and 680 are not to be used. `RELEASES` gets its line when it is given to the user, with `plan/LOOK-FIRST.md`.
 
+### The five failures on a3a22df, from its log (which lay only in the container)
+| Test | What was seen | Open |
+|---|---|---|
+| `passwordsInBrowsersStayHidden` | **No leak.** Safari's part passed (8 looks, 8 pictures, nothing uncovered). Then "never happened: the page in chrome" after 40 s: the test did not find its page. Alone it passed once, in 46 s | Why Chrome is so slow. We installed a second Chrome in `/Applications` that day beside the one in `~/Applications`, with the same bundle ID: look there first. **Repeat 20 times alone and 5 times in its suite before the build goes out** |
+| `nothingIsCapturedOrSentBeforeTheYes` | Lines of ScreenCaptureKit (a list of windows, no picture), 0 looks, 0 requests. Alone 3 of 3: 0 before the yes, 82 after | **Who asked is not known.** A guess: the log store returns lines from before the date it is asked for, and the test never compared them. The test now does, prints the time of each line, and what is left over from earlier tests. 04c0e2d still has the version that only waits, so **a pass there proves less**. Run the new one in the whole app suite. If the app's own stream outlives its task, that is a fault of the app |
+| `everyCharacterArrivesExactlyOnce` | No wrong character. In the web page the driver stopped: "the focus moved". Then the scene logged no value. The native fields had no fault before that | What took the focus. Not the layout |
+| `aSubmenuOpens` | "no element labelled Find" | 3 of 3 on ABC. Try it on 3039a62 if it comes back |
+| `commandDAsksOnceAndThenListens` | Dvorak | Explained. Tests with keys should set ABC and put the old layout back: not done |
+
 ## Decided by the owner on 2026-12-27 (through the watching session)
 - **Logo A and Settings A** (`docs/design/phase-3b/`, drawn by `pictures.js`). For P3B-J.
 - **Sybil**, a free model source: `https://api.hub.sybil.com/v1/chat/completions`, `SYBIL_KEY`, model `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Free until 2027-01-01 09:00 Pacific; after that never without the owner's yes. While free it may store prompts and answers: **made-up content only**, never the owner's screens, no default in the app, and Settings has to say so if it is offered. Keep to `Retry-After`, one request at a time. It is not in the code as a provider yet. Others there that may see pictures: Nemotron 3.5 Super VL 120B, GLM-4.6V-Flash, Qwen3-VL-32B, Gemma 4 31B. Try pictures and tools with one request each first.
