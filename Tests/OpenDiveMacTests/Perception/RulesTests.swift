@@ -246,6 +246,18 @@ extension Live { @Suite struct RuleTests {
         #expect(edges(end).above.count == 1 && edges(end).below.isEmpty, "\(edges(end))")
     }
 
+    /// Its address lies over the field as a text of its own. A voice order failed on it: "it is covered by another StaticText of Safari".
+    @Test func safarisAddressFieldCanBeClicked() async throws {
+        let server = try await PageServer("<!doctype html><title>Address</title><p>Words"), desktop = MacDesktop()
+        let (pid, stop) = try await browser("Safari", "http://localhost:\(server.port)/")
+        defer { stop() }
+        func field(_ s: Snapshot) -> UIElement? { s.elements.first { $0.role == "TextField" && ($0.value ?? "").contains("localhost:\(server.port)") } }
+        let s = try await eventually("the page", within: .seconds(20)) { let s = try await desktop.observe(.elements); return s.app.processID == pid && field(s) != nil ? s : nil }
+        #expect(field(s)?.isFocused == false)
+        try await desktop.perform(.click(.element(try #require(field(s)?.id)), count: 2), in: s)
+        _ = try await eventually("the field has the keys") { try await desktop.observe(.elements).elements.contains { $0.isFocused && $0.role == "TextField" } ? true : nil }
+    }
+
     /// With something parked above the page, as many sites do for keyboards and screen readers.
     @Test(arguments: ["Chrome", "Safari"]) func aLongPageSaysWhereItGoesOn(name: String) async throws {
         let rows = (0..<120).map { "<p><a href='#\($0)'>Entry \($0)</a></p>" }.joined()

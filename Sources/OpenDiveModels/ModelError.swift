@@ -68,8 +68,7 @@ extension ModelError: CustomStringConvertible {
         case .badKey(let p): "\(p) did not accept the API key. Check that it is complete and still active"
         case .noCredit(let p): "the \(p) account has no credit left, or this key reached its limit"
         case .budgetSpent(let p):
-            "the budget set at \(p) is used up, so no model answers there until it is raised"
-                + (p.hasPrefix("Vercel") ? " on vercel.com, in AI Gateway under Budgets & Spend" : " in your account") + ". Raise it, or choose another provider in Settings"
+            "your budget at \(p) is used up. Raise it \(p.hasPrefix("Vercel") ? "on vercel.com, under Budgets & Spend" : "there"), or choose another provider"
         case .rateLimited(let p, let s): "\(p) is limiting requests. Try again \(Self.inTime(s))"
         case .freeLimit(let p, let s, false): "this free model at \(p) is busy, or you reached its limit of requests per minute. Try again \(Self.inTime(s)), or choose a paid model"
         case .freeLimit(let p, let s, true): "you have used up today's free requests at \(p). They are back \(s == nil ? "tomorrow" : Self.inTime(s)). To go on now, choose a paid model, or add credit at \(p), which can raise the limit"

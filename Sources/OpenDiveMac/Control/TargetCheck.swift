@@ -78,9 +78,20 @@ struct TargetCheck {
         }
         guard hit.processID == app.processID else { throw DriverError.targetChanged("it is covered by \(Self.window(of: hit, at: point))") }
         guard let element, !CFEqual(hit, element), !hit.isInside(element), !element.isInside(hit) else { return }
+        if Self.isCaption(hit, of: element) { return }
         if sameWindow, let a = AXTree.element(hit, "AXWindow"), let b = AXTree.element(element, "AXWindow"), CFEqual(a, b) { return }
         let other = AXTree.live(hit)
         throw DriverError.targetChanged("it is covered by another \(other?.role ?? "element") of \(app.name)\(other?.frame.map { " at \(Self.text($0))" } ?? "")")
+    }
+
+    /// Safari draws its address, and the hint before there is one, as a text of its own over the field, and the click goes to the
+    /// field all the same. Only words in the very same group and inside the field's edges, and never in a page, which can lay
+    /// anything over anything.
+    private static func isCaption(_ hit: AXUIElement, of field: AXUIElement) -> Bool {
+        guard AXTree.copy(hit, "AXRole") as? String == "AXStaticText", AXTree.copy(field, "AXRole") as? String == "AXTextField",
+              let a = AXTree.element(hit, "AXParent"), let b = AXTree.element(field, "AXParent"), CFEqual(a, b),
+              let words = AXTree.frame(of: hit), let edges = AXTree.frame(of: field), !field.isInWebPage else { return false }
+        return words.minX >= edges.minX - 4 && words.maxX <= edges.maxX + 4 && words.minY >= edges.minY - 4 && words.maxY <= edges.maxY + 4
     }
 
     // MARK: Saying what is in the way
