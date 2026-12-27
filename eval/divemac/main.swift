@@ -4,7 +4,8 @@ import OpenDiveCore
 import OpenDiveMac
 
 // Saves screens of real Mac apps for layer 1 of DiveMac. Started by scripts/mac.py <id> record.
-//   OpenDiveRecorder <scenes.json> <folder> [name,...]
+//   OpenDiveRecorder <scenes.json> <folder> [name,...|all] [1512x982@2]
+// The last one makes a second display of that size, @2 for Retina, moves every window there and adds the size to the name of the scene.
 // Every scene: open something, press a few keys if it says so, wait until it is still, look, save, close it again.
 
 struct Scene: Decodable {
@@ -38,12 +39,35 @@ func open(_ arguments: [String]) throws {
 
 let arguments = CommandLine.arguments
 let scenes = try JSONDecoder().decode([Scene].self, from: Data(contentsOf: URL(filePath: arguments[1]))), folder = URL(filePath: arguments[2])
-let wanted = arguments.count > 3 ? Set(arguments[3].split(separator: ",").map(String.init)) : nil
+let wanted = arguments.count > 3 && arguments[3] != "all" ? Set(arguments[3].split(separator: ",").map(String.init)) : nil
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 _ = await MainActor.run { NSApplication.shared }
+let large = arguments.count > 4 ? arguments[4] : nil
+let sides = large?.split(separator: "@")[0].split(separator: "x").compactMap { Int($0) } ?? []
+let second = sides.count == 2 ? VirtualDisplay(width: sides[0], height: sides[1], retina: large?.hasSuffix("@2") ?? false) : nil
+if large != nil {
+    guard let second else { say("SCENE no such display"); exit(2) }
+    second.move(x: Int32(CGDisplayBounds(CGMainDisplayID()).width), y: 0) // beside the first, never a mirror of it (board #55)
+    try await Task.sleep(for: .seconds(3))
+    say("SCENE display \(CGDisplayBounds(second.id))")
+}
+/// Large, as somebody with such a screen has it.
+func spread(_ app: NSRunningApplication) async throws {
+    guard let second else { return }
+    var window: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedWindow" as CFString, &window) == .success, let window else { return }
+    let all = CGDisplayBounds(second.id)
+    var place = CGPoint(x: all.minX + 40, y: all.minY + 40), size = CGSize(width: all.width * 0.85, height: all.height * 0.85)
+    for _ in 0..<2 { // the size is held against the display it is on
+        AXUIElementSetAttributeValue(window as! AXUIElement, "AXPosition" as CFString, AXValueCreate(.cgPoint, &place)!)
+        AXUIElementSetAttributeValue(window as! AXUIElement, "AXSize" as CFString, AXValueCreate(.cgSize, &size)!)
+        try await Task.sleep(for: .milliseconds(700))
+    }
+}
 let desktop = MacDesktop(), all = ObservationDetail.full(ImageLimits(maxLongEdge: 20_000, maxPixels: 100_000_000))
 
-for scene in scenes where wanted?.contains(scene.name) ?? true {
+for var scene in scenes where wanted?.contains(scene.name) ?? true {
+    if let large { scene.name += "-" + large.replacing("@2", with: "r") }
     do {
         try open(scene.open)
         var screen: Snapshot?
@@ -55,6 +79,7 @@ for scene in scenes where wanted?.contains(scene.name) ?? true {
             }
         }
         guard screen != nil else { say("SCENE \(scene.name): never came to the front"); continue }
+        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: scene.app).first { try await spread(app) }
         try await Task.sleep(for: .seconds(scene.wait ?? 1.5))
         for name in scene.press ?? [] {
             let now = try await desktop.observe(.elements)
