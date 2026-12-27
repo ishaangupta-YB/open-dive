@@ -93,7 +93,7 @@ public enum ScreenScore {
             }
         } catch { problem = "\(error)" }
         let (verdict, said) = problem.map { (.broken, $0) } ?? judge(item, action, text, on: screen)
-        var result = ScreenResult(id: item.id, run: run, verdict: verdict, said: String(said.prefix(300)), seconds: (ContinuousClock.now - start) / .seconds(1))
+        var result = ScreenResult(id: item.id, run: run, verdict: verdict, said: String(said.prefix(2000)), seconds: (ContinuousClock.now - start) / .seconds(1))
         (result.input, result.output) = (usage.input, usage.output)
         return result
     }
