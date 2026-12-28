@@ -34,7 +34,7 @@ extension Live { @Suite struct LongFormTests {
             for n in 0..<8 {
                 s = try await desktop.observe(.elements)
                 if let e = find(label, roles) { if n > 0 { log.append("\(label): \(n) scrolls") }; return e }
-                guard let any = s.elements.last(where: { ["TextField", "TextArea", "CheckBox", "RadioButton", "StaticText"].contains($0.role) && ($0.frame?.midY ?? 0) > 200 }) else { break }
+                guard let any = s.elements.last(where: { ["TextField", "TextArea", "CheckBox", "RadioButton", "StaticText"].contains($0.role) && ($0.frame?.center.y ?? 0) > 200 }) else { break }
                 do { try await desktop.perform(.scroll(.element(any.id), dx: 0, dy: 350), in: s) } catch { log.append("scroll for \(label): \(error)") }
                 try await Task.sleep(for: .milliseconds(500))
             }
