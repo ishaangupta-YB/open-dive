@@ -91,6 +91,33 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
+    /// Whoever asks from a window of ours means the app behind it (0.3.0 sent "This app is private" and no picture, five times of six).
+    /// One test app plays us. It hides a moment later as the real one does, or it stays.
+    @Test(arguments: [true, false]) func aWindowOfOursIsNeverTheOnlyThingSeen(hides: Bool) async throws {
+        let behind = FixtureApp(), ours = FixtureApp()
+        defer { ours.stop(); behind.stop() }
+        try await behind.start("hidden", in: MacDesktop())
+        try await ours.start("patch", ["100", "300", "300", "200"], in: MacDesktop())
+        let perception = Perception(excluded: [], own: ours.processID), app = try #require(NSRunningApplication(processIdentifier: ours.processID))
+        _ = try await eventually("ours in front") { NSWorkspace.shared.frontmostApplication?.processIdentifier == ours.processID ? true : nil }
+        let hiding = Task { try await Task.sleep(for: .milliseconds(150)); if hides { app.hide() } }
+        let begun = ContinuousClock.now, s = try await perception.observe(.full())
+        let took = (ContinuousClock.now - begun) / .milliseconds(1)
+        _ = try? await hiding.value
+        print("METRIC past_our_window hides=\(hides) ms=\(Int(took))")
+        #expect(s.app.processID == behind.processID && !s.elements.isEmpty, "\(s.app.name) \(s.notes)")
+        #expect(took < 3_000)
+
+        // Stop does not wait for it.
+        guard !hides else { return }
+        let look = Task { try await perception.observe(.elements) }
+        try await Task.sleep(for: .milliseconds(100))
+        let stopped = ContinuousClock.now
+        look.cancel()
+        await #expect(throws: (any Error).self) { try await look.value }
+        #expect(ContinuousClock.now - stopped < .milliseconds(100))
+    }
+
     private enum Leaving: String, CaseIterable { case stands, quits, hides, minimises, moves }
     /// macOS sometimes leaves a private window in the picture it gives us (board #97), and we cover it where the window list has it. While a
     /// window goes away or moves, that list may not have it any more, or have it elsewhere. What counts is the picture we would send.
