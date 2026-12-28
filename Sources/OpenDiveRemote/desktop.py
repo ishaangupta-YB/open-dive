@@ -133,7 +133,7 @@ class Element:
 
 class Browser:
     def __init__(self):
-        self.bus = self.effects = None
+        self.bus = self.effects = self.pid = None
         self.partial = False  # whether the last scan missed something
         self.document = self.known = None  # the page of the last scan, and the last page that was read completely
 
@@ -148,7 +148,7 @@ class Browser:
             pid = ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", gi.repository.GLib.Variant("(s)", (name,)))[0]
             if "chromium" in open(f"/proc/{pid}/cmdline").read():
                 private = ask(name, ROOT, "org.a11y.atspi.Application", "GetApplicationBusAddress")[0]
-                self.bus, self.effects = Bus(private), Bus(private)
+                self.bus, self.effects, self.pid = Bus(private), Bus(private), pid
                 shared.close_sync(None)
                 return
         raise ConnectionError("the browser is not on the accessibility bus yet")
@@ -426,6 +426,19 @@ class Desktop:
                 if time.time() > deadline: raise TimeoutError("the page never appeared")
                 time.sleep(0.1)
 
+    def attach(self):
+        """Drives the browser somebody else has opened. Its own bar and tabs are on the screen then, as on a Mac."""
+        with self.look:
+            deadline = time.time() + 20
+            while True:
+                try:
+                    self.browser.connect()
+                    if self.browser.scan()[2]: return {"size": self.size}
+                except Exception:
+                    if time.time() > deadline: raise
+                if time.time() > deadline: raise TimeoutError("the page never appeared")
+                time.sleep(0.1)
+
     def observe(self, image=None):
         with self.look:
             t0 = time.time()
@@ -440,7 +453,7 @@ class Desktop:
             mine = self.generation
             self.seen[mine] = (title, elements)
             self.seen.pop(mine - 16, None)
-        out = {"generation": mine, "title": title, "url": address, "size": self.size, "partial": partial, "pid": self.process.pid, "elements": [
+        out = {"generation": mine, "title": title, "url": address, "size": self.size, "partial": partial, "pid": self.browser.pid, "elements": [
             {"role": e.role, "subrole": e.subrole, "label": e.label, "value": e.value, "frame": e.frame, "parent": e.parent, "hints": e.hints,
              "enabled": bool(e.state & ENABLED), "focused": bool(e.state & FOCUSED), "secure": e.secure,
              "selected": bool(e.state & SELECTED), "more": sorted(e.more)} for e in elements]}
@@ -620,6 +633,11 @@ class Desktop:
             except ValueError: raise Refused("unsupported", "this control takes a number")
             body = pad(pad(marshal(VALUE), 4) + marshal("CurrentValue") + b"\1d\0", 8) + struct.pack("<d", number)
             self.input.post(round, lambda: self.browser.effects.send(e.path, PROPERTIES, "Set", "ssv", body))
+            # The parts of a date say nothing to that and stay as they are. They take the digits, as from a person.
+            if e.role == "Incrementor" and not self._stands_at(e.path, number):
+                self._focus(round, e)
+                self.input.prepare(text)
+                for c in text: self.input.tap(round, self.input.code(c)[0])
         elif e.role in ("TextField", "TextArea"):
             # Chromium offers no way to set text through AT-SPI, so replace it the way a person would.
             self._focus(round, e)
@@ -628,6 +646,15 @@ class Desktop:
             else: self._press(round, "delete", [])
         elif e.role == "PopUpButton": self._choose(round, e, text)
         else: raise Refused("unsupported", "only text fields, popups and sliders can be set; click this and choose")
+
+    def _stands_at(self, path, number):
+        """Whether a control has taken a value, which it says a moment later."""
+        value = pad(marshal(VALUE), 4) + marshal("CurrentValue")
+        for _ in range(10):
+            r = self.browser.bus.calls([(path, PROPERTIES, "Get", "ss", value)])[0]
+            if r and struct.unpack_from("<d", r, 8)[0] == number: return True
+            time.sleep(0.03)
+        return False
 
     def _choose(self, round, e, text):
         """Picks an entry by its exact name, as a person does: open the list, press the entry."""
@@ -702,7 +729,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-        call = {"/open": desktop.open, "/observe": desktop.observe, "/perform": desktop.perform, "/release": self.release}.get(self.path)
+        call = {"/open": desktop.open, "/attach": desktop.attach, "/observe": desktop.observe, "/perform": desktop.perform, "/release": self.release}.get(self.path)
         try: status, out = 200, call(**body)
         except Refused as r: status, out = 409, {"kind": r.kind, "message": str(r)}
         except Exception as x: status, out = 500, {"kind": "broken", "message": f"{type(x).__name__}: {x}"}
