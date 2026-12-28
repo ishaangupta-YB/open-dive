@@ -9,7 +9,7 @@ import Testing
 extension Live { @Suite struct LongFormTests {
     private static let page = """
         <!doctype html><meta charset=utf-8><title>Apply</title><style>body{font:16px system-ui;margin:30px;max-width:640px}fieldset,p{margin:26px 0}input[type=text],input[type=email],input[type=tel],textarea{width:420px;padding:6px}</style>
-        <h1>Application</h1><form onsubmit="event.preventDefault();const d=[...new FormData(this)];document.body.innerHTML='<h1>Received</h1>'+d.map(([k,v])=>'<p></p>').join('');d.forEach(([k,v],i)=>document.querySelectorAll('p')[i].textContent='got '+k+'='+v.replaceAll('\\r\\n','|'));scrollTo(0,0)">
+        <h1>Application</h1><form onsubmit="event.preventDefault();const d=[...new FormData(this)];document.body.innerHTML='<h1>Received</h1>'+d.map(([k,v])=>'<p></p>').join('');d.forEach(([k,v],i)=>document.querySelectorAll('p')[i].textContent='got '+k+'='+v.replace(/\\r?\\n/g,'|'));scrollTo(0,0)">
         <p><label>Full name<br><input type=text name=name></label></p><p><label>Email<br><input type=email name=email></label></p><p><label>Phone<br><input type=tel name=phone></label></p>
         <p><label>Date of birth<br><input type=date name=birth></label></p>
         <p><label>Country<br><select name=country><option>Choose…<option>Austria<option>France<option>Ireland<option>Portugal</select></label></p>
@@ -65,7 +65,9 @@ extension Live { @Suite struct LongFormTests {
             do { try await desktop.perform(.click(.element(first.id)), in: s) } catch { log.append("date: \(error)") }
             try await Task.sleep(for: .milliseconds(300))
             s = try await desktop.observe(.elements)
-            do { try await desktop.perform(.type("04171991"), in: s) } catch { log.append("date typed: \(error)") }
+            do { // Day first or month first is the Mac's own choice, and the list has them in that order.
+                let part = ["day": "17", "month": "04", "year": "1991"]
+                try await desktop.perform(.type(date.compactMap { part[$0.label.lowercased()] }.joined()), in: s) } catch { log.append("date typed: \(error)") }
         } else { log.append("NOT FOUND date") }
         try await act("Country", ["PopUpButton"]) { .click(.element($0)) }
         try await act("Portugal", ["MenuItem"]) { .click(.element($0)) }

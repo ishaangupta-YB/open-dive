@@ -481,7 +481,8 @@ public actor TaskRunner {
     /// `isFault` when a failure says something about the model, and not about the person, the rules or a restless screen.
     private func step(_ action: Action, warning: String?, plan: inout Plan) async throws -> (StepOutcome, isFault: Bool) {
         // Before everything is checked, not after: a list may sort itself anew while the pointer is on its way.
-        if let place = action.target.flatMap({ plan.screen.element(for: $0) })?.frame ?? action.place {
+        let aimed = action.target.flatMap { plan.screen.element(for: $0) }, isScroll = if case .scroll(.element, _, _) = action { true } else { false }
+        if let place = aimed.flatMap({ isScroll ? plan.screen.scrollPlace($0) : $0.frame }) ?? action.place {
             emit(.approaching(place))
             try await work.run { [driver] in try await driver.approach(place) }
             try Task.checkCancellation()
