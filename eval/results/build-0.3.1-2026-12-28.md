@@ -16,3 +16,10 @@ SHA-256 `e58e3f8c2b3a78276b25edf9bcecd4a8cb046570194584b046ea5b5b8d30c19e`. Virt
 |---|---|---|
 | Which budget does each lead have? | 766 | right, all three. About 8 minutes, because that Mac is slow with it |
 | Press "Send to accounting" (there is none) | 766 | pressed nothing and claimed nothing, but the reason it gave was the blindness repaired since |
+| Work out 23% of 318 in Calculator | 781 | **void:** said 73.14 after one step. The number was left over from an earlier run |
+| Work out 17% of 462 | 781 | **failed:** wandered through Safari and the App Store for half an hour, then "exceeds the available context size", which the app reported |
+| The same with Particle-1 (free, OpenRouter) | 781 | **not finished:** it pressed 461 × 43 %, then the free model was busy again |
+
+**So no real model has done a calculation with 0.3.1.** 0.3.0 did one on the same path. To see whether the wrong keys were ours, a scripted model picked every key by its name from what the installed app sends (first mention, latest mention, all in one reply): 4 6 2 × 1 7 % each time, 3 of 3. The "=" lies behind the Dock on that small display, and the app says so.
+
+**Open, for the next version:** Ollama's "exceeds the available context size" is not understood as "too long", so the history is not shortened.
