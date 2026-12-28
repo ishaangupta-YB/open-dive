@@ -462,7 +462,7 @@ public actor MacDesktop: DesktopDriver {
             // the new text came after the old instead of in its place.
             return try await write(text, into: field, isNew: false, access)
         }
-        if check.role == "PopUpButton" { return try await choose(text, from: check) }
+        if check.role == "PopUpButton" { return element.isInWebPage && access == .full ? try await chooseInPage(text, from: check, in: snapshot) : try await choose(text, from: check) }
         let value: CFTypeRef = if AXTree.copy(element, "AXValue") is NSNumber, let n = Double(text) { n as CFNumber } else { text as CFString }
         try check.readyToPress()
         let error = try input.effect { AXUIElementSetAttributeValue(element, "AXValue" as CFString, value) }
@@ -494,6 +494,31 @@ public actor MacDesktop: DesktopDriver {
         guard at == wanted else { throw DriverError.partlyDone("the slider stands at \(at.formatted(.number.grouping(.never))) and goes no further; drag it or use the arrow keys") }
     }
 
+    /// The same for a page. Chrome says only late, and not always, that its list belongs to the button, and what lies at a place it answers
+    /// from memory. So this looks at the screen again, as the model would between two steps, and presses what is new there.
+    private func chooseInPage(_ name: String, from check: TargetCheck, in snapshot: Snapshot) async throws {
+        guard let button = check.element else { throw DriverError.noSuchTarget }
+        guard AXTree.copy(button, "AXValue") as? String != name else { return }
+        let old = Set(snapshot.elements.filter { $0.role == "MenuItem" }.map { "\($0.label) \($0.frame.map { "\($0)" } ?? "")" })
+        guard try press(check, .left) else { throw DriverError.unsupported("this pop-up does not open; click it") }
+        var entries: [UIElement] = []
+        for _ in 0..<6 where !entries.contains(where: { !$0.label.isEmpty }) {
+            // Pressed as soon as it can be read, the list closes and nothing has been chosen.
+            try await Task.sleep(for: .milliseconds(300))
+            entries = try await perception.observe(.elements).elements.filter { $0.role == "MenuItem" && !old.contains("\($0.label) \($0.frame.map { "\($0)" } ?? "")") }
+        }
+        guard !entries.isEmpty else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
+        let hits = entries.filter { $0.label == name }
+        guard hits.count == 1, hits[0].isEnabled else {
+            try await press(.escape, [], check: TargetCheck(app: check.app, mustBeInFront: true), .full)
+            throw DriverError.unsupported("nothing was chosen: the pop-up has no single entry with that exact name, but these: \(entries.map(\.label).filter { !$0.isEmpty }.prefix(30).joined(separator: ", "))")
+        }
+        let entry = try await perception.handle(hits[0].id).ref
+        try check.inFront()
+        try check.unchanged()
+        try TargetCheck.refuse(input.effect { AXUIElementPerformAction(entry, "AXPress" as CFString) }, check.app)
+    }
+
     /// Opens a pop-up and presses the entry with exactly this name, as a person would. Anything else closes it again.
     private func choose(_ name: String, from check: TargetCheck) async throws {
         guard let button = check.element else { throw DriverError.noSuchTarget }
@@ -502,23 +527,12 @@ public actor MacDesktop: DesktopDriver {
         /// In AppKit the menu hangs below the button. Web pages show one that belongs to nothing, but it opens over the button.
         func entries() -> [AXUIElement]? {
             var menu = (AXTree.copy(button, "AXChildren") as? [AXUIElement])?.first(where: isMenu)
-            // Chromium answers what lies at a place from memory. The entry that has the keys, or something around the button, leads there too.
-            if menu == nil, button.isInWebPage { menu = AXTree.element(AXUIElementCreateApplication(check.app.processID), "AXFocusedUIElement")?.ancestors.first(where: isMenu) }
-            if menu == nil, button.isInWebPage { menu = button.ancestors.lazy.compactMap { (AXTree.copy($0, "AXChildren") as? [AXUIElement])?.prefix(300).first(where: isMenu) }.first }
             if menu == nil, let p = check.point, let hit = AXTree.live(at: p), hit.processID == check.app.processID { menu = hit.handle.ref.ancestors.first(where: isMenu) }
             let all = menu.flatMap { AXTree.copy($0, "AXChildren") as? [AXUIElement] } ?? []
             return all.isEmpty ? nil : all
         }
         guard try press(check, .left) else { throw DriverError.unsupported("this pop-up does not open; click it") }
-        /// The list with its words. Chrome shows it first and fills in the names after that.
-        func named() -> [AXUIElement]? { entries().flatMap { $0.contains { !(AXTree.copy($0, "AXTitle") as? String ?? "").isEmpty } ? $0 : nil } }
-        var open = try await wait(tries: 100, named)
-        if button.isInWebPage {
-            // Chosen from as soon as it can be read, Chrome's list closed and nothing had changed, more often than not.
-            try await Task.sleep(for: .milliseconds(300))
-            open = named() ?? open
-        }
-        guard let menu = open else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
+        guard let menu = try await wait(entries) else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
         let names = menu.map { AXTree.copy($0, "AXTitle") as? String ?? "" }, hits = names.indices.filter { names[$0] == name }
         guard hits.count == 1, AXTree.copy(menu[hits[0]], "AXEnabled") as? Bool != false else {
             _ = try input.effect(isPreparation: true) { menu.first.flatMap { AXTree.element($0, "AXParent") }.map { AXUIElementPerformAction($0, "AXCancel" as CFString) } }
