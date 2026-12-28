@@ -472,7 +472,10 @@ public actor MacDesktop: DesktopDriver {
             let step = at < wanted ? "AXIncrement" : "AXDecrement"
             try check.readyToPress()
             guard try input.effect({ AXUIElementPerformAction(slider, step as CFString) }) == .success else { break }
-            guard let next = try await wait({ now().flatMap { $0 == at ? nil : $0 } }) else { break }
+            // Chrome tells the new value more than half a second later.
+            var next = at
+            for _ in 0..<100 where next == at { try await Task.sleep(for: .milliseconds(20)); next = now() ?? at }
+            guard next != at else { break }
             // Its steps are too large to meet it. Nearest is best.
             let isPast = (at < wanted) != (next < wanted) && next != wanted
             if isPast, abs(next - wanted) >= abs(at - wanted) { _ = try input.effect { AXUIElementPerformAction(slider, (step == "AXIncrement" ? "AXDecrement" : "AXIncrement") as CFString) }; return }

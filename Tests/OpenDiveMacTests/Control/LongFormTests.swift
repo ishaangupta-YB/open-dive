@@ -159,6 +159,7 @@ extension Live { @Suite struct LongFormTests {
         try await act("green", { $0.label == "Green" }) { .click(.element($0.id)) }
         func cities() -> String { let c = s.elements.filter { $0.label.hasPrefix("City ") && $0.role == "Button" }; return "\(c.first?.label ?? "-") at \(c.first?.frame.map { "\(Int($0.center.x)),\(Int($0.center.y))" } ?? "-") to \(c.last?.label ?? "-") at \(c.last?.frame.map { "\(Int($0.center.x)),\(Int($0.center.y))" } ?? "-"), volume at \(s.elements.first { $0.role == "Slider" }?.frame.map { "\(Int($0.center.y))" } ?? "-")" }
         for n in 0..<8 where !s.elements.contains(where: { $0.label == "City 24" }) { try await act("list \(n)", { $0.label.hasPrefix("City ") && $0.role == "Button" }) { .scroll(.element($0.id), dx: 0, dy: 150) }; log.append(cities()) }
+        let shot = Process(); shot.executableURL = URL(filePath: "/usr/sbin/screencapture"); shot.arguments = ["-x", "/tmp/form-\(name)-list.png"]; try? shot.run(); shot.waitUntilExit()
         try await act("city", { $0.label == "City 24" && $0.role == "Button" }) { .click(.element($0.id)) }
         try await act("more", named("More options")) { .click(.element($0.id)) }
         try await act("copy", { $0.role == "CheckBox" }) { .click(.element($0.id)) }
