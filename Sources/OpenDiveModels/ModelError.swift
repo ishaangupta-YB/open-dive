@@ -124,7 +124,7 @@ extension ModelError {
             return .noCredit(provider: p)
         }
         if status == 401 || says("invalid_api_key", "api key not valid", "api_key_invalid", "authentication_error", "incorrect api key") { return .badKey(provider: p) }
-        if says("context_length", "prompt is too long", "maximum context", "context limit", "context window", "input token count exceeds") || status == 413 { return .tooLong(provider: p) }
+        if says("context_length", "prompt is too long", "maximum context", "context limit", "context window", "input token count exceeds", "available context size") || status == 413 { return .tooLong(provider: p) }
         if status == 404 || says("model_not_found", "not a valid model", "model not found", "no endpoints found", "does not exist") { return .modelNotFound(provider: p, model: model) }
         if status == 429 || says("rate_limit") {
             guard Billing.isFree(model) else { return .rateLimited(provider: p, retryAfter: retryAfter) }

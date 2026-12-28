@@ -247,6 +247,8 @@ import Testing
         (403, #"{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}"#, .regionBlocked(provider: "P")),
         (400, #"[{"error":{"message":"User location is not supported for the API use."}}]"#, .regionBlocked(provider: "P")),
         (400, #"{"error":{"message":"prompt is too long: 1000001 tokens > 1000000 maximum"}}"#, .tooLong(provider: "P")),
+        // Ollama and llama.cpp, 0.3.1 on 28 December: the task ended instead of going on with a shorter history.
+        (400, #"{"error":{"code":400,"message":"request (16582 tokens) exceeds the available context size (16384 tokens), try increasing it","type":"exceed_context_size_error"}}"#, .tooLong(provider: "P")),
         (529, #"{"error":{"type":"overloaded_error","message":"Overloaded"}}"#, .overloaded(provider: "P", status: 529)),
         (502, "<html>Bad gateway</html>", .overloaded(provider: "P", status: 502)),
         (400, #"{"error":{"code":"safety","message":"Request blocked"}}"#, .declined(provider: "P", reason: "Request blocked")),
