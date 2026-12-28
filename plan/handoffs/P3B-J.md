@@ -1,4 +1,4 @@
-# P3B-J: it looks right (built, on the Mac, not reviewed)
+# P3B-J: it looks right (ready for review; `tasks.json` says todo only because P2-C is not entered as done)
 
 Logo A and Settings A, as the owner chose. One shape in `Logo`, used by tile, sign, menu bar and pointer. Settings: six pages on the system's own form. Home and History in the main window. Contrast is computed by a test.
 
@@ -6,4 +6,14 @@ Logo A and Settings A, as the owner chose. One shape in `Logo`, used by tile, si
 - Keyboard alone: walked with Tab through all six pages on the Mac. The field for instructions caught Tab; repaired and walked again.
 - Whole suite with the look (d5602e4): 978 tests, 976 passed.
 
-**Not done:** a picture with the window active, a Mac with a notch, Increase Contrast on a real screen.
+| Acceptance | Result |
+|---|---|
+| Chosen from pictures before it was built | Logo A, Settings A, 27 December |
+| One silhouette; a test compares tile, glyph and pointer | one shape in `Logo` in the code; `ThemeTests` compares glyph and cursor with the pointer of the tile |
+| Never claims that the menu bar icon is visible; everything works without it | Home and setup ask ("Do you see this sign?"); Dock and ⌃Space lead to everything; "Show in menu bar" switches it off |
+| Six pages on macOS's own controls, by keyboard alone | walked with Tab through all six |
+| Contrast computed, light and dark | `ThemeTests` |
+
+Seen as the installed app with the window active (builds 772 and 781): Home, History, Settings → General. Switches and the chosen row are in our colour. Only in light mode.
+
+**Not done:** a Mac with a notch, Increase Contrast on a real screen.
