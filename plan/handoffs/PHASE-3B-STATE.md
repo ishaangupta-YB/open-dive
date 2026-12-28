@@ -1,4 +1,14 @@
-# Phase 3B: where it stands, 2026-12-28, 04:45 UTC
+# Phase 3B: where it stands, 2026-12-28, 06:55 UTC
+
+- **0.3.2 is not out yet.** Build 808 (be25cad), SHA-256 a68123a14438e005782699e1ce91aaa417e936eeb69d595734d8bbed857b0622, `~/od/kept/Open-Dive-0.3.2.dmg` on the Mac. Build 804 is not to be used.
+  - First whole run: 991 tests, 7 failed. Alone afterwards: passed `theDriverConforms`, `safarisAddressField…`, `whatNotificationCentre…` (3 of 3; it needs the widgets that had been hidden), `passwordsInBrowsers…` (5 of 5; in the whole run Chrome did not answer in time, the picture was withheld as it must be). As bad on 0.3.0 on this slow Mac: `readingIsFast`, `textAndPictureShowTheSameMoment`. Open: Safari does not open the page of `aMenuOfAPage…(Safari, place)`, a matter of the test.
+  - A second whole run is under way: `~/od/suite32.log`, last line `suite32: over`.
+  - If it is good: into `download/`, a commit of its own marked "not for main", results file, message to the watching session.
+- **Pictures in Chrome are often withheld on that Mac** (1 look of 13 to 53 gave one), on 0.3.0 as well. Nobody has measured that on a real Mac. Worth a look: it costs the model its eyes.
+- **Then:** copy off, put the Mac back (settings from `~/od/kept/prefs-copy.plist`, stop Ollama's models), say "finished".
+- **Cards in light mode:** see `P3B-J.md`.
+
+## A few hours earlier
 
 **The Mac ends about 13:00 UTC on 28 December (the owner said no to longer).** Everything below the next heading but one is older.
 
