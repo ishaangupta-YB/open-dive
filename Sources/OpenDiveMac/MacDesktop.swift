@@ -320,7 +320,9 @@ public actor MacDesktop: DesktopDriver {
         let keepsBreaks = !takesKeys && check.role == "TextArea"
         let fitsOneField = keepsBreaks || !text.contains { $0.isNewline || $0 == "\t" }
         // Long text goes in larger pieces, about forty, so that it takes a second or so and can still be stopped.
-        let units = TypingUnit.split(text, limit: !takesKeys && fitsOneField ? max(16, text.utf16.count / 40) : 16, keepsBreaks: keepsBreaks)
+        // The parts of a date take one character for each key, and of a longer piece only the first: "17041991" became day 1.
+        let isPart = Self.partRoles.contains(check.role)
+        let units = TypingUnit.split(text, limit: isPart ? 1 : !takesKeys && fitsOneField ? max(16, text.utf16.count / 40) : 16, keepsBreaks: keepsBreaks)
         for unit in units {
             switch (unit, entry) {
             case (.text(let s), .insertion): try enter(s, as: "AXSelectedText", check)
@@ -430,6 +432,7 @@ public actor MacDesktop: DesktopDriver {
     }
 
     private static let controlRoles: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton"]
+    private static let partRoles: Set<String> = ["Incrementor", "DateTimeArea", "DateField", "TimeField"]
     private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
 
     private func set(_ id: ElementID, to text: String, in snapshot: Snapshot, _ access: ControlAccess) async throws {
