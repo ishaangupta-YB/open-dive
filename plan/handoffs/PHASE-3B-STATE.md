@@ -4,7 +4,7 @@
 
 | Part | Where it stands | Open |
 |---|---|---|
-| A look first | `plan/LOOK-FIRST.md`, for the owner, 0.3.1 and later | Their answers: the icon in the menu bar, their engine and voice, their 48 sentences, "Looks with a picture" in Chrome and Safari |
+| A look first | `plan/LOOK-FIRST.md`, for the owner, 0.3.1 and later (Chrome check: 0.3.3) | Their answers: the icon in the menu bar, their engine and voice, their 48 sentences, "Looks with a picture" in Chrome and Safari |
 | B answers, C cannot | done, reviewed | |
 | D measuring stick | 45 screens and 355 items with a baseline; 100 live actions; 40 whole tasks whose end is read by code (`tasks.py`, checked on the Mac by solving them by code) | **No model has worked on the 40 tasks, and only a few of the 100 actions.** Needs a Mac and a model that answers |
 | E seeing | sheet of signs, web hints, tidy Dock, scrolled-out entries, menus, sliders and dates in pages, patience for pictures | The 92 fresh signs (`eval/divemac/fresh`); if they do not confirm the sheet, it goes out. Signs at full size (`isSharp`) are built, off and not measured. Window crop, zoom, order of the list: not begun |
