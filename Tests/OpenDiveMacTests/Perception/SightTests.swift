@@ -102,6 +102,8 @@ extension Live { @Suite struct SightTests {
     }
 
     /// While it waits a password field moves. What the first reading knew of its place is worth nothing by then.
+    /// A planted retry that keeps the first reading is NOT noticed here: `photograph` compares the readings before and after once more, and
+    /// covers the field all the same. So this shows that both together hold, and not the first one alone.
     @Test func whatMovedMeanwhileIsCoveredWhereItIs() async throws {
         let fixture = FixtureApp()
         defer { fixture.stop() }
@@ -135,6 +137,12 @@ extension Live { @Suite struct SightTests {
         print("METRIC looks_in_vain_ms \(took.map { Int($0) })")
         #expect(took[0] > 2_500 && took[2] < 1_000 && took[3] < 1_000)
         #expect(await perception.lookRecord == (0, 4))
+        // The next task begins with all its patience.
+        perception.release()
+        try await Task.sleep(for: .milliseconds(100))
+        let begun = uptime()
+        _ = try await perception.observe(.full())
+        #expect(milliseconds(since: begun) > 2_500, "the new task did not wait at all")
         perception.release()
     }
 

@@ -48,7 +48,7 @@ actor Perception {
     private let own: pid_t
     /// How long a look waits for a picture that macOS has not given yet, in milliseconds. A blind request costs the model more time.
     private let patience: UInt64
-    /// Looks in a row that waited in vain. After two of them nobody waits any more until a picture has come again, or a whole task would
+    /// Looks in a row of this task for which macOS had no picture. One that is withheld for a reason does not count. After two of them nobody waits any more until a picture has come again, or a whole task would
     /// go by with waiting.
     private var inVain = 0
     /// Of the last fifty looks that wanted a picture: whether they got one. Private ones do not count. Only numbers, and only until we quit.
@@ -86,8 +86,9 @@ actor Perception {
             || hiddenWindows.withLock { $0.contains(WindowKey(process: app.processID, window: app.windowID)) }
     }
 
-    /// Ends the capture without waiting for it.
-    nonisolated func release() { Task { await capture.stop() } }
+    /// Ends the capture without waiting for it. The next task begins with all its patience: its first look matters most.
+    nonisolated func release() { Task { await capture.stop() }; Task { await forgetWaiting() } }
+    private func forgetWaiting() { inVain = 0 }
 
     /// The app that gets the keyboard, and its window. `NSWorkspace` only notices a switch when the main run
     /// loop turns, so it is asked last.
@@ -132,14 +133,18 @@ actor Perception {
                 if let shot, let window = scene.window, window.intersection(shot.viewport.screen) == nil {
                     scene.notes.append("The window in front is on another display than the one the user chose to work on. The screenshot shows the chosen one.")
                 }
+                if shot != nil { inVain = 0 }
             } catch let error as Withheld { scene.notes.append("There is no screenshot: \(error.reason).")
             } catch CaptureError.waiting {
+                inVain += 1
                 let isAsking = scene.windows.contains { $0.layer > 0 && NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier == "com.apple.UserNotificationCenter" }
                 scene.notes.append(isAsking ? "There is no screenshot: macOS is asking the user whether the screen may be recorded. Only they can answer." : "There is no screenshot yet: macOS is still starting the capture.")
-            } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
+            } catch is CaptureError {
+                inVain += 1
+                scene.notes.append("There is no screenshot: the screen could not be captured.")
+            }
         }
         if case .full = detail, !scene.isPrivate {
-            inVain = shot == nil ? inVain + 1 : 0
             record = (record + [shot != nil]).suffix(50)
             if shot == nil { scene.notes.append("You are working without a picture. What only a picture shows, such as signs without a name, you cannot know now. You may look again.") }
         }
