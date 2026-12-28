@@ -151,9 +151,13 @@ extension Live { @Suite struct SightTests {
         let perception = Perception(excluded: [])
         do {
             defer { still.stop() }
-            let s = try await eventually("the box", within: .seconds(40)) { let s = try await perception.observe(.elements); return s.elements.contains { $0.label == "First" } ? s : nil }
-            #expect(!s.elements.contains { $0.label == "Last" } && !s.elements.contains(where: \.isSecure), "it is scrolled out, or this proves nothing: \(s.outline(maxElements: 40))")
-            #expect(await perception.lastReading.secrets == 1, "it is no longer known")
+            // Chrome needs a moment before it says rightly what lies at a place. Until then too much is listed, which is the safe side.
+            _ = try await eventually("the box with its field scrolled out", within: .seconds(40)) { () async throws -> Bool? in
+                let s = try await perception.observe(.elements)
+                return s.elements.contains { $0.label == "First" } && !s.elements.contains { $0.label == "Last" } && !s.elements.contains(where: \.isSecure) ? true : nil
+            }
+            // Found by walking and by asking the browser for its fields, so mostly twice.
+            #expect(await perception.lastReading.secrets >= 1, "it is no longer known")
         }
         let moving = try TestApp.chrome(try #require(URL(string: "http://localhost:\(server.port)/#move")))
         defer { moving.stop() }
