@@ -17,3 +17,9 @@
 - macOS remembers the mode of a virtual display by its serial number.
 
 **Not done:** noise of the set against itself (second runs are queued), other models, the large screens, layer 3.
+
+## Added on 28 December
+- **Layer 3 is there:** `eval/divemac/tasks.py`, 40 whole tasks (10 files, 8 text, 10 web, 12 across two apps), run with `OpenDiveMacGate task 1 <model>` (`task:files`, `task:cross-3`). The end is read from files and from what the pages were sent. Every check refuses the untouched start, accepts the solution, and refuses it when a file was spoiled or a mail deleted as well: 40 of 40 on the Mac. `… solve` walks through all of them without a model.
+- **No model has done them.** Free picture models were jammed, Sybil answers again from 20:45 UTC on 28 December, and the Mac ended before.
+- `eval/mac/standin.py` on port 1234 makes the installed app believe in LM Studio and writes down what it sends. It found the blindness in front of our own window.
+- `LongFormTests` (Safari and Chrome): two pages with every kind of field. They found eight faults in one night, more than any model did.
