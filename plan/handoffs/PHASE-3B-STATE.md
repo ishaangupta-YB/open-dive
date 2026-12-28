@@ -18,6 +18,8 @@
 
 **Known faults:** a menu of a page in Chrome chosen by its place is refused now and then; Calculator's "=" can lie behind the Dock on a small display; Settings says of Ollama "we had no way to try", which is no longer true (one question was answered right).
 
+**Left on the Mac:** `~/od` with the source folders, the images in `~/od/kept/` and 0.3.3 in `~/Applications`. Stopped and removed: our programs, the two models of ours in Ollama, the test profiles of Chrome. The app's settings are the ones from before the real-model tests. Not touched: `qwen3-1.7b-cpu`, Ollama itself, `~/Applications/Google Chrome.app`, everything that was there before us. Brew's Chrome, Firefox, VS Code, Obsidian and VLC are still installed.
+
 ## Before that: 28 December, 06:55 UTC
 
 - 0.3.2 went out later that morning. Build 808 (be25cad), SHA-256 a68123a14438e005782699e1ce91aaa417e936eeb69d595734d8bbed857b0622, `~/od/kept/Open-Dive-0.3.2.dmg` on the Mac. Build 804 is not to be used.
