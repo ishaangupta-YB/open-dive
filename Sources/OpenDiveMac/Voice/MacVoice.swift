@@ -122,8 +122,8 @@ public final class SystemSpeaker: Speaker {
     }
 }
 
-/// One sound from a file in memory. The player is touched on the queue only.
-private final class Player: NSObject, AVAudioPlayerDelegate, @unchecked Sendable {
+/// The SDK marks the delegate @MainActor. Playback stays on its queue and the callbacks only touch the mutex.
+private nonisolated final class Player: NSObject, AVAudioPlayerDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "player", qos: .userInitiated)
     private let player: AVAudioPlayer
     private let done = Mutex<(isOver: Bool, waits: CheckedContinuation<Void, Never>?)>((false, nil))
