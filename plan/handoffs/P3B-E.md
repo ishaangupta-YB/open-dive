@@ -7,7 +7,9 @@
 - **A word from the page's code** for web controls without name and help (`WebHint`): classes, ID, the last part of a link, only words of a fixed list. Browsers do not show what is inside a button, so the name of a picture in it cannot be had.
 - Pictures of minimised windows in the Dock are covered (board #106).
 
-**A switch, off:** `MacDesktop(isSharp: true)` captures at full size and cuts the signs from that. Its cost and its use on Retina are not measured.
+**A switch, off:** `MacDesktop(isSharp: true)` captures at full size and cuts the signs from that. Its cost on a 2x display, median per look: 1512 × 982 points: 80 → 99, 94 → 96, 46 → 85, 97 → 86, 100 → 94 ms; 2560 × 1440: 87 → 114, 82 → 109, 42 → 138, 147 → 152, 95 → 115 ms (five apps, recorder with `times`). Whether it helps is not measured.
+
+**What is covered in the picture is covered on the sheet:** `SignSecretTests`, two tests, live. Signs lie over a password field and over a private window, with the normal and the full-size picture, and also with macOS's own hiding off. Passed on the Mac (fb246a4). With a planted fault, a full-size picture taken before the covering, both fail on 4 of 4 looks.
 
 **Tried, not better or not finished:** see the results. Number beside the sign: the neighbour's number is read.
 
