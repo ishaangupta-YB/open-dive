@@ -62,4 +62,61 @@ extension Live { @Suite struct SightTests {
         for way in ["old", "new"] { print("METRIC task_sight \(name) \(way): \(seen[way]!) of \(rounds * looks), look p50 \(Int(percentile(times[way]!, 0.5))) max \(Int(times[way]!.max()!)) ms") }
         print("METRIC task_sight \(name) reasons \(reasons)")
     }
+
+    /// macOS gives the first picture late, by this much. Chrome does that to a slow Mac.
+    private func slow(_ delay: Duration, idle: UInt64 = ScreenCapture.idle) -> ScreenCapture {
+        ScreenCapture(idle: idle) { setup in try await Task.sleep(for: delay); return try await ScreenStream.start(setup) }
+    }
+
+    @Test func aLatePictureIsWaitedForAndNotThrownAway() async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("hidden", in: MacDesktop())
+        // Later than the two seconds that a start may take, and sooner than a look gives up.
+        #expect(try await Perception(excluded: [], capture: slow(.milliseconds(2_400)), patience: 0).observe(.full()).screenshot == nil, "without patience it is blind, or this proves nothing")
+        let begun = uptime(), s = try await Perception(excluded: [], capture: slow(.milliseconds(2_400))).observe(.full())
+        #expect(s.screenshot != nil, "\(s.notes)")
+        print("METRIC late_picture_ms=\(Int(milliseconds(since: begun)))")
+        // Much later: the look ends without it, and the next one, seven seconds on, finds it there.
+        let perception = Perception(excluded: [], capture: slow(.seconds(6)))
+        #expect(try await perception.observe(.full()).screenshot == nil)
+        try await Task.sleep(for: .seconds(4))
+        let again = uptime()
+        #expect(try await perception.observe(.full()).screenshot != nil, "it had come and was thrown away")
+        #expect(milliseconds(since: again) < 1_500)
+        perception.release()
+    }
+
+    @Test func stopDoesNotWaitForAPicture() async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("hidden", in: MacDesktop())
+        let perception = Perception(excluded: [], capture: slow(.seconds(30)))
+        let look = Task { try await perception.observe(.full()) }
+        try await Task.sleep(for: .milliseconds(2_500))
+        let stopped = ContinuousClock.now
+        look.cancel()
+        _ = try? await look.value
+        #expect(ContinuousClock.now - stopped < .milliseconds(200))
+        perception.release()
+    }
+
+    /// While it waits a password field moves. What the first reading knew of its place is worth nothing by then.
+    @Test func whatMovedMeanwhileIsCoveredWhereItIs() async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("secure", [canary, "moving"], in: MacDesktop())
+        #expect(try await leakIsOnScreen())
+        var pictures = 0
+        for _ in 0..<4 {
+            let perception = Perception(excluded: [], capture: slow(.milliseconds(2_300)))
+            let s = try await perception.observe(.full()), found = Pixels(s.screenshot)?.leak()
+            if s.screenshot != nil { pictures += 1 }
+            #expect(found == nil, "the field shows at \(found!)")
+            #expect(!"\(s)".contains(canary))
+            perception.release()
+        }
+        print("METRIC late_secure_pictures=\(pictures) of 4")
+        #expect(pictures > 0, "always withheld, so this proves nothing")
+    }
 } }
