@@ -1,13 +1,18 @@
-# P3B-H: it works while you speak (under way)
+# P3B-H handoff: what may begin while somebody speaks
 
-**Done, on Linux:** a repair word anywhere drops early work; times per sentence without content (`SentenceTimes`); **the next step of a task waits while somebody speaks** (`TaskRunner.holdForWords`), at most 30 s, and until the sentence has been read. "And also …" is added and cancels nothing (`TaskRunner.add`); everything else is a correction as before. When in doubt it is a correction: that costs one turn of the model and never does something nobody wants any more.
+**Built** (earlier commits): repair words drop all early work; the next step waits while they speak during a task; added words do not cancel; a log of times per sentence without content (`TimesTests`). **Now:** 300 sentences (`eval/voice/sentences.py`), the bench keeps the words as they arrived (`PARTIALS=1`), `partials.json`, `EarlyTests`.
 
-**The gap that a flaky test showed:** between the end of a sentence and its final words the hold was gone for a moment, and one step slipped through. It now lasts until the words are there, at most 2 s (`noStepSlipsInBeforeTheFinalWords`; with 0 s it fails).
+| Acceptance | Result |
+|---|---|
+| No click, key, scroll or address before the final words | holds: early there is only `NoModel` and "open app" (`VoiceTests`) |
+| A repair word anywhere drops all early work | yes |
+| Speech during a task holds the next step; added words do not cancel | yes |
+| Times per sentence, no content | yes |
+| Drafts: shadow mode, live only if it pays | **not built, because it cannot pay:** all words are there 15 ms before the end is confirmed (median); 1 of 281 drafts usable. ADR-0012, last part |
+| Unwanted early steps at most 1% on ordinary sentences | 0 of 200 |
+| At most 3% on hard ones | **not reached: 21 of 100.** Each was taken back after the app's name had stood. What happens then: the app is in front, nothing else |
+| Early sending is a switch, off | there is nothing that sends early, so no switch |
 
-**The connection is opened when they begin to speak** (`ModelFactory.greet`): the front page of the address, without key, words or name of the model, and only if they have agreed to that receiver. Opening one took 7 to 10 ms from the rented Mac to OpenRouter and OpenAI, 190 ms the first time, and 255 to 310 ms to Sybil across the ocean. What it saves on a home line is not measured.
+**For the owner to decide:** keep opening apps early (0.5 s sooner, and an app in front that nobody wanted when they change their mind), or not. Recommended: keep.
 
-**On purpose not changed:** with the talk key held the whole task still pauses, and the turn is cancelled. The keys for speaking are modifiers (fn, right ⌥, right ⌘). A step that types while one of them is down could become a shortcut.
-
-**Not done:** a look without a picture at key down (has to be measured), drafts in shadow mode, the 300 sentences, the switch in Settings.
-
-`swift test --filter VoiceTests`: `theNextStepWaitsForTheWords`, `aSentenceThatComesToNothingHoldsNothing`, `aStopDoesNotWaitForTheWords`, `onlyWhatPlainlyAddsIsAnAddition`. Planted fault: without the wait, the first three fail.
+**Not proven:** voices of macOS are no people. They speak evenly, never stammer, and let nothing stand between the last word and the end.
