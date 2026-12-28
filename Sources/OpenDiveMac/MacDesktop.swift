@@ -407,7 +407,8 @@ public actor MacDesktop: DesktopDriver {
         }
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
-        if let now = try await wait(focused) {
+        // Chrome can take longer than a quarter of a second to say so, above all in a window that has just come up.
+        if let now = try await wait(check.element?.isInWebPage == true ? 100 : 25, focused) {
             if atEnd, let element = now.element, !element.isInWebPage { try select(from: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0, in: element) }
             return (now, true)
         }
@@ -423,8 +424,8 @@ public actor MacDesktop: DesktopDriver {
     }
 
     /// Apps answer a little late, some on the next turn of their main thread.
-    private func wait<T>(_ answer: () -> T?) async throws -> T? {
-        for _ in 0..<25 {
+    private func wait<T>(_ tries: Int = 25, _ answer: () -> T?) async throws -> T? {
+        for _ in 0..<tries {
             if let found = answer() { return found }
             try await Task.sleep(for: .milliseconds(10))
         }
