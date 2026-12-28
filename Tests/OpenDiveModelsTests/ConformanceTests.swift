@@ -137,6 +137,15 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
         }
     }
 
+    /// A model on this Mac reads a picture for more than a minute before its first word.
+    @Test func aModelOnThisMacGetsTheTimeItNeeds() throws {
+        func head(_ name: String) throws -> Double {
+            let provider = try #require(Provider.named(name)), settings = ModelSettings(provider: provider, model: "m", info: nil, points: nil)
+            return ProviderClient(profile: ModelProfile(id: "m"), format: provider.format.make(settings), key: nil).patience.head
+        }
+        #expect(try head("ollama") >= 240 && head("lmstudio") >= 240 && head("openrouter") == 45)
+    }
+
     @Test(arguments: Dialect.all) func whatCannotBeDoneIsRejectedAndExplained(_ d: Dialect) async throws {
         for (call, why) in [
             (Dialect.Part.tool("set_value", #"{"id":"e2","text":"#), "not valid JSON"), (.tool("set_value", #"{"id":"e2"}"#), "text is missing"),
