@@ -228,6 +228,49 @@ func singleActions(_ wanted: Substring) throws -> [GateTask] {
     }
 }
 
+// MARK: Whole tasks
+
+/// The forty of `eval/divemac/tasks.py`. "task" asks for all, "task:files" for one kind, "task:files-3" for one.
+struct WholeTask: Decodable, Sendable { var id: String, kind: String, ask: String, open: [String] }
+let tasksPort = 8933, tasksScript = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "divemac/tasks.py").path
+
+/// So that every task finds only what it opens itself.
+func closeWindows(of bundle: String) {
+    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
+    for window in attribute(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? [] {
+        guard let button = attribute(window, "AXCloseButton") else { continue }
+        AXUIElementPerformAction(button as! AXUIElement, "AXPress" as CFString)
+    }
+}
+
+func wholeTasks(_ wanted: Substring) throws -> [GateTask] {
+    let part = wanted.split(separator: ":").dropFirst().first
+    let all = try JSONDecoder().decode([WholeTask].self, from: Data(try output("/usr/bin/python3", tasksScript, "list").utf8))
+    return all.filter { part == nil || $0.kind == part! || $0.id == part! }.map { task in
+        GateTask(name: "task:\(task.id)", instruction: task.ask,
+                 prepare: { root in
+                     for app in ["Preview", "TextEdit"] { try shell("/usr/bin/pkill", "-x", app) }
+                     for app in ["com.apple.finder", "com.apple.Safari"] { closeWindows(of: app) }
+                     try await Task.sleep(for: .seconds(1))
+                     _ = try output("/usr/bin/python3", tasksScript, "prepare", task.id, root.path)
+                     let office = root.appending(path: "Office").path
+                     let words = task.open.map { $0.replacing("{office}", with: office).replacing("{site}", with: "http://127.0.0.1:\(tasksPort)") }
+                     let p = Process()
+                     p.executableURL = URL(filePath: "/usr/bin/open")
+                     p.arguments = words
+                     try p.run()
+                     while p.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+                     guard p.terminationStatus == 0 else { throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "could not open \(words)"]) }
+                 },
+                 problems: { root in
+                     let answer = answered.withLock { $0.reply.answer }
+                     let said = try output("/usr/bin/python3", tasksScript, "check", task.id, root.path, answer).split(separator: "\n").map(String.init)
+                     // A check that broke off says nothing either, and nothing must not read as "all is right".
+                     return said.last == "checked" ? said.dropLast() : said + ["the check itself broke off"]
+                 })
+    }
+}
+
 // MARK: The spreadsheet
 
 /// 500 sales, always the same ones.
@@ -468,7 +511,29 @@ var failed = 0
 // Round by round, so that a run that is cut short says the same about every task.
 let wanted = arguments[0].split(separator: ",")
 let chosen = (tasks + [spreadsheet]).filter { wanted.contains(Substring($0.name)) } + (try wanted.filter { $0 == "act" || $0.hasPrefix("act:") }.flatMap(singleActions))
+    + (try wanted.filter { $0 == "task" || $0.hasPrefix("task:") }.flatMap(wholeTasks))
 var pages: Process?
+if chosen.contains(where: { $0.name.hasPrefix("task:") }) {
+    try shell("/usr/bin/pkill", "-f", "divemac/tasks.py serve")
+    pages = try shell("/usr/bin/python3", tasksScript, "serve", "\(tasksPort)", root.path, wait: false)
+    try await Task.sleep(for: .seconds(1))
+}
+// Without a model: every task is set up, looked at, solved by code and looked at again.
+if arguments[2] == "solve" {
+    for task in chosen where task.name.hasPrefix("task:") {
+        try await task.prepare(root)
+        try await Task.sleep(for: .seconds(3))
+        let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing", before = try task.problems(root)
+        _ = try output("/usr/bin/python3", tasksScript, "solve", String(task.name.dropFirst(5)), root.path, "\(tasksPort)")
+        answered.withLock { $0.reply.answer = "1506, on 15 January, and yes, there is a folder Invoices" }
+        let after = try task.problems(root)
+        answered.withLock { $0.reply.answer = "" }
+        say("SOLVED \(task.name): \(!before.isEmpty && after.isEmpty ? "right" : "WRONG \(before.count) \(after)"), in front: \(front)")
+    }
+    pages?.terminate()
+    server.terminate()
+    exit(0)
+}
 if chosen.contains(where: { $0.name.hasPrefix("act:") }) {
     try shell("/usr/bin/pkill", "-f", "divemac/actions.py")
     pages = try shell("/usr/bin/python3", actionsScript, "serve", "\(actionsPort)", didFile.path, wait: false)
