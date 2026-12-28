@@ -48,6 +48,12 @@ actor Perception {
     private let own: pid_t
     /// How long a look waits for a picture that macOS has not given yet, in milliseconds. A blind request costs the model more time.
     private let patience: UInt64
+    /// Looks in a row that waited in vain. After two of them nobody waits any more until a picture has come again, or a whole task would
+    /// go by with waiting.
+    private var inVain = 0
+    /// Of the last fifty looks that wanted a picture: whether they got one. Private ones do not count. Only numbers, and only until we quit.
+    private var record: [Bool] = []
+    var lookRecord: (seen: Int, of: Int) { (record.count(where: \.self), record.count) }
 
     init(excluded: Set<String>, capture: ScreenCapture = ScreenCapture(), isSharp: Bool = false, own: pid_t = getpid(), patience: UInt64 = 3_000) {
         (self.own, self.patience) = (own, patience)
@@ -101,8 +107,8 @@ actor Perception {
     }
 
     /// Why the last look was not whole, how many elements it has and how long reading took. For tests.
-    var lastReading: (gaps: [String], elements: Int, ms: Double) {
-        last.map { ($0.tree.gaps, $0.tree.elements.count, Double($0.end.nanoseconds - min($0.start.nanoseconds, $0.end.nanoseconds)) / 1e6) } ?? ([], 0, 0)
+    var lastReading: (gaps: [String], elements: Int, ms: Double, secrets: Int) {
+        last.map { ($0.tree.gaps, $0.tree.elements.count, Double($0.end.nanoseconds - min($0.start.nanoseconds, $0.end.nanoseconds)) / 1e6, $0.tree.secure.count) } ?? ([], 0, 0, 0)
     }
 
     // MARK: Looking
@@ -117,7 +123,7 @@ actor Perception {
         var scene = try await lookPatiently(forPicture: detail != .elements)
         var shot: Screenshot?
         if case .full(let limits) = detail, !scene.isPrivate {
-            let givesUp = Moment.now + patience
+            let givesUp = Moment.now + (inVain < 2 ? patience : 0)
             do {
                 let taken = try await photographPatiently(scene, limits: limits, until: givesUp)
                 scene = taken.scene
@@ -131,6 +137,11 @@ actor Perception {
                 let isAsking = scene.windows.contains { $0.layer > 0 && NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier == "com.apple.UserNotificationCenter" }
                 scene.notes.append(isAsking ? "There is no screenshot: macOS is asking the user whether the screen may be recorded. Only they can answer." : "There is no screenshot yet: macOS is still starting the capture.")
             } catch is CaptureError { scene.notes.append("There is no screenshot: the screen could not be captured.") }
+        }
+        if case .full = detail, !scene.isPrivate {
+            inVain = shot == nil ? inVain + 1 : 0
+            record = (record + [shot != nil]).suffix(50)
+            if shot == nil { scene.notes.append("You are working without a picture. What only a picture shows, such as signs without a name, you cannot know now. You may look again.") }
         }
         if !unseen.isEmpty {
             let (visible, kept) = scene.tree.elements.leavingOut { $0.role == "StaticText" && unseen.contains(text($0, in: scene)) }

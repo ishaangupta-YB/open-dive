@@ -34,6 +34,9 @@ public actor MacDesktop: DesktopDriver {
         perception = Perception(excluded: excluded, isSharp: isSharp)
     }
 
+    /// How many of the last looks (fifty at most, since the app was started) brought a picture. The model is blind without one.
+    public nonisolated func lookRecord() async -> (seen: Int, of: Int) { await perception.lookRecord }
+
     /// Outside the actor on purpose: it must work while an accessibility call is stuck.
     public nonisolated func releaseAll() async {
         input.releaseAll()
