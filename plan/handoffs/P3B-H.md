@@ -13,6 +13,6 @@
 | At most 3% on hard ones | **not reached: 21 of 100.** Each was taken back after the app's name had stood. What happens then: the app is in front, nothing else |
 | Early sending is a switch, off | there is nothing that sends early, so no switch |
 
-**For the owner to decide:** keep opening apps early (0.5 s sooner, and an app in front that nobody wanted when they change their mind), or not. Recommended: keep.
+**Decided** by the watching session on 2026-12-28: opening apps early stays on; the owner is told the numbers.
 
 **Not proven:** voices of macOS are no people. They speak evenly, never stammer, and let nothing stand between the last word and the end.
