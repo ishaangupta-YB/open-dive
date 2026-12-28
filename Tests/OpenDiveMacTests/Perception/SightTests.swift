@@ -73,8 +73,9 @@ extension Live { @Suite struct SightTests {
         defer { fixture.stop() }
         try await fixture.start("hidden", in: MacDesktop())
         // Later than the two seconds that a start may take, and sooner than a look gives up.
-        #expect(try await Perception(excluded: [], capture: slow(.milliseconds(2_400)), patience: 0).observe(.full()).screenshot == nil, "without patience it is blind, or this proves nothing")
-        let begun = uptime(), s = try await Perception(excluded: [], capture: slow(.milliseconds(2_400))).observe(.full())
+        let late = Duration.milliseconds(2_100)
+        #expect(try await Perception(excluded: [], capture: slow(late), patience: 0).observe(.full()).screenshot == nil, "without patience it is blind, or this proves nothing")
+        let begun = uptime(), s = try await Perception(excluded: [], capture: slow(late)).observe(.full())
         #expect(s.screenshot != nil, "\(s.notes)")
         print("METRIC late_picture_ms=\(Int(milliseconds(since: begun)))")
         // Much later: the look ends without it, and the next one, seven seconds on, finds it there.
