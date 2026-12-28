@@ -1,6 +1,6 @@
 # Phase 3B: what is done and what is open, 2026-12-28
 
-**The Mac is gone** (it ended on 28 December at about 13:00 UTC). What needs one waits for the next one, or for the owner's.
+**The rented Mac ends on 28 December at about 13:00 UTC. What needs one waits for the next one, or for the owner's.**
 
 | Part | Where it stands | Open |
 |---|---|---|

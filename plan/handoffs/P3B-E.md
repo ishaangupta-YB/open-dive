@@ -14,3 +14,9 @@
 **Tried, not better or not finished:** see the results. Number beside the sign: the neighbour's number is read.
 
 **Not done:** front window alone, outline order, a zoom the model can ask for, picture limits per model, "cover instead of withhold" (somebody else reviews that first).
+
+## Added on 28 December
+- **Pictures in Chrome:** `SightTests`. macOS gives the first one late while Chrome draws. A look waits up to 3 s (not after two in vain, and anew for every task), the capture stays for 10 s between looks. 7 of 30 → 22 of 30 on the rented Mac. `gaps` in `AXTree.Tree` says why a reading was not whole.
+- **Scrolled out of a box inside a page** is not listed: `hideScrolledOut`. A password field there stays known and covered.
+- **Long pages** are scrolled where they can be seen: `Snapshot.scrollPlace`.
+- The sheet's real test is still to come: `eval/divemac/fresh/README.md`.
