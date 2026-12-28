@@ -1,6 +1,8 @@
 import AppKit
 import OpenDiveCore
 @testable import OpenDiveMac
+import OpenDiveTestKit
+import ScreenCaptureKit
 import Testing
 
 @Suite struct SignDrawTests {
@@ -46,3 +48,72 @@ import Testing
         }
     }
 }
+
+/// The sheet enlarges three times whatever lies under a control without a name. So what is covered in the picture has to be covered on it.
+extension Live { @Suite struct SignSecretTests {
+    /// Signs side by side over all of an area and a little beyond, as if somebody had put buttons without a name there.
+    private func signs(over area: Rect<ScreenSpace>, in s: Snapshot) -> Snapshot {
+        var s = s
+        s.elements = []
+        let left = area.minX - 20, top = area.minY - 20
+        for row in 0..<Int((area.size.height + 40) / 40) {
+            for column in 0..<Int((area.size.width + 40) / 40) where s.elements.count < 60 {
+                let frame = Rect<ScreenSpace>(x: left + Double(column) * 40, y: top + Double(row) * 40, width: 40, height: 40)
+                s.elements.append(UIElement(id: ElementID(generation: s.generation, index: s.elements.count), role: "Button", frame: frame))
+            }
+        }
+        return s
+    }
+
+    private func leak(on sheet: SignSheet?) throws -> CGRect? {
+        let sheet = try #require(sheet, "no sheet, so this proves nothing")
+        return Pixels(try #require(NSBitmapImageRep(data: sheet.data)?.cgImage)).leak(aboveDock: false)
+    }
+
+    /// The same signs cut from a picture in which nothing is covered. Without the colour there the test would be blind.
+    private func expectItWouldShow(_ s: Snapshot, _ what: String) async throws {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let display = try #require(content.displays.first { $0.displayID == CGMainDisplayID() }), config = SCStreamConfiguration()
+        (config.width, config.height, config.showsCursor) = (display.width, display.height, false)
+        let open = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config)
+        let size = Size(width: Double(open.width), height: Double(open.height))
+        let view = try #require(Viewport(screen: Rect(x: display.frame.minX, y: display.frame.minY, width: display.frame.width, height: display.frame.height), image: size))
+        #expect(try leak(on: SignSheet.draw(s, from: (open, view))) != nil, "\(what): not even an open picture shows it, so this proves nothing")
+    }
+
+    @Test(arguments: [false, true]) func aSignBesideAPasswordFieldShowsNothingOfIt(isSharp: Bool) async throws {
+        let fixture = FixtureApp(), perception = Perception(excluded: [], isSharp: isSharp)
+        defer { fixture.stop() }
+        try await fixture.start("secure", [canary], in: MacDesktop())
+        #expect(try await leakIsOnScreen())
+        for look in 0..<4 {
+            let s = try await perception.pictured()
+            let field = try #require(s.elements.first(where: \.isSecure)?.frame), over = signs(over: field, in: s)
+            if look == 0 { try await expectItWouldShow(over, "password field") }
+            let found = try leak(on: await perception.signs(in: over))
+            #expect(found == nil, "look \(look), full size \(isSharp): the field shows on the sheet at \(found!)")
+        }
+    }
+
+    /// Once as it is, and once as if macOS had not left the window out, so that only our own cover protects it.
+    @Test(arguments: [false, true], [true, false]) func aSignUnderAPrivateWindowShowsNothingOfIt(isSharp: Bool, macOSHelps: Bool) async throws {
+        try await Task.sleep(for: .seconds(1.5)) // the round before had Calculator too
+        let front = try await openApp("/System/Applications/Calculator.app"), secret = FixtureApp()
+        defer { front.forceTerminate(); secret.stop() }
+        let capture = ScreenCapture { try await ScreenStream.start($0, leavesOut: macOSHelps) }
+        let perception = Perception(excluded: [""], capture: capture, isSharp: isSharp) // the test app has no bundle, so its ID is empty
+        try await secret.start("patch", ["120", "140", "300", "160", "framed"], in: MacDesktop())
+        front.activate()
+        #expect(try await leakIsOnScreen())
+        for look in 0..<4 {
+            let s = try await eventually("a picture with Calculator in front", within: .seconds(20)) {
+                let s = try await perception.observe(.full())
+                return s.screenshot != nil && s.app.processID == front.processIdentifier ? s : nil
+            }
+            let over = signs(over: Rect(x: 120, y: 140, width: 300, height: 160), in: s)
+            if look == 0 { try await expectItWouldShow(over, "private window") }
+            let found = try leak(on: await perception.signs(in: over))
+            #expect(found == nil, "look \(look), full size \(isSharp), macOS helps \(macOSHelps): the window shows on the sheet at \(found!)")
+        }
+    }
+} }
