@@ -11,7 +11,7 @@ struct HomePage: View {
 
     var body: some View {
         let app = model.app, p = model.preferences, sign = SignWord(app.session.state)
-        Form {
+        PaneForm {
             Section {
                 HStack(spacing: 18) {
                     SoftSign(face: sign.face, level: sign.level, isBusy: sign.isBusy, size: 72)

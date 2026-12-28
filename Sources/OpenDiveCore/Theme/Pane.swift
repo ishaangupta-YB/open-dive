@@ -22,7 +22,8 @@ public enum Pane: String, Sendable, Hashable, CaseIterable {
     public func color(_ mode: Theme.Mode, isStrong: Bool = false) -> Paint.RGB {
         let pair: (light: Int, dark: Int) = switch self {
         case .ground: (0xFFFFFF, 0x1F1D21)
-        case .group: (0xF5F4F6, 0x2A282D)
+        // In light mode darker than in the owner's picture (#F5F4F6), so that the groups stand apart as it was meant.
+        case .group: (0xEFEDF1, 0x2A282D)
         case .side: (0xF1EEF2, 0x2A272D)
         // With "Increase contrast" on, words are black or white and lines can be seen.
         case .ink: isStrong ? (0x000000, 0xFFFFFF) : (0x1D1D1F, 0xF2F0F4)

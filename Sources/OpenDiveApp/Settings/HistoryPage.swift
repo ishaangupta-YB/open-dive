@@ -13,7 +13,7 @@ struct HistoryPage: View {
     }
 
     var body: some View {
-        Form {
+        PaneForm {
             Section {
                 Choice("Keep the history for", selection: $model.preferences.logDays, Set([0, 7, 30, 90, model.preferences.logDays]).sorted().map { ($0, $0 == 0 ? "Keep none" : "\($0) days") })
                 LabeledContent("On this Mac only, without pictures and typed text. Addresses and numbers are left out") {
