@@ -1,3 +1,5 @@
+> For 0.2.2 and no longer needed: `LOOK-FIRST.md` has its points for the current version.
+
 # Try 0.2.2 on a real Mac: ten minutes
 
 For the user, on their own MacBook. A rented Mac has no fn key, no microphone, no room, no loudspeaker and no notch, so only this can prove the points below. Nothing here sends, pays or deletes anything.

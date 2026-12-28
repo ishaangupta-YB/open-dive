@@ -1,6 +1,6 @@
 #!/bin/bash
 # Takes out the lines that coding tools add about themselves, and refuses any other identity.
-sed -i.bak -E '/^(Co-Authored-By:.*([Cc]laude|[Aa]nthropic)|Claude-Session:|.*Generated with \[?Claude Code)/d' "$1" && rm -f "$1.bak"
+sed -i.bak -E '/^(Co-Authored-By:.*([Cc]laude|[Aa]nthropic|[Dd]evin|[Cc]ognition)|Claude-Session:|.*Generated with \[?(Claude Code|\[?Devin))/d' "$1" && rm -f "$1.bak"
 want=52467684+ishaangupta-YB@users.noreply.github.com
 for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
   git var "$who" | grep -qF "<$want>" || { echo "commit refused: $who is not the user's. Run scripts/identity.sh"; exit 1; }
