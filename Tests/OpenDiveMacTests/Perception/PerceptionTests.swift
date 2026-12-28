@@ -169,9 +169,10 @@ extension Live { @Suite struct PerceptionTests {
         }
     }
 
-    @Test func passwordsInBrowsersStayHidden() async throws {
+    /// One after the other, but each by itself: when Safari cannot draw, Chrome is looked at all the same.
+    @Test(arguments: ["safari", "chrome"] + (isFullRun ? ["electron"] : [])) func passwordsInBrowsersStayHidden(browser: String) async throws {
         let page = try loginPage()
-        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome)] + (isFullRun ? [("electron", TestApp.electron)] : []) {
+        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome), ("electron", TestApp.electron)] where name == browser {
             let begun = uptime(), app = try start(page)
             defer { app.stop(); if name == "safari" { quit("com.apple.Safari") } }
             var waited = false
