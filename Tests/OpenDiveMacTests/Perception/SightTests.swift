@@ -39,4 +39,27 @@ extension Live { @Suite struct SightTests {
             print("METRIC sight \(name) \(page.name): \(seen) of \(times.count) with a picture, look p50 \(Int(percentile(times, 0.5))) max \(Int(times.max() ?? 0)) ms, reading p50 \(Int(percentile(reading, 0.5))) max \(Int(reading.max() ?? 0)) ms, elements \(count), gaps \(gaps), reasons \(reasons)")
         }
     }
+
+    /// As in a task: the model thinks for five seconds between two looks. The old way and the new one, in turns.
+    @Test(arguments: ["mail", "plain"]) func howOftenATaskIsBlindInChrome(name: String) async throws {
+        let html = try #require(Self.pages.first { $0.name == name }).html
+        var seen = ["old": 0, "new": 0], times: [String: [Double]] = [:], reasons: [String: Int] = [:]
+        let rounds = 3, looks = 5
+        for round in 0..<rounds * 2 {
+            let way = round.isMultiple(of: 2) ? "old" : "new"
+            let server = try await PageServer("<!doctype html><meta charset=utf-8><title>\(name)</title>" + html), app = try TestApp.chrome(try #require(URL(string: "http://localhost:\(server.port)/")))
+            defer { app.stop() }
+            let perception = way == "old" ? Perception(excluded: [], capture: ScreenCapture(idle: 3_000), patience: 0) : Perception(excluded: [])
+            _ = try await eventually("the page", within: .seconds(40)) { try await perception.observe(.elements).elements.contains { $0.role == "WebArea" } ? true : nil }
+            for _ in 0..<looks {
+                let begun = uptime(), s = try await perception.observe(.full())
+                times[way, default: []].append(milliseconds(since: begun))
+                if s.screenshot != nil { seen[way]! += 1 } else { reasons["\(way): \(s.notes.first { $0.contains("no screenshot") } ?? "says nothing")", default: 0] += 1 }
+                try await Task.sleep(for: .seconds(5))
+            }
+            perception.release()
+        }
+        for way in ["old", "new"] { print("METRIC task_sight \(name) \(way): \(seen[way]!) of \(rounds * looks), look p50 \(Int(percentile(times[way]!, 0.5))) max \(Int(times[way]!.max()!)) ms") }
+        print("METRIC task_sight \(name) reasons \(reasons)")
+    }
 } }
