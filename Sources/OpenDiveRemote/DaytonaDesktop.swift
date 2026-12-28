@@ -11,8 +11,8 @@ public final class DaytonaDesktop: DesktopDriver {
     /// Where the time of an observation went: tree, capture, encode or network.
     public struct Timing: Sendable { public var stage: String, time: Duration }
 
-    private let daytona: Daytona
-    private let sandbox: Daytona.Sandbox
+    /// Nil for a helper on this machine.
+    private let cloud: (daytona: Daytona, sandbox: Daytona.Sandbox)?
     private let helper: Endpoint
     private let onTiming: @Sendable (Timing) -> Void
 
@@ -24,7 +24,7 @@ public final class DaytonaDesktop: DesktopDriver {
     }
     private let state = Mutex(State())
     private static let port = 8901, sitePort = 8900
-    private static let screen = Size(width: 1024, height: 768)
+    private let screen: Size
 
     /// Creates a sandbox, uploads the folder `site`, runs its `server.py` and shows the page full screen.
     public static func start(_ daytona: Daytona, site: URL,
@@ -44,7 +44,7 @@ public final class DaytonaDesktop: DesktopDriver {
                 (setsid nohup /usr/bin/python3 /tmp/site/server.py \(sitePort) >/tmp/site.log 2>&1 &)
                 (setsid nohup /usr/bin/python3 /tmp/desktop.py \(port) >/tmp/desktop.log 2>&1 &)
                 """, in: box)
-            let desk = DaytonaDesktop(daytona, box, Endpoint(try await daytona.link(box.id, port: port)), onTiming)
+            let desk = DaytonaDesktop((daytona, box), Endpoint(try await daytona.link(box.id, port: port)), Size(width: 1024, height: 768), onTiming)
             try await desk.restart()
             return desk
         } catch {
@@ -53,10 +53,18 @@ public final class DaytonaDesktop: DesktopDriver {
         }
     }
 
-    private init(_ daytona: Daytona, _ sandbox: Daytona.Sandbox, _ helper: Endpoint, _ onTiming: @escaping @Sendable (Timing) -> Void) {
-        self.daytona = daytona
-        self.sandbox = sandbox
+    /// Drives the browser that is open already on this machine's own display, where `desktop.py` runs at that port.
+    public static func attach(port: Int, onTiming: @escaping @Sendable (Timing) -> Void = { _ in }) async throws -> DaytonaDesktop {
+        struct Found: Decodable, Sendable { var size: [Double] }
+        let helper = Endpoint(url: URL(string: "http://127.0.0.1:\(port)")!, headers: [:])
+        let found: Found = try await helper.retrying(for: .seconds(15)) { try await $0.post("attach", [String: String](), timeout: 30) }
+        return DaytonaDesktop(nil, helper, Size(width: found.size[0], height: found.size[1]), onTiming)
+    }
+
+    private init(_ cloud: (Daytona, Daytona.Sandbox)?, _ helper: Endpoint, _ screen: Size, _ onTiming: @escaping @Sendable (Timing) -> Void) {
+        self.cloud = cloud
         self.helper = helper
+        self.screen = screen
         self.onTiming = onTiming
     }
 
@@ -68,11 +76,12 @@ public final class DaytonaDesktop: DesktopDriver {
 
     /// Address and headers for reaching the site's server from here.
     public func siteLink() async throws -> (url: URL, headers: [String: String]) {
-        let link = Endpoint(try await daytona.link(sandbox.id, port: Self.sitePort))
+        guard let cloud else { throw RemoteError("this desktop has no site of ours") }
+        let link = Endpoint(try await cloud.daytona.link(cloud.sandbox.id, port: Self.sitePort))
         return (link.url, link.headers)
     }
 
-    public func shutDown() async throws { try await daytona.delete(sandbox.id) }
+    public func shutDown() async throws { if let cloud { try await cloud.daytona.delete(cloud.sandbox.id) } }
 
     // MARK: Seeing
 
@@ -80,7 +89,7 @@ public final class DaytonaDesktop: DesktopDriver {
         let started = ContinuousClock.now
         var image: Size?
         if case .full(let limits) = detail {
-            image = Viewport.fittedImageSize(for: Self.screen, maxLongEdge: limits.maxLongEdge, maxPixels: limits.maxPixels)
+            image = Viewport.fittedImageSize(for: screen, maxLongEdge: limits.maxLongEdge, maxPixels: limits.maxPixels)
         }
         let body = image.map { ["image": [Int($0.width), Int($0.height)]] } ?? [:]
         let seen: Observation = try await helper.retrying { try await $0.post("observe", body) }
@@ -156,6 +165,7 @@ struct Endpoint: Sendable {
     let url: URL
     let headers: [String: String]
 
+    init(url: URL, headers: [String: String]) { (self.url, self.headers) = (url, headers) }
     init(_ link: Daytona.Link) {
         url = URL(string: link.url)!
         headers = link.token.map { ["x-daytona-preview-token": $0] } ?? [:]

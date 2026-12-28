@@ -68,7 +68,7 @@ struct Witness: Sendable {
             return after.elements.contains { isStill(field, $0) && $0.value != old && ($0.value ?? "").contains(text) }
         case .setValue(let id, let text):
             guard let field = before.element(id) else { return false }
-            return after.elements.contains { isStill(field, $0) && $0.value == text }
+            return after.elements.contains { isStill(field, $0) && ($0.value == text || $0.isSameNumber(as: text)) }
         case .openApp(let name):
             // It may have been called "chrome". Whoever finds the app and whoever looks whether it is there go by the same rule.
             return AppCandidate.find(name, in: [AppCandidate(names: [after.app.name], bundleID: after.app.bundleID, url: URL(filePath: "/"))]) != .none
@@ -93,5 +93,13 @@ extension Action {
         case .click, .drag, .scroll, .key: true
         case .hover, .type, .setValue, .openApp, .openURL, .wait: false
         }
+    }
+}
+
+extension UIElement {
+    /// A month that was given "02" says "2". Only for controls that hold a number: in a text field "02" and "2" are two things.
+    fileprivate func isSameNumber(as text: String) -> Bool {
+        guard role == "Incrementor" || role == "Slider", let value, let wanted = Double(text) else { return false }
+        return Double(value) == wanted
     }
 }

@@ -259,7 +259,7 @@ private final class Flag: Sendable {
     var value: Bool { get { state.withLock { $0 } } set { state.withLock { $0 = newValue } } }
 }
 
-private struct WatchedModel: ModelClient {
+struct WatchedModel: ModelClient {
     let model: any ModelClient, log: RunLog
     var profile: ModelProfile { model.profile }
 
