@@ -340,6 +340,11 @@ public actor MacDesktop: DesktopDriver {
             }
             // What has been posted cannot be taken back, so never get far ahead of the app.
             try await Task.sleep(for: input.pace.withLock { $0 }.typing)
+            // Chrome goes on to the month by itself once the day is full. Only within the same date.
+            if isPart {
+                let now = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
+                if Self.partRoles.contains(now.role), let a = now.element, let b = check.element, let c = AXTree.element(a, "AXParent"), let d = AXTree.element(b, "AXParent"), CFEqual(c, d) { check = now }
+            }
         }
         if case .value(let before, let after) = entry { try await keepQuotes(before + entered + after, check) }
         if case .keys = entry { try await Task.sleep(for: Self.keysAreRead) }
@@ -408,7 +413,7 @@ public actor MacDesktop: DesktopDriver {
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
         // Chrome can take longer than a quarter of a second to say so, above all in a window that has just come up.
-        if let now = try await wait(check.element?.isInWebPage == true ? 100 : 25, focused) {
+        if let now = try await wait(tries: check.element?.isInWebPage == true ? 100 : 25, focused) {
             if atEnd, let element = now.element, !element.isInWebPage { try select(from: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0, in: element) }
             return (now, true)
         }
@@ -424,7 +429,8 @@ public actor MacDesktop: DesktopDriver {
     }
 
     /// Apps answer a little late, some on the next turn of their main thread.
-    private func wait<T>(_ tries: Int = 25, _ answer: () -> T?) async throws -> T? {
+    private func wait<T>(_ answer: () -> T?) async throws -> T? { try await wait(tries: 25, answer) }
+    private func wait<T>(tries: Int, _ answer: () -> T?) async throws -> T? {
         for _ in 0..<tries {
             if let found = answer() { return found }
             try await Task.sleep(for: .milliseconds(10))
