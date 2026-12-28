@@ -101,7 +101,11 @@ extension Live { @Suite struct LongFormTests {
             log.append("date, \(way), typed: \(dateNow())")
         }
         try await act("Country", ["PopUpButton"]) { .click(.element($0)) }
+        s = try await desktop.observe(.elements)
+        log.append("menu: \(s.elements.filter { $0.role.hasPrefix("Menu") && !$0.role.hasPrefix("MenuBar") }.map { "\($0.role) \($0.label) \($0.frame.map { "\(Int($0.center.x)),\(Int($0.center.y))" } ?? "-")" })")
         try await act("Portugal", ["MenuItem"]) { .click(.element($0)) }
+        s = try await desktop.observe(.elements)
+        log.append("country: \(s.elements.first { $0.role == "PopUpButton" && $0.label.contains("Country") }?.value ?? "-"), menu \(s.elements.contains { $0.role == "Menu" })")
         try await act("At home", ["RadioButton"]) { .click(.element($0)) }
         try await act("Portuguese", ["CheckBox"]) { .click(.element($0)) }
         try await act("German", ["CheckBox"]) { .click(.element($0)) }

@@ -255,7 +255,8 @@ enum AXTree {
     private static func hideScrolledOut(_ nodes: inout [Node], processID: pid_t, before deadline: Moment) {
         var parents = [Int?](repeating: nil, count: nodes.count)
         for i in nodes.indices { for child in nodes[i].children { parents[child] = i } }
-        func isOutside(_ a: Rect<ScreenSpace>, _ box: Rect<ScreenSpace>) -> Bool { a.maxY <= box.minY + 1 || a.minY >= box.maxY - 1 }
+        // By its middle, because that is where a click or a scroll goes.
+        func isOutside(_ a: Rect<ScreenSpace>, _ box: Rect<ScreenSpace>) -> Bool { a.center.y <= box.minY + 1 || a.center.y >= box.maxY - 1 }
         // For every box, what lies above or below it.
         var outside: [Int: [Int]] = [:]
         for i in nodes.indices where nodes[i].isInPage && nodes[i].isListed {
@@ -285,7 +286,7 @@ enum AXTree {
             guard let around = nodes[box].item.frame, !samples.contains(where: isReallyThere) else { continue }
             for i in all where !nodes[i].item.isFocused {
                 nodes[i].isListed = false
-                if let frame = nodes[i].item.frame, frame.maxY <= around.minY + 1 { (nodes[box].isCutAbove, nodes[box].hasOnlyLinksAbove) = (true, false) } else { nodes[box].isCutBelow = true }
+                if let frame = nodes[i].item.frame, frame.center.y <= around.minY + 1 { (nodes[box].isCutAbove, nodes[box].hasOnlyLinksAbove) = (true, false) } else { nodes[box].isCutBelow = true }
             }
         }
     }
