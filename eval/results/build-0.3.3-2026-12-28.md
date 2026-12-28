@@ -25,4 +25,6 @@ Cut off by its guard of 35 minutes, because every dead page waits until its time
 | Passwords in Chrome | 5 of 5: 25 pictures with the field on the screen, none shows it |
 | Password field in a box that scrolls | 25 pictures in 3 runs, none shows it |
 
-Not done: no real model, not installed over an older version by hand, and "Looks with a picture" in Advanced was not looked at on a screen.
+Installed from the image in place of 0.3.1: asked from Home 6 of 6 requests had a picture, and Advanced shows "6 of 6".
+
+Not done: no real model.
