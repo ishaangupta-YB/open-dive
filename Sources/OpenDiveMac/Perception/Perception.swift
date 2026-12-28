@@ -186,11 +186,13 @@ actor Perception {
         }
     }
 
-    /// Between two apps nothing is in front for a moment, which is no reason to end a task.
+    /// Between two apps nothing is in front for a moment, which is no reason to end a task. And whoever asks while a window of ours is in
+    /// front means the app behind it: ours hides as soon as the task has begun, and the first look was often faster. It then told the
+    /// model that the screen is private (0.3.0, whenever Home was open).
     private func lookPatiently(forPicture: Bool) async throws -> Scene {
-        for _ in 0..<50 {
+        for i in 0..<50 {
             // One answer for both the question and the look, because the next one can differ.
-            if let app = Self.frontApp() { return try look(at: app, forPicture: forPicture) }
+            if let app = Self.frontApp(), app.processIdentifier != getpid() || i >= 40 { return try look(at: app, forPicture: forPicture) }
             try await Task.sleep(for: .milliseconds(20))
         }
         return try look(at: Self.frontApp(), forPicture: forPicture)
