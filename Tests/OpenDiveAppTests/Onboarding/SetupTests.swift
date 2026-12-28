@@ -90,6 +90,21 @@ import Testing
         }
     }
 
+    @Test func returningToTheModelStepAfterSetupCanFinish() async throws {
+        let mac = PretendMac(), model = try await reached(.task, mac)
+        model.finish()
+        model.step = .model
+        var closed = false
+        model.continueSetup { closed = true }
+        #expect(closed)
+
+        mac.screen = false
+        model.refresh()
+        model.step = .model
+        model.continueSetup { Issue.record("Screen access still needs attention") }
+        #expect(model.step == .screen)
+    }
+
     @Test func aLostPermissionBringsItsStepBack() async throws {
         let mac = PretendMac(), model = try await reached(.task, mac)
         model.finish()

@@ -93,7 +93,7 @@ import Testing
             await #expect(throws: ModelError.insecureAddress(URL(string: address)!.host!)) { try await account.attach(to: &request) }
             #expect(request.value(forHTTPHeaderField: "authorization") == nil)
         }
-        #expect(URL(string: Provider.chatGPT.url)?.host == "api.openai.com" && !Provider.chatGPT.isVerifiedByUs, "nobody has used it with an account yet, and Settings has to say so")
+        #expect(URL(string: Provider.chatGPT.url)?.host == "api.openai.com")
         #expect(Provider.chatGPT.receiver(model: "x").name.hasPrefix("OpenAI") && Provider.chatGPT.facts(model: "x").place.contains("OpenAI"))
     }
 }

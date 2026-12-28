@@ -71,7 +71,7 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         return try await fetch(address, posting: body, as: "application/x-www-form-urlencoded")
     }
 
-    func fetch(_ address: String, posting form: Data? = nil, as type: String? = nil, _ change: (inout URLRequest) throws -> Void = { _ in }) async throws -> (status: Int, body: Data) {
+    func fetch(_ address: String, posting form: Data? = nil, as type: String? = nil, limit: Int = 262_144, _ change: (inout URLRequest) throws -> Void = { _ in }) async throws -> (status: Int, body: Data) {
         guard let url = URL(string: address), url.isPrivateTransport else { throw ModelError.insecureAddress(address) }
         var request = URLRequest(url: url), status = 0, body = Data()
         if let form { (request.httpMethod, request.httpBody) = ("POST", form) }
@@ -80,7 +80,9 @@ final class HTTPStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         for try await piece in open(request, head: 20, idle: 20) {
             switch piece {
             case .head(let code, _): status = code
-            case .body(let data): if body.count < 262_144 { body += data }
+            case .body(let data):
+                guard data.count <= limit - body.count else { throw URLError(.dataLengthExceedsMaximum) }
+                body += data
             }
         }
         try Task.checkCancellation()

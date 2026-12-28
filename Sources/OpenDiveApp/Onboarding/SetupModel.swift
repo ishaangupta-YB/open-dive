@@ -140,6 +140,11 @@ enum SetupStep: Int, CaseIterable, Identifiable, Comparable {
         if isDone(step) || first < step { step = first }
     }
 
+    /// Signing in again can be the last missing step on an already configured Mac.
+    func continueSetup(close: () -> Void) {
+        if missing.isEmpty { close() } else { advance() }
+    }
+
     /// The first task is over when the session says how it ended. An older ending may still be on show when it starts.
     func follow(_ state: SessionState) {
         guard case .running = trial else { return }

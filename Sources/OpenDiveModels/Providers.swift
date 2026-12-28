@@ -33,7 +33,7 @@ public struct Provider: Sendable, Hashable {
 
     public static func named(_ id: String) -> Provider? { (all + forTests).first { $0.id == id } }
 
-    /// Built and tested against a pretended OpenAI. Until somebody has used it with an account of theirs, Settings says so.
+    /// Sign-in and the synthetic connection test tried on a Mac with a real ChatGPT plan.
     static let chatGPT = Provider(id: "chatgpt", name: "OpenAI, on your ChatGPT plan", format: .openAI, url: "https://api.openai.com/v1/responses", isPlan: true)
     /// Not offered in the app, and found only by its exact name. Sybil is free until 2027-01-01 09:00 Pacific and may store all it gets, so
     /// it sees made-up content and nobody's screen. After that day it costs money.

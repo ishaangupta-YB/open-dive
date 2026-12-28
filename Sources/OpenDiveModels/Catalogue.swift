@@ -56,6 +56,9 @@ public enum ModelCatalogue {
                   price: Price(1, cached: 0.05, cacheWrite: 1.25, 5, long: .init(tokens: 272_000, factor: 2))),
         ModelInfo(id: "gpt-6-2-sol", name: "GPT-6.2 Sol", speed: .strongest, trust: .standard, effort: "low",
                   price: Price(2, cached: 0.10, cacheWrite: 2.50, 10, long: .init(tokens: 272_000, factor: 2))),
+        // https://developers.openai.com/api/docs/models/gpt-6.3-astra. The plan's connection test passed. Pointing accuracy is unmeasured.
+        ModelInfo(id: "gpt-6-3-astra", name: "GPT-6.3 Astra", speed: .strongest, trust: .strict, effort: "low",
+                  price: Price(8, cached: 0.40, cacheWrite: 10, 40, long: .init(tokens: 272_000, factor: 2))),
         ModelInfo(id: "gemini-3-5-flash-lite", name: "Gemini 3.5 Flash-Lite", speed: .fastest, trust: .standard, effort: "minimal",
                   price: Price(0.30, cached: 0.03, 2.50)),
         ModelInfo(id: "gemini-helium", name: "Gemini Helium", speed: .balanced, trust: .standard, effort: "minimal", price: Price(1.50, cached: 0.075, 7.50)),

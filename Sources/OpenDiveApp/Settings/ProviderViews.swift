@@ -1,4 +1,5 @@
 import OpenDiveCore
+import OpenDiveMac
 import OpenDiveModels
 import SwiftUI
 
@@ -79,9 +80,21 @@ struct PlanRow: View {
                     Button("Got it") {}.keyboardShortcut(.defaultAction)
                 } message: { Text("Tasks of \(Brand.name) use your ChatGPT plan from now on. When its limit is reached the task stops, and nothing is charged to a key. You see and limit the usage in ChatGPT’s settings.") }
         } else if desk.isSigningIn {
-            LabeledContent { HStack { ProgressView().controlSize(.small); Button("Cancel") { desk.cancelSignIn() } } } label: { Explained("Sign in in your browser", "It goes on here by itself once you are done there.") }
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Waiting for your browser…")
+                Spacer()
+                Button("Cancel") { desk.cancelSignIn() }
+            }
+            if desk.signInBrowser == .system && Permissions.canSignInWithChrome {
+                Hint("If Safari blocks the return to 127.0.0.1, cancel here and choose Google Chrome for sign-in.")
+            }
         } else {
-            LabeledContent { Button("Continue with ChatGPT") { desk.signIn() }.isMainButton() } label: {
+            if Permissions.canSignInWithChrome {
+                Choice("Sign-in browser", hint: "Choose Google Chrome if Safari’s HTTPS-Only mode blocks the return to this Mac.",
+                       selection: $desk.signInBrowser, [(.system, "Default browser"), (.chrome, "Google Chrome")])
+            }
+            LabeledContent { Button("Continue with ChatGPT") { desk.signIn() }.isMainButton().disabled(desk.isLoadingModels) } label: {
                 Explained("Use your ChatGPT plan", "You sign in at OpenAI in your browser. \(Brand.name) sees neither your password nor your chats. Voice is not part of it.")
             }
         }
@@ -96,6 +109,19 @@ struct ModelPicker: View {
 
     var body: some View {
         let known = desk.choices, isKnown = known.contains { $0.id == desk.spec.model }
+        if desk.provider.isPlan {
+            if desk.isLoadingModels {
+                Hint("Checking your ChatGPT account for available models…")
+            } else if desk.isSignedIn {
+                HStack {
+                    Hint(desk.planModels.isEmpty ? "Showing built-in suggestions. Availability depends on your plan." : "Models listed by your ChatGPT account.")
+                    Spacer()
+                    Button("Refresh models") { desk.reloadPlan() }.asLink()
+                }
+            } else {
+                Hint("Sign in to see which models your plan offers.")
+            }
+        }
         if !known.isEmpty {
             Choice("Model", selection: Binding(get: { typed == nil && isKnown ? desk.spec.model : "" }, set: { id in
                 typed = id.isEmpty ? desk.spec.model : nil
@@ -125,7 +151,7 @@ struct KeyTest: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Button(desk.provider.isLocal ? "Test this model" : "Test this key") { desk.test() }
+                Button(desk.provider.isLocal || desk.provider.isPlan ? "Test this model" : "Test this key") { desk.test() }
                     .disabled(!desk.hasConsent || !desk.hasKey || desk.standing == .checking || desk.spec.model.isEmpty)
                 if desk.standing == .checking { ProgressView().controlSize(.small).accessibilityLabel("Testing") }
                 Spacer(minLength: 0)
@@ -138,7 +164,9 @@ struct KeyTest: View {
         switch desk.standing {
         case .checking: Notice("Asking \(desk.provider.name)…", .plain)
         case .works(let check): Notice("Works. \(desk.model.name) answered in \(seconds(check)), \(check.date.formatted(date: .abbreviated, time: .shortened)).", .good)
-        case .keyWorks(let check): Notice("The key works. It was tested with \(ModelChoice(id: ModelSpec(check.spec).model).name), not with this model.", .good)
+        case .keyWorks(let check):
+            let name = ModelChoice(id: ModelSpec(check.spec).model).name
+            Notice(desk.provider.isPlan ? "Your ChatGPT plan worked with \(name). This model hasn’t been tested yet." : "The key works. It was tested with \(name), not with this model.", .good)
         case .failed(let problem): Notice(problem, .warning)
         case .untested: Notice("Not tested yet. The test sends one short sentence and a drawn picture, nothing from your screen.", .plain)
         case .unverified: Notice("Not verified by us yet: we had no way to try \(desk.provider.name) directly. Test it before you rely on it.", .caution)

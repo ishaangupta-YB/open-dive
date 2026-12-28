@@ -38,7 +38,7 @@ struct SetupView: View {
             Group {
                 switch model.step {
                 case .consent: ConsentStep(model: model, close: close)
-                case .model: ModelStep(model: model)
+                case .model: ModelStep(model: model, close: close)
                 case .control: PermissionStep(model: model, pane: .control)
                 case .screen: PermissionStep(model: model, pane: .screen)
                 case .picture: PictureStep(model: model)
@@ -190,7 +190,7 @@ private struct ConsentStep: View {
             if desk.hasConsent {
                 Text("You agreed to \(desk.receiver.name).").font(.second).foregroundStyle(.pane(.second))
                 Spacer()
-                Button("Continue") { model.advance() }.isMain()
+                Button(model.missing.isEmpty ? "Done" : "Continue") { model.continueSetup(close: close) }.isMain()
             } else {
                 Button("Not Now", action: close)
                 Spacer()
@@ -203,6 +203,7 @@ private struct ConsentStep: View {
 
 private struct ModelStep: View {
     let model: SetupModel
+    let close: () -> Void
 
     var body: some View {
         let desk = model.desk
@@ -219,7 +220,7 @@ private struct ModelStep: View {
             if desk.hasKey { Card { KeyTest(desk: desk) } }
         } actions: {
             Spacer()
-            Button("Continue") { model.advance() }.isMain().disabled(!model.isDone(.model))
+            Button(model.missing.isEmpty ? "Done" : "Continue") { model.continueSetup(close: close) }.isMain().disabled(!model.isDone(.model))
         }
     }
 }

@@ -4,7 +4,7 @@ import Synchronization
 import Testing
 @testable import OpenDiveModels
 
-/// Signing in to a pretended OpenAI. Nobody has tried it with a real account yet.
+/// Signing in to a pretended OpenAI.
 @Suite(.timeLimit(.minutes(1))) struct AccountTests {
     final class Vault: KeyVault {
         let items = Mutex<[String: String]>([:])
@@ -93,6 +93,50 @@ import Testing
         #expect(server.requests[0].line == "GET /models HTTP/1.1" && server.requests[0].headers["authorization"] == "Bearer access-0")
         await #expect(throws: PlanProblem.notEligible) { try await account.models() }
         await #expect(throws: PlanProblem.refused("not in your region")) { try await account.models() }
+    }
+
+    @Test func aLargeCatalogKeepsAstraAndTheServersOrder() async throws {
+        let vault = Vault()
+        try signedIn(vault, ends: 3_000)
+        let list: JSON = ["models": [
+            ["slug": "gpt-6.3-astra", "display_name": "GPT-6.3 Astra", "visibility": "list",
+             "base_instructions": .string(String(repeating: "x", count: 400_000))],
+            ["slug": "hidden", "visibility": "hide"],
+            ["slug": "gpt-6-luna", "visibility": "list"]
+        ]]
+        let server = try MiniServer([.stream(list.data, pieces: 16_384)])
+        let choices = try await Self.account(server, vault).models()
+        #expect(choices.map(\.id) == ["gpt-6.3-astra", "gpt-6-luna"])
+        #expect(choices.first?.name == "GPT-6.3 Astra")
+    }
+
+    @Test func aBrokenCatalogIsNotAnEmptyListOrASignOut() async throws {
+        let vault = Vault()
+        try signedIn(vault, ends: 3_000)
+        let server = try MiniServer([.stream(Data(#"{"models":["#.utf8)), Self.json(["models": []]), Self.json(["models": [["visibility": "hide", "slug": "internal"]]])])
+        let account = Self.account(server, vault)
+        await #expect(throws: PlanProblem.catalogUnavailable) { try await account.models() }
+        for _ in 0..<2 { await #expect(throws: PlanProblem.noModels) { try await account.models() } }
+        #expect(await account.isSignedIn)
+    }
+
+    @Test func astraIsAnExplicitChoiceAndNeverAnAutomaticUpgrade() throws {
+        for id in ["openai", "chatgpt"] {
+            let provider = try #require(Provider.named(id))
+            #expect(provider.choices.contains { $0.id == "gpt-6.3-astra" && $0.name == "GPT-6.3 Astra" })
+            #expect(provider.choices.first?.id == "gpt-6-luna")
+            #expect(provider.helper(for: "gpt-6-luna")?.id == "gpt-6.2-sol")
+        }
+        let usage = TokenUsage(input: 100_000, output: 5_000)
+        #expect(ModelCatalogue.dollars(usage, spec: "chatgpt:gpt-6.3-astra") == 0)
+        #expect(ModelCatalogue.dollars(usage, spec: "openai:gpt-6.3-astra") == 1)
+    }
+
+    @Test func aSizeLimitNeverReturnsTruncatedJSON() async throws {
+        let server = try MiniServer([.stream(Data(repeating: 32, count: 513), pieces: 256)])
+        await #expect(throws: URLError.self) {
+            try await HTTPStream.shared.fetch("http://127.0.0.1:\(server.port)/test", limit: 512)
+        }
     }
 
     /// The signature is macOS's to check. What has to be right on every machine is that nothing passes without one.

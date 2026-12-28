@@ -1,6 +1,6 @@
 # Open Dive
 
-An open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. Use it with your own API key or a local model. It aims to match what OpenAI's Skydive can do. The name is provisional.
+An open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. Use it with your ChatGPT plan, your own API key or a local model. It aims to match what OpenAI's Skydive can do. The name is provisional.
 
 **Status: phase 3 of 5, for testing.** Hold **fn** and say what you need, or press ⌃Space and type. A small sign shows whether it listens, thinks or works, and what it says stands in a corner of the screen. It works with a pointer of its own, asks before what matters (sending, paying, deleting and the like) and stops at once. In Settings > Control you can have it ask more, or never; a page or email that fools the model could then send or pay too. The Mac itself turns speech into text, and the sound does not leave it unless you choose a service. Voice is tested with a pretended microphone and not yet with a real one. The app is not signed by Apple. See the [build plan](plan/README.md).
 
@@ -21,6 +21,14 @@ swift test
 ```
 
 It works with a key for OpenRouter, Vercel AI Gateway, Sandbase, OpenAI, Anthropic, Google, DeepSeek, Groq or Vultr, or with Ollama, LM Studio or llama.cpp on the same Mac. Settings says which of them we have tried. Vercel gives every account a few dollars a month, which is enough to begin with DeepSeek V4.1 Flash for nothing.
+
+### Sign in with ChatGPT
+
+Choose **Settings → AI → OpenAI, on your ChatGPT plan**, then **Continue with ChatGPT**. Requests count toward your plan. The app never falls back to a paid API key.
+
+If Safari’s HTTPS-Only mode blocks the return to `127.0.0.1`, cancel the attempt in the app. Choose **Google Chrome** under **Sign-in browser** and try again. This leaves your default browser and Safari settings alone. The browser returns to a temporary listener on this Mac. Keep the return address private.
+
+Use **Refresh models** to reload the [models listed for your account](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). If the list cannot load, the app labels its built-in suggestions. To enter a model ID such as `gpt-6.3-astra`, choose **Another model…**. **Test this model** sends a short prompt and a generated test image and uses plan allowance.
 
 On a Mac with Xcode 26, build the app, or a disk image with it. Run the first line once, or macOS forgets the app's permissions with every new build:
 
