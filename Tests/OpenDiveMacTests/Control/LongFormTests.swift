@@ -20,6 +20,9 @@ extension Live { @Suite struct LongFormTests {
         <div style="height:700px"></div><p><label><input type=checkbox name=terms> I accept the terms</label></p><button>Send application</button></form>
         """
 
+    /// Safari calls it “day”, Chrome “Day Date of birth”.
+    private static func part(_ label: String) -> String { String(label.lowercased().split(separator: " ").first ?? "") }
+
     /// Opens a page in one of them and waits until `isThere`.
     private func open(_ name: String, _ html: String, in desktop: MacDesktop, _ isThere: @escaping (Snapshot) -> Bool) async throws -> (first: Snapshot, stop: () -> Void) {
         let server = try await PageServer(html), address = "http://localhost:\(server.port)/"
@@ -57,7 +60,11 @@ extension Live { @Suite struct LongFormTests {
         }
         func act(_ label: String, _ roles: Set<String>, _ make: (ElementID) -> Action) async throws {
             guard let e = try await reach(label, roles) else { return }
-            do { try await desktop.perform(make(e.id), in: s) } catch { log.append("\(label): \(error)") }
+            do { try await desktop.perform(make(e.id), in: s) } catch {
+                let there = e.frame.flatMap { AXTree.live(at: $0.center) }
+                log.append("\(label): \(error); there: \(there.map { "\($0.role) “\($0.label)” of \($0.handle.ref.processID)" } ?? "nothing"), app \(s.app.processID)")
+                let shot = Process(); shot.executableURL = URL(filePath: "/usr/sbin/screencapture"); shot.arguments = ["-x", "/tmp/form-\(name)-\(label.prefix(5)).png"]; try? shot.run(); shot.waitUntilExit()
+            }
             try await Task.sleep(for: .milliseconds(300))
         }
         let field: Set = ["TextField", "TextArea", "ComboBox"]
@@ -69,24 +76,24 @@ extension Live { @Suite struct LongFormTests {
         let date = s.elements.filter { e in e.label.contains("Date of birth") || ["DateField", "DateTimeArea", "Incrementor"].contains(e.role) || ["month", "day", "year"].contains { e.label.lowercased().hasPrefix($0) } }
         print("METRIC long_form_date \(name) \(date.map { "\($0.role) “\($0.label)” = \($0.value ?? "-")" })")
         let part = ["day": "17", "month": "04", "year": "1991"]
-        func dateNow() -> String { s.elements.filter { part[$0.label.lowercased()] != nil }.map { "\($0.label)=\($0.value ?? "-")\($0.isFocused ? "*" : "")" }.joined(separator: " ") }
-        func isDone() -> Bool { s.elements.filter { ($0.value.flatMap(Double.init) ?? 0) == Double(part[$0.label.lowercased()] ?? "-1") }.count >= 3 }
+        func dateNow() -> String { s.elements.filter { part[Self.part($0.label)] != nil }.map { "\($0.label)=\($0.value ?? "-")\($0.isFocused ? "*" : "")" }.joined(separator: " ") }
+        func isDone() -> Bool { s.elements.filter { ($0.value.flatMap(Double.init) ?? 0) == Double(part[Self.part($0.label)] ?? "-1") }.count >= 3 }
         // Three ways a model may take, until one has worked: the whole field and typing, the first part and typing, every part by itself.
         for way in ["whole", "first part", "each part"] where !isDone() {
             do {
-                let parts = s.elements.filter { part[$0.label.lowercased()] != nil }
+                let parts = s.elements.filter { part[Self.part($0.label)] != nil }
                 if way == "each part" {
                     for p in parts {
                         guard let now = s.elements.first(where: { $0.label == p.label && $0.role == p.role }) else { continue }
-                        try await desktop.perform(.type(part[p.label.lowercased()] ?? "", into: .element(now.id)), in: s)
+                        try await desktop.perform(.type(part[Self.part(p.label)] ?? "", into: .element(now.id)), in: s)
                         s = try await desktop.observe(.elements)
                     }
-                } else if let target = way == "whole" ? date.first(where: { $0.role != "StaticText" && part[$0.label.lowercased()] == nil }).flatMap({ d in s.elements.first { $0.label == d.label && $0.role == d.role } }) : parts.first {
+                } else if let target = way == "whole" ? date.first(where: { $0.role != "StaticText" && part[Self.part($0.label)] == nil }).flatMap({ d in s.elements.first { $0.label == d.label && $0.role == d.role } }) : parts.first {
                     try await desktop.perform(.click(.element(target.id)), in: s)
                     try await Task.sleep(for: .milliseconds(400))
                     s = try await desktop.observe(.elements)
                     log.append("date, \(way), clicked: \(dateNow()), focus: \(s.elements.first(where: \.isFocused).map { "\($0.role) \($0.label)" } ?? "none")")
-                    try await desktop.perform(.type(parts.compactMap { part[$0.label.lowercased()] }.joined()), in: s)
+                    try await desktop.perform(.type(parts.compactMap { part[Self.part($0.label)] }.joined()), in: s)
                 }
             } catch { log.append("date, \(way): \(error)") }
             try await Task.sleep(for: .milliseconds(400))
@@ -150,7 +157,8 @@ extension Live { @Suite struct LongFormTests {
         try await act("note", { $0.role == "TextArea" || $0.role == "TextField" && $0.label == "Note" }) { .type("Bring “the” rope\nand water", into: .element($0.id)) }
         try await act("menu", named("Pick a colour")) { .click(.element($0.id)) }
         try await act("green", { $0.label == "Green" }) { .click(.element($0.id)) }
-        for n in 0..<8 where !s.elements.contains(where: { $0.label == "City 24" }) { try await act("list \(n)", { $0.label.hasPrefix("City ") && $0.role == "Button" }) { .scroll(.element($0.id), dx: 0, dy: 150) } }
+        func cities() -> String { let c = s.elements.filter { $0.label.hasPrefix("City ") && $0.role == "Button" }; return "\(c.first?.label ?? "-") at \(c.first?.frame.map { "\(Int($0.center.x)),\(Int($0.center.y))" } ?? "-") to \(c.last?.label ?? "-") at \(c.last?.frame.map { "\(Int($0.center.x)),\(Int($0.center.y))" } ?? "-"), volume at \(s.elements.first { $0.role == "Slider" }?.frame.map { "\(Int($0.center.y))" } ?? "-")" }
+        for n in 0..<8 where !s.elements.contains(where: { $0.label == "City 24" }) { try await act("list \(n)", { $0.label.hasPrefix("City ") && $0.role == "Button" }) { .scroll(.element($0.id), dx: 0, dy: 150) }; log.append(cities()) }
         try await act("city", { $0.label == "City 24" && $0.role == "Button" }) { .click(.element($0.id)) }
         try await act("more", named("More options")) { .click(.element($0.id)) }
         try await act("copy", { $0.role == "CheckBox" }) { .click(.element($0.id)) }
