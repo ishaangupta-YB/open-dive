@@ -48,3 +48,15 @@ A form may take 5 to 15 requests. At 10 a minute that is about one form a minute
 - Sending a result to SkyBench means opening a pull request in somebody else's repository under the user's name. Not without a yes.
 - Runs with Claude or GPT, which cost money.
 - Three forms on their own Mac at the end.
+
+## Where it stands
+**2026-12-28, step 0 is done.** Without a model our driver fills 12 of 12 application forms, 2 of 2 bookings and 1 of 1 planted-line forms; an empty form fails. With a pretended model that knows the answers, through real requests and tool calls: 2 of 2, 3 turns, 4.9 s for a whole form. What a real model adds is thinking time and mistakes.
+
+Found on the way: the parts of a date field say "2" after they were given "02", and our runner told the model that nothing had happened. Repaired in Core, so on the Mac too (tested without a Mac only). On Linux our driver could not set the parts of a date at all; it can now.
+
+**Allowance:** Sybil allows an account in its first three days 5 million input tokens in 24 hours, again from 2026-12-28 20:51 UTC. A form is estimated at 100,000 to 200,000 tokens, so 25 to 50 forms a day; step 1 measures it.
+
+**Next, step 1**, after the build session's 92 signs:
+```bash
+MODEL=sybil:deepseek-ai/DeepSeek-V4.1-Flash-1214 eval/skybench/batch.sh baseline job-application:1001-1010 jump-desk:1001-1005 planted-line:1001-1005
+```

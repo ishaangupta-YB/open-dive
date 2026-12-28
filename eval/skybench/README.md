@@ -9,6 +9,8 @@ SOLVE=1 EMPTY=1 eval/skybench/run.sh 1            # an empty form has to fail
 MODEL=sybil:deepseek-ai/DeepSeek-V4.1-Flash-1214 eval/skybench/run.sh 1001
 ```
 
+`batch.sh` runs many, one after the other, and goes on where it stopped. `fake.py` is a pretended model that knows the answers, to prove the chain without a real one.
+
 Each run has a display, a port and a folder of its own: SkyBench's result, `record.json` (turns, times, tokens) and `transcript.md` (all the model saw and did). `run.sh` writes a browser policy under `/etc`, as SkyBench's own container does, so use it only in a container. Needs `xvfb openbox dbus-x11 at-spi2-core x11-utils x11-xserver-utils gir1.2-gtk-3.0 python3-gi`.
 
 Nobody sits there to answer, so what our policy would ask is allowed and counted (`would_ask`).
