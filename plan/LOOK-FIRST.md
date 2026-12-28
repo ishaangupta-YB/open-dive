@@ -2,7 +2,7 @@
 
 For the owner. This one list replaces all earlier ones (`VOICE-TEST.md` was for 0.2.2). Parts 1 to 5 are the ones that matter most: about 30 minutes. Parts 6 to 9 when you have time. Write the answers here or tell them to whoever works on it. Leave out names, addresses and anything private.
 
-**Why you:** our rented Mac had no real screen, notch, microphone, fn key or loudspeaker, and it was slow. **No real AI model has worked with 0.3.3 yet, and Safari was not tested with it.** What you find is worth more than any test of ours.
+Our rented Mac had no real screen, notch, microphone, fn key or loudspeaker, and it was slow. Build 819 has passed a ChatGPT connection test on the owner’s Mac. Tasks that use the screen still need testing.
 
 ## 0. Install (5 minutes)
 You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.
@@ -60,7 +60,7 @@ Settings → Voice: switch on "Let me speak" and allow the microphone.
 3. Open a private window in Chrome or Safari and ask what is on the screen. **Did it say anything from the private window?** yes / no. It must not.
 
 ## 7. Your ChatGPT plan (5 minutes, only if you have one)
-Settings → AI → "OpenAI, on your ChatGPT plan" → Continue with ChatGPT. Built after OpenAI's documentation, never tried with a real account. It never uses a paid key by itself. **What happened?** ______ If it does not work, the exact words it shows are all we need.
+Settings → AI → "OpenAI, on your ChatGPT plan" → Continue with ChatGPT. Build 819 uses the default browser. Safari’s HTTPS-Only mode can block the return to this Mac. Newer source builds let you choose Google Chrome for sign-in. In 819, **Another model…** accepts `gpt-6.3-astra`. For a failed sign-in report just the error message, never the address or a screenshot of it.
 
 ## 8. Your voice, 48 sentences (20 minutes, needs Xcode for the last step)
 1. In the folder of Open Dive open `eval/voice/record.html` in **Chrome**. It asks for the microphone and has no way to send anything. Read the sentences while you hold the space bar.

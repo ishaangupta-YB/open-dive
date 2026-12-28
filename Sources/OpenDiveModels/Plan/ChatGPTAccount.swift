@@ -7,6 +7,7 @@ import FoundationNetworking
 /// What can go wrong with the person's ChatGPT plan, in words they can act on.
 public enum PlanProblem: Error, Sendable, Hashable, CustomStringConvertible {
     case declined, answerNotOurs, noPermission, signInAgain, notEligible, cannotReach
+    case browserUnavailable, callbackTimedOut, catalogUnavailable, noModels
     /// Seconds until it can be used again, when OpenAI says so.
     case limitReached(after: Double?)
     case refused(String)
@@ -19,6 +20,10 @@ public enum PlanProblem: Error, Sendable, Hashable, CustomStringConvertible {
         case .signInAgain: "ChatGPT needs you to sign in again. You can do that in Settings, AI"
         case .notEligible: "OpenAI says that this ChatGPT account cannot be used in other apps. In a company the administrator can allow it"
         case .cannotReach: "OpenAI's sign-in cannot be reached"
+        case .browserUnavailable: "the selected browser could not open OpenAI’s sign-in page. Choose another browser and try again"
+        case .callbackTimedOut: "the browser didn’t return to \(Brand.name) in time. If it blocked 127.0.0.1, try signing in with another browser"
+        case .catalogUnavailable: "couldn’t load the model list for your ChatGPT plan"
+        case .noModels: "OpenAI didn’t list any models for this ChatGPT account"
         case .limitReached(let wait):
             "your ChatGPT plan has reached its limit" + (wait.map { ". It goes on in about \(max(1, Int(($0 / 60).rounded(.up)))) minutes" } ?? "") + ". Nothing was charged to a key. You see your usage at chatgpt.com/settings/usage"
         case .refused(let why): why.isEmpty ? "OpenAI refused the sign-in" : "OpenAI refused the sign-in: \(ScreenText.clean(why, limit: 200))"
@@ -121,6 +126,7 @@ public actor ChatGPTAccount {
         guard (reply["scope"]?.string ?? "").split(separator: " ").contains(Substring(Self.planScope)) else { throw PlanProblem.noPermission }
         var tokens = try read(reply, client: client, old: nil)
         tokens.subject = subject
+        try Task.checkCancellation()
         try save(tokens)
     }
 
@@ -161,17 +167,28 @@ public actor ChatGPTAccount {
     /// What this account may use, in OpenAI's own order.
     public func models() async throws -> [ModelChoice] {
         let token = try await token(), answer: (status: Int, body: Data)
-        do { answer = try await http.fetch(addresses.models) { $0.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") } } catch is CancellationError { throw CancellationError() } catch { throw PlanProblem.cannotReach }
+        // The catalog includes instructions for each model and can exceed the size of a token response.
+        do {
+            answer = try await http.fetch(addresses.models, limit: 4 * 1024 * 1024) { $0.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
+        } catch is CancellationError { throw CancellationError() } catch { throw PlanProblem.catalogUnavailable }
         guard answer.status == 200 else {
             if case .plan(let problem) = ModelError.from(status: answer.status, body: answer.body, retryAfter: nil, provider: "OpenAI", model: "") { throw problem }
-            throw answer.status >= 500 ? PlanProblem.cannotReach : .refused(JSON(parsing: answer.body)?["detail"]?.string ?? "")
+            throw answer.status >= 500 ? PlanProblem.catalogUnavailable : .refused(JSON(parsing: answer.body)?["detail"]?.string ?? "")
         }
-        return (JSON(parsing: answer.body)?["models"]?.array ?? []).filter { $0["visibility"]?.string == "list" }.compactMap { model in
-            guard let slug = model["slug"]?.string, !slug.isEmpty else { return nil }
+        struct Catalog: Decodable {
+            struct Entry: Decodable { var slug: String?, display_name: String?, visibility: String? }
+            var models: [Entry]
+        }
+        guard let catalog = try? JSONDecoder().decode(Catalog.self, from: answer.body) else { throw PlanProblem.catalogUnavailable }
+        var seen: Set<String> = []
+        let choices = catalog.models.compactMap { model -> ModelChoice? in
+            guard model.visibility == "list", let slug = model.slug, !slug.isEmpty, seen.insert(slug).inserted else { return nil }
             var choice = ModelChoice(id: slug)
-            if let name = model["display_name"]?.string { choice.name = ScreenText.clean(name, limit: 60) }
+            if let name = model.display_name.map({ ScreenText.clean($0, limit: 60) }), !name.isEmpty { choice.name = name }
             return choice
         }
+        guard !choices.isEmpty else { throw PlanProblem.noModels }
+        return choices
     }
 
     /// To OpenAI's public address and to nobody else.

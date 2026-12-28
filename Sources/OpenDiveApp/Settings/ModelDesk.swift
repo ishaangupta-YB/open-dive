@@ -36,7 +36,10 @@ import OpenDiveModels
     /// The ChatGPT plan: whether somebody is signed in, whether the browser has the word, and what the account may use.
     private(set) var isSignedIn = false
     private(set) var isSigningIn = false
+    var signInBrowser = SignInBrowser.system
     private(set) var planModels: [ModelChoice] = []
+    private(set) var isLoadingModels = false
+    @ObservationIgnored private var loadingModels: Task<Void, Never>?
     /// Once, after the first sign-in: from now on requests count toward the plan.
     var saysPlanIsUsed = false
     @ObservationIgnored private var signingIn: Task<Void, Never>?
@@ -75,6 +78,11 @@ import OpenDiveModels
     func choose(provider id: String) {
         guard id != provider.id, let new = Provider.named(id) else { return }
         stop()
+        if provider.isPlan {
+            cancelSignIn()
+            loadingModels?.cancel()
+            isLoadingModels = false
+        }
         preferences.value.model = "\(ModelSpec(provider: id, model: new.choices.first?.id ?? ""))"
         preferences.value.strongerModel = new.helper(for: new.choices.first?.id ?? "").map { "\(ModelSpec(provider: id, model: $0.id))" }
         problem = nil // it was about the other provider's key
@@ -143,37 +151,69 @@ import OpenDiveModels
     // MARK: The ChatGPT plan
 
     func signIn() {
-        guard let plan = keys.plan, !isSigningIn else { return }
+        guard provider.isPlan, let plan = keys.plan, !isSignedIn, !isSigningIn else { return }
         (isSigningIn, problem) = (true, nil)
-        signingIn = Task {
+        signingIn = Task { [signInBrowser] in
+            defer { isSigningIn = false }
             do {
-                try await plan.signIn()
+                try await plan.signIn(using: signInBrowser)
+                try Task.checkCancellation()
                 isSignedIn = true
                 if !preferences.defaults.bool(forKey: "planWasExplained") { saysPlanIsUsed = true; preferences.defaults.set(true, forKey: "planWasExplained") }
                 NSApp.activate() // the browser is in front
-                await readPlan()
-            } catch is CancellationError {} catch { problem = Self.sentence("\(error)") }
-            isSigningIn = false
+                reloadPlan()
+            } catch is CancellationError {} catch {
+                if !Task.isCancelled { problem = Self.sentence("\(error)") }
+            }
         }
     }
     func cancelSignIn() { signingIn?.cancel() }
 
     func signOut() {
         stop()
+        loadingModels?.cancel()
+        isLoadingModels = false
+        problem = nil
         forgetChecks()
         (isSignedIn, planModels) = (false, [])
         Task { await keys.plan?.signOut() }
     }
 
-    private func readPlan() async {
-        guard let plan = keys.plan else { return }
-        isSignedIn = await plan.isSignedIn
-        guard isSignedIn, planModels.isEmpty else { return }
-        do {
-            planModels = try await plan.models()
-            // What we suggest may not be part of this account.
-            if provider.isPlan, let first = planModels.first, !planModels.contains(where: { $0.id == spec.model }) { choose(model: first.id) }
-        } catch { problem = Self.sentence("\(error)") }
+    func reloadPlan() {
+        guard provider.isPlan, let plan = keys.plan else { return }
+        loadingModels?.cancel()
+        (isLoadingModels, problem) = (true, nil)
+        loadingModels = Task {
+            defer { if !Task.isCancelled { isLoadingModels = false } }
+            let signedIn = await plan.isSignedIn
+            guard !Task.isCancelled else { return }
+            isSignedIn = signedIn
+            guard signedIn else { planModels = []; return }
+            do {
+                let models = try await plan.models()
+                try Task.checkCancellation()
+                showPlanModels(models)
+            } catch is CancellationError {} catch {
+                guard !Task.isCancelled else { return }
+                // A failed token renewal can remove the saved session. Offer sign-in again in that case.
+                if let issue = error as? PlanProblem, issue == .signInAgain {
+                    let stillSignedIn = await plan.isSignedIn
+                    guard !Task.isCancelled else { return }
+                    if !stillSignedIn { (isSignedIn, planModels) = (false, []) }
+                }
+                problem = Self.sentence("\(error)")
+            }
+        }
+    }
+
+    /// Keep a manually entered model. The account menu may omit a name that just passed a connection test.
+    func showPlanModels(_ models: [ModelChoice]) {
+        guard provider.isPlan else { return }
+        planModels = models
+        if let helper = preferences.value.strongerModel.map(ModelSpec.init),
+           helper.provider != provider.id || helper.model == spec.model || !models.contains(where: { $0.id == helper.model }) {
+            choose(stronger: nil)
+        }
     }
 
     private static func sentence(_ s: String) -> String { let s = s.prefix(1).uppercased() + s.dropFirst(); return s.hasSuffix(".") ? s : s + "." }
@@ -184,7 +224,7 @@ import OpenDiveModels
     }
 
     private func findKey() {
-        if provider.isPlan { Task { await readPlan() } }
+        if provider.isPlan { reloadPlan() }
         do { origin = try keys.origin(for: provider) } catch { (origin, problem) = (nil, "\(error)") }
     }
 

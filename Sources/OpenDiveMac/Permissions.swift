@@ -56,9 +56,21 @@ public enum Permissions {
         if let url = URL(string: "x-apple.systempreferences:com.apple.\(name)") { NSWorkspace.shared.open(url) }
     }
 
-    /// OpenAI's page, in the person's own browser, after they pressed "Continue with ChatGPT". Takes a sign-in and no address, so nothing else
-    /// can be opened this way.
-    @MainActor static func open(_ signIn: PlanSignIn) { NSWorkspace.shared.open(signIn.page) }
+    @MainActor private static var chrome: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") }
+    @MainActor public static var canSignInWithChrome: Bool { chrome != nil }
+
+    /// Only the OpenAI authorization page. The choice applies to this login and never changes the Mac's default browser.
+    @MainActor static func open(_ signIn: PlanSignIn, using browser: SignInBrowser) async -> Bool {
+        switch browser {
+        case .system: return NSWorkspace.shared.open(signIn.page)
+        case .chrome:
+            guard let chrome else { return false }
+            do {
+                _ = try await NSWorkspace.shared.open([signIn.page], withApplicationAt: chrome, configuration: .init())
+                return true
+            } catch { return false }
+        }
+    }
 
     /// Another copy of us that runs already opens its window, as if its icon had been clicked.
     @MainActor public static func bringForward(_ app: URL) { NSWorkspace.shared.open(app) }

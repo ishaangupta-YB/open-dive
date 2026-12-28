@@ -151,7 +151,7 @@ extension Provider {
 
     /// Whether we have seen this route work ourselves (plan/handoffs/P1-C.md). Until the person's own test has passed, the
     /// others must not look as if they did.
-    public var isVerifiedByUs: Bool { ["openrouter", "vercel", "sandbase", "sandbase-anthropic", "sandbase-openai", "sandbase-gemini"].contains(id) }
+    public var isVerifiedByUs: Bool { ["chatgpt", "openrouter", "vercel", "sandbase", "sandbase-anthropic", "sandbase-openai", "sandbase-gemini"].contains(id) }
 
     /// `name` alone does not tell the four routes of one company apart.
     public var fullName: String {

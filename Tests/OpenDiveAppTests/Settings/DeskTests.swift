@@ -10,6 +10,35 @@ import Testing
 @testable import OpenDiveApp
 
 @MainActor @Suite struct DeskTests {
+    @Test func thePlanOffersAstraWithoutChoosingAnAPIKey() {
+        let app = context(environment: ["OPENAI_API_KEY": "unused"]), plan = desk(app)
+        plan.choose(provider: "chatgpt")
+        #expect(plan.signInBrowser == .system)
+        plan.signInBrowser = .chrome
+        plan.choose(model: "gpt-6.3-astra")
+        #expect(app.preferences.value.model == "chatgpt:gpt-6.3-astra")
+        #expect(!plan.hasKey && plan.origin == nil)
+        #expect(plan.choices.contains { $0.name == "GPT-6.3 Astra" })
+        #expect(plan.standing == .untested)
+        plan.choose(provider: "openai")
+        #expect(plan.origin == .environment("OPENAI_API_KEY"))
+        plan.choose(provider: "chatgpt")
+        #expect(plan.origin == nil && plan.signInBrowser == .chrome)
+    }
+
+    @Test func aModelListDoesNotSilentlyReplaceThePersonsChoice() {
+        let app = context(), plan = desk(app)
+        plan.choose(provider: "chatgpt")
+        plan.choose(model: "gpt-6.3-astra")
+        plan.showPlanModels([ModelChoice(id: "gpt-6-luna")])
+        #expect(plan.choices.map(\.id) == ["gpt-6-luna"])
+        #expect(plan.spec.model == "gpt-6.3-astra")
+        #expect(app.preferences.value.strongerModel == nil)
+        plan.choose(provider: "openai")
+        plan.showPlanModels([ModelChoice(id: "plan-only")])
+        #expect(!plan.choices.contains { $0.id == "plan-only" })
+    }
+
     /// Board #29: a provider nobody has tried must not look as if it worked.
     @Test func aProviderCountsAsWorkingOnlyAfterThePersonsOwnTest() async throws {
         let app = context(), good = desk(app)

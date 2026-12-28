@@ -24,7 +24,11 @@ final class SignInListener: Sendable {
             }
         }
         listener.start(queue: .global())
-        guard await ready.stream.first(where: { _ in true }) == true, let port = listener.port?.rawValue else { throw PlanProblem.cannotReach }
+        guard await ready.stream.first(where: { _ in true }) == true, let port = listener.port?.rawValue else {
+            listener.cancel()
+            try Task.checkCancellation()
+            throw PlanProblem.cannotReach
+        }
         (self.listener, self.port, answers) = (listener, port, found.stream)
     }
     deinit { listener.cancel() }
@@ -36,7 +40,7 @@ final class SignInListener: Sendable {
             group.addTask { [answers] in await answers.first { _ in true } }
             group.addTask { try await Task.sleep(for: limit); return nil }
             defer { group.cancelAll() }
-            guard let url = try await group.next() ?? nil else { try Task.checkCancellation(); throw PlanProblem.declined }
+            guard let url = try await group.next() ?? nil else { try Task.checkCancellation(); throw PlanProblem.callbackTimedOut }
             return url
         }
     }
@@ -55,11 +59,18 @@ final class SignInListener: Sendable {
     }
 }
 
+public enum SignInBrowser: Sendable, Hashable { case system, chrome }
+
 extension ChatGPTAccount {
     /// Opens OpenAI's page in the person's own browser and waits until they are done there. Cancelling closes the door again.
-    public func signIn() async throws {
+    public func signIn(using browser: SignInBrowser = .system) async throws {
+        try await signIn(using: browser, open: Permissions.open(_:using:))
+    }
+
+    func signIn(using browser: SignInBrowser, open: @MainActor @Sendable (PlanSignIn, SignInBrowser) async -> Bool) async throws {
         let listener = try await SignInListener(), signIn = try begin(port: listener.port)
-        await Permissions.open(signIn)
+        try Task.checkCancellation()
+        guard await open(signIn, browser) else { throw PlanProblem.browserUnavailable }
         try await finish(signIn, with: try await listener.answer())
     }
 }
