@@ -34,9 +34,16 @@ extension Live { @Suite struct LongFormTests {
             for n in 0..<8 {
                 s = try await desktop.observe(.elements)
                 if let e = find(label, roles) { if n > 0 { log.append("\(label): \(n) scrolls") }; return e }
-                guard let any = s.elements.last(where: { ["TextField", "TextArea", "CheckBox", "RadioButton", "StaticText"].contains($0.role) && ($0.frame?.center.y ?? 0) > 200 }) else { break }
-                do { try await desktop.perform(.scroll(.element(any.id), dx: 0, dy: 350), in: s) } catch { log.append("scroll for \(label): \(error)") }
-                try await Task.sleep(for: .milliseconds(500))
+                // First over the page itself, and every other time over a field, as the pointer may just as well be.
+                let page = s.elements.first { $0.role == "WebArea" }, over = s.elements.last { ["TextArea", "TextField"].contains($0.role) && $0.label != "smart search field" }
+                guard let target = n.isMultiple(of: 2) ? page : over ?? page else { break }
+                func places() -> [String: Double] { Dictionary(s.elements.filter { !$0.label.isEmpty }.compactMap { e in e.frame.map { ("\(e.role) \(e.label)", $0.minY) } }) { a, _ in a } }
+                let before = places()
+                do { try await desktop.perform(.scroll(.element(target.id), dx: 0, dy: 350), in: s) } catch { log.append("scroll for \(label) over \(target.role): \(error)") }
+                try await Task.sleep(for: .milliseconds(700))
+                s = try await desktop.observe(.elements)
+                let moved = places().compactMap { key, y in before[key].map { $0 - y } }.max() ?? 0
+                log.append("scrolled over \(target.role) “\(target.label)” at \(target.frame.map { "\(Int($0.center.x)),\(Int($0.center.y))" } ?? "-"): moved \(Int(moved)), \(before.keys.count { places()[$0] == nil }) gone")
             }
             log.append("NOT FOUND \(label)")
             return nil
