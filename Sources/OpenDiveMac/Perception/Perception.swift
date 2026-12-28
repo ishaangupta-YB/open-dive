@@ -46,9 +46,11 @@ actor Perception {
 
     /// This program. A test gives another one that part.
     private let own: pid_t
+    /// How long a look waits for a picture that macOS has not given yet, in milliseconds. A blind request costs the model more time.
+    private let patience: UInt64
 
-    init(excluded: Set<String>, capture: ScreenCapture = ScreenCapture(), isSharp: Bool = false, own: pid_t = getpid()) {
-        self.own = own
+    init(excluded: Set<String>, capture: ScreenCapture = ScreenCapture(), isSharp: Bool = false, own: pid_t = getpid(), patience: UInt64 = 3_000) {
+        (self.own, self.patience) = (own, patience)
         self.isSharp = isSharp
         self.capture = capture
         rules = Mutex(ViewingRules(apps: excluded))
@@ -115,8 +117,9 @@ actor Perception {
         var scene = try await lookPatiently(forPicture: detail != .elements)
         var shot: Screenshot?
         if case .full(let limits) = detail, !scene.isPrivate {
+            let givesUp = Moment.now + patience
             do {
-                let taken = try await photograph(scene, limits: limits)
+                let taken = try await photographPatiently(scene, limits: limits, until: givesUp)
                 scene = taken.scene
                 unseen = taken.invisible
                 shot = taken.screenshot
@@ -338,6 +341,22 @@ actor Perception {
     private struct Withheld: Error { var reason: String }
 
     private struct Photograph { var scene: Scene, screenshot: Screenshot?, invisible: Set<Text> }
+
+    /// Tries again while the only thing missing is the picture itself. What is withheld for a reason stays withheld. Every new try looks at
+    /// the elements again, so that both show the same moment.
+    private func photographPatiently(_ first: Scene, limits: ImageLimits, until end: Moment) async throws -> Photograph {
+        var scene = first
+        while true {
+            do { return try await photograph(scene, limits: limits) } catch let error as CaptureError {
+                // While macOS asks the person, only they can help, and waiting only delays the model's answer.
+                let isAsking = scene.windows.contains { $0.layer > 0 && NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier == "com.apple.UserNotificationCenter" }
+                guard !isAsking, Moment.now < end else { throw error }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            scene = try await lookPatiently(forPicture: true)
+            if scene.isPrivate { return Photograph(scene: scene, screenshot: nil, invisible: []) }
+        }
+    }
 
     /// Takes a picture that shows the same moment as the elements, with every secret painted over.
     ///
