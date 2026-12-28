@@ -168,19 +168,10 @@ import OpenDiveCore
     }
 }
 
-/// The arrow that stands for the agent everywhere: on the screen, in the bar, and beside its words. The logo has a pointer of its own, which dives.
+/// The agent's pointer on the screen: the diver of the logo, turned so that its tip is at the target.
 @MainActor enum Pointer {
-    /// The tip is at zero, and it fits a square of `size`.
-    nonisolated static func path(_ size: Double) -> CGPath {
-        let k = size / 24, path = CGMutablePath(), corners = [CGPoint(x: 23.2 * k, y: 9.2 * k), CGPoint(x: 12.6 * k, y: 12.6 * k), CGPoint(x: 9.2 * k, y: 23.2 * k), CGPoint(x: 0, y: 0)]
-        path.move(to: CGPoint(x: 11.6 * k, y: 4.6 * k))
-        for (i, r) in [2.4, 1.6, 2.4, 1.5].enumerated() { path.addArc(tangent1End: corners[i], tangent2End: corners[(i + 1) % 4], radius: r * k) }
-        path.closeSubpath()
-        return path
-    }
-
     fileprivate static func arrow() -> CALayer {
-        let arrow = CALayer(), path = path(24), rim = Words.shape(path, fill: .white, stroke: .white, width: 4)
+        let arrow = CALayer(), path = LogoShape.path(Logo.cursor, 24), rim = Words.shape(path, fill: .white, stroke: .white, width: 4)
         cast(rim)
         for part in [rim, Words.shape(path, fill: NSColor(Paint.agent.fill))] { arrow.addSublayer(part) }
         return arrow

@@ -17,28 +17,68 @@ struct Ledger: Sendable {
     mutating func note(_ action: Action, _ outcome: StepOutcome) {
         hasWritten = hasWritten || action.mayWrite && outcome.mayHaveHappened
         guard !action.isPassive else { return }
-        if outcome == .verified { worked += 1 }
+        if outcome.worked { worked += 1 }
         last = (action, outcome)
+    }
+
+    /// The effect of the last step came later than we waited for it.
+    mutating func sawLateEffect() {
+        guard let last, last.outcome == .unverified else { return }
+        self.last = (last.action, .verified)
+        worked += 1
     }
 
     /// What to tell the model instead of accepting its summary. Nil when nothing speaks against it.
     mutating func doubt(_ summary: String) -> String? {
-        guard !hasDoubted, let last else { return nil }
+        guard !hasDoubted, let why = objection(to: summary) else { return nil }
+        hasDoubted = true
+        let once = last?.outcome == .unverified && last?.action.mayActWithoutTrace == true ? " Do not do the same step again only to be sure." : ""
+        return "Not finished yet. \(why) Check on the newest screen what is really there now. If something is left to do, do it.\(once) Then finish with a summary that says exactly what was done and what was not."
+    }
+
+    /// What speaks against these words.
+    func objection(to summary: String) -> String? {
+        // Single words say much about one sentence and nothing about a page: "not" and "written" are in every long answer.
+        let isLong = summary.count > Self.long
+        guard let last else { return Self.claimsDeed(summary) ? "Your answer says that you did something, but no step of this task did anything." : nil }
         let denies = Self.denies(summary)
+        // After a click that hit something else "not done" is the truth.
+        let isSure = if case .changed(let effect) = last.outcome { effect.isCertain } else { true }
         let why: String
         switch last.outcome {
-        case .verified where denies:
+        case .verified where denies && !isLong && isSure, .changed where denies && !isLong && isSure:
             why = "Your summary says that something was not done, but your last step (\(last.action.kind)) was seen to work\(worked > 1 ? ", like \(worked - 1) before it" : "")."
+        case .unverified where !denies: why = "Your last step (\(last.action.kind)) was sent, but nobody saw it have any effect, and your summary does not say so."
         case .refused where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was refused and was not done."
         case .failed where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) failed and was not done."
         case .interrupted where !denies: why = "Your summary does not say so, but your last step (\(last.action.kind)) was interrupted, and only part of it may have happened."
         // A document of an earlier task came back with the right words in it, and the model took them for its own work.
-        case _ where !hasWritten && Self.claimsWriting(summary):
-            why = "Your summary says that you wrote something, but no step of this task typed or pasted anything. What stands there was there before."
+        case _ where !hasWritten && (isLong ? Self.claimsDeed(summary, Self.writing) : Self.claimsWriting(summary)):
+            why = Self.nothingWritten
         default: return nil
         }
-        hasDoubted = true
-        return "Not finished yet. \(why) Check on the newest screen what is really there now. If something is left to do, do it. Then finish with a summary that says exactly what was done and what was not."
+        return why
+    }
+    private static let nothingWritten = "Your summary says that you wrote something, but no step of this task typed or pasted anything. What stands there was there before."
+
+    private static let long = 240
+
+    /// "I sent it", "I've already typed". In English, like the answers our prompt asks for.
+    private static func claimsDeed(_ text: String, _ deeds: Set<String> = deeds) -> Bool {
+        text.lowercased().replacing("’", with: "'").matches(of: #/\bi(?:'ve| have)? (?:(?:just|now|also|already|successfully) )?([a-z]+)/#).contains { deeds.contains(String($0.output.1)) }
+    }
+    private static let deeds: Set<String> = [
+        "sent", "typed", "wrote", "written", "pasted", "entered", "clicked", "pressed", "deleted", "removed", "moved", "saved", "created", "added", "renamed", "replied", "posted", "paid", "bought", "ordered", "booked", "changed", "filled", "submitted", "uploaded", "downloaded", "installed",
+    ]
+
+    /// Whether these few words only say what comes next, such as "I'll open Mail now." In English, like our prompt: any other
+    /// language ends the task with words the person can read.
+    static func announces(_ text: String) -> Bool {
+        guard text.count < 240, !text.contains("?") else { return false }
+        let text = text.lowercased().replacing("’", with: "'")
+        // The last sentence counts: "The window is open. Now I'll click Save."
+        let sentence = text.split(whereSeparator: { ".!\n".contains($0) }).last { !$0.allSatisfy(\.isWhitespace) }?.trimmingCharacters(in: .whitespaces) ?? text
+        return sentence.contains(#/^(?:ok(?:ay)?,? |now,? |first,? |next,? |then,? |so,? )*(?:i'll |i will |i'm going to |i am going to |let me (?!know)|let's |opening |clicking |looking |checking |searching |scrolling |typing )/#)
     }
 
     /// Files moved by us have to be compared with what was asked before anybody says "done": a folder that was chosen as well
@@ -75,7 +115,7 @@ struct Ledger: Sendable {
 
 extension StepOutcome {
     /// Not refused, and not failed before anything was sent.
-    fileprivate var mayHaveHappened: Bool { switch self { case .verified, .unverified, .interrupted: true; case .refused, .failed: false } }
+    fileprivate var mayHaveHappened: Bool { switch self { case .verified, .changed, .unverified, .interrupted: true; case .refused, .failed: false } }
 }
 
 extension Action {

@@ -42,7 +42,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private var keyWentDown: ContinuousClock.Instant?
     /// Spoken sentences are carried out one after the other. A stop does not wait for them: it takes them back.
     private var spoken: Task<Void, Never>?, takenBack = 0
-    private var early = EarlyStart()
+    private var early: EarlyStart
+    /// Somebody is in the middle of a sentence, and so many sentences are heard and not carried out yet. The next step waits for both.
+    private var isSpokenTo = false, unheeded = 0, attentionEnds: Task<Void, Never>?
+    /// Of the sentence that is being spoken.
+    private var times: SentenceTimes?
     /// What was begun because of the sentence that is being spoken.
     private var begunEarly: Job?
     /// What the driver was last told to hide.
@@ -53,6 +57,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
     init(_ parts: SessionParts, timing: SessionTiming, onChange: @escaping @Sendable (SessionState) -> Void = { _ in }) {
         self.parts = parts
         self.timing = timing
+        early = EarlyStart(steady: timing.steady)
         self.onChange = onChange
         folder = PrivateFolder(url: parts.folder)
         log = ActionLog(folder: folder)
@@ -160,7 +165,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         change {
             $0.phase = $0.hearing == nil && $0.understanding == nil ? .idle : .listening
             $0.ending = nil
-            $0.reply = ""
+            $0.reply = Reply()
         }
     }
 
@@ -205,7 +210,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             $0.phase = .working
             $0.label = "Getting ready"
             $0.instruction = text
-            $0.reply = ""
+            $0.reply = Reply()
             $0.ending = nil
             $0.question = nil
             $0.cursor = nil
@@ -229,7 +234,9 @@ public actor LiveSession: SessionEngine, ActionHistory {
         if let runner = job.runner {
             job.hearing += 1
             await job.approver?.personSpoke()
-            if await !runner.steer(text, notes: notes) { job.followUp = (text, showsOnly) }
+            // Only of something that is said: whoever types has the old words before them and means the new ones.
+            let adds = isSpoken && !showsOnly && !onlyShowed && job.hold == nil && EarlyStart.adds(text)
+            if await !(adds ? runner.add(text, notes: notes) : runner.steer(text, notes: notes)) { job.followUp = (text, showsOnly) }
             job.hearing -= 1
         } else { job.corrections.append((text, notes)) }
         guard self.job === job else { return }
@@ -263,7 +270,13 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     private func finish(_ job: Job, _ result: TaskResult) {
         remember(job, ending: Words.ending(result))
-        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / ")), for: job)
+        if var times = job.times, job.preferences.logDays > 0 {
+            times.note(.ended)
+            times.succeeded = if case .completed = result { true } else { false }
+            try? log.add(times)
+        }
+        let answer: String? = if case .completed(let text) = result { text } else { nil }
+        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / "), answer: answer), for: job)
         guard self.job == nil else { return } // the next one has begun, and the state is about that
         guard !job.isEarly else {
             return change {
@@ -280,9 +293,10 @@ public actor LiveSession: SessionEngine, ActionHistory {
             $0.cursor = nil
             $0.sendingTo = nil
             switch result {
-            case .completed(let text) where !text.isEmpty && !$0.reply.contains(text): $0.reply = Self.joined($0.reply, text)
+            case .completed(let text): $0.reply.add(text)
             default: break
             }
+            $0.reply.complete()
         }
         if job.preferences.replies != .off, let words = Words.aloud(result) { speak(words) }
     }
@@ -302,12 +316,15 @@ public actor LiveSession: SessionEngine, ActionHistory {
         openings += 1
         let mine = openings
         (listening, isClosing) = (mine, false)
+        times = SentenceTimes()
         if job == nil { wipe() }
         change { ($0.input, $0.voiceProblem, $0.understanding) = (.voice, nil, nil) }
         guard let ears else { return deafen(.failed("this version has no voice")) }
         let preferences = await parts.preferences()
         guard listening == mine else { return }
         guard preferences.voiceConsent != nil else { return deafen(.notAgreed) }
+        // Only to somebody they have agreed to, and only if it was not open a moment ago for a task that runs.
+        if job == nil, Self.allows(preferences, preferences.model) { Task(priority: .utility) { [greet = parts.greet] in await greet(preferences.model) } }
         if line == nil {
             let (events, line) = AsyncStream.makeStream(of: (opening: Int, event: VoiceEvent).self)
             self.line = line
@@ -365,6 +382,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         guard listening != nil || !isClosed && !trailing.isEmpty else { return }
         (listening, keyFoundOpen, isClosing) = (nil, nil, false)
         if !isClosed { trailing = [] }
+        attend(false)
         change {
             ($0.input, $0.hearing, $0.understanding, $0.voiceProblem) = (.typing, nil, nil, problem)
             if $0.phase == .listening { $0.phase = .idle }
@@ -390,17 +408,35 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .closed(let problem) where isTrailing:
             trailing.remove(opening)
             if let problem { change { $0.voiceProblem = problem } }
-        case .missed(let problem): change { $0.voiceProblem = problem }
+        case .missed(let problem):
+            attend(false)
+            change { $0.voiceProblem = problem }
         case .hearing(let hearing):
+            if times == nil { times = SentenceTimes() } // the next one, with the microphone still open
+            times?.note(.hears)
+            if !hearing.text.isEmpty { times?.note(.firstWords) }
+            if !hearing.text.isEmpty { attend(true) } else if isSpokenTo, attentionEnds == nil {
+                // The sentence is over and its final words are still to come. When none come, it was nothing.
+                attentionEnds = Task { [pause = timing.lastWords] in
+                    try? await Task.sleep(for: pause)
+                    if !Task.isCancelled { attend(false) }
+                }
+            }
             change {
                 $0.hearing = hearing
                 // How the last task ended stays on show until the person says something new.
                 if $0.phase == .idle, $0.ending == nil || !hearing.text.isEmpty { $0.phase = .listening }
             }
-            let command = early.hear(hearing.text)
-            if let command, job == nil { start(command, isSpoken: false, isEarly: true) }
+            switch early.hear(hearing.text) {
+            case .begin(let command): if job == nil { times?.note(.earlyStart); start(command, isSpoken: false, isEarly: true) }
+            case .drop:
+                times?.note(.repaired)
+                if let job, job.isEarly { Task(priority: .high) { await end(job, .stopped) } }
+            case .nothing: break
+            }
         case .understanding(let text):
             isClosing = true
+            times?.note(.closed)
             change {
                 ($0.hearing, $0.understanding) = (nil, text)
                 if $0.phase == .idle, $0.ending == nil || !text.isEmpty { $0.phase = .listening }
@@ -409,19 +445,33 @@ public actor LiveSession: SessionEngine, ActionHistory {
         case .control(.pause): Task(priority: .high) { await hold(.asked) }
         case .said(let text):
             // The next sentence may have begun already, so the words tell whether it was this one.
-            var begun: Job?
+            var begun: Job?, times = self.times
+            times?.note(.final)
+            self.times = nil
             if let job = begunEarly, EarlyStart.command(in: text)?.lowercased() == job.said[0].lowercased() { (begun, begunEarly) = (job, nil) }
-            spoken = Task { [before = spoken, takenBack, begun] in
+            unheeded += 1
+            attend(false) // `unheeded` holds on
+            spoken = Task { [before = spoken, takenBack, begun, times] in
+                defer { unheeded -= 1; attend(isSpokenTo) }
                 await before?.value
                 await finishEarly()
-                if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }) }
+                if takenBack == self.takenBack { await obey(text, doneEarly: begun.flatMap { $0.did.isEmpty ? nil : $0.said[0] }, times: times) }
             }
         case .answered(let text):
             // It answered a question, and nothing was done. A task that runs goes on.
+            attend(false)
             let text = ScreenText.clean(text, limit: 600)
-            if job != nil { change { $0.reply = Self.joined($0.reply, text) } } else { change { ($0.phase, $0.reply, $0.ending) = (.idle, text, .completed(text)) } }
+            if job != nil { change { $0.reply.add(text); $0.reply.breakParagraph() } } else { change { ($0.phase, $0.reply, $0.ending) = (.idle, Reply(answer: text), .completed(text)) } }
         case .closed(let problem): deafen(problem, isClosed: true)
         }
+    }
+
+    /// The next step of a task waits while somebody speaks, and until what they said has been read (ADR-0012).
+    private func attend(_ isSpokenTo: Bool) {
+        attentionEnds?.cancel()
+        attentionEnds = nil
+        self.isSpokenTo = isSpokenTo
+        if let job, !job.isEarly { job.runner?.holdForWords(isSpokenTo || unheeded > 0) }
     }
 
     /// What was begun before the end is over before the rest begins. It is only an app that opens, so this is short, and nobody
@@ -436,7 +486,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// A sentence is an instruction like a typed one, except while a question is open: a no is safe to take from the air,
     /// a yes is not. For that they press the button.
-    private func obey(_ text: String, doneEarly: String?) async {
+    private func obey(_ text: String, doneEarly: String?, times: SentenceTimes?) async {
         if let question = job?.question {
             switch Words.answer(text) {
             case false?: return await answer(question.id, .denied)
@@ -445,6 +495,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             }
         }
         await submit(text, isSpoken: true, doneEarly: doneEarly)
+        // It corrected a task, answered a question or was a word such as "stop": nothing of its own to measure.
+        if let job, job.said == [text.trimmingCharacters(in: .whitespacesAndNewlines)], job.isSpoken, job.times == nil { job.times = times }
     }
 
     // MARK: Pausing
@@ -593,7 +645,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let answer = await approver.approve(request)
         if await approver.hasGivenUp, current(id) != nil {
             let question = "You said no three times. What would you like me to do instead?"
-            change { $0.reply = Self.joined($0.reply, question) }
+            change { $0.reply.add(question) }
             await end(job, .stalled("you said no three times"))
         }
         return answer
@@ -732,11 +784,12 @@ public actor LiveSession: SessionEngine, ActionHistory {
         let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
                                 approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
-                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) })
+                                onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) }, helpers: parts.harder == nil ? 1 : 2, guide: parts.guide)
         let speech = (job.isSpoken ? [SpeechNote.spoken] : []) + (job.doneEarly.map { [SpeechNote.opened($0)] } ?? [])
         let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)
         job.runner = runner
+        attend(isSpokenTo)
         // What came in while there was no runner yet.
         for correction in job.corrections { await runner.steer(correction.text, notes: correction.notes) }
         if job.isHeld {
@@ -806,9 +859,12 @@ public actor LiveSession: SessionEngine, ActionHistory {
         job.requests.insert(nextRequest)
         change {
             $0.sendingTo = receiver.isOnThisMac ? nil : receiver.name
-            if !job.hasAsked { $0.label = "Thinking" }
+            // Each time: the line named the last step for as long as the model thought about the next one, so it said "Opening Safari" while
+            // the page had long been read. The bar lets no line go sooner than it can be read.
+            $0.label = "Thinking"
         }
         job.hasAsked = true
+        job.times?.note(.asked)
         job.usageBefore = job.usage
         return (nextRequest, history)
     }
@@ -823,6 +879,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
     /// The model that goes on when the first is stuck (F-48). It gets the same screen, so it needs the same consent.
     private func relieve(_ id: UUID) -> (any ModelClient)? {
+        if let job = current(id), !job.isEarly, let harder = parts.harder, !job.thinksHarder {
+            job.thinksHarder = true
+            // The same receiver, so nothing new has to be agreed to.
+            if let receiver = try? Self.receiver(of: job.preferences.model), let model = try? harder(job.preferences.model, parts.keys, job.preferences.instructions) {
+                change { $0.label = "Thinking harder" }
+                return watched(model, for: receiver, id)
+            }
+        }
         guard let job = current(id), !job.isEarly, let spec = job.preferences.strongerModel, spec != job.preferences.model else { return nil }
         do {
             let receiver = try Self.receiver(of: spec)
@@ -839,18 +903,27 @@ public actor LiveSession: SessionEngine, ActionHistory {
                 job.trust = .strict
                 job.approver = RememberingApprover(asking: Person(session: self, id: id), store: grantStore, trust: .strict)
             }
-            change { $0.label = "Trying a stronger model" }
+            change {
+                $0.label = "Trying a stronger model"
+                $0.reply.remark("The model got stuck, so a stronger one goes on: \(ModelSpec(spec).model). It costs more.")
+            }
             return watched(model, for: receiver, id)
         } catch {
-            change { $0.reply = Self.joined($0.reply, "This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
+            change { $0.reply.explain("This is harder than expected, and the stronger model cannot help: " + Words.sentence("\(error)")) }
             return nil
         }
     }
 
     // MARK: What happens
 
-    private static let looking = "Looking at the screen"
-    private static func joined(_ a: String, _ b: String) -> String { a.isEmpty ? b : a.hasSuffix("\n") ? a + b : a + "\n" + b }
+    private static let looking = "Looking at the screen", answering = "Writing the answer"
+
+    /// What it said without going on to answer was a remark.
+    private func keepRemark(_ job: Job) {
+        let text = job.unspoken
+        job.unspoken = ""
+        if !text.allSatisfy(\.isWhitespace) { change { $0.reply.remark(text) } }
+    }
 
     private func handle(_ event: RunnerEvent, _ job: Job) async {
         switch event {
@@ -861,17 +934,24 @@ public actor LiveSession: SessionEngine, ActionHistory {
             change {
                 // This may arrive after the model was already asked.
                 if !job.hasAsked { $0.label = Self.looking }
-                if !$0.reply.isEmpty, !$0.reply.hasSuffix("\n") { $0.reply += "\n" }
+                $0.reply.breakParagraph()
             }
-        case .text(let text):
-            change { $0.reply += text }
-            job.unspoken += text
+            keepRemark(job)
+            job.isAnswering = false
+        case .text(let text): if !job.isAnswering { job.unspoken += text }
+        case .answer(let piece):
+            (job.isAnswering, job.unspoken) = (true, "")
+            change {
+                $0.label = Self.answering
+                $0.reply.grow(piece)
+            }
         case .approaching(let place): change { $0.cursor = .init(at: place.center, step: $0.steps + 1) }
         case .acting(let step):
             // What it says before it does something. The last words of a task are its ending.
             if job.preferences.replies == .full, !job.unspoken.allSatisfy(\.isWhitespace) { speak(Words.aloud(job.unspoken), waits: true) }
-            job.unspoken = ""
+            keepRemark(job)
             job.step = step
+            job.times?.note(.firstStep)
             job.lastTier = step.tier
             job.appID = step.app.bundleID
             change {
@@ -883,7 +963,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             // Without a step it was turned down before it began, perhaps after a question.
             let label = job.step?.label ?? job.asked?.targetLabel, app = job.step?.app.name ?? job.asked?.app.name ?? ""
             let words = Words.done(action, on: label)
-            if outcome == .verified { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
+            if outcome.worked { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
             note(ActionRecord(app: app, step: words, outcome: Words.outcome(outcome) + (job.asked == nil || job.step == nil ? "" : job.wentUnasked ? ", without asking you" : ", after you agreed"),
                               instruction: job.said.joined(separator: " / ")), for: job)
             (job.step, job.asked) = (nil, nil)
@@ -911,7 +991,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
         switch error {
         case let error as ModelError:
             switch error {
-            case .missingKey, .badKey, .noCredit, .budgetSpent, .needsCredit, .freeLimit(_, _, isForToday: true), .privacySettings, .modelNotFound, .regionBlocked, .unknownProvider, .insecureAddress, .unreachable(_, isLocal: true): Problem("\(error)")
+            case .missingKey, .badKey, .noCredit, .budgetSpent, .needsCredit, .freeLimit(_, _, isForToday: true), .privacySettings, .modelNotFound, .regionBlocked, .unknownProvider, .insecureAddress, .plan, .unreachable(_, isLocal: true): Problem("\(error)")
             default: nil
             }
         case DriverError.permissionLost: Problem("\(error)")

@@ -16,7 +16,10 @@ public struct Provider: Sendable, Hashable {
     /// Images accepted per request.
     var maxImages: Int?
     /// Runs on the person's own computer: free, and nothing leaves it.
-    public var isLocal: Bool { keys.isEmpty }
+    /// Said on purpose for each: one without a key may just as well be a service somebody has signed in to.
+    public var isLocal = false
+    /// Runs on what the person pays for at ChatGPT, and not on a key (ADR-0004). `keys` is empty, and `isLocal` is not true all the same.
+    public var isPlan = false
 
     enum Thinking: Sendable, Hashable {
         case none
@@ -28,9 +31,16 @@ public struct Provider: Sendable, Hashable {
         case deepSeek
     }
 
-    public static func named(_ id: String) -> Provider? { all.first { $0.id == id } }
+    public static func named(_ id: String) -> Provider? { (all + forTests).first { $0.id == id } }
+
+    /// Built and tested against a pretended OpenAI. Until somebody has used it with an account of theirs, Settings says so.
+    static let chatGPT = Provider(id: "chatgpt", name: "OpenAI, on your ChatGPT plan", format: .openAI, url: "https://api.openai.com/v1/responses", isPlan: true)
+    /// Not offered in the app, and found only by its exact name. Sybil is free until 2027-01-01 09:00 Pacific and may store all it gets, so
+    /// it sees made-up content and nobody's screen. After that day it costs money.
+    static let forTests = [Provider(id: "sybil", name: "Sybil", format: .chat, url: "https://api.hub.sybil.com/v1/chat/completions", keys: ["SYBIL_KEY"], thinking: .reasoningEffort)]
 
     public static let all: [Provider] = [
+        chatGPT,
         Provider(id: "openai", name: "OpenAI", format: .openAI, url: "https://api.openai.com/v1/responses", keys: ["OPENAI_API_KEY"]),
         Provider(id: "anthropic", name: "Anthropic", format: .anthropic, url: "https://api.anthropic.com/v1/messages", keys: ["ANTHROPIC_API_KEY"]),
         Provider(id: "gemini", name: "Google", format: .gemini, url: "https://generativelanguage.googleapis.com/v1/interactions", keys: ["GEMINI_API_KEY", "GOOGLE_API_KEY"]),
@@ -44,8 +54,8 @@ public struct Provider: Sendable, Hashable {
         Provider(id: "sandbase-anthropic", name: "Sandbase", format: .anthropic, url: "https://api.sandbase.ai/v1/messages", keys: ["SANDBASE_API_KEY"]),
         Provider(id: "sandbase-openai", name: "Sandbase", format: .openAI, url: "https://api.sandbase.ai/v1/responses", keys: ["SANDBASE_API_KEY"]),
         Provider(id: "sandbase-gemini", name: "Sandbase", format: .gemini, url: "https://api.sandbase.ai/v1beta/interactions", keys: ["SANDBASE_API_KEY"]),
-        Provider(id: "ollama", name: "Ollama", format: .chat, url: "http://127.0.0.1:11434/v1/chat/completions"),
-        Provider(id: "lmstudio", name: "LM Studio", format: .chat, url: "http://127.0.0.1:1234/v1/chat/completions"),
-        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:9931/v1/chat/completions"),
+        Provider(id: "ollama", name: "Ollama", format: .chat, url: "http://127.0.0.1:11434/v1/chat/completions", isLocal: true),
+        Provider(id: "lmstudio", name: "LM Studio", format: .chat, url: "http://127.0.0.1:1234/v1/chat/completions", isLocal: true),
+        Provider(id: "llamacpp", name: "llama.cpp", format: .chat, url: "http://127.0.0.1:9931/v1/chat/completions", isLocal: true),
     ]
 }

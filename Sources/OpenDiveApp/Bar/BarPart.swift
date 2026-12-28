@@ -186,7 +186,7 @@ final class BarPart: AppPart {
 
     @objc private func settle() {
         guard let position else { return }
-        bar.go(to: position.frame(place, size: bar.wanted))
+        bar.go(to: position.frame(place, size: bar.wanted), softly: model.state.reply.answer.isEmpty)
         placeQuestion()
     }
 

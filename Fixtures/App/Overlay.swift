@@ -32,7 +32,7 @@ import OpenDiveTestKit
     case "cursor" where numbers.count == 2:
         guard let gesture = words.last.flatMap(SessionState.Cursor.Gesture.init) else { return false }
         engine.change { $0.phase = .working; $0.cursor = .init(at: Point(x: numbers[0], y: numbers[1]), gesture: gesture, step: ($0.cursor?.step ?? 0) + 1) }
-    case "reply": engine.change { $0.phase = .working; $0.reply = words.dropFirst().joined(separator: " ") }
+    case "reply": engine.change { $0.phase = .working; $0.reply = Reply(answer: words.dropFirst().joined(separator: " "), isComplete: false) }
     case "mark" where words.count >= 7 && numbers.count >= 4:
         guard let shape = Mark.Shape(rawValue: words[1]), let color = Mark.Color(rawValue: words[2]) else { return false }
         let frame = Rect<ScreenSpace>(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3]), text = words.dropFirst(7).joined(separator: " ")

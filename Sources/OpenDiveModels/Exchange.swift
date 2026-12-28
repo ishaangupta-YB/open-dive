@@ -30,7 +30,7 @@ struct Exchange: Sendable {
 
     /// For a reply this format cannot replay: another model's, or one cut off before it said anything.
     var retold: String {
-        let steps = results.map { "- \($0.action.retold(on: screen)): \(Prompt.result(of: $0.outcome))" }
+        let steps = results.map { "- \($0.action.retold(on: screen)): \(Prompt.result(of: $0.outcome, $0.action))" }
         let lines = (said.isEmpty ? [] : [said.joined()]) + (steps.isEmpty ? [] : ["Steps taken:"] + steps)
         return lines.isEmpty ? "(The turn was interrupted before anything was decided.)" : lines.joined(separator: "\n")
     }
@@ -90,7 +90,7 @@ struct Round {
     var trusted: [String]
     /// Not trusted.
     var screen: String
-    var shot: Screenshot?
+    var shot: Screenshot?, signs: SignSheet?
     var generation: Int
 
     static func list(_ exchanges: [Exchange], settings: ModelSettings) -> [Round] {
@@ -99,7 +99,7 @@ struct Round {
             let previous = i > 0 ? exchanges[i - 1] : nil
             let reply = StoredReply(previous?.reply, format: settings.id)
             return Round(previous: previous, reply: reply, trusted: (reply?.problem.map { ["Note: \($0)."] } ?? []) + exchange.before,
-                         screen: i < firstWhole ? Prompt.oldScreen : Prompt.screen(exchange.screen), shot: i < firstWhole ? nil : exchange.screen.screenshot,
+                         screen: i < firstWhole ? Prompt.oldScreen : Prompt.screen(exchange.screen), shot: i < firstWhole ? nil : exchange.screen.screenshot, signs: i < firstWhole ? nil : exchange.screen.signs,
                          generation: exchange.screen.generation)
         }
     }
@@ -120,7 +120,7 @@ struct Answers {
 
     mutating func answer(_ decisions: [Decision]) -> Answer {
         let steps = decisions.count { if case .action = $0 { true } else { false } }
-        var done = 0, hasShown = false
+        var done = 0, hasShown = false, told: [String] = []
         var before: String { done > 0 ? "\(done) of \(steps) steps were done, then: " : "" }
         for decision in decisions {
             switch decision {
@@ -132,14 +132,18 @@ struct Answers {
                 return Answer(text: before + "Not executed: \(why).", isError: true)
             case .action:
                 guard let result = results.popFirst() else { break }
-                if result.outcome == .verified { done += 1; continue }
+                if result.outcome.worked {
+                    done += 1
+                    if case .changed = result.outcome { told.append(Prompt.result(of: result.outcome, result.action)) }
+                    continue
+                }
                 wentWrong = true
                 let wasSent = result.outcome == .unverified || result.outcome == .interrupted
-                return Answer(text: before + Prompt.result(of: result.outcome), isError: !wasSent, wasApproved: wasSent)
+                return Answer(text: before + Prompt.result(of: result.outcome, result.action), isError: !wasSent, wasApproved: wasSent)
             }
         }
         if steps == 0 { return Answer(text: hasShown ? "Shown to the user." : "The newest screen follows.") }
-        if done == steps { return Answer(text: Prompt.result(of: .verified), wasApproved: true) }
+        if done == steps { return Answer(text: told.isEmpty ? Prompt.result(of: .verified, .wait(milliseconds: 0)) : told.joined(separator: " "), wasApproved: true) }
         if done > 0 { return Answer(text: "Only \(done) of \(steps) steps were done. The turn was cut short.", isError: true) }
         return Answer(text: wentWrong ? Prompt.skipped : Prompt.cutShort, isError: true)
     }
@@ -153,27 +157,31 @@ struct HistoryLimits: Sendable, Hashable {
 
     /// Rounds before this index are sent without their screen. Looks only at the past, so an answer once
     /// given for a round stays the same as the task grows.
-    func firstWholeScreen(_ exchanges: [Exchange]) -> Int {
+    func firstWholeScreen(_ exchanges: [Exchange]) -> Int { cut(exchanges).first }
+
+    /// Also the round whose request was the first to leave those screens out. Replies before it answered a longer history.
+    func cut(_ exchanges: [Exchange]) -> (first: Int, since: Int) {
         let sizes = tokens == nil ? [] : exchanges.map(\.screen.estimatedTokens)
-        var first = 0
+        var first = 0, since = 0
         func isOver(_ from: Int, _ through: Int) -> Bool {
-            if let images, exchanges[from...through].count(where: { $0.screen.screenshot != nil }) > images { return true }
+            if let images, exchanges[from...through].reduce(0, { $0 + ($1.screen.screenshot == nil ? 0 : 1) + ($1.screen.signs == nil ? 0 : 1) }) > images { return true }
             if let tokens, sizes[from...through].reduce(0, +) > tokens { return true }
             return false
         }
         for i in exchanges.indices where isOver(first, i) {
             // Keep the newer half, and always the newest.
+            since = i
             first = min(i, first + (i - first + 2) / 2)
             while first < i, isOver(first, i) { first += 1 }
         }
-        return first
+        return (first, since)
     }
 }
 
 extension Snapshot {
     /// Rough on purpose: only for limits and for a first guess at the cost.
     var estimatedTokens: Int {
-        let image = screenshot.map { Int($0.viewport.image.width * $0.viewport.image.height / 800) } ?? 0
+        let image = [screenshot?.viewport.image, signs?.size].compactMap(\.self).reduce(0) { $0 + Int($1.width * $1.height / 800) }
         // Tables full of numbers have half as many letters to a token as prose.
         return outline().utf8.count * 2 / 5 + image
     }

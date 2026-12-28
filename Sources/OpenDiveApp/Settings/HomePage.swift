@@ -6,7 +6,6 @@ import SwiftUI
 /// What the person sees when they start the app: it runs, this is how to talk to it, and this is missing.
 struct HomePage: View {
     let model: SettingsModel
-    @State private var isInMenuBar = true
     @State private var copies: [Installation.Copy] = []
     @State private var problem: String?
 
@@ -18,7 +17,7 @@ struct HomePage: View {
                     SoftSign(face: sign.face, level: sign.level, isBusy: sign.isBusy, size: 72)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: sign.word).font(.heading).contentTransition(.opacity)
-                        Text(verbatim: "It runs, and stays here when you close this window.").font(.second).foregroundStyle(.theme(.mutedForeground))
+                        Text(verbatim: "It runs, and stays here when you close this window.").font(.second).foregroundStyle(.pane(.second))
                     }
                     Spacer(minLength: 0)
                 }
@@ -32,10 +31,11 @@ struct HomePage: View {
                 Section("To do") { ForEach(troubles) { trouble in LabeledContent { Button(trouble.button, action: trouble.act) } label: { Explained(trouble.title, trouble.hint) } } }
             }
             if let problem { Section { Notice(problem, .warning) } }
+            if p.showsInMenuBar, MenuBarQuestion.isOpen(app) { Section { MenuBarQuestion(app: app) } }
         }
         .task {
             while !Task.isCancelled {
-                (isInMenuBar, copies) = (MenuBar.isShown, Installation.copies())
+                copies = Installation.copies()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -47,14 +47,47 @@ struct HomePage: View {
         var all: [Trouble] = []
         if Installation.isLoose { all.append(.init(title: "Move it to Applications", hint: "It runs from the disk image, where macOS forgets its permissions. An older one there goes to the Trash.", button: "Move") { attempt { try Installation.moveToApplications() } }) }
         if p.consent == nil || Permissions.accessibility == .none || !Permissions.screenRecording { all.append(.init(title: "Finish the setup", hint: "Until then no task can run.", button: "Set Up…") { app.show(.setup) }) }
-        if p.voiceConsent != nil, VoiceAccess.microphone == false { all.append(.init(title: "Let it hear you", hint: "macOS keeps the microphone from \(Brand.name).", button: "Permissions…") { model.page = .permissions }) }
-        if p.voiceConsent != nil, let text = KeyConflict.text(for: p.talkKey) { all.append(.init(title: "The key for speaking", hint: text, button: "Voice…") { model.page = .voice }) }
-        if !isInMenuBar { all.append(.init(title: "Its icon has no room in the menu bar", hint: "Hold ⌘ and drag icons you do not need out of the menu bar, or allow \(Brand.name) in System Settings, Menu Bar.", button: "Open Settings…") { Permissions.open(Permissions.Page.menuBar) }) }
-        if copies.count > 1 { all.append(.init(title: "\(copies.count) other copies of \(Brand.name)", hint: "macOS may open the wrong one. This one is \(AppVersion.current.text).", button: "Show…") { model.page = .about }) }
+        if p.voiceConsent != nil, VoiceAccess.microphone == false { all.append(.init(title: "Let it hear you", hint: "macOS keeps the microphone from \(Brand.name).", button: "Permissions…") { app.show(.settings(.privacy)) }) }
+        if p.voiceConsent != nil, let text = KeyConflict.text(for: p.talkKey) { all.append(.init(title: "The key for speaking", hint: text, button: "Voice…") { app.show(.settings(.voice)) }) }
+        if copies.count > 1 { all.append(.init(title: "\(copies.count) other copies of \(Brand.name)", hint: "macOS may open the wrong one. This one is \(AppVersion.current.text).", button: "Show…") { app.show(.settings(.advanced)) }) }
         else if let copy = copies.first { all.append(.init(title: "Another \(Brand.name) in \(copy.place)", hint: "Version \(copy.version.text). This one is \(AppVersion.current.text).", button: "Move to Trash") { attempt { try Installation.trash(copy); copies = Installation.copies() } }) }
         return all
     }
     private func attempt(_ act: () throws -> Void) { do { try act(); problem = nil } catch { problem = "That did not work: \(error.localizedDescription)" } }
+}
+
+/// Whether they see our icon. macOS does not tell an app for certain: icons go missing behind the notch and behind a switch
+/// in System Settings, and the window of the icon exists all the same. So nobody claims it, and the person is asked, once.
+struct MenuBarQuestion: View {
+    let app: AppContext
+    @State private var isMissing = false
+    private static let key = "menuBarSeen"
+    /// Until they say yes, or do without it.
+    static func isOpen(_ app: AppContext) -> Bool { !app.preferences.defaults.bool(forKey: key) }
+    @State private var isAnswered = false
+
+    var body: some View {
+        if isAnswered { Notice("Good. A click on it shows what goes on.", .good) } else {
+            LabeledContent {
+                HStack {
+                    if !isMissing { Button("No") { isMissing = true }.accessibilityLabel("No, I do not see the icon") }
+                    Button(isMissing ? "I See It Now" : "Yes") { app.preferences.defaults.set(true, forKey: Self.key); isAnswered = true }.accessibilityLabel(isMissing ? "I see the icon now" : "Yes, I see the icon")
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(nsImage: MenuBar.picture(.none, "The icon of \(Brand.name)")).foregroundStyle(.pane(.ink)).padding(5).background(.pane(.group), in: .rect(cornerRadius: Theme.Radius.medium))
+                    VStack(alignment: .leading, spacing: 2) { Explained("Do you see this sign at the top right of the screen?", "Among the icons of the menu bar.") }
+                }
+            }
+            if isMissing {
+                Hint("Then macOS has no room for it, or does not allow it. Look in System Settings, Menu Bar, whether \(Brand.name) is switched on. If it is, hold ⌘ and drag icons you do not need out of the menu bar.")
+                HStack {
+                    Button("Open Menu Bar Settings…") { Permissions.open(Permissions.Page.menuBar) }
+                    Button("Do Without It") { app.preferences.value.showsInMenuBar = false }.accessibilityHint("The Dock and the shortcut lead to everything")
+                }
+            }
+        }
+    }
 }
 
 /// A key to press, large enough to be found.
@@ -62,15 +95,16 @@ private struct Keys: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(verbatim: text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.theme(.foreground)).padding(.horizontal, 12).frame(minWidth: 40, minHeight: 30)
-            .background(Color.theme(.secondary).shadow(.inner(color: .black.opacity(0.14), radius: 1.5, y: -2)), in: .rect(cornerRadius: Theme.Radius.large)).fixedSize()
+        Text(verbatim: text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.pane(.ink)).padding(.horizontal, 12).frame(minWidth: 40, minHeight: 30)
+            .background(Color.pane(.group).shadow(.inner(color: .black.opacity(0.14), radius: 1.5, y: -2)), in: .rect(cornerRadius: Theme.Radius.large))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.large).strokeBorder(.pane(.second).opacity(0.5), lineWidth: 1) }.fixedSize()
     }
 }
 
 // MARK: Permissions
 
 /// Everything macOS has to allow, why, and what to do about it. It looks again every second while it is open.
-struct PermissionsPage: View {
+struct PermissionSections: View {
     let model: SettingsModel
     @State private var now = Standing()
     @State private var asked: Set<Permissions.Pane> = []
@@ -80,7 +114,6 @@ struct PermissionsPage: View {
     }
 
     var body: some View {
-        Form {
             Section("Needed for every task") {
                 row(.control, "Accessibility", "To read the names of buttons and to click and type for you.", now.control != .none, partly: now.control == .full || now.control == .none ? nil : "macOS allows only chosen apps. Clicks in the others do nothing.")
                 row(.screen, "Screen Recording", "To see what is on the screen while a task runs. Never in between.", now.screen)
@@ -97,10 +130,8 @@ struct PermissionsPage: View {
             }
             Section {
                 Hint("A switch that is on and does nothing belongs to an older build. Select \(Brand.name) in that list, remove it with the minus, and allow it again.")
-                LabeledContent { Button("Open Setup…") { model.app.show(.setup) } } label: { Explained("Step by step", "The same as on the first day.") }
             }
-        }
-        .task { for await _ in Permissions.changes() { let new = Standing(); if new != now { now = new } } }
+            .task { for await _ in Permissions.changes() { let new = Standing(); if new != now { now = new } } }
     }
 
     private func row(_ pane: Permissions.Pane, _ name: String, _ why: String, _ isAllowed: Bool, partly: String? = nil) -> some View {
@@ -119,25 +150,24 @@ struct PermissionsPage: View {
 
 private struct Allowed: View {
     var text = "Allowed"
-    var body: some View { Label(text, systemImage: "checkmark.circle.fill").font(.second).foregroundStyle(.theme(.link)) }
+    var body: some View { Label(text, systemImage: "checkmark.circle.fill").font(.second).foregroundStyle(.pane(.link)) }
 }
 
 // MARK: About
 
-struct AboutPage: View {
+struct AboutSections: View {
     @State private var copies: [Installation.Copy] = []
     private static let author = "ishaangupta1201"
 
     var body: some View {
         let version = AppVersion.current
-        Form {
-            Section {
+            Section("About") {
                 HStack(spacing: 18) {
                     AppMark(size: 72).shadow(color: .black.opacity(0.18), radius: 8, y: 4)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: Brand.name).font(.title)
                         Text(verbatim: "Version \(version.text)").font(.words).textSelection(.enabled)
-                        if !version.commit.isEmpty { Text(verbatim: "Commit \(version.commit)").font(.small).foregroundStyle(.theme(.mutedForeground)).textSelection(.enabled) }
+                        if !version.commit.isEmpty { Text(verbatim: "Commit \(version.commit)").font(.small).foregroundStyle(.pane(.second)).textSelection(.enabled) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -149,7 +179,6 @@ struct AboutPage: View {
                 ForEach(copies) { copy in LabeledContent { Button("Move to Trash") { try? Installation.trash(copy); copies = Installation.copies() } } label: { Explained("Version \(copy.version.text)", "In \(copy.place)") } }
                 Hint("Only one runs at a time. A newer one takes over from an older one.")
             }
-        }
-        .task { copies = Installation.copies() }
+            .task { copies = Installation.copies() }
     }
 }

@@ -111,11 +111,5 @@ extension Live {
             film.waitUntilExit()
             #expect(FileManager.default.fileExists(atPath: folder.appending(path: "pointer.mov").path))
         }
-
-        private func save(_ image: CGImage, _ name: String) throws {
-            let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../dist").standardizedFileURL
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
-        }
     }
 }

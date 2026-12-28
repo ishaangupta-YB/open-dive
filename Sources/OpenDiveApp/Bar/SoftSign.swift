@@ -40,7 +40,7 @@ struct SoftSign: View {
     @ViewBuilder private var middle: some View {
         if face.symbol.hasPrefix("cursorarrow") || face.outline == .capsule {
             let arrow = size * 0.40
-            PointerShape().fill(.theme(level == nil ? .agent : .listening)).frame(width: arrow, height: arrow).offset(x: arrow * 0.04, y: arrow * 0.04)
+            GlyphShape().fill(.theme(level == nil ? .agent : .listening)).frame(width: arrow, height: arrow)
                 .transition(.inTurn(.scale(scale: 0.5)))
         } else {
             Image(systemName: face.symbol).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(face.role == .done ? .theme(.link) : face.role.map(Color.theme) ?? .theme(.mutedForeground)) // the colour of done is a ground, too dark for a sign

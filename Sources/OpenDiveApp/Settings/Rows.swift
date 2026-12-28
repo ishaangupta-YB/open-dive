@@ -1,91 +1,79 @@
 import OpenDiveCore
 import SwiftUI
 
-/// Groups of rows on cards, in our colours. macOS draws its own grouped form in greys that nobody can change.
-struct ThemedForm: FormStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Group(sections: configuration.content) { sections in
-                    ForEach(sections) { section in
-                        VStack(alignment: .leading, spacing: 8) {
-                            if !section.header.isEmpty { section.header.font(.strong).foregroundStyle(.theme(.foreground)).padding(.leading, 2).accessibilityAddTraits(.isHeader) }
-                            Group(subviews: section.content) { rows in
-                                VStack(alignment: .leading, spacing: 0) {
-                                    ForEach(rows) { row in
-                                        if row.id != rows.first?.id { Line() }
-                                        row.padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                    }
-                                }
-                            }
-                            .onCard()
-                        }
-                    }
+/// The pieces of our ordinary windows. They are macOS's own controls, so the keyboard, VoiceOver and the person's
+/// settings for them work without us. Ours are only the words and the few colours of `Pane`.
+
+/// A window with a list of pages at its left.
+struct Pages<Page: Hashable, Content: View>: View {
+    let pages: [(page: Page, name: String, symbol: String)]
+    @Binding var page: Page
+    @ViewBuilder let content: Content
+    /// macOS gives nil for a click beside the list. Some page is always chosen.
+    private var choice: Binding<Page?> { Binding(get: { page }, set: { if let new = $0 { page = new } }) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            List(selection: choice) {
+                ForEach(pages, id: \.page) { item in
+                    let isChosen = item.page == page
+                    Label(item.name, systemImage: item.symbol).font(.words).foregroundStyle(.pane(isChosen ? .onFill : .ink)).lineLimit(1)
+                        .listItemTint(.fixed(.pane(isChosen ? .onFill : .link))).tag(item.page)
+                        .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous).fill(Color.pane(.fill).opacity(isChosen ? 1 : 0)).padding(.horizontal, 10))
                 }
             }
-            .padding(.horizontal, 24).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+            .listStyle(.sidebar).scrollContentBackground(.hidden).safeAreaPadding(.top, 44)
+            .frame(width: 204).background(.pane(.side)).overlay(alignment: .trailing) { Color.pane(.line).frame(width: 1) }
+            .accessibilityLabel("Pages")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: pages.first { $0.page == page }?.name ?? "").font(.title).padding(.leading, 22).padding(.top, 18).accessibilityAddTraits(.isHeader)
+                content.paned().id(page)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(.pane(.ground))
         }
-        .scrollContentBackground(.hidden)
-        .font(.words).labeledContentStyle(ThemedRow()).toggleStyle(ThemedToggle()).buttonStyle(WordStyle())
+        .frame(minWidth: 660, minHeight: 420).foregroundStyle(.pane(.ink)).ignoresSafeArea()
     }
 }
 
-/// A name on the left, with an explanation under it if there is one, and on the right what can be chosen.
-struct ThemedRow: LabeledContentStyle {
+extension View {
+    /// The Mac's own form and controls, on our ground, with our pink where something is on.
+    func paned() -> some View { formStyle(.grouped).scrollContentBackground(.hidden).tint(.pane(.control)).toggleStyle(.switch) }
+    /// The one thing to do here. Return does it too where there is only one.
+    func isMainButton() -> some View { buttonStyle(.borderedProminent).tint(.pane(.fill)) }
+    /// A link reads like words, not like a button.
+    func asLink() -> some View { buttonStyle(.plain).foregroundStyle(.pane(.link)).pointerStyle(.link) }
+}
+
+/// A name on the left and what can be done on the right, outside of a form. Inside of one macOS does this.
+struct Spread: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 14) {
-            RowLabel { configuration.label }
+            VStack(alignment: .leading, spacing: 2) { configuration.label }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            configuration.content.foregroundStyle(.theme(.mutedForeground))
+            configuration.content.foregroundStyle(.pane(.second))
         }
     }
 }
 
-private struct RowLabel<Content: View>: View {
-    @ViewBuilder let content: Content
+/// A name with a short explanation under it. The label of a control in a form.
+struct Explained: View {
+    let title: String, hint: String
+    init(_ title: String, _ hint: String) { (self.title, self.hint) = (title, hint) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Group(subviews: content) { parts in
-                ForEach(parts) { part in
-                    let isName = part.id == parts.first?.id
-                    part.font(isName ? .words : .second).foregroundStyle(.theme(isName ? .cardForeground : .mutedForeground)).lineSpacing(isName ? 0 : 1).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
+        Text(title)
+        // macOS would take a grey that is too light for words of this size.
+        Text(hint).font(.second).foregroundStyle(.pane(.second))
     }
 }
 
-struct ThemedToggle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 14) {
-                RowLabel { configuration.label }
-                Spacer(minLength: 0)
-                Switch(isOn: configuration.isOn)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch) }
-    }
+/// A short explanation of a whole section.
+struct Hint: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.second).foregroundStyle(.pane(.second)).lineSpacing(1).fixedSize(horizontal: false, vertical: true) }
 }
 
-/// How a switch looks. Only a picture of one in setup.
-struct Switch: View {
-    let isOn: Bool
-    @Environment(\.accessibilityReduceMotion) private var isStill
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        Capsule().fill(.theme(isOn ? .primary : .input)).frame(width: 36, height: 21)
-            .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.theme(isOn ? .primaryForeground : scheme == .dark ? .foreground : .background)).padding(2.5) }
-            .overlay { Capsule().strokeBorder(.theme(.border), lineWidth: isOn ? 0 : 1) }
-            .opacity(isEnabled ? 1 : 0.5)
-            .animation(isStill ? nil : .snappy(duration: 0.2), value: isOn)
-    }
-}
-
-/// One of several, behind a button that shows which.
+/// One of several, in the Mac's own menu.
 struct Choice<Value: Hashable>: View {
     struct Part: Identifiable {
         var id: String { name }
@@ -107,51 +95,20 @@ struct Choice<Value: Hashable>: View {
         self.parts = parts
     }
 
-    /// So that a long name leaves room for what is explained beside it. The menu has all of it.
-    private static func short(_ s: String) -> String { s.count > 38 ? s.prefix(22) + "…" + s.suffix(14) : s }
-
-    private var now: String { parts.lazy.flatMap(\.items).first { $0.value == selection }?.name ?? "" }
-
     var body: some View {
-        LabeledContent {
-            Menu {
-                ForEach(parts) { part in
-                    // With a name it stands as a heading over its items.
-                    Section { Picker(part.name, selection: $selection) { ForEach(part.items, id: \.value) { Text(verbatim: $0.name).tag($0.value) } }.pickerStyle(.inline).labelsHidden() } header: { if !part.name.isEmpty { Text(verbatim: part.name) } }
-                }
-            } label: {
-                HStack(spacing: 7) { Text(verbatim: Self.short(now)); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .medium)) }
+        Picker(selection: $selection) {
+            ForEach(parts) { part in
+                // With a name it stands as a heading over its items.
+                if part.name.isEmpty { items(part) } else { Section(part.name) { items(part) } }
             }
-            .menuStyle(.button).buttonStyle(WordStyle()).menuIndicator(.hidden).fixedSize().help(now)
-            .accessibilityLabel(title).accessibilityValue(now)
-        } label: {
-            Text(verbatim: title)
-            if let hint { Text(verbatim: hint) }
-        }
+        } label: { if let hint { Explained(title, hint) } else { Text(verbatim: title) } }
+            .pickerStyle(.menu)
     }
+
+    private func items(_ part: Part) -> some View { ForEach(part.items, id: \.value) { Text(verbatim: $0.name).tag($0.value) } }
 }
 
-/// A few choices that are all in sight.
-struct Segments<Value: Hashable>: View {
-    let title: String, items: [(value: Value, name: String)]
-    @Binding var selection: Value
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.value) { item in
-                let isChosen = item.value == selection
-                Button { selection = item.value } label: {
-                    Text(verbatim: item.name).font(.system(size: 13, weight: .medium)).foregroundStyle(.theme(isChosen ? .primaryForeground : .mutedForeground))
-                        .padding(.horizontal, 11).frame(height: 24).background(Color.theme(.primary).opacity(isChosen ? 1 : 0), in: .rect(cornerRadius: Theme.Radius.small)).contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(isChosen ? .isSelected : [])
-            }
-        }
-        .padding(2).background(.theme(.muted), in: .rect(cornerRadius: Theme.Radius.medium)).overlay { RoundedRectangle(cornerRadius: Theme.Radius.medium).strokeBorder(.theme(.border), lineWidth: 1) }
-        .accessibilityElement(children: .contain).accessibilityLabel(title)
-    }
-}
-
-/// A number with a button on each side.
+/// A number with the two small arrows beside it.
 struct Count: View {
     let title: String, value: String, isLeast: Bool, isMost: Bool, change: (Int) -> Void
 
@@ -166,18 +123,10 @@ struct Count: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 4) {
-                RoundButton(symbol: "minus", name: "Less", size: 24) { change(-1) }.disabled(isLeast)
-                Text(verbatim: value).monospacedDigit().foregroundStyle(.theme(.cardForeground)).frame(minWidth: 48)
-                RoundButton(symbol: "plus", name: "More", size: 24) { change(1) }.disabled(isMost)
+            HStack(spacing: 8) {
+                Text(verbatim: value).monospacedDigit().foregroundStyle(.pane(.ink)).accessibilityHidden(true)
+                Stepper(title, onIncrement: isMost ? nil : { change(1) }, onDecrement: isLeast ? nil : { change(-1) }).labelsHidden().accessibilityValue(value)
             }
-            .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(value)
-            .accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
         }
     }
-}
-
-extension View {
-    /// A link reads like words, not like a button.
-    func asLink() -> some View { buttonStyle(.plain).foregroundStyle(.theme(.link)).pointerStyle(.link) }
 }

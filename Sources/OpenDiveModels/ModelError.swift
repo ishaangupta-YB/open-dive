@@ -30,6 +30,8 @@ public enum ModelError: ModelFailure, Hashable, Sendable {
     case redirected(provider: String)
     case insecureAddress(String)
     case unknownProvider(String)
+    /// Of the person's ChatGPT plan. No other model steps in for it: that one would cost money.
+    case plan(PlanProblem)
 
     var isRetryable: Bool {
         switch self {
@@ -87,6 +89,7 @@ extension ModelError: CustomStringConvertible {
         case .dropped(let p): "the connection to \(p) was lost before it answered"
         case .redirected(let p): "\(p) redirected the request to another address, so it was stopped to protect your key and screen"
         case .insecureAddress(let host): "\(host) is not a secure address, so nothing was sent"
+        case .plan(let problem): "\(problem)"
         case .unknownProvider(let name): "unknown model provider \"\(name)\""
         }
     }
@@ -102,6 +105,13 @@ extension ModelError {
         let text = (code + " " + reason).lowercased()
         func says(_ words: String...) -> Bool { words.contains { text.contains($0) } }
 
+        // https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery
+        if says("subscription_sharing_usage_limit_exceeded") { return .plan(.limitReached(after: retryAfter)) }
+        if says("subscription_sharing_user_not_eligible") { return .plan(.notEligible) }
+        if says("subscription_sharing_invalid_user") { return .plan(.signInAgain) }
+        if says("chatpass_v2_") { return .plan(.noPermission) }
+        if says("subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable") { return .overloaded(provider: p, status: status, retryAfter: retryAfter) }
+
         if says("not supported in your", "unsupported_country", "location is not supported", "not available in your region", "not available in your country") {
             return .regionBlocked(provider: p)
         }
@@ -114,7 +124,7 @@ extension ModelError {
             return .noCredit(provider: p)
         }
         if status == 401 || says("invalid_api_key", "api key not valid", "api_key_invalid", "authentication_error", "incorrect api key") { return .badKey(provider: p) }
-        if says("context_length", "prompt is too long", "maximum context", "context limit", "context window", "input token count exceeds") || status == 413 { return .tooLong(provider: p) }
+        if says("context_length", "prompt is too long", "maximum context", "context limit", "context window", "input token count exceeds", "available context size") || status == 413 { return .tooLong(provider: p) }
         if status == 404 || says("model_not_found", "not a valid model", "model not found", "no endpoints found", "does not exist") { return .modelNotFound(provider: p, model: model) }
         if status == 429 || says("rate_limit") {
             guard Billing.isFree(model) else { return .rateLimited(provider: p, retryAfter: retryAfter) }

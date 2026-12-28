@@ -27,6 +27,8 @@ final class Shelf: Sendable {
     /// By `provider:model`. One that is missing has no key.
     let models = Mutex<[String: any ModelClient]>([:])
     let asked = Mutex<[String]>([])
+    /// To whom a connection was opened before there was anything to send.
+    let connected = Mutex<[String]>([])
     let states = Mutex<[SessionState]>([])
 }
 
@@ -38,10 +40,10 @@ final class Bench: Sendable {
     let folder: URL, ownsFolder: Bool
     let session: LiveSession
 
-    static let quick = SessionTiming(handLeaves: .zero, question: .seconds(30), quietCheck: .milliseconds(5), markCheck: .milliseconds(5),
+    static let quick = SessionTiming(handLeaves: .zero, steady: .zero, question: .seconds(30), quietCheck: .milliseconds(5), markCheck: .milliseconds(5),
                                      settle: .milliseconds(20), settlePoll: .milliseconds(2), rest: .milliseconds(10))
 
-    init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], driver: (any DesktopDriver)? = nil, folder: URL? = nil, timing: SessionTiming = quick, voice: VoiceParts? = nil,
+    init(_ turns: [ScriptedModel.Turn] = [], items: [FakeDesktop.Item] = [], driver: (any DesktopDriver)? = nil, folder: URL? = nil, timing: SessionTiming = quick, voice: VoiceParts? = nil, harder: ScriptedModel? = nil,
          _ change: (inout Preferences) -> Void = { _ in }, onChange: (@Sendable (SessionState) -> Void)? = nil) {
         desk = FakeDesktop(items: items)
         ownsFolder = folder == nil
@@ -50,14 +52,15 @@ final class Bench: Sendable {
         preferences.consent = .init(provider: "openrouter")
         change(&preferences)
         shelf.choices.withLock { [preferences] in $0 = preferences }
-        let parts = SessionParts(driver: driver ?? desk, watcher: watcher, keys: KeyStore(), preferences: { [shelf] in
+        var parts = SessionParts(driver: driver ?? desk, watcher: watcher, keys: KeyStore(), preferences: { [shelf] in
             while shelf.reading.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(2)) }
             return shelf.choices.withLock { $0 }
         }, model: { [shelf] spec, _, _ in
             shelf.asked.withLock { $0.append(spec) }
             guard let model = shelf.models.withLock({ $0[spec] }) else { throw ModelError.missingKey(provider: "OpenRouter", variable: "OPENROUTER_API_KEY") }
             return model
-        }, ownBundleID: "dev.own", folder: self.folder, voice: voice)
+        }, greet: { [shelf] spec in shelf.connected.withLock { $0.append(spec) } }, ownBundleID: "dev.own", folder: self.folder, voice: voice)
+        if let harder { parts.harder = { _, _, _ in harder } }
         session = LiveSession(parts, timing: timing) { [shelf] state in
             shelf.states.withLock { $0.append(state) }
             onChange?(state)

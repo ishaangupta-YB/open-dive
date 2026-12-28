@@ -145,10 +145,33 @@ let step = Duration.milliseconds(100)
         // The last piece was recorded before that, and is still on its way.
         #expect(ears.voice.isOpen)
         ears.voice.sound(Sound(samples: Array(repeating: 0.7, count: 320)))
-        while ears.voice.isOpen { await Task.yield() }
+        await ears.until { !ears.voice.isOpen }
         await ears.until { ears.isOver }
         #expect(ears.events.suffix(3) == [.understanding("un"), .said("Undo."), .closed(nil)])
-        #expect(ears.voice.sounds(of: 1).last?.samples.first == 0.7)
+        #expect(ears.voice.sounds(of: 1).contains { $0.samples.first == 0.7 })
+    }
+
+    /// The key comes up in the middle of the last word: it is heard to its end, and no longer than a quarter of a second.
+    @Test func theLastWordIsHeardAfterTheKey() async throws {
+        let ears = Ears(ScriptedVoice { _ in "Undo." }), loud = Sound(samples: Array(repeating: 0.7, count: 320))
+        await ears.open(1, .held)
+        await ears.until { ears.voice.sentence == 1 }
+        ears.voice.sound(loud)
+        await ears.until { ears.voice.sounds(of: 1).contains { $0.samples.first == 0.7 } }
+        await ears.listener.finish(1)
+        for _ in 0..<4 {
+            ears.time.pass(.milliseconds(50))
+            ears.voice.sound(loud)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(ears.voice.isOpen, "still in the word")
+        ears.time.pass(.milliseconds(60))
+        ears.voice.sound(loud)
+        let end = ContinuousClock.now + .seconds(20)
+        while ears.voice.isOpen, .now < end { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!ears.voice.isOpen, "a loud room keeps it open no longer")
+        await ears.until { ears.isOver }
+        #expect(ears.said == ["Undo."])
     }
 
     /// S-24: a microphone that gives nothing any more is closed all the same.

@@ -41,11 +41,14 @@ enum AppPlace: Hashable, Sendable {
     case bar
     /// The first run, or whichever of its steps is still missing.
     case setup
+    /// The window that opens when the app is started or its icon clicked.
+    case main(MainPage = .home)
     case settings(SettingsPage = .general)
 }
 
-/// `home` says whether the app runs, how to talk to it and what is missing. It is what opens when the app is started or its icon clicked.
-enum SettingsPage: String, CaseIterable, Sendable { case home, general, model, voice, permissions, privacy, limits, history, about }
+/// `home` says whether the app runs, how to talk to it and what is missing.
+enum MainPage: String, CaseIterable, Sendable { case home, history }
+enum SettingsPage: String, CaseIterable, Sendable { case general, model, voice, control, privacy, advanced }
 
 /// One area of the app with its windows. The list below is the only place where they are registered.
 @MainActor protocol AppPart: AnyObject {

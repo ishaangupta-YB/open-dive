@@ -45,7 +45,7 @@ extension HistoryItem {
     public func hiding(by preferences: Preferences) -> HistoryItem {
         guard case .observation(var screen) = self, preferences.hides(screen.app) else { return self }
         screen.app = AppInfo(bundleID: "", name: "Something the user keeps private", processID: screen.app.processID, windowID: screen.app.windowID)
-        screen.screenshot = nil
+        (screen.screenshot, screen.signs) = (nil, nil)
         for i in screen.elements.indices { (screen.elements[i].label, screen.elements[i].value, screen.elements[i].hints) = ("", nil, []) }
         return .observation(screen)
     }

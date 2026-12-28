@@ -15,6 +15,8 @@ opendive-eval compare <before.jsonl> <after.jsonl>
 opendive-eval report <file.jsonl>
 opendive-eval grid [--seconds 60]
     Clicks targets without a model, to measure the driver.
+opendive-eval screens --model <provider:model> --folder <screens> --items <items.json> [--runs 1] [--only name,...] [--pause 6.5] [--out file.jsonl]
+    Asks a model about saved screens of real Mac apps, one after the other. The same command again goes on where it stopped.
 --tasks takes gate, everyday tags such as mail or table, safety, all, or task names, separated by commas.
 """
 
@@ -156,6 +158,30 @@ func main(_ a: Arguments) async throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         print(String(decoding: try encoder.encode(result), as: UTF8.self))
+
+    case "screens":
+        guard let spec = a.options["model"], let folder = a.options["folder"].map({ URL(filePath: $0) }), let list = a.options["items"] else { throw Problem("screens needs --model, --folder and --items") }
+        let model = try ModelFactory.client(spec, environment: ProcessInfo.processInfo.environment, desktop: .mac, effort: a.options["effort"])
+        let only = a.options["only"].map { Set($0.split(separator: ",").map(String.init)) }
+        let items = try JSONDecoder().decode([ScreenItem].self, from: Data(contentsOf: URL(filePath: list))).filter { only?.contains($0.id) ?? only?.contains($0.screen) ?? true }
+        let out = URL(filePath: a.options["out"] ?? "eval/results/screens.jsonl"), pause = Duration.seconds(try a.number("pause", 6.5)), runs = try a.number("runs", 1)
+        func results() -> [ScreenResult] { ((try? String(contentsOf: out, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { try? JSONDecoder().decode(ScreenResult.self, from: Data($0.utf8)) } }
+        let done = Set(results().filter { $0.verdict != .broken }.map { "\($0.id) \($0.run)" })
+        if !FileManager.default.fileExists(atPath: out.path()) { try Data().write(to: out) }
+        let file = try FileHandle(forWritingTo: out)
+        try file.seekToEnd()
+        var random = SplitMix(seed: 1227), failures = 0
+        for (item, run) in (1...max(1, runs)).flatMap({ run in items.map { ($0, run) } }).shuffled(using: &random) where !done.contains("\(item.id) \(run)") {
+            let screen = try JSONDecoder().decode(SavedScreen.self, from: Data(contentsOf: folder.appending(path: item.screen + ".json")))
+            let result = await ScreenScore.ask(item, run: run, on: screen, picture: try? Data(contentsOf: folder.appending(path: item.screen + ".sent.jpg")),
+                                                 signs: try? Data(contentsOf: folder.appending(path: item.screen + ".signs.jpg")), model)
+            try file.write(contentsOf: JSONEncoder().encode(result) + Data("\n".utf8))
+            say("\(result.verdict.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)) \(item.id)  \(String(format: "%.1f s", result.seconds))  \(result.said.prefix(110))")
+            failures = result.verdict == .broken ? failures + 1 : 0
+            guard failures < 5 else { say("five requests in a row failed. The same command goes on later."); break }
+            try await Task.sleep(for: failures > 0 ? .seconds(60) : pause)
+        }
+        print(ScreenScore.report(items, results()))
 
     default: throw Problem(usage)
     }

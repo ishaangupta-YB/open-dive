@@ -26,8 +26,8 @@ public struct UIElement: Hashable, Sendable, Codable {
     /// For example "SearchField". Empty when the app gives none.
     public var subrole: String
     public var label: String
-    /// Everything else the app says about it: description, help, developer identifier. Not shown to the
-    /// model. The policy reads it, because a button's label may hide what the button does.
+    /// Everything else the app says about it: description, help, developer identifier. Shown to the
+    /// model only for something without a name, as `hint`. The policy reads it, because a button's label may hide what the button does.
     public var hints: [String]
     /// Always nil for secure fields. The driver must not read the value at all.
     public var value: String?
@@ -133,6 +133,8 @@ public struct Snapshot: Sendable, Hashable {
     public var app: AppInfo
     public var elements: [UIElement]
     public var screenshot: Screenshot?
+    /// The controls without a name, enlarged. Nil when there are none, or no picture.
+    public var signs: SignSheet?
     /// Some process is reading a password, so keys must not be sent anywhere.
     public var isSecureInputActive: Bool
     /// Part of the window could not be read, so what is missing here proves nothing.
@@ -219,6 +221,15 @@ public struct Snapshot: Sendable, Hashable {
             .min { ($0.frame!.size.width * $0.frame!.size.height) < ($1.frame!.size.width * $1.frame!.size.height) }
     }
 
+    /// Where to scroll something: the middle of it, or of the part that can be seen. A page is as long as all that is on it, and its
+    /// middle mostly lies below the screen. Only for scrolling: a click on something half hidden is a matter for whoever judges clicks.
+    public func scrollPlace(_ e: UIElement) -> Rect<ScreenSpace>? {
+        guard let whole = e.frame, !whole.size.isEmpty else { return e.frame }
+        let around = [elements.first { $0.role == "Window" }?.frame, screenshot?.viewport.screen].compactMap(\.self)
+        guard !around.allSatisfy({ $0.contains(whole.center) }) else { return whole }
+        return around.reduce(whole) { part, area in part.intersection(area) ?? part }
+    }
+
     public func element(for target: Target) -> UIElement? {
         switch target {
         case .element(let id): element(id)
@@ -268,6 +279,7 @@ public struct Snapshot: Sendable, Hashable {
         for e in listed.map({ elements[$0] }) {
             if moreAbove.contains(e.id.index) { lines.append("(more above here: scroll up to see it)") }
             var line = "e\(number(of: e)) \(e.role) \"\(ScreenText.clean(e.label, limit: maxTextLength))\""
+            if let hint = e.hint { line += " (hint: \"\(hint)\")" }
             if e.isSecure { line += " (hidden value)" }
             else if let v = e.value, !v.isEmpty { line += " = \"\(ScreenText.clean(v, limit: maxTextLength))\"" }
             if e.isFocused { line += " focused" }

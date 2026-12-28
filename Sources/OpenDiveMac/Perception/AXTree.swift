@@ -55,6 +55,8 @@ enum AXTree {
         var hasHidden = false
         /// The whole visible tree was read, so no password field can have been missed.
         var isComplete = true
+        /// What was not answered, for tests and for finding faults: "limit", "walk", "fields" or "details".
+        var gaps: [String] = []
         /// When the last answer came in about something that can be seen.
         var readAt = Moment.now
     }
@@ -100,6 +102,7 @@ enum AXTree {
         var area: Int? = nil, isCutAbove = false, isCutBelow = false
         /// Belongs to the sidebar of a Finder window.
         var isInSidebar = false
+        var isInPage = false
         /// Many pages keep a link or two above their top, for keyboards. Nobody can scroll to those.
         var hasOnlyLinksAbove = true
     }
@@ -116,13 +119,13 @@ enum AXTree {
         seen.formUnion(level.map(\.handle))
         while !level.isEmpty {
             try Task.checkCancellation()
-            if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false }
+            if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false; tree.gaps.append("limit") }
             let items = fetch(level.map(\.handle), for: purpose, secrets, isFinder: isFinder, before: deadline)
             tree.readAt = .now
             var next: [Visit] = []
             for (visit, answer) in zip(level, items) {
                 guard case .item(let item) = answer else {
-                    if case .noAnswer = answer { tree.isComplete = false }
+                    if case .noAnswer = answer { tree.isComplete = false; tree.gaps.append("walk") }
                     continue
                 }
                 if item.isSecure { tree.secure.append(SecureField(handle: visit.handle, frame: item.frame, name: item.name)) }
@@ -159,7 +162,7 @@ enum AXTree {
                     // A page can place a field outside the element that contains it, where the walk would not look.
                     let found = passwords(inPage: visit.handle.ref, secrets)
                     tree.secure += found.fields
-                    if !found.isComplete { tree.isComplete = false }
+                    if !found.isComplete { tree.isComplete = false; tree.gaps.append("fields") }
                 }
                 if choosing.contains(item.role), let sets = attributes(visit.handle.ref, chosen) {
                     picked.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
@@ -170,7 +173,7 @@ enum AXTree {
                 let isNamed = !item.label.isEmpty || isPlace || !(structural.contains(item.role) || item.role == "MenuItem" || item.role == "StaticText")
                 // Finder's window has two lists. The files are in the one that it calls ListView in every language.
                 let isInSidebar = visit.isInSidebar || item.role == "Outline" && isFinderWindow && item.identifier != "ListView"
-                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area, isInSidebar: isInSidebar))
+                nodes.append(Node(item: item, handle: visit.handle, isListed: isVisible && (isNamed || isFocused), area: visit.area, isInSidebar: isInSidebar, isInPage: visit.isInPage))
                 nodes[me].item.isFocused = isFocused
                 if let parent = visit.parent { nodes[parent].children.append(me) }
                 if clipping.contains(item.role), let frame = item.frame, !frame.size.isEmpty { clip = clip?.intersection(frame) ?? frame }
@@ -192,6 +195,7 @@ enum AXTree {
             nodes[i].isListed = true
         }
         if isFinder { nameRows(&nodes) }
+        if tree.hasWebContent { hideScrolledOut(&nodes, processID: pid, before: deadline) }
         // An entry that takes the place of another while ⌥ is held lies exactly on it, and a click there reaches the other one.
         for i in nodes.indices where nodes[i].item.role == "Menu" {
             var taken: Set<Rect<ScreenSpace>> = []
@@ -202,8 +206,13 @@ enum AXTree {
         // Not visible in a picture, so whoever compares this with one can already do so while these are asked.
         let controls = nodes.indices.filter { nodes[$0].isListed && !nodes[$0].item.isDescribed && nodes[$0].item.role != "StaticText" && !structural.contains(nodes[$0].item.role) }
         for (i, details) in zip(controls, ask(controls.map { nodes[$0].handle }, before: deadline, details)) {
-            guard let details else { tree.isComplete = false; continue }
+            guard let details else { tree.isComplete = false; tree.gaps.append("details"); continue }
             describe(&nodes[i].item, details)
+        }
+        // What has neither a name nor a help text may still say in the page's code what it is.
+        let signs = nodes.indices.filter { nodes[$0].isInPage && nodes[$0].isListed && pressed.contains(nodes[$0].item.role) && nodes[$0].item.label.isEmpty && nodes[$0].item.hints.allSatisfy(\.isEmpty) }
+        for (i, hint) in zip(signs, ask(signs.map { nodes[$0].handle }, before: deadline, webHint)) {
+            if let hint, !hint.isEmpty { nodes[i].item.hints.append(hint) }
         }
         for i in nodes.indices where nodes[i].item.role == "Window" || nodes[i].item.role == "Sheet" {
             guard let button = element(nodes[i].handle.ref, "AXDefaultButton"), let hit = nodes.firstIndex(where: { CFEqual($0.handle.ref, button) }) else { continue }
@@ -239,6 +248,48 @@ enum AXTree {
                 nodes[name].item.isSelected = true
                 if nodes[i].item.role != "Row" { nodes[i].isListed = false }
             } else if nodes[i].item.role == "Cell" { nodes[i].isListed = false }
+        }
+    }
+
+    /// A list that scrolls inside a page still names all of its entries, at places where something else is drawn: "City 1" lay over the
+    /// field above the list, and a model aims there. No attribute tells such a box from one that lets its contents stand out, as a menu
+    /// does. So where something lies outside a box around it, the page is asked what is really at a few of these places.
+    private static func hideScrolledOut(_ nodes: inout [Node], processID: pid_t, before deadline: Moment) {
+        var parents = [Int?](repeating: nil, count: nodes.count)
+        for i in nodes.indices { for child in nodes[i].children { parents[child] = i } }
+        // By its middle, because that is where a click or a scroll goes.
+        func isOutside(_ a: Rect<ScreenSpace>, _ box: Rect<ScreenSpace>) -> Bool { a.center.y <= box.minY + 1 || a.center.y >= box.maxY - 1 }
+        // For every box, what lies above or below it.
+        var outside: [Int: [Int]] = [:]
+        for i in nodes.indices where nodes[i].isInPage && nodes[i].isListed {
+            guard let frame = nodes[i].item.frame, !frame.size.isEmpty else { continue }
+            var up = parents[i]
+            while let box = up, nodes[box].isInPage {
+                if let around = nodes[box].item.frame, !around.size.isEmpty, isOutside(frame, around) { outside[box, default: []].append(i) }
+                up = parents[box]
+            }
+        }
+        let app = AXUIElementCreateApplication(processID)
+        func isReallyThere(_ i: Int) -> Bool {
+            guard let place = nodes[i].item.frame?.center else { return true }
+            var hit: AXUIElement?
+            // Chromium answers the first question about a place from memory, and looks only then.
+            _ = AXUIElementCopyElementAtPosition(app, Float(place.x), Float(place.y), &hit)
+            guard AXUIElementCopyElementAtPosition(app, Float(place.x), Float(place.y), &hit) == .success, let hit else { return true }
+            return CFEqual(hit, nodes[i].handle.ref) || hit.isInside(nodes[i].handle.ref)
+        }
+        var asked = 0
+        for box in outside.keys.sorted() {
+            let all = outside[box]?.filter { nodes[$0].isListed } ?? []
+            guard !all.isEmpty else { continue }
+            guard asked < 40, Moment.now < deadline else { return } // too much is better than too little
+            let samples = Set([all[0], all[all.count / 2], all[all.count - 1]])
+            asked += samples.count
+            guard let around = nodes[box].item.frame, !samples.contains(where: isReallyThere) else { continue }
+            for i in all where !nodes[i].item.isFocused {
+                nodes[i].isListed = false
+                if let frame = nodes[i].item.frame, frame.center.y <= around.minY + 1 { (nodes[box].isCutAbove, nodes[box].hasOnlyLinksAbove) = (true, false) } else { nodes[box].isCutBelow = true }
+            }
         }
     }
 
@@ -496,6 +547,14 @@ enum AXTree {
         item.isEnabled = passive.contains(item.role) || details.first as? Bool ?? true
         item.hints += details.dropFirst().compactMap { $0 as? String }
         item.isDescribed = true
+    }
+
+    private static let pressed: Set<String> = ["Button", "Link", "MenuButton", "PopUpButton", "CheckBox", "RadioButton", "Switch"]
+    private static let web = Names("AXDOMClassList", "AXDOMIdentifier", "AXURL")
+    /// Empty when there is nothing to say. What is inside a button, such as its picture, browsers do not tell.
+    private static func webHint(_ e: AXUIElement) -> String? {
+        guard let v = attributes(e, web) else { return "" }
+        return WebHint.words(names: (v[0] as? [String] ?? []) + [v[1] as? String].compactMap(\.self), addresses: [v[2] as? URL].compactMap(\.self)) ?? ""
     }
 
     private static func attributes(_ e: AXUIElement, _ names: Names, _ error: inout AXError) -> [AnyObject]? {

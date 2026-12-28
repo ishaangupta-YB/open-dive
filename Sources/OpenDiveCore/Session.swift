@@ -87,8 +87,8 @@ public struct SessionState: Sendable, Hashable {
     public var label = ""
     /// What the person asked for, while it is being worked on.
     public var instruction: String?
-    /// The agent's words to the person in this task. Grows while they arrive.
-    public var reply = ""
+    /// The agent's words to the person in this task: the answer, which only grows, and its remarks on the way there.
+    public var reply = Reply()
     /// How the last task ended. Nil while one runs.
     public var ending: TaskResult?
     public var question: Question?
@@ -155,6 +155,10 @@ public protocol SessionEngine: Sendable {
 /// The one session, as windows see it. There is a single instance, made where the app is put together.
 @MainActor @Observable public final class Session {
     public private(set) var state = SessionState()
+    /// `state.label` for reading: each text stands long enough, and it is empty as soon as nothing goes on.
+    public private(set) var activity = ""
+    @ObservationIgnored private var pacer = Pacer()
+    @ObservationIgnored private var pacing: Task<Void, Never>?
     @ObservationIgnored private let engine: any SessionEngine
     @ObservationIgnored private var commands: AsyncStream<SessionCommand>.Continuation?
 
@@ -164,7 +168,26 @@ public protocol SessionEngine: Sendable {
         self.commands = commands
         // One after the other, so that they arrive in the order they were given.
         Task { [engine] in for await command in stream { await engine.send(command) } }
-        Task { [weak self, engine] in for await state in await engine.states() { self?.state = state } }
+        Task { [weak self, engine] in for await state in await engine.states() { self?.receive(state) } }
+    }
+
+    private func receive(_ new: SessionState) {
+        // The line stands as long as its task, also through a pause.
+        if new.hasTask { if new.instruction != state.instruction, !state.hasTask { pacer.clear() }; pacer.show(new.label) } else { pacer.clear() }
+        state = new
+        pace()
+    }
+
+    private func pace() {
+        if activity != pacer.shown { activity = pacer.shown }
+        pacing?.cancel()
+        pacing = pacer.next.map { next in
+            Task { [weak self] in
+                guard (try? await Task.sleep(until: next, clock: .continuous)) != nil, let self else { return }
+                pacer.advance()
+                pace()
+            }
+        }
     }
 
     deinit { commands?.finish() }

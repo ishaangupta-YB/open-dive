@@ -102,15 +102,20 @@ extension Live {
             overlay.show(Self.content())
             overlay.paintMagenta()
             try await Task.sleep(for: .milliseconds(500))
-            let changed = AXUIElementSetAttributeValue(window.ref, "AXFullScreen" as CFString, true as CFBoolean), screen = CGDisplayBounds(CGMainDisplayID())
-            #expect(changed == .success)
-            let list = try await eventually("a full screen") {
+            let screen = CGDisplayBounds(CGMainDisplayID())
+            var asked = 0, last = ContinuousClock.now - .seconds(9)
+            let list = try await eventually("a full screen", within: .seconds(15)) {
+                // While TextEdit is still opening, it answers that it worked and stays as it is.
+                if ContinuousClock.now - last > .seconds(3) {
+                    #expect(AXUIElementSetAttributeValue(window.ref, "AXFullScreen" as CFString, true as CFBoolean) == .success)
+                    (asked, last) = (asked + 1, .now)
+                }
                 let all = windowsOnScreen()
                 return all.contains { $0.processID == editor.processIdentifier && $0.frame.width == screen.width && $0.frame.height > screen.height - 60 } ? all : nil
             }
             try await Task.sleep(for: .seconds(1.5)) // the spaces slide
             let share = try await eventually("the overlay above it") { let m = try await picture().magenta; return m > 0.9 ? m : nil }
-            print("METRIC overlay_full_screen share=\(share) windows=\(list.count)")
+            print("METRIC overlay_full_screen share=\(share) windows=\(list.count) asked=\(asked)")
         }
         private struct Window: @unchecked Sendable { let ref: AXUIElement } // an immutable reference
 
@@ -157,7 +162,7 @@ extension Live {
             defer { overlay.close(); card.panel.close() }
             /// The marks, and whether the card with the words is there.
             func shows(_ marks: [Mark.ID], words: Bool) -> Bool? { overlay.layout.items.map(\.id) == marks && card.panel.isThere == words ? true : nil }
-            engine.change { $0.phase = .working; $0.reply = "Hello"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
+            engine.change { $0.phase = .working; $0.label = "Reading"; $0.marks = [Self.mark]; $0.cursor = .init(at: Point(x: 500, y: 500)) }
             try await eventually("both") { shows([1], words: true) }
             let area = try #require(NSScreen.main?.visibleFrame)
             #expect(card.panel.frame.maxX > area.maxX - 30 && card.panel.frame.minY < area.minY + 30, "in the lower right corner")
@@ -174,17 +179,24 @@ extension Live {
             card.onClose()
             try await eventually("the command") { engine.commands == [.erase(1)] ? true : nil }
             #expect(shows([1], words: false) == true, "clearing the reply is nobody else's business")
-            engine.change { $0.reply = "Hello again" }
+            engine.change { $0.reply.grow("Hello") }
             engine.change { $0.marks = [] }
             try await eventually("nothing") { shows([], words: false) }
-            engine.change { $0.reply = "" }
-            try await Task.sleep(for: .milliseconds(100))
-            engine.change { $0.reply = "Next" }
-            try await eventually("the next reply") { shows([], words: true) }
-            try await eventually("it to leave by itself", within: .seconds(8)) { shows([], words: false) }
+            func end(_ answer: String) { engine.change { $0.phase = .idle; $0.reply = Reply(answer: answer); $0.ending = .completed(answer) } }
+            func begin() { engine.change { $0.phase = .working; $0.reply = Reply(); $0.ending = nil } }
+            end("Hello again")
+            try await Task.sleep(for: .milliseconds(200))
+            begin()
+            try await eventually("the next task") { shows([], words: true) }
+            end("Next")
+            try await eventually("a short word to leave by itself", within: .seconds(9)) { shows([], words: false) }
+            begin()
+            end("One.\n\nTwo.")
+            try await eventually("an answer") { shows([], words: true) }
+            try await Task.sleep(for: .seconds(6))
+            #expect(shows([], words: true) == true, "an answer waits for whoever reads it")
             // They want no card at all.
             app.preferences.value.replyPlace = .hidden
-            engine.change { $0.reply = "Next, and more" }
             try await Task.sleep(for: .milliseconds(300))
             #expect(!card.panel.isThere)
         }
@@ -344,7 +356,8 @@ extension Live {
             }
             link.invalidate()
             let jumps = zip(looks.all, looks.all.dropFirst()).filter { $1.time - $0.time < 0.02 } // a frame that was missed is no jump
-            func worst(_ of: (Looks.Look) -> Double) -> Double { jumps.map { abs(of($1) - of($0)) }.max() ?? 9 }
+            /// Change in a sixtieth of a second.
+            func worst(_ of: (Looks.Look) -> Double) -> Double { jumps.map { abs(of($1) - of($0)) / max(($1.time - $0.time) * 60, 1) }.max() ?? 9 }
             print("METRIC pointer_jumps n=\(jumps.count) halo=\(worst(\.halo)) size=\(worst(\.size)) lean=\(worst(\.lean))")
             #expect(jumps.count > 200 && worst(\.halo) < 0.1 && worst(\.size) < 0.09 && worst(\.lean) < 0.09)
         }
@@ -356,7 +369,8 @@ extension Live {
             init(_ cursor: AgentCursor) { self.cursor = cursor }
             @objc func tick(_ link: CADisplayLink) {
                 guard let arrow = cursor.arrow.presentation(), let halo = cursor.halo.presentation() else { return }
-                all.append(Look(time: link.timestamp, halo: Double(halo.opacity), size: arrow.value(forKeyPath: "transform.scale.x") as? Double ?? 1, lean: arrow.value(forKeyPath: "transform.rotation.z") as? Double ?? 0))
+                // How it looks now, and not when this refresh was due: a callback may come late.
+                all.append(Look(time: CACurrentMediaTime(), halo: Double(halo.opacity), size: arrow.value(forKeyPath: "transform.scale.x") as? Double ?? 1, lean: arrow.value(forKeyPath: "transform.rotation.z") as? Double ?? 0))
             }
         }
 

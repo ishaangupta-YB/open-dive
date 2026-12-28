@@ -313,6 +313,99 @@ import Testing
         #expect(!room.bench.shelf.states.withLock { $0.contains { $0.ending == .stopped } })
     }
 
+    /// The connection is opened when they begin to speak, once, and only to somebody who may see the screen.
+    @Test(arguments: [true, false]) func theConnectionIsReadyWhenTheWordsAre(agreed: Bool) async {
+        let room = Room([finish("ok")], change: { if !agreed { $0.consent = nil } })
+        await room.listen()
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(room.bench.shelf.connected.withLock { $0 } == (agreed ? [Preferences().model] : []))
+        #expect(room.bench.shelf.asked.withLock { $0.isEmpty }, "no model before there are words")
+        await room.session.send(.stop)
+    }
+
+    /// ADR-0012: while somebody speaks the next step waits. Words that add something change nothing about it, and are read with the next
+    /// screen. A correction takes back what was planned.
+    @Test(arguments: [("and also tell Ann", true), ("no, write eggs", false)]) func theNextStepWaitsForTheWords(_ words: String, adds: Bool) async {
+        let mayPlan = Mutex(false)
+        let room = Room([], items: SteeringTests.page)
+        let model = room.bench.model([{ h in
+            while !mayPlan.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+            return [.action(.type("milk", into: h.find("Body")))]
+        }, finish("ok"), finish("ok")])
+        await room.listen()
+        await room.say("write milk")
+        await room.bench.until { $0.sendingTo != nil }
+        room.voice.understand(String(words.prefix(4)))
+        await room.bench.until("it hears") { $0.hearing?.text.isEmpty == false }
+        mayPlan.withLock { $0 = true }
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(room.bench.last.steps == 0 && room.bench.last.phase == .working, "a step in the middle of the sentence")
+        await room.say(words)
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.steps == (adds ? 1 : 0))
+        #expect(model.calls.last?.userWords == ["write milk", words] && model.calls.count == 2)
+    }
+
+    /// Between the end of a sentence and its final words nothing slips through, however long the recognizer takes.
+    @Test func noStepSlipsInBeforeTheFinalWords() async {
+        let mayPlan = Mutex(false)
+        let room = Room([], items: SteeringTests.page, voice: ScriptedVoice { _ in nil })
+        let model = room.bench.model([{ h in
+            while !mayPlan.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+            return [.action(.type("milk", into: h.find("Body")))]
+        }, finish("ok")])
+        await room.listen()
+        await room.session.send(.submit("write milk"))
+        await room.bench.until { $0.sendingTo != nil }
+        room.voice.understand("no, write eggs")
+        await room.bench.until("it hears") { $0.hearing?.text.isEmpty == false }
+        // Silence ends the sentence, and the last word is not there yet.
+        await room.until(passing: .milliseconds(100)) { room.voice.isOver(1) }
+        mayPlan.withLock { $0 = true }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(room.bench.last.steps == 0)
+        room.voice.understand("no, write eggs", isFinal: true, of: 1)
+        let end = await room.bench.until { $0.ending != nil }
+        #expect(end.steps == 0 && model.calls.last?.userWords == ["write milk", "no, write eggs"])
+    }
+
+    /// Whoever begins to say something and leaves it, or a sentence that is lost, must not leave the task waiting.
+    @Test func aSentenceThatComesToNothingHoldsNothing() async {
+        let mayPlan = Mutex(false)
+        let room = Room([], items: SteeringTests.page)
+        _ = room.bench.model([{ h in
+            while !mayPlan.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+            return [.action(.type("milk", into: h.find("Body")))]
+        }, finish("ok")])
+        await room.listen()
+        await room.say("write milk")
+        await room.bench.until { $0.sendingTo != nil }
+        room.voice.understand("and al")
+        await room.bench.until("it hears") { $0.hearing?.text.isEmpty == false }
+        mayPlan.withLock { $0 = true }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(room.bench.last.steps == 0)
+        room.voice.giveUp()
+        #expect(await room.bench.until { $0.ending != nil }.steps == 1)
+    }
+
+    @Test func aStopDoesNotWaitForTheWords() async {
+        let room = Room([], items: SteeringTests.page)
+        _ = room.bench.model([{ h in try await Task.sleep(for: .milliseconds(30)); return [.action(.type("milk", into: h.find("Body")))] }])
+        await room.listen()
+        await room.say("write milk")
+        room.voice.understand("and al")
+        await room.bench.until("it hears") { $0.hearing?.text == "and al" }
+        try? await Task.sleep(for: .milliseconds(80))
+        await room.session.send(.stop)
+        #expect(room.bench.last.ending == .stopped && room.bench.last.steps == 0)
+    }
+
+    @Test func onlyWhatPlainlyAddsIsAnAddition() {
+        for text in ["and also tell Ann", "Also the one from Tom.", "then close the window", "the blue one too", "after that print it"] { #expect(EarlyStart.adds(text), "\(text)") }
+        for text in ["no, the second one", "and don't send it", "and stop", "the second one", "and only the first", "and wait", "and if it rains", "and undo that", "and"] { #expect(!EarlyStart.adds(text), "\(text)") }
+    }
+
     /// To press fn is one event: the agent hears "the talk key" and "somebody is at the keyboard" in either order, and after a tap
     /// the second may come when the key is up again. Nothing was said, so the task goes on by itself.
     @Test(arguments: ["pause, down, up", "down, pause, up", "down, up, pause"]) func theTalkKeyAloneDoesNotLeaveATaskPaused(_ order: String) async {
@@ -347,7 +440,7 @@ import Testing
     // MARK: Before the sentence is over (F-08)
 
     @Test func anAppBeginsToOpenAfterThreeReportsThatAgree() {
-        func begins(_ reports: String...) -> [String] { var early = EarlyStart(); return reports.compactMap { early.hear($0) } }
+        func begins(_ reports: String...) -> [String] { var early = EarlyStart(steady: .zero); return reports.compactMap { if case .begin(let c) = early.hear($0) { c } else { nil } } }
         #expect(begins("open", "open notes", "open notes and", "Open Notes and write", "open notes and write a", "open notes and write a list") == ["Open Notes"], "once")
         #expect(begins("open notes and", "open notes and", "open notes and") == [], "the same report again is no new one")
         #expect(begins("open notes and", "open nodes and write", "open notes and write a") == [], "they do not agree")
@@ -359,6 +452,35 @@ import Testing
         }
         // The next sentence is a new one.
         #expect(begins("open notes and a", "open notes and a b", "open notes and a b c", "", "open mail and a", "open mail and a b", "open mail and a b c") == ["Open Notes", "Open Mail"])
+    }
+
+    /// ADR-0012: nothing begins on a sentence that is taken back, and what has begun ends.
+    @Test func aRepairAnywhereDropsEarlyWork() {
+        let start = ContinuousClock.now
+        for repaired in ["open mail and no wait open", "open mail and write actually open notes", "open notes and calendar instead", "don't open mail and", "if it rains open mail and", "when ann writes open mail and", "open mail and I mean notes", "open mail and scratch that", "open mail and don’t send"] {
+            var early = EarlyStart(steady: .zero)
+            for n in 1...4 { #expect(early.hear(repaired + String(repeating: " x", count: n), at: start + .seconds(n)) == .nothing, "\(repaired)") }
+        }
+        var early = EarlyStart()
+        #expect(["open mail and", "open mail and write", "open mail and write to"].map { early.hear($0, at: start) } == [.nothing, .nothing, .nothing], "three reports in a burst")
+        #expect(early.hear("open mail and write to", at: start + .milliseconds(290)) == .nothing)
+        #expect(early.hear("open mail and write to", at: start + .milliseconds(300)) == .begin("Open Mail"))
+        #expect(early.hear("open mail and write to ann no", at: start + .seconds(1)) == .drop)
+        #expect(early.hear("open mail and write to ann no open", at: start + .seconds(2)) != .begin("Open Mail"))
+        for plain in ["open notes and write a list", "open mail and tell her that tuesday works"] { #expect(!EarlyStart.isRepaired(plain)) }
+    }
+
+    /// The same through the whole session: the app that hangs while it opens is let go of at the first "no".
+    @Test func aNoInTheMiddleEndsWhatHadBegun() async {
+        let room = Room(voice: ScriptedVoice { _ in "Open Mail and, no, open Notes." })
+        await room.bench.desk.configure { $0.hangs = true }
+        await room.session.send(.talk)
+        await room.until { room.voice.sentence == 1 }
+        await beginning(room)
+        await room.bench.until { $0.phase == .working }
+        room.voice.understand("open mail and write to Ann now no")
+        await room.bench.until { !$0.hasTask && $0.hearing != nil }
+        await room.session.send(.use(.typing))
     }
 
     private func beginning(_ room: Room, _ words: String = "open mail and", then: String = " write to Ann now") async {

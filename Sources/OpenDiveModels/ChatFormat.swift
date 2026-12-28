@@ -50,6 +50,7 @@ struct ChatFormat: WireFormat {
             }
             var parts = (round.trusted + screen).map { ["type": "text", "text": .string($0)] as JSON }
             if let shot = round.shot { parts.append(["type": "image_url", "image_url": ["url": .string(shot.dataURL)]]) }
+            if let signs = round.signs { parts.append(["type": "image_url", "image_url": ["url": .string(signs.dataURL)]]) }
             if !parts.isEmpty { messages.append(["role": "user", "content": .array(parts)]) }
         }
         return messages

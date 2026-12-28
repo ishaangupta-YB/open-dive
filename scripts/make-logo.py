@@ -86,15 +86,15 @@ def layer(body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">{body}</svg>\n'
 
 
-# A quarter of the way down the pointer the water parts it, so that it is the same sign in one colour.
+# The diver alone, as `Logo.glyph`: MenuBar draws it itself, this file is for pages and pictures.
 def template(size=18):
-    side = size * 1.3
-    x, y = (size - side) / 2, (size - side) / 2 - side * .002
-    gap = wave(x, y, side, size, .035), wave(x, y, side, size, -.035)
-    a = pointer(x, y, side)
+    a, k = [(x, y) for x, y in re.findall(r"[ML](-?[\d.]+) (-?[\d.]+)", pointer(0, 0, 1000))], size * .84
+    corners = re.findall(r"(-?[\d.]+) (-?[\d.]+)(?=[AL]|Z|$)", pointer(0, 0, 1000))
+    xs, ys = [float(x) for x, _ in a + corners], [float(y) for _, y in a + corners]
+    grow = k / (max(max(xs) - min(xs), max(ys) - min(ys)) / 1000)
+    x, y = size / 2 - (max(xs) + min(xs)) / 2000 * grow, size / 2 - (max(ys) + min(ys)) / 2000 * grow
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
-  <defs><clipPath id="below"><path d="{gap[0]}"/></clipPath><mask id="above" maskUnits="userSpaceOnUse" x="0" y="0" width="{size}" height="{size}"><path fill="#fff" d="M0 0H{size}V{size}H0Z"/><path fill="#000" d="{gap[1]}"/></mask></defs>
-  <path mask="url(#above)" d="{a}"/><path clip-path="url(#below)" d="{a}"/>
+  <path d="{pointer(x, y, grow)}"/>
 </svg>
 '''
 

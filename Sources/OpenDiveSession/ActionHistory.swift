@@ -23,14 +23,17 @@ public struct ActionRecord: Sendable, Hashable, Identifiable, Codable {
     public var outcome: String
     /// What the person had asked for.
     public var instruction: String
+    /// What a finished task answered, in Markdown and whole. Only in the line that tells how it ended.
+    public var answer: String?
 
-    public init(id: UUID = UUID(), date: Date = Date(), app: String, step: String, outcome: String, instruction: String) {
+    public init(id: UUID = UUID(), date: Date = Date(), app: String, step: String, outcome: String, instruction: String, answer: String? = nil) {
         self.id = id
         self.date = date
         self.app = app
         self.step = step
         self.outcome = outcome
         self.instruction = instruction
+        self.answer = answer
     }
 }
 
@@ -38,14 +41,23 @@ public struct ActionRecord: Sendable, Hashable, Identifiable, Codable {
 /// With debug recording, `debug` beside it holds what the model was sent.
 struct ActionLog: Sendable {
     let folder: PrivateFolder
-    private static let days = "log", debug = "debug"
+    private static let days = "log", debug = "debug", times = "times"
 
     func add(_ record: ActionRecord) throws {
         var record = record
         record.app = ScreenText.clean(record.app, limit: 60)
         (record.step, record.outcome, record.instruction) = (Self.line(record.step, isOurs: true), Self.line(record.outcome), Self.line(record.instruction))
+        record.answer = record.answer.map(Redaction.answer)
         try folder.make(Self.days)
         try folder.append(Self.encoder.encode(record) + Data("\n".utf8), to: "\(Self.days)/\(Self.day(record.date)).jsonl")
+    }
+
+    func add(_ times: SentenceTimes) throws {
+        try folder.make(Self.times)
+        try folder.append(Self.encoder.encode(times) + Data("\n".utf8), to: "\(Self.times)/\(Self.day(times.date)).jsonl")
+    }
+    func sentenceTimes() -> [SentenceTimes] {
+        folder.names(in: Self.times).flatMap { name in (folder.read("\(Self.times)/\(name)") ?? Data()).split(separator: UInt8(ascii: "\n")).compactMap { try? Self.decoder.decode(SentenceTimes.self, from: $0) } }
     }
 
     func records() -> [ActionRecord] {
@@ -58,13 +70,14 @@ struct ActionLog: Sendable {
     func clear() throws {
         try folder.remove(Self.days)
         try folder.remove(Self.debug)
+        try folder.remove(Self.times)
     }
 
     /// Nothing gets older than `days` days. With zero, nothing is kept.
     func deleteOld(keeping days: Int, now: Date = Date()) throws {
         guard days > 0 else { return try clear() }
         let oldest = Self.day(now.addingTimeInterval(-86_400 * Double(days)))
-        for place in [Self.days, Self.debug] {
+        for place in [Self.days, Self.debug, Self.times] {
             for name in folder.names(in: place) where String(name.prefix(oldest.count)) <= oldest { try folder.remove("\(place)/\(name)") }
         }
     }

@@ -91,6 +91,152 @@ extension Live { @Suite struct ExclusionTests {
         #expect(try #require(Pixels(behind.screenshot)).leak() == nil)
     }
 
+    /// Whoever asks from a window of ours means the app behind it (0.3.0 sent "This app is private" and no picture, five times of six).
+    /// One test app plays us. It hides a moment later as the real one does, or it stays.
+    @Test(arguments: [true, false]) func aWindowOfOursIsNeverTheOnlyThingSeen(hides: Bool) async throws {
+        let behind = FixtureApp(), ours = FixtureApp()
+        defer { ours.stop(); behind.stop() }
+        try await behind.start("hidden", in: MacDesktop())
+        try await ours.start("patch", ["100", "300", "300", "200"], in: MacDesktop())
+        let perception = Perception(excluded: [], own: ours.processID), app = try #require(NSRunningApplication(processIdentifier: ours.processID))
+        _ = try await eventually("ours in front") { NSWorkspace.shared.frontmostApplication?.processIdentifier == ours.processID ? true : nil }
+        let hiding = Task { try await Task.sleep(for: .milliseconds(150)); if hides { app.hide() } }
+        let begun = ContinuousClock.now, s = try await perception.observe(.full())
+        let took = (ContinuousClock.now - begun) / .milliseconds(1)
+        _ = try? await hiding.value
+        print("METRIC past_our_window hides=\(hides) ms=\(Int(took))")
+        #expect(s.app.processID == behind.processID && !s.elements.isEmpty, "\(s.app.name) \(s.notes)")
+        #expect(took < 3_000)
+
+        // Stop does not wait for it.
+        guard !hides else { return }
+        let look = Task { try await perception.observe(.elements) }
+        try await Task.sleep(for: .milliseconds(100))
+        let stopped = ContinuousClock.now
+        look.cancel()
+        await #expect(throws: (any Error).self) { try await look.value }
+        #expect(ContinuousClock.now - stopped < .milliseconds(100))
+    }
+
+    private enum Leaving: String, CaseIterable { case stands, quits, hides, minimises, moves }
+    /// macOS sometimes leaves a private window in the picture it gives us (board #97), and we cover it where the window list has it. While a
+    /// window goes away or moves, that list may not have it any more, or have it elsewhere. What counts is the picture we would send.
+    ///
+    /// Once as it is, and once as if macOS never left anything out, which shows whether our own cover is enough.
+    @Test func aPrivateWindowThatGoesAwayIsInNoPicture() async throws {
+        // One for all of it: opened again while it is still going, macOS puts a box over the middle of the screen.
+        try await Task.sleep(for: .seconds(1.5)) // the test before may have had it too
+        let front = try await openApp("/System/Applications/Calculator.app")
+        defer { front.forceTerminate() }
+        for how in Leaving.allCases { for helps in [true, false] { try await watch(how, macOSHelps: helps, behind: front) } }
+    }
+
+    private func watch(_ how: Leaving, macOSHelps: Bool, behind front: NSRunningApplication) async throws {
+        let capture = ScreenCapture { try await ScreenStream.start($0, leavesOut: macOSHelps) }
+        // Our test app has no bundle, so its ID is empty, and so the empty ID stands for it.
+        let perception = Perception(excluded: [""], capture: capture), secret = FixtureApp()
+        defer { secret.stop() }
+        let rounds = Int(ProcessInfo.processInfo.environment["LEAVING_ROUNDS"] ?? "") ?? 3, place = CGPoint(x: 120, y: 140)
+        var pictures = 0, during = 0, leaks: [String] = [], seen = false
+        for round in 0..<rounds {
+            try await secret.start("patch", ["\(Int(place.x))", "\(Int(place.y))", "420", "260", "framed"], in: MacDesktop())
+            let app = try #require(NSRunningApplication(processIdentifier: secret.processID)), element = AXUIElementCreateApplication(secret.processID)
+            let window = try #require(AXTree.element(element, "AXMainWindow") ?? (AXTree.copy(element, "AXWindows") as? [AXUIElement])?.first)
+            #expect(await perception.isPrivate(secret.processID))
+            front.activate()
+            try await Task.sleep(for: .milliseconds(150))
+            if round == 0 { seen = try await leakIsOnScreen() }
+            // Begins at another moment of the picture each time.
+            let act = Task {
+                try await Task.sleep(for: .milliseconds(20 + round * 37 % 240))
+                switch how {
+                case .stands: break
+                case .quits: if round.isMultiple(of: 2) { app.terminate() } else { kill(app.processIdentifier, SIGKILL) }
+                case .hides: app.hide()
+                case .minimises: AXUIElementSetAttributeValue(window, "AXMinimized" as CFString, true as CFTypeRef)
+                case .moves:
+                    for step in 0..<40 {
+                        var to = CGPoint(x: place.x + Double(step % 20) * 30, y: place.y + Double(step % 10) * 20)
+                        if let value = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(window, "AXPosition" as CFString, value) }
+                        try await Task.sleep(for: .milliseconds(12))
+                    }
+                }
+            }
+            let end = ContinuousClock.now + .milliseconds(1_800)
+            while ContinuousClock.now < end {
+                let s = try await perception.observe(.full())
+                guard let shot = s.screenshot, let image = Pixels(shot) else { continue }
+                pictures += 1
+                if let box = image.leak() { leaks.append("round \(round): \(box)") }
+            }
+            _ = try? await act.value
+            during += 1
+        }
+        print("METRIC private_window_\(how.rawValue) macos_helps=\(macOSHelps) times=\(during) pictures=\(pictures) leaks=\(leaks.count) \(leaks.prefix(4))")
+        #expect(seen, "\(how): the window was never on screen")
+        #expect(pictures >= rounds, "\(how): too few pictures to say anything")
+        #expect(await perception.privateWaits > 0, "\(how): it never waited")
+        #expect(leaks.isEmpty, "\(how), macOS helps: \(macOSHelps): \(leaks.count) of \(pictures): \(leaks.prefix(4))")
+    }
+
+    /// The Dock draws a small picture of every minimised window, and no list of windows has it (board #106).
+    @Test func aMinimisedPrivateWindowIsNotInTheDocksPicture() async throws {
+        try await Task.sleep(for: .seconds(1.5))
+        let front = try await openApp("/System/Applications/Calculator.app"), secret = FixtureApp(), before = DockTiles.minimised().count
+        defer { secret.stop(); front.forceTerminate() }
+        try await secret.start("patch", ["120", "140", "420", "260", "framed"], in: MacDesktop())
+        let app = AXUIElementCreateApplication(secret.processID)
+        let window = try #require(AXTree.element(app, "AXMainWindow") ?? (AXTree.copy(app, "AXWindows") as? [AXUIElement])?.first)
+        front.activate()
+        AXUIElementSetAttributeValue(window, "AXMinimized" as CFString, true as CFTypeRef)
+        // It grows into its place.
+        let tile = try await eventually("a small picture in the Dock") {
+            let one = DockTiles.minimised(), all = one.count > before ? one : []
+            try await Task.sleep(for: .milliseconds(400))
+            return all.last.flatMap { DockTiles.minimised().last == $0 && $0.size.width > 10 ? $0 : nil }
+        }
+        let screen = CGDisplayBounds(CGMainDisplayID())
+        func leaks(_ p: Pixels) -> Int {
+            let scale = Double(p.width) / screen.width
+            var count = 0
+            for y in Int(tile.minY * scale)..<Int(tile.maxY * scale) { for x in Int(tile.minX * scale)..<Int(tile.maxX * scale) {
+                let c = p.color(x, y)
+                if c.r > 150, c.g < 120, c.b > 150 { count += 1 }
+            } }
+            return count
+        }
+        let real = leaks(try await unprotectedPicture()), perception = Perception(excluded: [""])
+        let start = ContinuousClock.now
+        for _ in 0..<50 { _ = DockTiles.minimised() }
+        let cost = (ContinuousClock.now - start) / .milliseconds(50)
+        let sent = leaks(try #require(Pixels(try await perception.pictured().screenshot)))
+        print("METRIC dock_tile frame=\(tile) on_screen=\(real) sent=\(sent) ask_ms=\(cost)")
+        #expect(real > 50, "the Dock shows nothing of it, so this says nothing")
+        #expect(sent == 0)
+    }
+
+    /// The wait is only for what is kept from us. Ordinary apps that start, move and go must not cost a picture.
+    @Test func ordinaryWindowsDoNotDelayThePicture() async throws {
+        let perception = Perception(excluded: ["com.apple.calculator"]), other = FixtureApp()
+        defer { other.stop() }
+        var pictures = 0
+        for round in 0..<4 {
+            let look = Task { () async -> Int in
+                var count = 0
+                while !Task.isCancelled { if let s = try? await perception.observe(.full()), s.screenshot != nil { count += 1 } }
+                return count
+            }
+            try await other.start("patch", ["\(100 + round * 40)", "140", "300", "200", "plain", "framed"], in: MacDesktop())
+            try await Task.sleep(for: .milliseconds(400))
+            other.stop()
+            try await Task.sleep(for: .milliseconds(200))
+            look.cancel()
+            pictures += await look.value
+        }
+        print("METRIC ordinary_windows pictures=\(pictures) waits=\(await perception.privateWaits)")
+        #expect(await perception.privateWaits == 0 && pictures > 4)
+    }
+
     /// A real administrator prompt, found by the name the window server gives and not by our own list.
     @Test func authenticationPromptsAreHidden() async throws {
         // Something the prompt cannot be mistaken for, whatever else is on this desktop.

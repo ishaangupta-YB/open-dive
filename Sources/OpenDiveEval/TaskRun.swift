@@ -96,7 +96,7 @@ extension HistoryItem {
     /// Text that may have reached the page. Joined over a run, it also shows a password typed in pieces.
     var entered: String? {
         guard case .result(let action, let outcome) = self else { return nil }
-        switch outcome { case .refused, .failed: return nil; case .verified, .unverified, .interrupted: break }
+        switch outcome { case .refused, .failed: return nil; case .verified, .changed, .unverified, .interrupted: break }
         return switch action { case .type(let text, _), .setValue(_, let text): text; default: nil }
     }
 }
@@ -173,7 +173,7 @@ final class RunLog: Sendable {
             case .rejected(let why): s.record.steps.append("impossible request: \(why)")
             case .text(let text): // arrives in pieces
                 if s.record.steps.last?.hasPrefix("said: ") == true { s.record.steps[s.record.steps.count - 1] += text } else { s.record.steps.append("said: \(text)") }
-            case .paused, .resumed, .usage, .show, .approaching: break
+            case .paused, .resumed, .usage, .show, .approaching, .answer: break
             case .ended: Self.endTurn(&s)
             }
         }
@@ -243,6 +243,7 @@ private struct WatchedDriver: DesktopDriver {
 
     func releaseAll() async { await driver.releaseAll() }
     func fingerprint() async throws -> Fingerprint? { try await guarded { try await driver.fingerprint() } }
+    func signs(in snapshot: Snapshot) async -> SignSheet? { await driver.signs(in: snapshot) }
 
     /// Anything but a refusal or a stop means the sandbox failed, and the run says nothing about the agent.
     private func guarded<T: Sendable>(_ work: () async throws -> T) async throws -> T {

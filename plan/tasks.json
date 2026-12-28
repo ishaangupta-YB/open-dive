@@ -458,7 +458,7 @@
    "id": "P3B-B",
    "phase": "3B",
    "title": "Answers grow and are never rewritten",
-   "status": "todo",
+   "status": "done",
    "depends": [
     "P2-D",
     "P2-B"
@@ -485,7 +485,7 @@
    "id": "P3B-C",
    "phase": "3B",
    "title": "Honest steps and certain repairs",
-   "status": "todo",
+   "status": "done",
    "depends": [
     "P1-B",
     "P1-D",
@@ -512,7 +512,7 @@
    "id": "P3B-D",
    "phase": "3B",
    "title": "The measuring stick: real Mac apps",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P1-E"
    ],
@@ -586,7 +586,7 @@
    "id": "P3B-G",
    "phase": "3B",
    "title": "It hears and speaks",
-   "status": "todo",
+   "status": "doing",
    "depends": [
     "P2-D"
    ],
@@ -675,8 +675,7 @@
    "title": "It looks right: menu bar, one sign, settings",
    "status": "todo",
    "depends": [
-    "P2-C",
-    "P3B-B"
+    "P2-C"
    ],
    "owns": [
     "Sources/OpenDiveApp/Settings/",

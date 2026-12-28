@@ -22,14 +22,20 @@ public actor MacDesktop: DesktopDriver {
     /// Files copied by us, and the clipboard's count then: anything copied since makes them worthless.
     private var copied: (files: FileDrag, count: Int)?
     private let access: @Sendable () -> ControlAccess
+    /// Off only to compare with.
+    private nonisolated let showsSigns: Bool
 
     /// `excluded` apps are never read, captured or controlled, in addition to those that hold secrets.
-    public init(excluded: Set<String> = []) { self.init(excluded: excluded) { Permissions.accessibility } }
+    public init(excluded: Set<String> = [], showsSigns: Bool = true, isSharp: Bool = false) { self.init(excluded: excluded, showsSigns: showsSigns, isSharp: isSharp) { Permissions.accessibility } }
 
-    init(excluded: Set<String> = [], access: @escaping @Sendable () -> ControlAccess) {
+    init(excluded: Set<String> = [], showsSigns: Bool = true, isSharp: Bool = false, access: @escaping @Sendable () -> ControlAccess) {
         self.access = access
-        perception = Perception(excluded: excluded)
+        self.showsSigns = showsSigns
+        perception = Perception(excluded: excluded, isSharp: isSharp)
     }
+
+    /// How many of the last looks (fifty at most, since the app was started) brought a picture. The model is blind without one.
+    public nonisolated func lookRecord() async -> (seen: Int, of: Int) { await perception.lookRecord }
 
     /// Outside the actor on purpose: it must work while an accessibility call is stuck.
     public nonisolated func releaseAll() async {
@@ -52,6 +58,7 @@ public actor MacDesktop: DesktopDriver {
         return snapshot
     }
     public nonisolated func fingerprint() async throws -> Fingerprint? { try await perception.fingerprint() }
+    public nonisolated func signs(in snapshot: Snapshot) async -> SignSheet? { showsSigns ? await perception.signs(in: snapshot) : nil }
     public nonisolated func apply(_ preferences: Preferences) async {
         input.pace.withLock { $0 = preferences.pace }
         perception.apply(preferences)
@@ -96,7 +103,8 @@ public actor MacDesktop: DesktopDriver {
             }
             // A press on an icon does nothing that can be relied on.
             let file = access == .full ? snapshot.file(at: target) : nil
-            if isPlain, file == nil, isElement || access != .full, try self.press(check, button) { return }
+            // An entry of a menu is pressed also when the model gave a point: Chrome closes the menu of a page on a real click and chooses nothing.
+            if isPlain, file == nil, isElement || access != .full || check.role == "MenuItem" && button == .left, try self.press(check, button) { return }
             if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
                 _ = try await focus(check, atEnd: isElement)
                 return
@@ -133,7 +141,11 @@ public actor MacDesktop: DesktopDriver {
             }, along: a.inFront, drop: b.readyToClick)
             try await files?.arrive { Perception.front().map { $0.processID != snapshot.app.processID || $0.windowID != snapshot.app.windowID } ?? true }
         case .scroll(let target, let dx, let dy):
-            let check = try await self.check(target, in: snapshot, access)
+            var check = try await self.check(target, in: snapshot, access)
+            if case .element(let id) = target, let e = snapshot.element(id), let part = snapshot.scrollPlace(e), !part.size.isEmpty {
+                // Not every look has a picture that says how large the screen is.
+                check.point = (WindowServer.display(showing: part).flatMap { part.intersection($0.frame) } ?? part).center
+            }
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
@@ -312,7 +324,9 @@ public actor MacDesktop: DesktopDriver {
         let keepsBreaks = !takesKeys && check.role == "TextArea"
         let fitsOneField = keepsBreaks || !text.contains { $0.isNewline || $0 == "\t" }
         // Long text goes in larger pieces, about forty, so that it takes a second or so and can still be stopped.
-        let units = TypingUnit.split(text, limit: !takesKeys && fitsOneField ? max(16, text.utf16.count / 40) : 16, keepsBreaks: keepsBreaks)
+        // The parts of a date take one character for each key, and of a longer piece only the first: "17041991" became day 1.
+        let isPart = Self.partRoles.contains(check.role)
+        let units = TypingUnit.split(text, limit: isPart ? 1 : !takesKeys && fitsOneField ? max(16, text.utf16.count / 40) : 16, keepsBreaks: keepsBreaks)
         for unit in units {
             switch (unit, entry) {
             case (.text(let s), .insertion): try enter(s, as: "AXSelectedText", check)
@@ -330,6 +344,12 @@ public actor MacDesktop: DesktopDriver {
             }
             // What has been posted cannot be taken back, so never get far ahead of the app.
             try await Task.sleep(for: input.pace.withLock { $0 }.typing)
+            // Chrome goes on to the month by itself once the day is full. Only within the same date.
+            if isPart {
+                try await Task.sleep(for: .milliseconds(60))
+                let now = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
+                if Self.partRoles.contains(now.role), let a = now.element, let b = check.element, let c = AXTree.element(a, "AXParent"), let d = AXTree.element(b, "AXParent"), CFEqual(c, d) { check = now }
+            }
         }
         if case .value(let before, let after) = entry { try await keepQuotes(before + entered + after, check) }
         if case .keys = entry { try await Task.sleep(for: Self.keysAreRead) }
@@ -396,8 +416,16 @@ public actor MacDesktop: DesktopDriver {
             }
         }
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
+        let isInPage = check.element?.isInWebPage == true
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
-        if let now = try await wait(focused) {
+        // Chrome can take longer than a quarter of a second to say so, above all in a window that has just come up.
+        var now = try await wait(tries: isInPage ? 100 : 25, focused)
+        if now == nil, isInPage, Self.textRoles.contains(check.role) {
+            // Such a window can also swallow the first click. A second one, a second later, does nothing to a field but give it the focus.
+            try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
+            now = try await wait(tries: 100, focused)
+        }
+        if let now {
             if atEnd, let element = now.element, !element.isInWebPage { try select(from: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0, in: element) }
             return (now, true)
         }
@@ -413,8 +441,9 @@ public actor MacDesktop: DesktopDriver {
     }
 
     /// Apps answer a little late, some on the next turn of their main thread.
-    private func wait<T>(_ answer: () -> T?) async throws -> T? {
-        for _ in 0..<25 {
+    private func wait<T>(_ answer: () -> T?) async throws -> T? { try await wait(tries: 25, answer) }
+    private func wait<T>(tries: Int, _ answer: () -> T?) async throws -> T? {
+        for _ in 0..<tries {
             if let found = answer() { return found }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -422,6 +451,7 @@ public actor MacDesktop: DesktopDriver {
     }
 
     private static let controlRoles: Set<String> = ["Button", "Link", "MenuItem", "MenuButton", "PopUpButton", "CheckBox", "RadioButton"]
+    private static let partRoles: Set<String> = ["Incrementor", "DateTimeArea", "DateField", "TimeField"]
     private static let textRoles: Set<String> = ["TextField", "TextArea", "ComboBox", "SearchField"]
 
     private func set(_ id: ElementID, to text: String, in snapshot: Snapshot, _ access: ControlAccess) async throws {
@@ -442,13 +472,61 @@ public actor MacDesktop: DesktopDriver {
             // the new text came after the old instead of in its place.
             return try await write(text, into: field, isNew: false, access)
         }
-        if check.role == "PopUpButton" { return try await choose(text, from: check) }
+        if check.role == "PopUpButton" { return element.isInWebPage && access == .full ? try await chooseInPage(text, from: check, in: snapshot) : try await choose(text, from: check) }
         let value: CFTypeRef = if AXTree.copy(element, "AXValue") is NSNumber, let n = Double(text) { n as CFNumber } else { text as CFString }
         try check.readyToPress()
         let error = try input.effect { AXUIElementSetAttributeValue(element, "AXValue" as CFString, value) }
+        // Browsers say yes to a new value for a slider and leave it where it was. Its two steps they do take.
+        if check.role == "Slider", error != .cannotComplete, let wanted = Double(text) { return try await slide(element, to: wanted, check) }
         guard error != .success, error != .cannotComplete else { return }
         try TargetCheck.refuse(error, check.app)
         throw DriverError.unsupported("this field cannot be set directly")
+    }
+
+    /// One step after the other, as with the arrow keys, until it is there or as near as its steps allow.
+    private func slide(_ slider: AXUIElement, to wanted: Double, _ check: TargetCheck) async throws {
+        func now() -> Double? { (AXTree.copy(slider, "AXValue") as? NSNumber)?.doubleValue }
+        guard var at = now() else { throw DriverError.unsupported("this slider does not say where it stands") }
+        for _ in 0..<200 where at != wanted {
+            let step = at < wanted ? "AXIncrement" : "AXDecrement"
+            try check.readyToPress()
+            guard try input.effect({ AXUIElementPerformAction(slider, step as CFString) }) == .success else { break }
+            // Chrome tells the new value more than half a second later.
+            var next = at
+            for _ in 0..<100 where next == at { try await Task.sleep(for: .milliseconds(20)); next = now() ?? at }
+            guard next != at else { break }
+            // Its steps are too large to meet it. Nearest is best.
+            let isPast = (at < wanted) != (next < wanted) && next != wanted
+            if isPast, abs(next - wanted) >= abs(at - wanted) { _ = try input.effect { AXUIElementPerformAction(slider, (step == "AXIncrement" ? "AXDecrement" : "AXIncrement") as CFString) }; return }
+            at = next
+            if isPast { return }
+        }
+        guard at == wanted else { throw DriverError.partlyDone("the slider stands at \(at.formatted(.number.grouping(.never))) and goes no further; drag it or use the arrow keys") }
+    }
+
+    /// The same for a page. Chrome says only late, and not always, that its list belongs to the button, and what lies at a place it answers
+    /// from memory. So this looks at the screen again, as the model would between two steps, and presses what is new there.
+    private func chooseInPage(_ name: String, from check: TargetCheck, in snapshot: Snapshot) async throws {
+        guard let button = check.element else { throw DriverError.noSuchTarget }
+        guard AXTree.copy(button, "AXValue") as? String != name else { return }
+        let old = Set(snapshot.elements.filter { $0.role == "MenuItem" }.map { "\($0.label) \($0.frame.map { "\($0)" } ?? "")" })
+        guard try press(check, .left) else { throw DriverError.unsupported("this pop-up does not open; click it") }
+        var entries: [UIElement] = []
+        for _ in 0..<6 where !entries.contains(where: { !$0.label.isEmpty }) {
+            // Pressed as soon as it can be read, the list closes and nothing has been chosen.
+            try await Task.sleep(for: .milliseconds(300))
+            entries = try await perception.observe(.elements).elements.filter { $0.role == "MenuItem" && !old.contains("\($0.label) \($0.frame.map { "\($0)" } ?? "")") }
+        }
+        guard !entries.isEmpty else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
+        let hits = entries.filter { $0.label == name }
+        guard hits.count == 1, hits[0].isEnabled else {
+            try await press(.escape, [], check: TargetCheck(app: check.app, mustBeInFront: true), .full)
+            throw DriverError.unsupported("nothing was chosen: the pop-up has no single entry with that exact name, but these: \(entries.map(\.label).filter { !$0.isEmpty }.prefix(30).joined(separator: ", "))")
+        }
+        let entry = try await perception.handle(hits[0].id).ref
+        try check.inFront()
+        try check.unchanged()
+        try TargetCheck.refuse(input.effect { AXUIElementPerformAction(entry, "AXPress" as CFString) }, check.app)
     }
 
     /// Opens a pop-up and presses the entry with exactly this name, as a person would. Anything else closes it again.

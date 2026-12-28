@@ -75,8 +75,8 @@ import OpenDiveCore
     }
 
     private static func sign(_ center: CGPoint, _ size: Double, _ ink: NSColor) -> CALayer {
-        let layer = shape(Pointer.path(size), fill: ink)
-        layer.position = CGPoint(x: center.x - size * 0.45, y: center.y - size * 0.45)
+        let layer = shape(LogoShape.path(Logo.glyph, size), fill: ink)
+        layer.position = CGPoint(x: center.x - size / 2, y: center.y - size / 2)
         return layer
     }
 

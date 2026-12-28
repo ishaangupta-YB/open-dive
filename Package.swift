@@ -27,7 +27,7 @@ var targets: [Target] = [
     .testTarget(name: "OpenDiveEvalTests", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveTestKit"]),
     .executableTarget(name: "OpenDiveEvalCLI", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveModels"]),
     // The voice bake-off: the same recordings for every engine. On a Mac also with the one of macOS. Never shipped.
-    .executableTarget(name: "OpenDiveVoiceBench", dependencies: ["OpenDiveCore", "OpenDiveVoice"] + macOnly, path: "eval/voice", exclude: ["commands.json", "speak.sh"]),
+    .executableTarget(name: "OpenDiveVoiceBench", dependencies: ["OpenDiveCore", "OpenDiveVoice"] + macOnly, path: "eval/voice", exclude: ["commands.json", "speak.sh", "record.html", "sentences.py", "sentences.json", "early.py", "partials.json"]),
 ]
 var products: [Product] = [
     .library(name: "OpenDiveCore", targets: ["OpenDiveCore"]),
@@ -36,14 +36,16 @@ var products: [Product] = [
 
 #if os(macOS)
 targets += [
-    .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore", "OpenDiveVoice"]),
+    .target(name: "OpenDiveMac", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveVoice"]),
     .target(name: "OpenDiveApp", dependencies: ["OpenDiveCore", "OpenDiveModels", "OpenDiveSession", "OpenDiveVoice", "OpenDiveMac"]),
     // Two lines. Everything is in the library, so that tests and the stage can use it too.
     .executableTarget(name: "OpenDiveLauncher", dependencies: ["OpenDiveApp"]),
     // Shows one window in one state for tests and pictures. Never shipped.
     .executableTarget(name: "OpenDiveStage", dependencies: ["OpenDiveApp", "OpenDiveTestKit"], path: "Fixtures/App"),
     // The Phase 2 gate: real tasks in real Mac apps, with a real model, judged by code. Never shipped.
-    .executableTarget(name: "OpenDiveMacGate", dependencies: ["OpenDiveCore", "OpenDiveMac", "OpenDiveModels", "OpenDiveSession"], path: "eval/mac", exclude: ["form.py"]),
+    .executableTarget(name: "OpenDiveMacGate", dependencies: ["OpenDiveCore", "OpenDiveMac", "OpenDiveModels", "OpenDiveSession"], path: "eval/mac", exclude: ["form.py", "standin.py", "summary.py"]),
+    // Saves screens of real apps for eval/divemac. Never shipped.
+    .executableTarget(name: "OpenDiveRecorder", dependencies: ["OpenDiveCore", "OpenDiveMac"], path: "eval/divemac", exclude: ["README.md", "scenes.json", "questions.json", "content.py", "items.py", "actions.py"]),
     // A test app the Mac tests launch. Never shipped.
     .executableTarget(name: "OpenDiveFixture", path: "Fixtures/Mac"),
     .testTarget(name: "OpenDiveMacTests", dependencies: ["OpenDiveMac", "OpenDiveTestKit", "OpenDiveFixture"]),
