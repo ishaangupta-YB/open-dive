@@ -27,7 +27,7 @@ var targets: [Target] = [
     .testTarget(name: "OpenDiveEvalTests", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveTestKit"]),
     .executableTarget(name: "OpenDiveEvalCLI", dependencies: ["OpenDiveEval", "OpenDiveRemote", "OpenDiveModels"]),
     // The voice bake-off: the same recordings for every engine. On a Mac also with the one of macOS. Never shipped.
-    .executableTarget(name: "OpenDiveVoiceBench", dependencies: ["OpenDiveCore", "OpenDiveVoice"] + macOnly, path: "eval/voice", exclude: ["commands.json", "speak.sh", "record.html"]),
+    .executableTarget(name: "OpenDiveVoiceBench", dependencies: ["OpenDiveCore", "OpenDiveVoice"] + macOnly, path: "eval/voice", exclude: ["commands.json", "speak.sh", "record.html", "sentences.py", "sentences.json"]),
 ]
 var products: [Product] = [
     .library(name: "OpenDiveCore", targets: ["OpenDiveCore"]),

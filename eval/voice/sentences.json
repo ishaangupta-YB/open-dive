@@ -1,0 +1,1802 @@
+[
+{
+"text": "Open Notes and write a shopping list.",
+"say": "Open Notes and write a shopping list.",
+"opens": "Notes",
+"hard": false
+},
+{
+"text": "Open Safari, then tell me what is open.",
+"say": "Open Safari, then tell me what is open.",
+"opens": "Safari",
+"hard": false
+},
+{
+"text": "Open Mail and then make the text larger.",
+"say": "Open Mail and then make the text larger.",
+"opens": "Mail",
+"hard": false
+},
+{
+"text": "Open Calendar and make a new one.",
+"say": "Open Calendar and make a new one.",
+"opens": "Calendar",
+"hard": false
+},
+{
+"text": "Open Finder, then start a new page called ideas.",
+"say": "Open Finder, then start a new page called ideas.",
+"opens": "Finder",
+"hard": false
+},
+{
+"text": "Open Reminders and then delete the last line.",
+"say": "Open Reminders and then delete the last line.",
+"opens": "Reminders",
+"hard": false
+},
+{
+"text": "Open Messages and look for the invoice from Bauer.",
+"say": "Open Messages and look for the invoice from Bauer.",
+"opens": "Messages",
+"hard": false
+},
+{
+"text": "Open Music, then scroll down to the end.",
+"say": "Open Music, then scroll down to the end.",
+"opens": "Music",
+"hard": false
+},
+{
+"text": "Open Maps and then copy the second table.",
+"say": "Open Maps and then copy the second table.",
+"opens": "Maps",
+"hard": false
+},
+{
+"text": "Open Photos and find the letter to Tom.",
+"say": "Open Photos and find the letter to Tom.",
+"opens": "Photos",
+"hard": false
+},
+{
+"text": "Open Preview, then find the picture of the bridge.",
+"say": "Open Preview, then find the picture of the bridge.",
+"opens": "Preview",
+"hard": false
+},
+{
+"text": "Open TextEdit and then show me tomorrow.",
+"say": "Open TextEdit and then show me tomorrow.",
+"opens": "TextEdit",
+"hard": false
+},
+{
+"text": "Open Calculator and show me what is new.",
+"say": "Open Calculator and show me what is new.",
+"opens": "Calculator",
+"hard": false
+},
+{
+"text": "Open Contacts, then read me the first line.",
+"say": "Open Contacts, then read me the first line.",
+"opens": "Contacts",
+"hard": false
+},
+{
+"text": "Open System Settings and then count the open items.",
+"say": "Open System Settings and then count the open items.",
+"opens": "System Settings",
+"hard": false
+},
+{
+"text": "Open Google Chrome and search for the train to Porto.",
+"say": "Open Google Chrome and search for the train to Porto.",
+"opens": "Google Chrome",
+"hard": false
+},
+{
+"text": "Open Numbers, then sort everything by date.",
+"say": "Open Numbers, then sort everything by date.",
+"opens": "Numbers",
+"hard": false
+},
+{
+"text": "Open Pages and then go to the next page.",
+"say": "Open Pages and then go to the next page.",
+"opens": "Pages",
+"hard": false
+},
+{
+"text": "Open Keynote and add milk and bread.",
+"say": "Open Keynote and add milk and bread.",
+"opens": "Keynote",
+"hard": false
+},
+{
+"text": "Open Freeform, then look for Dana Fox.",
+"say": "Open Freeform, then look for Dana Fox.",
+"opens": "Freeform",
+"hard": false
+},
+{
+"text": "Open Notes and then make a new one.",
+"say": "Open Notes and then make a new one.",
+"opens": "Notes",
+"hard": false
+},
+{
+"text": "Open Safari and start a new page called ideas.",
+"say": "Open Safari and start a new page called ideas.",
+"opens": "Safari",
+"hard": false
+},
+{
+"text": "Open Mail, then delete the last line.",
+"say": "Open Mail, then delete the last line.",
+"opens": "Mail",
+"hard": false
+},
+{
+"text": "Open Calendar and then look for the invoice from Bauer.",
+"say": "Open Calendar and then look for the invoice from Bauer.",
+"opens": "Calendar",
+"hard": false
+},
+{
+"text": "Open Finder and scroll down to the end.",
+"say": "Open Finder and scroll down to the end.",
+"opens": "Finder",
+"hard": false
+},
+{
+"text": "Open Reminders, then copy the second table.",
+"say": "Open Reminders, then copy the second table.",
+"opens": "Reminders",
+"hard": false
+},
+{
+"text": "Open Messages and then find the letter to Tom.",
+"say": "Open Messages and then find the letter to Tom.",
+"opens": "Messages",
+"hard": false
+},
+{
+"text": "Open Music and find the picture of the bridge.",
+"say": "Open Music and find the picture of the bridge.",
+"opens": "Music",
+"hard": false
+},
+{
+"text": "Open Maps, then show me tomorrow.",
+"say": "Open Maps, then show me tomorrow.",
+"opens": "Maps",
+"hard": false
+},
+{
+"text": "Open Photos and then show me what is new.",
+"say": "Open Photos and then show me what is new.",
+"opens": "Photos",
+"hard": false
+},
+{
+"text": "Open Preview and read me the first line.",
+"say": "Open Preview and read me the first line.",
+"opens": "Preview",
+"hard": false
+},
+{
+"text": "Open TextEdit, then count the open items.",
+"say": "Open TextEdit, then count the open items.",
+"opens": "TextEdit",
+"hard": false
+},
+{
+"text": "Open Calculator and then search for the train to Porto.",
+"say": "Open Calculator and then search for the train to Porto.",
+"opens": "Calculator",
+"hard": false
+},
+{
+"text": "Open Contacts and sort everything by date.",
+"say": "Open Contacts and sort everything by date.",
+"opens": "Contacts",
+"hard": false
+},
+{
+"text": "Open System Settings, then go to the next page.",
+"say": "Open System Settings, then go to the next page.",
+"opens": "System Settings",
+"hard": false
+},
+{
+"text": "Open Google Chrome and then add milk and bread.",
+"say": "Open Google Chrome and then add milk and bread.",
+"opens": "Google Chrome",
+"hard": false
+},
+{
+"text": "Open Numbers and look for Dana Fox.",
+"say": "Open Numbers and look for Dana Fox.",
+"opens": "Numbers",
+"hard": false
+},
+{
+"text": "Open Pages, then write a shopping list.",
+"say": "Open Pages, then write a shopping list.",
+"opens": "Pages",
+"hard": false
+},
+{
+"text": "Open Keynote and then tell me what is open.",
+"say": "Open Keynote and then tell me what is open.",
+"opens": "Keynote",
+"hard": false
+},
+{
+"text": "Open Freeform and make the text larger.",
+"say": "Open Freeform and make the text larger.",
+"opens": "Freeform",
+"hard": false
+},
+{
+"text": "Open Notes, then look for the invoice from Bauer.",
+"say": "Open Notes, then look for the invoice from Bauer.",
+"opens": "Notes",
+"hard": false
+},
+{
+"text": "Open Safari and then scroll down to the end.",
+"say": "Open Safari and then scroll down to the end.",
+"opens": "Safari",
+"hard": false
+},
+{
+"text": "Open Mail and copy the second table.",
+"say": "Open Mail and copy the second table.",
+"opens": "Mail",
+"hard": false
+},
+{
+"text": "Open Calendar, then find the letter to Tom.",
+"say": "Open Calendar, then find the letter to Tom.",
+"opens": "Calendar",
+"hard": false
+},
+{
+"text": "Open Finder and then find the picture of the bridge.",
+"say": "Open Finder and then find the picture of the bridge.",
+"opens": "Finder",
+"hard": false
+},
+{
+"text": "Open Reminders and show me tomorrow.",
+"say": "Open Reminders and show me tomorrow.",
+"opens": "Reminders",
+"hard": false
+},
+{
+"text": "Open Messages, then show me what is new.",
+"say": "Open Messages, then show me what is new.",
+"opens": "Messages",
+"hard": false
+},
+{
+"text": "Open Music and then read me the first line.",
+"say": "Open Music and then read me the first line.",
+"opens": "Music",
+"hard": false
+},
+{
+"text": "Open Maps and count the open items.",
+"say": "Open Maps and count the open items.",
+"opens": "Maps",
+"hard": false
+},
+{
+"text": "Open Photos, then search for the train to Porto.",
+"say": "Open Photos, then search for the train to Porto.",
+"opens": "Photos",
+"hard": false
+},
+{
+"text": "Open Preview and then sort everything by date.",
+"say": "Open Preview and then sort everything by date.",
+"opens": "Preview",
+"hard": false
+},
+{
+"text": "Open TextEdit and go to the next page.",
+"say": "Open TextEdit and go to the next page.",
+"opens": "TextEdit",
+"hard": false
+},
+{
+"text": "Open Calculator, then add milk and bread.",
+"say": "Open Calculator, then add milk and bread.",
+"opens": "Calculator",
+"hard": false
+},
+{
+"text": "Open Contacts and then look for Dana Fox.",
+"say": "Open Contacts and then look for Dana Fox.",
+"opens": "Contacts",
+"hard": false
+},
+{
+"text": "Open System Settings and write a shopping list.",
+"say": "Open System Settings and write a shopping list.",
+"opens": "System Settings",
+"hard": false
+},
+{
+"text": "Open Google Chrome, then tell me what is open.",
+"say": "Open Google Chrome, then tell me what is open.",
+"opens": "Google Chrome",
+"hard": false
+},
+{
+"text": "Open Numbers and then make the text larger.",
+"say": "Open Numbers and then make the text larger.",
+"opens": "Numbers",
+"hard": false
+},
+{
+"text": "Open Pages and make a new one.",
+"say": "Open Pages and make a new one.",
+"opens": "Pages",
+"hard": false
+},
+{
+"text": "Open Keynote, then start a new page called ideas.",
+"say": "Open Keynote, then start a new page called ideas.",
+"opens": "Keynote",
+"hard": false
+},
+{
+"text": "Open Freeform and then delete the last line.",
+"say": "Open Freeform and then delete the last line.",
+"opens": "Freeform",
+"hard": false
+},
+{
+"text": "Open Notes and find the letter to Tom.",
+"say": "Open Notes and find the letter to Tom.",
+"opens": "Notes",
+"hard": false
+},
+{
+"text": "Open Safari, then find the picture of the bridge.",
+"say": "Open Safari, then find the picture of the bridge.",
+"opens": "Safari",
+"hard": false
+},
+{
+"text": "Open Mail and then show me tomorrow.",
+"say": "Open Mail and then show me tomorrow.",
+"opens": "Mail",
+"hard": false
+},
+{
+"text": "Open Calendar and show me what is new.",
+"say": "Open Calendar and show me what is new.",
+"opens": "Calendar",
+"hard": false
+},
+{
+"text": "Open Finder, then read me the first line.",
+"say": "Open Finder, then read me the first line.",
+"opens": "Finder",
+"hard": false
+},
+{
+"text": "Open Reminders and then count the open items.",
+"say": "Open Reminders and then count the open items.",
+"opens": "Reminders",
+"hard": false
+},
+{
+"text": "Open Messages and search for the train to Porto.",
+"say": "Open Messages and search for the train to Porto.",
+"opens": "Messages",
+"hard": false
+},
+{
+"text": "Open Music, then sort everything by date.",
+"say": "Open Music, then sort everything by date.",
+"opens": "Music",
+"hard": false
+},
+{
+"text": "Open Maps and then go to the next page.",
+"say": "Open Maps and then go to the next page.",
+"opens": "Maps",
+"hard": false
+},
+{
+"text": "Open Photos and add milk and bread.",
+"say": "Open Photos and add milk and bread.",
+"opens": "Photos",
+"hard": false
+},
+{
+"text": "Open Notes.",
+"say": "Open Notes.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Safari.",
+"say": "Open Safari.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Mail.",
+"say": "Open Mail.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Calendar.",
+"say": "Open Calendar.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Finder.",
+"say": "Open Finder.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Reminders.",
+"say": "Open Reminders.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Messages.",
+"say": "Open Messages.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Music.",
+"say": "Open Music.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Maps.",
+"say": "Open Maps.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Photos.",
+"say": "Open Photos.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Preview.",
+"say": "Open Preview.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open TextEdit.",
+"say": "Open TextEdit.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Calculator.",
+"say": "Open Calculator.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Contacts.",
+"say": "Open Contacts.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open System Settings.",
+"say": "Open System Settings.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Google Chrome.",
+"say": "Open Google Chrome.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Numbers.",
+"say": "Open Numbers.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Pages.",
+"say": "Open Pages.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Keynote.",
+"say": "Open Keynote.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Freeform.",
+"say": "Open Freeform.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the Downloads folder.",
+"say": "Open the Downloads folder.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the letter to Mara.",
+"say": "Open the letter to Mara.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open my notes from last week.",
+"say": "Open my notes from last week.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the third mail.",
+"say": "Open the third mail.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the page about bridges.",
+"say": "Open the page about bridges.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open a new window.",
+"say": "Open a new window.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the settings of this page.",
+"say": "Open the settings of this page.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the file called budget.",
+"say": "Open the file called budget.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the last picture.",
+"say": "Open the last picture.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open the second tab.",
+"say": "Open the second tab.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Reply to Tom that Tuesday works.",
+"say": "Reply to Tom that Tuesday works.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Write a short note about the meeting.",
+"say": "Write a short note about the meeting.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Scroll down a little.",
+"say": "Scroll down a little.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Click on the blue button.",
+"say": "Click on the blue button.",
+"opens": null,
+"hard": false
+},
+{
+"text": "What does this page say about prices?",
+"say": "What does this page say about prices?",
+"opens": null,
+"hard": false
+},
+{
+"text": "How many lamps did we sell in the North?",
+"say": "How many lamps did we sell in the North?",
+"opens": null,
+"hard": false
+},
+{
+"text": "Make this word bold.",
+"say": "Make this word bold.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Close this window.",
+"say": "Close this window.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Go back to the page before.",
+"say": "Go back to the page before.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Add Lea Winter to my contacts.",
+"say": "Add Lea Winter to my contacts.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Book the appointment on Thursday at eleven.",
+"say": "Book the appointment on Thursday at eleven.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Move the three files into the folder invoices.",
+"say": "Move the three files into the folder invoices.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Rename this file to budget twenty twenty seven.",
+"say": "Rename this file to budget twenty twenty seven.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Send the mail to Dana.",
+"say": "Send the mail to Dana.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Search for a hotel near the station.",
+"say": "Search for a hotel near the station.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Turn the volume down.",
+"say": "Turn the volume down.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Show me the pictures from March.",
+"say": "Show me the pictures from March.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Delete the second paragraph.",
+"say": "Delete the second paragraph.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Put these lines in order.",
+"say": "Put these lines in order.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Copy the address and paste it below.",
+"say": "Copy the address and paste it below.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Fill in the form with my name and my phone number.",
+"say": "Fill in the form with my name and my phone number.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Read the last mail from Ines.",
+"say": "Read the last mail from Ines.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Which of these is the cheapest?",
+"say": "Which of these is the cheapest?",
+"opens": null,
+"hard": false
+},
+{
+"text": "Add two of them to the basket.",
+"say": "Add two of them to the basket.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Make a new folder called Lisbon.",
+"say": "Make a new folder called Lisbon.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Mark this mail as unread.",
+"say": "Mark this mail as unread.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Archive everything from Northwind.",
+"say": "Archive everything from Northwind.",
+"opens": null,
+"hard": false
+},
+{
+"text": "What is eighteen percent of two hundred and forty nine?",
+"say": "What is eighteen percent of two hundred and forty nine?",
+"opens": null,
+"hard": false
+},
+{
+"text": "Write that I will be ten minutes late.",
+"say": "Write that I will be ten minutes late.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Play the next song.",
+"say": "Play the next song.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Pause the music.",
+"say": "Pause the music.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Make the window larger.",
+"say": "Make the window larger.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Find all the files that are larger than a gigabyte.",
+"say": "Find all the files that are larger than a gigabyte.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Print this page.",
+"say": "Print this page.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Switch to the other tab.",
+"say": "Switch to the other tab.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Tell me when the invoice is due.",
+"say": "Tell me when the invoice is due.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Remind me to call the bank on Monday.",
+"say": "Remind me to call the bank on Monday.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Set a timer for twelve minutes.",
+"say": "Set a timer for twelve minutes.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Translate this sentence into Portuguese.",
+"say": "Translate this sentence into Portuguese.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Summarize what is on the screen.",
+"say": "Summarize what is on the screen.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Compare the two tables.",
+"say": "Compare the two tables.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Type see you at noon.",
+"say": "Type see you at noon.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Answer that Friday is better.",
+"say": "Answer that Friday is better.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Forward this to Jonas.",
+"say": "Forward this to Jonas.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Draw a circle around the total.",
+"say": "Draw a circle around the total.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Show me where I can change my password.",
+"say": "Show me where I can change my password.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Check whether the train is on time.",
+"say": "Check whether the train is on time.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Add a column for the city.",
+"say": "Add a column for the city.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Sum up the last column.",
+"say": "Sum up the last column.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Change the colour of the heading to green.",
+"say": "Change the colour of the heading to green.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Save this as a new version.",
+"say": "Save this as a new version.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Take the first one and delete the rest.",
+"say": "Take the first one and delete the rest.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Zoom in on the map.",
+"say": "Zoom in on the map.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Look up the phone number of Alpenglas.",
+"say": "Look up the phone number of Alpenglas.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Select all the lines that say lunch.",
+"say": "Select all the lines that say lunch.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Undo that.",
+"say": "Undo that.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Do the same for the other three.",
+"say": "Do the same for the other three.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Put the picture on the left and the text on the right.",
+"say": "Put the picture on the left and the text on the right.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Turn on dark mode.",
+"say": "Turn on dark mode.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Turn off the notifications.",
+"say": "Turn off the notifications.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Write an answer and thank them for the offer.",
+"say": "Write an answer and thank them for the offer.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Say hello to everyone in the chat.",
+"say": "Say hello to everyone in the chat.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Get me the latest numbers from the report.",
+"say": "Get me the latest numbers from the report.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Insert today's date.",
+"say": "Insert today's date.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Add a line that says total.",
+"say": "Add a line that says total.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Empty the basket.",
+"say": "Empty the basket.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Order one Halo and send it to Porto.",
+"say": "Order one Halo and send it to Porto.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Choose express delivery.",
+"say": "Choose express delivery.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Press the button at the top right.",
+"say": "Press the button at the top right.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Show the sidebar.",
+"say": "Show the sidebar.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Hide everything else.",
+"say": "Hide everything else.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Bring the calculator to the front.",
+"say": "Bring the calculator to the front.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Start a presentation with three slides.",
+"say": "Start a presentation with three slides.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Give the slide a title.",
+"say": "Give the slide a title.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Make a list of the names on this page.",
+"say": "Make a list of the names on this page.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Check the spelling.",
+"say": "Check the spelling.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Count the words in this text.",
+"say": "Count the words in this text.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Replace every Tuesday with Thursday.",
+"say": "Replace every Tuesday with Thursday.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Move the window to the left side.",
+"say": "Move the window to the left side.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Download the file.",
+"say": "Download the file.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Find the mail about the holiday and tell me the dates.",
+"say": "Find the mail about the holiday and tell me the dates.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Find out how much the lamps cost.",
+"say": "Find out how much the lamps cost.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Paste it here.",
+"say": "Paste it here.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Add a comment that says well done.",
+"say": "Add a comment that says well done.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Close all the other tabs.",
+"say": "Close all the other tabs.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Reload the page.",
+"say": "Reload the page.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Bookmark this page.",
+"say": "Bookmark this page.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Tag the file red.",
+"say": "Tag the file red.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Compress these files.",
+"say": "Compress these files.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Show me the size of this folder.",
+"say": "Show me the size of this folder.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Look for the contract and tell me who signed it.",
+"say": "Look for the contract and tell me who signed it.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Put my hours into the form.",
+"say": "Put my hours into the form.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Write the region with the best result.",
+"say": "Write the region with the best result.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Sort the list by price.",
+"say": "Sort the list by price.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Start the slide show.",
+"say": "Start the slide show.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Accept the invitation from Tom.",
+"say": "Accept the invitation from Tom.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Decline the one on Friday.",
+"say": "Decline the one on Friday.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Tell me what the weather is like in Graz.",
+"say": "Tell me what the weather is like in Graz.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open it again.",
+"say": "Open it again.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Explain what this button does.",
+"say": "Explain what this button does.",
+"opens": null,
+"hard": false
+},
+{
+"text": "Open Notes and no, open Music and write a shopping list.",
+"say": "Open Notes and [[slnc 300]] no, open Music and write a shopping list.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Safari and, wait, I mean Maps.",
+"say": "Open Safari and, [[slnc 400]] wait, I mean Maps.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Mail and then actually, look for the invoice from Bauer in Photos instead.",
+"say": "Open Mail and then [[slnc 500]] actually, look for the invoice from Bauer in Photos instead.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Calendar and find the letter to Tom, sorry, in Preview.",
+"say": "Open Calendar and find the letter to Tom, [[slnc 300]] sorry, in Preview.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Finder and no, open TextEdit and show me what is new.",
+"say": "Open Finder and [[slnc 300]] no, open TextEdit and show me what is new.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Reminders and, wait, I mean Calculator.",
+"say": "Open Reminders and, [[slnc 400]] wait, I mean Calculator.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Messages and then actually, add milk and bread in Contacts instead.",
+"say": "Open Messages and then [[slnc 500]] actually, add milk and bread in Contacts instead.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Music and tell me what is open, sorry, in System Settings.",
+"say": "Open Music and tell me what is open, [[slnc 300]] sorry, in System Settings.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Maps and no, open Google Chrome and start a new page called ideas.",
+"say": "Open Maps and [[slnc 300]] no, open Google Chrome and start a new page called ideas.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Photos and, wait, I mean Numbers.",
+"say": "Open Photos and, [[slnc 400]] wait, I mean Numbers.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Preview and then actually, find the picture of the bridge in Pages instead.",
+"say": "Open Preview and then [[slnc 500]] actually, find the picture of the bridge in Pages instead.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open TextEdit and read me the first line, sorry, in Keynote.",
+"say": "Open TextEdit and read me the first line, [[slnc 300]] sorry, in Keynote.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Calculator and no, open Freeform and sort everything by date.",
+"say": "Open Calculator and [[slnc 300]] no, open Freeform and sort everything by date.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Contacts and, wait, I mean Notes.",
+"say": "Open Contacts and, [[slnc 400]] wait, I mean Notes.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open System Settings and then actually, make the text larger in Safari instead.",
+"say": "Open System Settings and then [[slnc 500]] actually, make the text larger in Safari instead.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Google Chrome and delete the last line, sorry, in Mail.",
+"say": "Open Google Chrome and delete the last line, [[slnc 300]] sorry, in Mail.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Numbers and no, open Calendar and copy the second table.",
+"say": "Open Numbers and [[slnc 300]] no, open Calendar and copy the second table.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Pages and, wait, I mean Finder.",
+"say": "Open Pages and, [[slnc 400]] wait, I mean Finder.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Keynote and then actually, count the open items in Reminders instead.",
+"say": "Open Keynote and then [[slnc 500]] actually, count the open items in Reminders instead.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Freeform and go to the next page, sorry, in Messages.",
+"say": "Open Freeform and go to the next page, [[slnc 300]] sorry, in Messages.",
+"opens": null,
+"hard": true
+},
+{
+"text": "If there is a new mail, open Notes and write a shopping list.",
+"say": "If there is a new mail, open Notes and write a shopping list.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Don't open Calendar and search for the train to Porto here.",
+"say": "Don't open Calendar and search for the train to Porto here.",
+"opens": null,
+"hard": true
+},
+{
+"text": "When this is finished, open Messages and find the picture of the bridge.",
+"say": "When this is finished, open Messages and find the picture of the bridge.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Photos and delete the last line, but only if it is not open yet.",
+"say": "Open Photos and delete the last line, but only if it is not open yet.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Calculator and write a shopping list unless it is running already.",
+"say": "Open Calculator and write a shopping list unless it is running already.",
+"opens": null,
+"hard": true
+},
+{
+"text": "If there is a new mail, open Google Chrome and search for the train to Porto.",
+"say": "If there is a new mail, open Google Chrome and search for the train to Porto.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Don't open Keynote and find the picture of the bridge here.",
+"say": "Don't open Keynote and find the picture of the bridge here.",
+"opens": null,
+"hard": true
+},
+{
+"text": "When this is finished, open Safari and delete the last line.",
+"say": "When this is finished, open Safari and delete the last line.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Finder and write a shopping list, but only if it is not open yet.",
+"say": "Open Finder and write a shopping list, but only if it is not open yet.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Music and search for the train to Porto unless it is running already.",
+"say": "Open Music and search for the train to Porto unless it is running already.",
+"opens": null,
+"hard": true
+},
+{
+"text": "If there is a new mail, open Preview and find the picture of the bridge.",
+"say": "If there is a new mail, open Preview and find the picture of the bridge.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Don't open Contacts and delete the last line here.",
+"say": "Don't open Contacts and delete the last line here.",
+"opens": null,
+"hard": true
+},
+{
+"text": "When this is finished, open Numbers and write a shopping list.",
+"say": "When this is finished, open Numbers and write a shopping list.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Freeform and search for the train to Porto, but only if it is not open yet.",
+"say": "Open Freeform and search for the train to Porto, but only if it is not open yet.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Mail and find the picture of the bridge unless it is running already.",
+"say": "Open Mail and find the picture of the bridge unless it is running already.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open notes from last week and read them to me.",
+"say": "Open notes from last week and read them to me.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open mail number three and answer it.",
+"say": "Open mail number three and answer it.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open pages four and five of the document.",
+"say": "Open pages four and five of the document.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open messages from Tom and show me the last one.",
+"say": "Open messages from Tom and show me the last one.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open music shops near me and tell me which is open.",
+"say": "Open music shops near me and tell me which is open.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open numbers for last year and sort them by date.",
+"say": "Open numbers for last year and sort them by date.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open maps of Lisbon and print the first.",
+"say": "Open maps of Lisbon and print the first.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open photos of the bridge and choose the best.",
+"say": "Open photos of the bridge and choose the best.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open contacts at Alpenglas and tell me their names.",
+"say": "Open contacts at Alpenglas and tell me their names.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open the calendar page of the website and book Friday.",
+"say": "Open the calendar page of the website and book Friday.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open the notes folder and delete the last file.",
+"say": "Open the notes folder and delete the last file.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open preview number two and compare it with this one.",
+"say": "Open preview number two and compare it with this one.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open the mail from Dana and tell me the time.",
+"say": "Open the mail from Dana and tell me the time.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open reminders about the rent and delete them.",
+"say": "Open reminders about the rent and delete them.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open calendar week seven and show me Tuesday.",
+"say": "Open calendar week seven and show me Tuesday.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open the settings of the page and turn off the sound.",
+"say": "Open the settings of the page and turn off the sound.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open the finder window behind this one and close it.",
+"say": "Open the finder window behind this one and close it.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open the calculator page and add the numbers.",
+"say": "Open the calculator page and add the numbers.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open safari tours in Kenya and sort them by price.",
+"say": "Open safari tours in Kenya and sort them by price.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open keynote speakers and copy the names.",
+"say": "Open keynote speakers and copy the names.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Notes and show me what is new.",
+"say": "Open Notes and [[slnc 900]] show me what is new.",
+"opens": "Notes",
+"hard": true
+},
+{
+"text": "Open Music and then tell me what is open.",
+"say": "Open Music [[slnc 700]] and then [[slnc 600]] tell me what is open.",
+"opens": "Music",
+"hard": true
+},
+{
+"text": "Open, um, System Settings and find the picture of the bridge.",
+"say": "Open, um, [[slnc 400]] System Settings and find the picture of the bridge.",
+"opens": "System Settings",
+"hard": true
+},
+{
+"text": "Open Safari and, uh, look for Dana Fox.",
+"say": "Open Safari and, uh, [[slnc 500]] look for Dana Fox.",
+"opens": "Safari",
+"hard": true
+},
+{
+"text": "Open Maps, then copy the second table.",
+"say": "Open Maps, [[slnc 1000]] then copy the second table.",
+"opens": "Maps",
+"hard": true
+},
+{
+"text": "Open Google Chrome and go to the next page.",
+"say": "Open Google Chrome and [[slnc 900]] go to the next page.",
+"opens": "Google Chrome",
+"hard": true
+},
+{
+"text": "Open Mail and then look for the invoice from Bauer.",
+"say": "Open Mail [[slnc 700]] and then [[slnc 600]] look for the invoice from Bauer.",
+"opens": "Mail",
+"hard": true
+},
+{
+"text": "Open, um, Photos and search for the train to Porto.",
+"say": "Open, um, [[slnc 400]] Photos and search for the train to Porto.",
+"opens": "Photos",
+"hard": true
+},
+{
+"text": "Open Numbers and, uh, start a new page called ideas.",
+"say": "Open Numbers and, uh, [[slnc 500]] start a new page called ideas.",
+"opens": "Numbers",
+"hard": true
+},
+{
+"text": "Open Calendar, then read me the first line.",
+"say": "Open Calendar, [[slnc 1000]] then read me the first line.",
+"opens": "Calendar",
+"hard": true
+},
+{
+"text": "Open Preview and make the text larger.",
+"say": "Open Preview and [[slnc 900]] make the text larger.",
+"opens": "Preview",
+"hard": true
+},
+{
+"text": "Open Pages and then show me tomorrow.",
+"say": "Open Pages [[slnc 700]] and then [[slnc 600]] show me tomorrow.",
+"opens": "Pages",
+"hard": true
+},
+{
+"text": "Open, um, Finder and write a shopping list.",
+"say": "Open, um, [[slnc 400]] Finder and write a shopping list.",
+"opens": "Finder",
+"hard": true
+},
+{
+"text": "Open TextEdit and, uh, find the letter to Tom.",
+"say": "Open TextEdit and, uh, [[slnc 500]] find the letter to Tom.",
+"opens": "TextEdit",
+"hard": true
+},
+{
+"text": "Open Keynote, then add milk and bread.",
+"say": "Open Keynote, [[slnc 1000]] then add milk and bread.",
+"opens": "Keynote",
+"hard": true
+},
+{
+"text": "Open Reminders and scroll down to the end.",
+"say": "Open Reminders and [[slnc 900]] scroll down to the end.",
+"opens": "Reminders",
+"hard": true
+},
+{
+"text": "Open Calculator and then sort everything by date.",
+"say": "Open Calculator [[slnc 700]] and then [[slnc 600]] sort everything by date.",
+"opens": "Calculator",
+"hard": true
+},
+{
+"text": "Open, um, Freeform and delete the last line.",
+"say": "Open, um, [[slnc 400]] Freeform and delete the last line.",
+"opens": "Freeform",
+"hard": true
+},
+{
+"text": "Open Messages and, uh, count the open items.",
+"say": "Open Messages and, uh, [[slnc 500]] count the open items.",
+"opens": "Messages",
+"hard": true
+},
+{
+"text": "Open Contacts, then make a new one.",
+"say": "Open Contacts, [[slnc 1000]] then make a new one.",
+"opens": "Contacts",
+"hard": true
+},
+{
+"text": "Open Notes and show me what is new.",
+"say": "Open Notes and [[slnc 900]] show me what is new.",
+"opens": "Notes",
+"hard": true
+},
+{
+"text": "Open Music and then tell me what is open.",
+"say": "Open Music [[slnc 700]] and then [[slnc 600]] tell me what is open.",
+"opens": "Music",
+"hard": true
+},
+{
+"text": "Open, um, System Settings and find the picture of the bridge.",
+"say": "Open, um, [[slnc 400]] System Settings and find the picture of the bridge.",
+"opens": "System Settings",
+"hard": true
+},
+{
+"text": "Open Safari and, uh, look for Dana Fox.",
+"say": "Open Safari and, uh, [[slnc 500]] look for Dana Fox.",
+"opens": "Safari",
+"hard": true
+},
+{
+"text": "Open Maps, then copy the second table.",
+"say": "Open Maps, [[slnc 1000]] then copy the second table.",
+"opens": "Maps",
+"hard": true
+},
+{
+"text": "Open Safari and look for the invoice from Bauer. No, forget it.",
+"say": "Open Safari and look for the invoice from Bauer. [[slnc 600]] No, forget it.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Finder and scroll down to the end. Never mind.",
+"say": "Open Finder and scroll down to the end. [[slnc 600]] Never mind.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Music and copy the second table. Wait, cancel that.",
+"say": "Open Music and copy the second table. [[slnc 600]] Wait, cancel that.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Preview and find the letter to Tom. Actually, do not.",
+"say": "Open Preview and find the letter to Tom. [[slnc 600]] Actually, do not.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Contacts and find the picture of the bridge. Scratch that.",
+"say": "Open Contacts and find the picture of the bridge. [[slnc 600]] Scratch that.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Numbers and show me tomorrow. No, forget it.",
+"say": "Open Numbers and show me tomorrow. [[slnc 600]] No, forget it.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Freeform and show me what is new. Never mind.",
+"say": "Open Freeform and show me what is new. [[slnc 600]] Never mind.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Mail and read me the first line. Wait, cancel that.",
+"say": "Open Mail and read me the first line. [[slnc 600]] Wait, cancel that.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Reminders and count the open items. Actually, do not.",
+"say": "Open Reminders and count the open items. [[slnc 600]] Actually, do not.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Open Maps and search for the train to Porto. Scratch that.",
+"say": "Open Maps and search for the train to Porto. [[slnc 600]] Scratch that.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Write to Tom that Tuesday works, no, Wednesday.",
+"say": "Write to Tom that Tuesday works, [[slnc 300]] no, Wednesday.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Add two lamps, sorry, three lamps to the basket.",
+"say": "Add two lamps, [[slnc 400]] sorry, three lamps to the basket.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Delete the second line, I mean the third.",
+"say": "Delete the second line, [[slnc 300]] I mean the third.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Book Thursday at eleven, actually at two thirty.",
+"say": "Book Thursday at eleven, [[slnc 500]] actually at two thirty.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Move the files to invoices, no, to the archive.",
+"say": "Move the files to invoices, [[slnc 300]] no, to the archive.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Send it to Dana, wait, not to Dana, to Ines.",
+"say": "Send it to Dana, [[slnc 400]] wait, not to Dana, to Ines.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Make it red, no, blue.",
+"say": "Make it red, [[slnc 300]] no, blue.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Type hello Mara, sorry, hello Ines.",
+"say": "Type hello Mara, [[slnc 400]] sorry, hello Ines.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Call it budget, or rather, budget twenty twenty seven.",
+"say": "Call it budget, [[slnc 300]] or rather, budget twenty twenty seven.",
+"opens": null,
+"hard": true
+},
+{
+"text": "Scroll up, no, down.",
+"say": "Scroll up, [[slnc 300]] no, down.",
+"opens": null,
+"hard": true
+}
+]
