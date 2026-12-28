@@ -1,4 +1,15 @@
-# Phase 3B: where it stands, 2026-12-27, 19:25 UTC
+# Phase 3B: where it stands, 2026-12-28, 02:15 UTC
+
+**The Mac ends about 13:00 UTC on 28 December (the owner said no to longer).** Everything below the next heading but one is older.
+
+- **0.3.0** (build 697) is with the owner. **0.3.1** is not out: build 772 (9cc844f), SHA-256 5b7c588c92f023c748a47ce03ed652a68624390311e9843ee41287308565a854, `~/od/kept/Open-Dive-0.3.1.dmg`, installed in `~/Applications`. Missing: the calculation with a real model, the whole suite (`~/od/suite31.log`), then the image into `download/` ("not for main"). Builds 758 and 766 are not to be used.
+- **Blind with a window of ours in front**, repaired in 772. Trial with the installed apps and `eval/mac/standin.py` on port 1234: 0.2.2 6 of 6 tasks began blind, 0.3.0 5 of 6, build 766 17 of 18, build 772 0 of 16 (Home, Settings, History). With a private app behind ours it stays private, 4 of 4, as it should. By voice and with setup's last page: not tried. Test: `aWindowOfOursIsNeverTheOnlyThingSeen`.
+- **Models on this Mac** were cut off after 45 s; five minutes now.
+- **To be done on the Mac still:** `~/od/voice300.sh` (records how partial words arrive for the 300 sentences of `eval/voice/sentences.json`, about 25 minutes, nothing else may run), a long form in Safari, tasks and actions with a free model if one answers. Then copy off what is worth keeping and stop our Ollama, Safari and helpers.
+- **SkyBench:** adding its repository to the session was refused. Not used.
+- **Without the Mac, from 20:45 UTC (Sybil):** the 92 fresh signs once with and once without the sheet, which is frozen; if they do not confirm it, it goes out. 8 repaired items. `effort=low`.
+
+## Older: 2026-12-27, 19:25 UTC
 
 Written before the container is restarted. Read this first, then `PHASE-3B.md` here and in `plan/`.
 
