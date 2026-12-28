@@ -48,7 +48,7 @@ private struct GeneralPage: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        PaneForm {
+        Form {
             Section {
                 Choice("Appearance", selection: $model.preferences.appearance, [(.system, "Same as the Mac"), (.light, "Light"), (.dark, "Dark")])
                 ShortcutRow(store: model.app.preferences)
@@ -86,7 +86,7 @@ private struct ModelPage: View {
 
     var body: some View {
         let desk = model.desk
-        PaneForm {
+        Form {
             Section {
                 ProviderPicker(desk: desk)
                 if let warning = desk.warning { WarningBox(warning) }
@@ -154,7 +154,7 @@ private struct PrivacyPage: View {
     @State private var isPickingWindow = false
 
     var body: some View {
-        PaneForm {
+        Form {
             PermissionSections(model: model)
             Section("Who sees your screen") {
                 if let consent = model.preferences.consent, model.desk.hasConsent {
@@ -240,7 +240,7 @@ private struct ControlPage: View {
     @Bindable var model: SettingsModel
     @State private var isSure = false
     var body: some View {
-        PaneForm {
+        Form {
             Section("When does it ask you?") {
                 Picker("When does it ask you?", selection: Binding(get: { model.preferences.approvals }, set: { choose($0) })) {
                     ForEach(Preferences.Approvals.allCases, id: \.self) { mode in
@@ -313,7 +313,7 @@ private struct DollarRow: View {
 private struct AdvancedPage: View {
     @Bindable var model: SettingsModel
     var body: some View {
-        PaneForm {
+        Form {
             Section("For finding bugs") {
                 Toggle(isOn: $model.preferences.recordsForDebugging) { Explained("Keep pictures and prompts on this Mac", "Leave this off, unless you are looking for a mistake together with somebody.") }
                 if model.preferences.recordsForDebugging {

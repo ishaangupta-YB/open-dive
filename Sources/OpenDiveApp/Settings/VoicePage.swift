@@ -17,7 +17,7 @@ struct VoicePage: View {
     private enum Wish: Hashable { case ears(SettingsModel.Ears), mouth }
 
     var body: some View {
-        PaneForm {
+        Form {
             Section {
                 Toggle(isOn: $model.usesVoice) { Explained("Let me speak", model.ears == .mac ? "This Mac turns speech into text. The sound is neither sent nor kept." : "The sound of what you say goes to \(model.gateway.name). It is not kept here.") }
                 if model.usesVoice {

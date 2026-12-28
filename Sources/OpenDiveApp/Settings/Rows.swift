@@ -35,12 +35,6 @@ struct Pages<Page: Hashable, Content: View>: View {
     }
 }
 
-/// A form whose cards have our tone. macOS's own is #F7F7F7, which can hardly be told from the white behind it.
-struct PaneForm<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View { Form { Group { content }.listRowBackground(Color.pane(.group)) } }
-}
-
 extension View {
     /// The Mac's own form and controls, on our ground, with our pink where something is on.
     func paned() -> some View { formStyle(.grouped).scrollContentBackground(.hidden).tint(.pane(.control)).toggleStyle(.switch) }
