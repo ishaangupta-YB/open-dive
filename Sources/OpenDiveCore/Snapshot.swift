@@ -221,6 +221,15 @@ public struct Snapshot: Sendable, Hashable {
             .min { ($0.frame!.size.width * $0.frame!.size.height) < ($1.frame!.size.width * $1.frame!.size.height) }
     }
 
+    /// Where to scroll something: the middle of it, or of the part that can be seen. A page is as long as all that is on it, and its
+    /// middle mostly lies below the screen. Only for scrolling: a click on something half hidden is a matter for whoever judges clicks.
+    public func scrollPlace(_ e: UIElement) -> Rect<ScreenSpace>? {
+        guard let whole = e.frame, !whole.size.isEmpty else { return e.frame }
+        let around = [elements.first { $0.role == "Window" }?.frame, screenshot?.viewport.screen].compactMap(\.self)
+        guard !around.allSatisfy({ $0.contains(whole.center) }) else { return whole }
+        return around.reduce(whole) { part, area in part.intersection(area) ?? part }
+    }
+
     public func element(for target: Target) -> UIElement? {
         switch target {
         case .element(let id): element(id)

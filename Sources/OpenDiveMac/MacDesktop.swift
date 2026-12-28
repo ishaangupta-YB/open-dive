@@ -137,7 +137,11 @@ public actor MacDesktop: DesktopDriver {
             }, along: a.inFront, drop: b.readyToClick)
             try await files?.arrive { Perception.front().map { $0.processID != snapshot.app.processID || $0.windowID != snapshot.app.windowID } ?? true }
         case .scroll(let target, let dx, let dy):
-            let check = try await self.check(target, in: snapshot, access)
+            var check = try await self.check(target, in: snapshot, access)
+            if case .element(let id) = target, let e = snapshot.element(id), let part = snapshot.scrollPlace(e), !part.size.isEmpty {
+                // Not every look has a picture that says how large the screen is.
+                check.point = (WindowServer.display(showing: part).flatMap { part.intersection($0.frame) } ?? part).center
+            }
             if access == .full { try await input.scroll(at: point(check), dx: dx, dy: dy, check: check.readyToScroll) } else { try scrollPages(check, dx: dx, dy: dy) }
         case .type(let text, let target): try await type(text, into: target, in: snapshot, access)
         case .setValue(let id, let text): try await set(id, to: text, in: snapshot, access)
