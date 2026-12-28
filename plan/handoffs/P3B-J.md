@@ -17,3 +17,5 @@ Logo A and Settings A, as the owner chose. One shape in `Logo`, used by tile, si
 Seen as the installed app with the window active (builds 772 and 781): Home, History, Settings → General. Switches and the chosen row are in our colour. Only in light mode.
 
 **Not done:** a Mac with a notch, Increase Contrast on a real screen.
+
+**Looked at by the watching session on 2026-12-28** (pictures of 0.3.1): accepted but for the cards in light mode. Measured: chosen #F5F4F6 on white, real #F7F7F7, macOS's own, because `Pane.group` never reaches the rows of the form (`paned()` in `Rows.swift`; a `listRowBackground` belongs on every section). Both are faint. For the next version; how dark is asked.
