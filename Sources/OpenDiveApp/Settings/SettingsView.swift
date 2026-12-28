@@ -312,10 +312,16 @@ private struct DollarRow: View {
 
 private struct AdvancedPage: View {
     @Bindable var model: SettingsModel
+    @State private var looks: (seen: Int, of: Int)?
     var body: some View {
         Form {
             Section("For finding bugs") {
                 Toggle(isOn: $model.preferences.recordsForDebugging) { Explained("Keep pictures and prompts on this Mac", "Leave this off, unless you are looking for a mistake together with somebody.") }
+                if let looks {
+                    LabeledContent { Text(looks.of == 0 ? "None yet" : "\(looks.seen) of \(looks.of)").monospacedDigit() } label: {
+                        Explained("Looks with a picture", "Of the last ones, since the app was opened. Without a picture the AI only has the names on the screen.")
+                    }
+                }
                 if model.preferences.recordsForDebugging {
                     WarningBox("Everything the model sees is now written to disk: pictures of your screen, and all text on it. The bar shows it all the time. Clear History deletes it.")
                 }
@@ -325,5 +331,6 @@ private struct AdvancedPage: View {
             }
             AboutSections()
         }
+        .task { while !Task.isCancelled { looks = await model.app.desktop?.lookRecord(); try? await Task.sleep(for: .seconds(2)) } }
     }
 }

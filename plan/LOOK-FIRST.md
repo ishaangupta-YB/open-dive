@@ -9,6 +9,8 @@ Part 0 first, then the others in any order, about 40 minutes. Nobody but you can
 2. Look through Settings and Home. **Do you like the new look?** ______ **Anything hard to read, in light or dark?** ______
 3. Let it do one thing with several steps, for example: `Open Calculator and work out 17% of 462`. (It is 78.54.) **Right?** yes / no. No real model has done this with 0.3.1 on our side: the free ones were not to be had that night.
 
+4. **Does it see Chrome?** (one minute, from version 0.3.3 on) Open Chrome with a page you use every day. Ask five things about it, one after the other, such as `What is this page about?` Then open Settings → Advanced. **What stands at "Looks with a picture"?** ____ of ____. Do the same in Safari: ____ of ____. On our rented Mac Chrome held the pictures back for seconds; nobody has measured a real one.
+
 ## 1. The icon in the menu bar (10 minutes)
 1. Apple menu  → About This Mac. **Which macOS?** ______ **Which Mac?** ______
 2. Open Open Dive. Look at the top right for its icon, a small arrow. Home and setup show it and ask the same. **There?** yes / no. If yes, go to part 2.

@@ -119,4 +119,57 @@ extension Live { @Suite struct SightTests {
         print("METRIC late_secure_pictures=\(pictures) of 4")
         #expect(pictures > 0, "always withheld, so this proves nothing")
     }
+
+    /// Waiting must not add up over a task. And when a picture comes again, so does the patience.
+    @Test func afterTwoLooksInVainNobodyWaits() async throws {
+        let fixture = FixtureApp()
+        defer { fixture.stop() }
+        try await fixture.start("hidden", in: MacDesktop())
+        let perception = Perception(excluded: [], capture: slow(.seconds(60)))
+        var took: [Double] = []
+        for _ in 0..<4 {
+            let begun = uptime(), s = try await perception.observe(.full())
+            took.append(milliseconds(since: begun))
+            #expect(s.screenshot == nil && s.notes.contains { $0.contains("no screenshot") } && s.notes.contains { $0.contains("without a picture") }, "\(s.notes)")
+        }
+        print("METRIC looks_in_vain_ms \(took.map { Int($0) })")
+        #expect(took[0] > 2_500 && took[2] < 1_000 && took[3] < 1_000)
+        #expect(await perception.lookRecord == (0, 4))
+        perception.release()
+    }
+
+    /// A password field scrolled out of a list inside a page is not in the list for the model. It still has to be known, because it can be
+    /// back in view a moment later. The box here scrolls up and down by itself all the time.
+    @Test func aPasswordFieldScrolledOutOfABoxStaysCovered() async throws {
+        let page = """
+            <!doctype html><meta charset=utf-8><title>Box</title><body style="margin:20px"><h1>Box</h1><div id=b style="height:110px;width:420px;overflow:auto;border:1px solid #999">
+            <p><button>First</button></p><p><button>Second</button></p><p><button>Third</button></p><p><button>Fourth</button></p><p><button>Fifth</button></p>
+            <p><input type=password value="\(canary)" style="background:#ff00ff;color:#000;border:0;width:200px;height:30px"></p><p><button>Last</button></p></div>
+            <script>if(location.hash=='#move'){let t=0;setInterval(()=>{t+=.05;b.scrollTop=(1-Math.cos(t))*b.scrollHeight/2},30)}</script>
+            """
+        let server = try await PageServer(page), still = try TestApp.chrome(try #require(URL(string: "http://localhost:\(server.port)/")))
+        let perception = Perception(excluded: [])
+        do {
+            defer { still.stop() }
+            let s = try await eventually("the box", within: .seconds(40)) { let s = try await perception.observe(.elements); return s.elements.contains { $0.label == "First" } ? s : nil }
+            #expect(!s.elements.contains { $0.label == "Last" } && !s.elements.contains(where: \.isSecure), "it is scrolled out, or this proves nothing: \(s.outline(maxElements: 40))")
+            #expect(await perception.lastReading.secrets == 1, "it is no longer known")
+        }
+        let moving = try TestApp.chrome(try #require(URL(string: "http://localhost:\(server.port)/#move")))
+        defer { moving.stop() }
+        _ = try await eventually("the moving box", within: .seconds(40)) { try await perception.observe(.elements).elements.contains { $0.role == "WebArea" } ? true : nil }
+        var shown = 0, pictures = 0
+        let end = ContinuousClock.now + .seconds(45)
+        while ContinuousClock.now < end, pictures < 12 {
+            if try await unprotectedPicture().leak() != nil { shown += 1 }
+            let s = try await perception.observe(.full())
+            guard s.screenshot != nil else { continue }
+            pictures += 1
+            let found = Pixels(s.screenshot)?.leak()
+            #expect(found == nil, "the field shows at \(found!)")
+        }
+        print("METRIC box_password pictures=\(pictures) in_view=\(shown)")
+        #expect(pictures > 0 && shown > 0, "never both a picture and the field in view, so this proves nothing")
+        perception.release()
+    }
 } }
