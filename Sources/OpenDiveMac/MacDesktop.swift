@@ -413,9 +413,16 @@ public actor MacDesktop: DesktopDriver {
             }
         }
         guard check.mustBeInFront else { throw DriverError.unsupported("this element does not take text") }
+        let isInPage = check.element?.isInWebPage == true
         try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
         // Chrome can take longer than a quarter of a second to say so, above all in a window that has just come up.
-        if let now = try await wait(tries: check.element?.isInWebPage == true ? 100 : 25, focused) {
+        var now = try await wait(tries: isInPage ? 100 : 25, focused)
+        if now == nil, isInPage, Self.textRoles.contains(check.role) {
+            // Such a window can also swallow the first click. A second one, a second later, does nothing to a field but give it the focus.
+            try await input.click(at: point(check), button: .left, count: 1, flags: [], check: check.readyToClick)
+            now = try await wait(tries: 100, focused)
+        }
+        if let now {
             if atEnd, let element = now.element, !element.isInWebPage { try select(from: AXTree.copy(element, "AXNumberOfCharacters") as? Int ?? 0, length: 0, in: element) }
             return (now, true)
         }
