@@ -17,6 +17,9 @@ struct ProviderClient: ModelClient {
         var longestWait = 65.0
         /// Seconds until the reply starts, and of silence after that.
         var head = 45.0, idle = 45.0
+        /// A model on this Mac says nothing until it has read the picture, which takes more than a minute on some. Cut off after 45 seconds it
+        /// began anew each time and never answered (0.3.1, a virtual M4). Whoever waits can stop, and the bar says that it takes long.
+        static let atHome = Patience(head: 300, idle: 120)
     }
 
     let profile: ModelProfile
@@ -30,8 +33,8 @@ struct ProviderClient: ModelClient {
     private let learned: Learned
     final class Learned: Sendable { let screens = Mutex<(most: Int, at: Int)?>(nil) }
 
-    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, plan: ChatGPTAccount? = nil, patience: Patience = Patience(), http: HTTPStream = .shared, learned: Learned = Learned()) {
-        (self.profile, self.format, self.key, self.plan, self.patience, self.http, self.learned) = (profile, format, key, plan, patience, http, learned)
+    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, plan: ChatGPTAccount? = nil, patience: Patience? = nil, http: HTTPStream = .shared, learned: Learned = Learned()) {
+        (self.profile, self.format, self.key, self.plan, self.patience, self.http, self.learned) = (profile, format, key, plan, patience ?? (format.settings.provider.isLocal ? .atHome : Patience()), http, learned)
     }
 
     /// The format, with what was learned.
