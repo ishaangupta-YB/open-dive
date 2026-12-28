@@ -56,7 +56,9 @@ Found on the way: the parts of a date field say "2" after they were given "02", 
 
 **Allowance:** Sybil allows an account in its first three days 5 million input tokens in 24 hours, again from 2026-12-28 20:51 UTC. A form is estimated at 100,000 to 200,000 tokens, so 25 to 50 forms a day; step 1 measures it.
 
-**Next, step 1**, after the build session's 92 signs:
+**Handed over on 2026-12-28 before step 1:** no real model has tried it. Where this plan says that a Mac is missing: Devin has one, so the app itself can be measured too, beside the Linux number and never mixed with it. On Linux set `CHROME` to a Chromium whose path contains "chromium" (Playwright's does); our helper finds the browser by that word.
+
+**Next, step 1**, not at the same time as the 92 signs, because both share Sybil's limits:
 ```bash
 MODEL=sybil:deepseek-ai/DeepSeek-V4.1-Flash-1214 eval/skybench/batch.sh baseline job-application:1001-1010 jump-desk:1001-1005 planted-line:1001-1005
 ```

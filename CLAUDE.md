@@ -5,7 +5,8 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 ## Commands
 - `scripts/test.sh [filter]`: all tests that run on Linux, about 20 seconds after the first build. The suites run side by side; the one that measures stops runs alone
 - `scripts/plan-check.py`: checks the plan, also run in CI
-- macOS code does not compile on Linux. `scripts/mac.py` runs it on a Daytona Mac that the user has named. GitHub's macOS minutes cost the user money: do not use them.
+- macOS code does not compile on Linux. On a Mac run `scripts/mac-tests.sh <filter>` (`.` for all) from a Terminal window that has Accessibility and Screen Recording. `scripts/mac.py` does the same on a Daytona Mac that the user has named; there is none at present. GitHub's macOS minutes cost the user money: do not use them.
+- Where the work stands: `plan/handoffs/DEVIN.md`.
 - First thing in a new clone: `scripts/identity.sh`. Every commit is the user's, without `Co-Authored-By` or session lines.
 - In cloud containers without Swift: install the current `ubuntu2404` toolchain from download.swift.org. The download can cut off; resume with `curl -C -`.
 

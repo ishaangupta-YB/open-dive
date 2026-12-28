@@ -1,48 +1,75 @@
-# Look first: checks on your own Mac
+# Test Open Dive 0.3.3 on your own Mac
 
-**For version 0.3.1, build 781** (Home shows the number). If you still have 0.3.0: with one of Open Dive's own windows in front it mostly sees nothing, so click into the app you mean before you ask. 0.3.1 repairs that.
+For the owner. This one list replaces all earlier ones (`VOICE-TEST.md` was for 0.2.2). Parts 1 to 5 are the ones that matter most: about 30 minutes. Parts 6 to 9 when you have time. Write the answers here or tell them to whoever works on it. Leave out names, addresses and anything private.
 
-Part 0 first, then the others in any order, about 40 minutes. Nobody but you can do them: the rented Mac has no notch, no microphone and not your voice. Nothing here changes a setting unless it says so. Write the answers under each part, or tell them to Claude. Please leave out names, addresses and anything private.
+**Why you:** our rented Mac had no real screen, notch, microphone, fn key or loudspeaker, and it was slow. **No real AI model has worked with 0.3.3 yet, and Safari was not tested with it.** What you find is worth more than any test of ours.
 
-## 0. Five minutes with the new version
-1. Open Open Dive, leave its Home window in front, press ⌃Space and ask something about the page or app behind it. **Did it see it?** yes / no
-2. Look through Settings and Home. **Do you like the new look?** ______ **Anything hard to read, in light or dark?** ______
-3. Let it do one thing with several steps, for example: `Open Calculator and work out 17% of 462`. (It is 78.54.) **Right?** yes / no. No real model has done this with 0.3.1 on our side: the free ones were not to be had that night.
+## 0. Install (5 minutes)
+You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.
+1. Quit Open Dive if it runs (⌘Q). Quit Wispr Flow for the test: it listens to fn as well.
+2. Open `Open-Dive-0.3.3.dmg` and drag Open Dive onto Applications, over the old one.
+3. Open it. If macOS says that it cannot check it: System Settings → Privacy & Security, scroll down, **Open Anyway**. The app is not signed by Apple.
+4. If macOS asks for the Keychain: your Mac's password, then **Always Allow**.
+5. Home shows the version. **0.3.3, build 819?** yes / no
+6. Settings → Privacy & Permissions: Accessibility and Screen Recording on. If a switch is on in System Settings and the app says it is not: remove Open Dive there with the minus and add it again.
+7. macOS may ask once more, about going around the private window picker. Allow it: the box covers the middle of the screen until it is answered.
+8. Settings → AI: choose a provider and a model that takes your key, for example OpenRouter. The model that is set at first, Claude Haiku 5.5, costs a little for each task. A model of OpenRouter with `:free` in its name costs nothing, allows about 50 requests a day in all, and is often busy. A key of Sybil is not offered in the app.
 
-4. **Does it see Chrome?** (one minute, from version 0.3.3 on) Open Chrome with a page you use every day. Ask five things about it, one after the other, such as `What is this page about?` Then open Settings → Advanced. **What stands at "Looks with a picture"?** ____ of ____. Do the same in Safari: ____ of ____. On our rented Mac Chrome held the pictures back for seconds; nobody has measured a real one.
+## 1. Does it see, and does it do it right? (5 minutes)
+1. Leave Home in front, press ⌃Space and ask something about the app behind it. **Did it see it?** yes / no
+2. Type `Open Calculator and work out 17% of 462`. **78.54?** yes / no
+3. Make a folder with a few **copies** of files, open it in Finder and type `Sort the files in this window into folders: Images, Documents, Tables`. **Right, and nothing lost?** yes / no. ⌘Z in Finder takes it back.
+4. Start something longer and press **Escape twice**. **Did it stop at once?** yes / no
 
-## 1. The icon in the menu bar (10 minutes)
-1. Apple menu  → About This Mac. **Which macOS?** ______ **Which Mac?** ______
-2. Open Open Dive. Look at the top right for its icon, a small arrow. Home and setup show it and ask the same. **There?** yes / no. If yes, go to part 2.
-3. Only on macOS 27: click the small arrow at the left end of the icons. **Is it among the hidden ones?** yes / no
-4. System Settings → Menu Bar. Find Open Dive in the list. **How often is it there?** ____ **Is its switch on?** yes / no. If it is off, switch it on. **Is the icon there now?** yes / no
-5. Quit three other apps that have an icon at the top right. Quit Open Dive (⌘Q) and open it again. **There now?** yes / no. If yes, there was no room beside the notch.
-6. Still nothing? Open Terminal, paste this line and press Return. It only reads:
+## 2. Chrome and Safari (5 minutes, the most important number)
+1. Open a page you use in **Chrome**. Ask five things about it, one after the other, such as `What is this page about?` Then Settings → Advanced, "Looks with a picture": ____ of ____
+2. The same in **Safari**: ____ of ____. If that is not nearly all, tell us both numbers.
+3. In each, a form that you do **not** send (a contact form, for example): `Fill in this form with made-up data and do not send it.` **All fields right?** Chrome yes / no, Safari yes / no. **Date fields?** 0.3.3 can say "no effect" about a date and try it again; the next version repairs that.
+
+## 3. The icon in the menu bar (3 minutes, more if it is missing)
+1. Apple menu → About This Mac. **Which Mac and which macOS?** ______
+2. Look at the top right for a small arrow. **There?** yes / no. If yes, go to part 4.
+3. Only on macOS 27: click the small arrow at the left end of the icons. **Among the hidden ones?** yes / no
+4. System Settings → Menu Bar. **How often is Open Dive in the list?** ____ **Is its switch on?** yes / no. If off, switch it on. **There now?** yes / no
+5. Quit three other apps with an icon there, quit Open Dive and open it again. **There now?** yes / no
+6. Still nothing: paste this into Terminal. It only reads. **What does it print?** Nothing, or an error, is an answer too.
    `defaults read group.com.apple.controlcenter trackedApplications | grep -i -B 3 -A 3 opendive`
-   **What does it print?** (Nothing and an error are answers too. We have not tried this line on a real Mac with the problem.)
-7. In Finder → Applications, **is there more than one Open Dive?** yes / no
+7. **More than one Open Dive in Applications?** yes / no
 
-## 2. How it hears you (2 minutes)
-1. Open Dive → Settings → Voice. Switch on "Let me speak".
-2. Under "Who understands you" stands a line that begins with "On this Mac:". **What does it say?** ______________
-3. System Settings → General → Language & Region. **The first language in the list?** ______________
-4. Back in Settings → Voice, set "Answer aloud" to "Important updates". Under "Which voice" choose one after the other; each says a sentence. **Which do you like?** ______ If it says that only small voices are there: they are free to download, and the button beside it leads there.
+## 4. Voice, with your real voice (7 minutes)
+Settings → Voice: switch on "Let me speak" and allow the microphone.
+1. What stands under "Who understands you", in the line that begins "On this Mac:"? ______________
+2. Hold **fn**, say "Open Notes", let go. **Did it?** yes / no. If fn does nothing: choose another key at "Hold to speak".
+3. Tap fn, say "Open the Calculator", wait. **Did it listen for one sentence and close?** yes / no
+4. Hold fn, say slowly "Open Notes and write a shopping list". Notes may open before you have finished. **Good, or annoying?** ______
+5. Hold fn, say "Open Safari … no, wait, open Notes". **What was open at the end?** ______ Safari may come up for a moment.
+6. Start a longer task, hold fn and say "stop". **At once?** yes / no
+7. Set "Answer aloud" to "Important updates", try "Which voice". **Which do you like?** ______
+8. "After a tap" → "Listen until I turn it off", tap fn, play a video in which people talk for two minutes. **Did it do anything that the video said?** yes / no. Switch it back.
+9. Hold fn and lock the screen, unlock. **Orange dot still there?** yes / no
 
-## 3. A question answered in text (5 minutes)
-1. Open a web page with some text, for example a news article.
-2. Press ⌃Space and type: `What does this page say? Give me the main points as a list.`
-3. **Did the answer grow without changing what stood there?** yes / no **Was it easy to read?** yes / no
-4. Leave it for a minute. **Is it still there?** yes / no. Copy it with the button and paste it into Notes. **Complete?** yes / no
-5. If it was not good, press ⌘⇧5, record it once more, and keep the film. We ask before anybody looks at it.
+## 5. Answers and the look (5 minutes)
+1. On a long article: `What does this page say? Give me the main points as a list.` **Did the answer grow without changing what stood there?** yes / no. **Easy to read?** yes / no
+2. Leave it for a minute. **Still there?** yes / no. Copy it with its button and paste it into Notes. **Complete?** yes / no
+3. Go through Home, History and the six pages of Settings, in light and in dark (Settings → General → Appearance). **Anything hard to read or ugly?** The cards in light mode are very pale; we know that. ______
+4. **The pointer: calm enough?** Settings → Control → Action speed changes it. ______
 
-## 4. Your voice, 48 sentences (10 minutes, and 10 for the Mac alone)
-1. In the folder of Open Dive, open `eval/voice/record.html` in **Chrome** (right-click → Open With). It asks for the microphone. The page has no way to connect to anything, so nothing is sent.
-2. Put in a few names of your own apps, people and files, or leave the made-up ones. Then hold the space bar, read, let go, 48 times.
-3. It saves `open-dive-voice.zip` in Downloads. Unpack it.
-4. In Terminal, in the folder of Open Dive (this needs Xcode): `swift run OpenDiveVoiceBench ~/Downloads/open-dive-voice mac,mac:names,mac:india`
-5. **Tell us the table that it prints at the end.** It holds counts and times, no names. The recordings stay on your Mac, and you can delete them afterwards.
+## 6. Asking before what matters (3 minutes)
+1. Settings → Control → "When does it ask you?" on the usual choice, for what is important.
+2. Write a mail **to yourself** and say `Send this mail.` **Did it ask before it sent?** yes / no. **Did it ask for anything that needs no question?** ______
+3. Open a private window in Chrome or Safari and ask what is on the screen. **Did it say anything from the private window?** yes / no. It must not.
 
-If you have no Xcode, do steps 1 to 3 and say so. We then build a small app that does step 4.
+## 7. Your ChatGPT plan (5 minutes, only if you have one)
+Settings → AI → "OpenAI, on your ChatGPT plan" → Continue with ChatGPT. Built after OpenAI's documentation, never tried with a real account. It never uses a paid key by itself. **What happened?** ______ If it does not work, the exact words it shows are all we need.
 
-## Failed tasks
-When something goes wrong in daily use, that one case helps us more than any benchmark. Tell us in one sentence what you asked and what happened. If you want us to see more, we will ask for each case by itself.
+## 8. Your voice, 48 sentences (20 minutes, needs Xcode for the last step)
+1. In the folder of Open Dive open `eval/voice/record.html` in **Chrome**. It asks for the microphone and has no way to send anything. Read the sentences while you hold the space bar.
+2. It saves `open-dive-voice.zip` in Downloads. Unpack it.
+3. In Terminal, in the folder of Open Dive: `swift run OpenDiveVoiceBench ~/Downloads/open-dive-voice mac,mac:names,mac:india`
+4. **The table at the end** is what we need. It holds counts and times. The recordings stay with you: do not put them into the repository.
+
+## 9. The benchmark, three forms (20 minutes, later)
+SkyBench against the app itself, on a real Mac. Only after Devin has worked on `plan/SKYBENCH.md`; it will tell you what to press.
+
+## When something goes wrong in daily use
+One sentence is enough: what you asked, what happened, in which app. That helps more than any benchmark.

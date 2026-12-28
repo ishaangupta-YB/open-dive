@@ -60,7 +60,7 @@ P3-A listening · P3-B conversation · P3-C speaking and cloud voice · P3-D bak
 **Gate:** end of speech to first visible action ≤ 700 ms at the median, and 0 self-triggered actions.
 
 ## Phase 3B: It sees, proves, then hurries
-**Planned on 2026-12-27, after the user tested 0.2.2; not begun. It comes next.** [PHASE-3B.md](PHASE-3B.md) is the plan, [handoffs/PHASE-3B.md](handoffs/PHASE-3B.md) the start for whoever builds it.
+**Half done on 2026-12-28; versions 0.3.0 to 0.3.3 came out of it.** [handoffs/DEVIN.md](handoffs/DEVIN.md) says what is open and in which order, [PHASE-3B.md](PHASE-3B.md) is the plan, [SKYBENCH.md](SKYBENCH.md) the benchmark.
 
 P3B-A look at the user's Mac · P3B-B answers · P3B-C honest steps · P3B-D real Mac suite · P3B-E seeing · P3B-F thinking · P3B-G hearing and speaking · P3B-H working while you speak · P3B-I ChatGPT plan · P3B-J look
 

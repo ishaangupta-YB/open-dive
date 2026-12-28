@@ -1,0 +1,41 @@
+# Devin's environment for this repository, one part for each machine (docs.devin.ai/onboard-devin/environment/blueprints).
+# Written after Devin's documentation on 2026-12-28 and not tried there yet: repair it here if a step fails.
+# Full history: the number of a build is the number of commits.
+runs-on: macos
+clone:
+  depth: 0
+initialize: |
+  sw_vers; xcodebuild -version; swift --version
+maintenance: |
+  ./scripts/identity.sh
+  swift build --build-tests
+knowledge:
+  - name: test
+    contents: |
+      The tests take over the mouse, need Accessibility and Screen Recording for the program that starts them, and must be started from
+      Terminal in the desktop, never from a background shell. See plan/handoffs/DEVIN.md, "Tests on a Mac".
+      One suite: ./scripts/mac-tests.sh 'TypingTests|StopTests'      Everything: ./scripts/mac-tests.sh .
+  - name: build
+    contents: |
+      ./scripts/make-dmg.sh, with a new VERSION and everything committed. Read "Signing" in plan/handoffs/DEVIN.md first.
+---
+runs-on: default
+clone:
+  depth: 0
+initialize: |
+  set -e
+  . /etc/os-release
+  sudo apt-get update
+  sudo apt-get install -y build-essential libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libpython3-dev libz3-dev zlib1g-dev pkg-config tzdata \
+    xvfb openbox dbus-x11 at-spi2-core x11-utils x11-xserver-utils gir1.2-gtk-3.0 python3-gi
+  curl -fL --retry 5 -C - -o /tmp/swift.tar.gz "https://download.swift.org/swift-6.4.4-release/ubuntu${VERSION_ID/./}/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu${VERSION_ID}.tar.gz"
+  sudo mkdir -p /opt/swift && sudo tar xzf /tmp/swift.tar.gz -C /opt/swift --strip-components=1 && rm /tmp/swift.tar.gz
+  sudo ln -sf /opt/swift/usr/bin/swift /usr/local/bin/swift
+maintenance: |
+  ./scripts/identity.sh
+  swift build --build-tests
+knowledge:
+  - name: test
+    contents: scripts/test.sh [filter], about 20 seconds after the first build. scripts/plan-check.py checks the plan.
+  - name: benchmark
+    contents: SkyBench with our runner and no Mac. eval/skybench/README.md has the commands, plan/SKYBENCH.md the rules.
