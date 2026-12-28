@@ -525,9 +525,9 @@ if arguments[2] == "solve" {
         try await Task.sleep(for: .seconds(3))
         let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing", before = try task.problems(root)
         _ = try output("/usr/bin/python3", tasksScript, "solve", String(task.name.dropFirst(5)), root.path, "\(tasksPort)")
-        answered.withLock { $0.reply.answer = "1506, on 15 January, and yes, there is a folder Invoices" }
+        answered.withLock { $0.reply = Reply(answer: "1506, on 15 January, and yes, there is a folder Invoices") }
         let after = try task.problems(root)
-        answered.withLock { $0.reply.answer = "" }
+        answered.withLock { $0.reply = Reply() }
         say("SOLVED \(task.name): \(!before.isEmpty && after.isEmpty ? "right" : "WRONG \(before.count) \(after)"), in front: \(front)")
     }
     pages?.terminate()
