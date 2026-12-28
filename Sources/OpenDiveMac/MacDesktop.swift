@@ -502,6 +502,9 @@ public actor MacDesktop: DesktopDriver {
         /// In AppKit the menu hangs below the button. Web pages show one that belongs to nothing, but it opens over the button.
         func entries() -> [AXUIElement]? {
             var menu = (AXTree.copy(button, "AXChildren") as? [AXUIElement])?.first(where: isMenu)
+            // Chromium answers what lies at a place from memory. The entry that has the keys, or something around the button, leads there too.
+            if menu == nil, button.isInWebPage { menu = AXTree.element(AXUIElementCreateApplication(check.app.processID), "AXFocusedUIElement")?.ancestors.first(where: isMenu) }
+            if menu == nil, button.isInWebPage { menu = button.ancestors.lazy.compactMap { (AXTree.copy($0, "AXChildren") as? [AXUIElement])?.prefix(300).first(where: isMenu) }.first }
             if menu == nil, let p = check.point, let hit = AXTree.live(at: p), hit.processID == check.app.processID { menu = hit.handle.ref.ancestors.first(where: isMenu) }
             let all = menu.flatMap { AXTree.copy($0, "AXChildren") as? [AXUIElement] } ?? []
             return all.isEmpty ? nil : all
