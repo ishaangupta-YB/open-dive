@@ -175,4 +175,35 @@ extension Live { @Suite struct LongFormTests {
         print("METRIC tricky_log \(name) \(log)")
         #expect(got() == "got 8;09:45;Bring “the” rope|and water;Green;24;1;true", "\(log)")
     }
+
+    /// Three ways to choose from a menu of a page, over and over. The page says what it was given.
+    @Test(arguments: ["Safari", "Chrome"], ["entry", "place", "value"]) func aMenuOfAPageTakesTheChoice(name: String, way: String) async throws {
+        let desktop = MacDesktop(), lands = ["Austria", "France", "Ireland", "Portugal"]
+        let page = """
+            <!doctype html><meta charset=utf-8><title>Menu</title><p><label>Country <select id=c>\(lands.map { "<option>\($0)" }.joined())</select></label></p><p id=out></p>
+            <script>setInterval(()=>out.textContent='got '+c.value,50)</script>
+            """
+        var (s, stop) = try await open(name, page, in: desktop) { s in s.elements.contains { $0.role == "PopUpButton" && $0.label.contains("Country") } }
+        defer { stop() }
+        var failures: [String] = [], rounds = runs(8, full: 20)
+        for i in 1...rounds {
+            let land = lands[i % 4]
+            s = try await desktop.observe(.elements)
+            guard let menu = s.elements.first(where: { $0.role == "PopUpButton" && $0.label.contains("Country") }) else { failures.append("\(i): no menu"); continue }
+            do {
+                if way == "value" { try await desktop.perform(.setValue(menu.id, land), in: s) } else {
+                    try await desktop.perform(.click(.element(menu.id)), in: s)
+                    try await Task.sleep(for: .milliseconds(300))
+                    s = try await desktop.observe(.elements)
+                    guard let entry = s.elements.first(where: { $0.role == "MenuItem" && $0.label == land }), let place = entry.frame?.center else { failures.append("\(i): no entry"); continue }
+                    try await desktop.perform(.click(way == "entry" ? .element(entry.id) : .point(place)), in: s)
+                }
+            } catch { failures.append("\(i): \(error)") }
+            let has = try? await eventually("the page has it", within: .milliseconds(1_500)) { let s = try await desktop.observe(.elements); return s.elements.contains { $0.label == "got \(land)" || $0.value == "got \(land)" } ? true : nil }
+            if has == nil { failures.append("\(i): \(land) never came, menu open \(try await desktop.observe(.elements).elements.contains { $0.role == "MenuItem" })"); try? await desktop.perform(.key(.escape), in: try await desktop.observe(.elements)) }
+        }
+        rounds -= failures.count
+        print("METRIC page_menu \(name) \(way): \(rounds) right, \(failures)")
+        #expect(failures.isEmpty)
+    }
 } }
