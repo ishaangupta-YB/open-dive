@@ -18,4 +18,6 @@ Seen as the installed app with the window active (builds 772 and 781): Home, His
 
 **Not done:** a Mac with a notch, Increase Contrast on a real screen.
 
-**Looked at by the watching session on 2026-12-28** (pictures of 0.3.1): accepted but for the cards in light mode. Measured: chosen #F5F4F6 on white, real #F7F7F7, macOS's own, because `Pane.group` never reaches the rows of the form (`paned()` in `Rows.swift`; a `listRowBackground` belongs on every section). Both are faint. For the next version; how dark is asked.
+**Looked at by the watching session on 2026-12-28** (pictures of 0.3.1): accepted but for the cards in light mode. Measured: chosen #F5F4F6 on white, real #F7F7F7, macOS's own. Both are faint; about #EFEDF1 is agreed.
+
+**Tried on the Mac and it does not work:** `listRowBackground` on the rows, also through a `Group` around all sections. macOS draws the cards of a grouped form itself and ignores it (build 808, measured #F7F7F7 as before). Setup draws its own cards and has the new tone since 808. What is left: cards of our own instead of the grouped form, which costs the Mac's own keyboard and spacing behaviour, or leaving it. It needs a Mac to look at.
