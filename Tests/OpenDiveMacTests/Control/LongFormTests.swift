@@ -165,6 +165,9 @@ extension Live { @Suite struct LongFormTests {
         try await act("copy", { $0.role == "CheckBox" }) { .click(.element($0.id)) }
         try await act("delete", named("Delete draft")) { .click(.element($0.id)) }
         try await act("yes", named("Yes, delete")) { .click(.element($0.id)) }
+        let list = try await desktop.observe(.elements), shown = list.elements.filter { $0.label.hasPrefix("City ") && $0.role == "Button" }.map(\.label)
+        print("METRIC tricky_cities \(name) \(shown), marks above \(list.moreAbove.count) below \(list.moreBelow.count)")
+        #expect((1...5).contains(shown.count), "only what the list shows: \(shown)")
         print("METRIC tricky_log \(name) \(log)")
         #expect(got() == "got 8;09:45;Bring “the” rope|and water;Green;24;1;true", "\(log)")
     }

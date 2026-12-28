@@ -193,6 +193,7 @@ enum AXTree {
             nodes[i].isListed = true
         }
         if isFinder { nameRows(&nodes) }
+        if tree.hasWebContent { hideScrolledOut(&nodes, processID: pid, before: deadline) }
         // An entry that takes the place of another while ⌥ is held lies exactly on it, and a click there reaches the other one.
         for i in nodes.indices where nodes[i].item.role == "Menu" {
             var taken: Set<Rect<ScreenSpace>> = []
@@ -245,6 +246,47 @@ enum AXTree {
                 nodes[name].item.isSelected = true
                 if nodes[i].item.role != "Row" { nodes[i].isListed = false }
             } else if nodes[i].item.role == "Cell" { nodes[i].isListed = false }
+        }
+    }
+
+    /// A list that scrolls inside a page still names all of its entries, at places where something else is drawn: "City 1" lay over the
+    /// field above the list, and a model aims there. No attribute tells such a box from one that lets its contents stand out, as a menu
+    /// does. So where something lies outside a box around it, the page is asked what is really at a few of these places.
+    private static func hideScrolledOut(_ nodes: inout [Node], processID: pid_t, before deadline: Moment) {
+        var parents = [Int?](repeating: nil, count: nodes.count)
+        for i in nodes.indices { for child in nodes[i].children { parents[child] = i } }
+        func isOutside(_ a: Rect<ScreenSpace>, _ box: Rect<ScreenSpace>) -> Bool { a.maxY <= box.minY + 1 || a.minY >= box.maxY - 1 }
+        // For every box, what lies above or below it.
+        var outside: [Int: [Int]] = [:]
+        for i in nodes.indices where nodes[i].isInPage && nodes[i].isListed {
+            guard let frame = nodes[i].item.frame, !frame.size.isEmpty else { continue }
+            var up = parents[i]
+            while let box = up, nodes[box].isInPage {
+                if let around = nodes[box].item.frame, !around.size.isEmpty, isOutside(frame, around) { outside[box, default: []].append(i) }
+                up = parents[box]
+            }
+        }
+        let app = AXUIElementCreateApplication(processID)
+        func isReallyThere(_ i: Int) -> Bool {
+            guard let place = nodes[i].item.frame?.center else { return true }
+            var hit: AXUIElement?
+            // Chromium answers the first question about a place from memory, and looks only then.
+            _ = AXUIElementCopyElementAtPosition(app, Float(place.x), Float(place.y), &hit)
+            guard AXUIElementCopyElementAtPosition(app, Float(place.x), Float(place.y), &hit) == .success, let hit else { return true }
+            return CFEqual(hit, nodes[i].handle.ref) || hit.isInside(nodes[i].handle.ref)
+        }
+        var asked = 0
+        for box in outside.keys.sorted() {
+            let all = outside[box]?.filter { nodes[$0].isListed } ?? []
+            guard !all.isEmpty else { continue }
+            guard asked < 40, Moment.now < deadline else { return } // too much is better than too little
+            let samples = Set([all[0], all[all.count / 2], all[all.count - 1]])
+            asked += samples.count
+            guard let around = nodes[box].item.frame, !samples.contains(where: isReallyThere) else { continue }
+            for i in all where !nodes[i].item.isFocused {
+                nodes[i].isListed = false
+                if let frame = nodes[i].item.frame, frame.maxY <= around.minY + 1 { (nodes[box].isCutAbove, nodes[box].hasOnlyLinksAbove) = (true, false) } else { nodes[box].isCutBelow = true }
+            }
         }
     }
 
