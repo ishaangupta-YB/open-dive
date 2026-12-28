@@ -1,5 +1,7 @@
 # P3B-H handoff: what may begin while somebody speaks
 
+**Ready for review.** `tasks.json` says todo only because P3B-D is not done.
+
 **Built** (earlier commits): repair words drop all early work; the next step waits while they speak during a task; added words do not cancel; a log of times per sentence without content (`TimesTests`). **Now:** 300 sentences (`eval/voice/sentences.py`), the bench keeps the words as they arrived (`PARTIALS=1`), `partials.json`, `EarlyTests`.
 
 | Acceptance | Result |
