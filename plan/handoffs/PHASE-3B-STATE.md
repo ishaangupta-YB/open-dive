@@ -1,6 +1,26 @@
-# Phase 3B: where it stands, 2026-12-28, 06:55 UTC
+# Phase 3B: what is done and what is open, 2026-12-28
 
-- **0.3.2 is not out yet.** Build 808 (be25cad), SHA-256 a68123a14438e005782699e1ce91aaa417e936eeb69d595734d8bbed857b0622, `~/od/kept/Open-Dive-0.3.2.dmg` on the Mac. Build 804 is not to be used.
+**The Mac is gone** (it ended on 28 December at about 13:00 UTC). What needs one waits for the next one, or for the owner's.
+
+| Part | Where it stands | Open |
+|---|---|---|
+| A look first | `plan/LOOK-FIRST.md`, for the owner, 0.3.1 and later | Their answers: the icon in the menu bar, their engine and voice, their 48 sentences, "Looks with a picture" in Chrome and Safari |
+| B answers, C cannot | done, reviewed | |
+| D measuring stick | 45 screens and 355 items with a baseline; 100 live actions; 40 whole tasks whose end is read by code (`tasks.py`, checked on the Mac by solving them by code) | **No model has worked on the 40 tasks, and only a few of the 100 actions.** Needs a Mac and a model that answers |
+| E seeing | sheet of signs, web hints, tidy Dock, scrolled-out entries, menus, sliders and dates in pages, patience for pictures | The 92 fresh signs (`eval/divemac/fresh`); if they do not confirm the sheet, it goes out. Signs at full size (`isSharp`) are built, off and not measured. Window crop, zoom, order of the list: not begun |
+| F thinking | history without foreign thoughts, "it only lit up", "think harder" as a switch (off) | Whether more effort helps, measured alone; the default model (ADR-0004); a check at the end of a task |
+| G voice | settings, engine, best voice | Bake-off with the owner's recordings; names of contacts and files |
+| H while they speak | ready for review; drafts are not built, because they cannot pay | |
+| I ChatGPT sign-in | built after the documentation | A live test, which is the owner's to do |
+| J look | accepted by the watching session but for the cards in light mode | Cards of our own instead of the form's, about #EFEDF1; needs a Mac to look at |
+
+**Switches that are off because nobody has measured them:** `isSharp`, `parts.harder`, `parts.guide`, `effort=`.
+
+**Known faults:** a menu of a page in Chrome chosen by its place is refused now and then; Calculator's "=" can lie behind the Dock on a small display; Settings says of Ollama "we had no way to try", which is no longer true (one question was answered right).
+
+## Before that: 28 December, 06:55 UTC
+
+- 0.3.2 went out later that morning. Build 808 (be25cad), SHA-256 a68123a14438e005782699e1ce91aaa417e936eeb69d595734d8bbed857b0622, `~/od/kept/Open-Dive-0.3.2.dmg` on the Mac. Build 804 is not to be used.
   - First whole run: 991 tests, 7 failed. Alone afterwards: passed `theDriverConforms`, `safarisAddressField…`, `whatNotificationCentre…` (3 of 3; it needs the widgets that had been hidden), `passwordsInBrowsers…` (5 of 5; in the whole run Chrome did not answer in time, the picture was withheld as it must be). As bad on 0.3.0 on this slow Mac: `readingIsFast`, `textAndPictureShowTheSameMoment`. Open: Safari does not open the page of `aMenuOfAPage…(Safari, place)`, a matter of the test.
   - A second whole run is under way: `~/od/suite32.log`, last line `suite32: over`.
   - If it is good: into `download/`, a commit of its own marked "not for main", results file, message to the watching session.
