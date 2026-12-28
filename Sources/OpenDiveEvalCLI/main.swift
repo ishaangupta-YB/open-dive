@@ -17,7 +17,7 @@ opendive-eval grid [--seconds 60]
     Clicks targets without a model, to measure the driver.
 opendive-eval screens --model <provider:model> --folder <screens> --items <items.json> [--runs 1] [--only name,...] [--pause 6.5] [--out file.jsonl]
     Asks a model about saved screens of real Mac apps, one after the other. The same command again goes on where it stopped.
-opendive-eval desk --prompt <text> --model <provider:model> [--effort <effort>] [--port 8901] [--log folder] [--steps solution.json]
+opendive-eval desk --prompt <text> --model <provider:model> [--effort <effort>] [--port 8901] [--log folder] [--steps solution.json] [--per-minute 10]
     One task in the browser that is open on this machine's own display, for benchmarks of others. See eval/skybench.
 --tasks takes gate, everyday tags such as mail or table, safety, all, or task names, separated by commas.
 """
@@ -193,7 +193,8 @@ func main(_ a: Arguments) async throws {
             model = try ModelFactory.client(spec, environment: ProcessInfo.processInfo.environment, desktop: .linux, effort: a.options["effort"])
         }
         let timings = Timings()
-        let run = DeskRun(driver: try await DaytonaDesktop.attach(port: port, onTiming: timings.add), model: model)
+        let paced = try a.options["per-minute"].map { _ in PacedModel(model, perMinute: try a.number("per-minute", 10), file: FileManager.default.temporaryDirectory.appending(path: "opendive-pace")) }
+        let run = DeskRun(driver: try await DaytonaDesktop.attach(port: port, onTiming: timings.add), model: paced ?? model)
         let (record, transcript) = await run.run(prompt)
         if let folder = a.options["log"].map({ URL(filePath: $0, directoryHint: .isDirectory) }) {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -201,6 +202,7 @@ func main(_ a: Arguments) async throws {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             var record = record
             for (stage, seconds) in timings.take() { record.stages["observe: \(stage)"] = seconds }
+            record.stages["waited for the free service"] = paced?.waited ?? []
             try encoder.encode(record).write(to: folder.appending(path: "record.json"))
             try Data(transcript.utf8).write(to: folder.appending(path: "transcript.md"))
         }
