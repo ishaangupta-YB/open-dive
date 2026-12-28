@@ -61,14 +61,31 @@ extension Live { @Suite struct LongFormTests {
         s = try await desktop.observe(.elements)
         let date = s.elements.filter { e in e.label.contains("Date of birth") || ["DateField", "DateTimeArea", "Incrementor"].contains(e.role) || ["month", "day", "year"].contains { e.label.lowercased().hasPrefix($0) } }
         print("METRIC long_form_date \(date.map { "\($0.role) “\($0.label)” = \($0.value ?? "-")" })")
-        if let first = date.first(where: { $0.role != "StaticText" }) {
-            do { try await desktop.perform(.click(.element(first.id)), in: s) } catch { log.append("date: \(error)") }
-            try await Task.sleep(for: .milliseconds(300))
+        let part = ["day": "17", "month": "04", "year": "1991"]
+        func dateNow() -> String { s.elements.filter { part[$0.label.lowercased()] != nil }.map { "\($0.label)=\($0.value ?? "-")\($0.isFocused ? "*" : "")" }.joined(separator: " ") }
+        func isDone() -> Bool { s.elements.filter { ($0.value.flatMap(Double.init) ?? 0) == Double(part[$0.label.lowercased()] ?? "-1") }.count >= 3 }
+        // Three ways a model may take, until one has worked: the whole field and typing, the first part and typing, every part by itself.
+        for way in ["whole", "first part", "each part"] where !isDone() {
+            do {
+                let parts = s.elements.filter { part[$0.label.lowercased()] != nil }
+                if way == "each part" {
+                    for p in parts {
+                        guard let now = s.elements.first(where: { $0.label == p.label && $0.role == p.role }) else { continue }
+                        try await desktop.perform(.type(part[p.label.lowercased()] ?? "", into: .element(now.id)), in: s)
+                        s = try await desktop.observe(.elements)
+                    }
+                } else if let target = way == "whole" ? date.first(where: { $0.role != "StaticText" && part[$0.label.lowercased()] == nil }).flatMap({ d in s.elements.first { $0.label == d.label && $0.role == d.role } }) : parts.first {
+                    try await desktop.perform(.click(.element(target.id)), in: s)
+                    try await Task.sleep(for: .milliseconds(400))
+                    s = try await desktop.observe(.elements)
+                    log.append("date, \(way), clicked: \(dateNow()), focus: \(s.elements.first(where: \.isFocused).map { "\($0.role) \($0.label)" } ?? "none")")
+                    try await desktop.perform(.type(parts.compactMap { part[$0.label.lowercased()] }.joined()), in: s)
+                }
+            } catch { log.append("date, \(way): \(error)") }
+            try await Task.sleep(for: .milliseconds(400))
             s = try await desktop.observe(.elements)
-            do { // Day first or month first is the Mac's own choice, and the list has them in that order.
-                let part = ["day": "17", "month": "04", "year": "1991"]
-                try await desktop.perform(.type(date.compactMap { part[$0.label.lowercased()] }.joined()), in: s) } catch { log.append("date typed: \(error)") }
-        } else { log.append("NOT FOUND date") }
+            log.append("date, \(way), typed: \(dateNow())")
+        }
         try await act("Country", ["PopUpButton"]) { .click(.element($0)) }
         try await act("Portugal", ["MenuItem"]) { .click(.element($0)) }
         try await act("At home", ["RadioButton"]) { .click(.element($0)) }
