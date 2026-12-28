@@ -100,7 +100,8 @@ public actor MacDesktop: DesktopDriver {
             }
             // A press on an icon does nothing that can be relied on.
             let file = access == .full ? snapshot.file(at: target) : nil
-            if isPlain, file == nil, isElement || access != .full, try self.press(check, button) { return }
+            // An entry of a menu is pressed also when the model gave a point: Chrome closes the menu of a page on a real click and chooses nothing.
+            if isPlain, file == nil, isElement || access != .full || check.role == "MenuItem" && button == .left, try self.press(check, button) { return }
             if isPlain, access != .full, button == .left, Self.textRoles.contains(check.role) {
                 _ = try await focus(check, atEnd: isElement)
                 return
@@ -506,7 +507,15 @@ public actor MacDesktop: DesktopDriver {
             return all.isEmpty ? nil : all
         }
         guard try press(check, .left) else { throw DriverError.unsupported("this pop-up does not open; click it") }
-        guard let menu = try await wait(entries) else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
+        /// The list with its words. Chrome shows it first and fills in the names after that.
+        func named() -> [AXUIElement]? { entries().flatMap { $0.contains { !(AXTree.copy($0, "AXTitle") as? String ?? "").isEmpty } ? $0 : nil } }
+        var open = try await wait(tries: 100, named)
+        if button.isInWebPage {
+            // Chosen from as soon as it can be read, Chrome's list closed and nothing had changed, more often than not.
+            try await Task.sleep(for: .milliseconds(300))
+            open = named() ?? open
+        }
+        guard let menu = open else { throw DriverError.partlyDone("the pop-up was pressed, but its list cannot be read; look at the screen and choose there") }
         let names = menu.map { AXTree.copy($0, "AXTitle") as? String ?? "" }, hits = names.indices.filter { names[$0] == name }
         guard hits.count == 1, AXTree.copy(menu[hits[0]], "AXEnabled") as? Bool != false else {
             _ = try input.effect(isPreparation: true) { menu.first.flatMap { AXTree.element($0, "AXParent") }.map { AXUIElementPerformAction($0, "AXCancel" as CFString) } }
