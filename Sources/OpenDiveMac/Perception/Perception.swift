@@ -98,6 +98,11 @@ actor Perception {
             ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier
     }
 
+    /// Why the last look was not whole, how many elements it has and how long reading took. For tests.
+    var lastReading: (gaps: [String], elements: Int, ms: Double) {
+        last.map { ($0.tree.gaps, $0.tree.elements.count, Double($0.end.nanoseconds - min($0.start.nanoseconds, $0.end.nanoseconds)) / 1e6) } ?? ([], 0, 0)
+    }
+
     // MARK: Looking
 
     func signs(in snapshot: Snapshot) -> SignSheet? {

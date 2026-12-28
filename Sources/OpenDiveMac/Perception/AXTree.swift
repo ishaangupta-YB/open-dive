@@ -55,6 +55,8 @@ enum AXTree {
         var hasHidden = false
         /// The whole visible tree was read, so no password field can have been missed.
         var isComplete = true
+        /// What was not answered, for tests and for finding faults: "limit", "walk", "fields" or "details".
+        var gaps: [String] = []
         /// When the last answer came in about something that can be seen.
         var readAt = Moment.now
     }
@@ -117,13 +119,13 @@ enum AXTree {
         seen.formUnion(level.map(\.handle))
         while !level.isEmpty {
             try Task.checkCancellation()
-            if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false }
+            if nodes.count + level.count > limit { level.removeLast(nodes.count + level.count - limit); tree.isComplete = false; tree.gaps.append("limit") }
             let items = fetch(level.map(\.handle), for: purpose, secrets, isFinder: isFinder, before: deadline)
             tree.readAt = .now
             var next: [Visit] = []
             for (visit, answer) in zip(level, items) {
                 guard case .item(let item) = answer else {
-                    if case .noAnswer = answer { tree.isComplete = false }
+                    if case .noAnswer = answer { tree.isComplete = false; tree.gaps.append("walk") }
                     continue
                 }
                 if item.isSecure { tree.secure.append(SecureField(handle: visit.handle, frame: item.frame, name: item.name)) }
@@ -160,7 +162,7 @@ enum AXTree {
                     // A page can place a field outside the element that contains it, where the walk would not look.
                     let found = passwords(inPage: visit.handle.ref, secrets)
                     tree.secure += found.fields
-                    if !found.isComplete { tree.isComplete = false }
+                    if !found.isComplete { tree.isComplete = false; tree.gaps.append("fields") }
                 }
                 if choosing.contains(item.role), let sets = attributes(visit.handle.ref, chosen) {
                     picked.formUnion(sets.flatMap { $0 as? [AXUIElement] ?? [] }.map(AXHandle.init))
@@ -204,7 +206,7 @@ enum AXTree {
         // Not visible in a picture, so whoever compares this with one can already do so while these are asked.
         let controls = nodes.indices.filter { nodes[$0].isListed && !nodes[$0].item.isDescribed && nodes[$0].item.role != "StaticText" && !structural.contains(nodes[$0].item.role) }
         for (i, details) in zip(controls, ask(controls.map { nodes[$0].handle }, before: deadline, details)) {
-            guard let details else { tree.isComplete = false; continue }
+            guard let details else { tree.isComplete = false; tree.gaps.append("details"); continue }
             describe(&nodes[i].item, details)
         }
         // What has neither a name nor a help text may still say in the page's code what it is.
