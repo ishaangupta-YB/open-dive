@@ -41,3 +41,6 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - A switch in System Settings belongs to one signature. After an ad hoc rebuild it stays on and does nothing: remove it with the minus, or sign with `scripts/make-identity.sh`.
 - After hours of tests the graphics driver of a rented Mac can hang: programs then stop at `IOServiceOpen` while they make their first window, and tests say "never said ready". It goes away by itself. Such a run counts for nothing.
 - A person at the Mac's screen spoils every test that uses the mouse. When clicks go missing, look whether somebody is there.
+- Chrome answers "what lies at this place" from memory, fills in the names of a page's menu late, and closes that menu without a choice when pressed too soon. Look again instead of asking the place.
+- A list that scrolls inside a page still names all its entries, at places where something else is drawn.
+- A pink petal in the Photos widget on the desktop has the colour by which our tests know a leak. Hide the widgets on a test Mac.
