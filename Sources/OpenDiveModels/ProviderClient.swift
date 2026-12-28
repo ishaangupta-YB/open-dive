@@ -17,26 +17,32 @@ struct ProviderClient: ModelClient {
         var longestWait = 65.0
         /// Seconds until the reply starts, and of silence after that.
         var head = 45.0, idle = 45.0
+        /// A model on this Mac says nothing until it has read the picture, which takes more than a minute on some. Cut off after 45 seconds it
+        /// began anew each time and never answered (0.3.1, a virtual M4). Whoever waits can stop, and the bar says that it takes long.
+        static let atHome = Patience(head: 300, idle: 120)
     }
 
     let profile: ModelProfile
     let format: any WireFormat
     let key: APIKey?
+    /// Instead of a key.
+    var plan: ChatGPTAccount?
     var patience = Patience()
     var http = HTTPStream.shared
     /// What a request that was too long has taught us. Kept for the turns after it, or each would fail once first.
     private let learned: Learned
-    final class Learned: Sendable { let mostForScreens = Mutex<Int?>(nil) }
+    final class Learned: Sendable { let screens = Mutex<(most: Int, at: Int)?>(nil) }
 
-    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, patience: Patience = Patience(), http: HTTPStream = .shared, learned: Learned = Learned()) {
-        (self.profile, self.format, self.key, self.patience, self.http, self.learned) = (profile, format, key, patience, http, learned)
+    init(profile: ModelProfile, format: any WireFormat, key: APIKey?, plan: ChatGPTAccount? = nil, patience: Patience? = nil, http: HTTPStream = .shared, learned: Learned = Learned()) {
+        (self.profile, self.format, self.key, self.plan, self.patience, self.http, self.learned) = (profile, format, key, plan, patience ?? (format.settings.provider.isLocal ? .atHome : Patience()), http, learned)
     }
 
     /// The format, with what was learned.
     private var fitting: any WireFormat {
-        guard let most = learned.mostForScreens.withLock({ $0 }) else { return format }
+        guard let (most, at) = learned.screens.withLock({ $0 }) else { return format }
         var settings = format.settings
         settings.mostForScreens = most
+        settings.learnedAt = at
         return settings.provider.format.make(settings)
     }
 
@@ -45,7 +51,7 @@ struct ProviderClient: ModelClient {
         let first = fitting.settings.limits.firstWholeScreen(exchanges)
         guard first < exchanges.count - 1 else { return false }
         let sent = exchanges[first...].reduce(0) { $0 + $1.screen.estimatedTokens }
-        learned.mostForScreens.withLock { $0 = sent / 2 }
+        learned.screens.withLock { $0 = (sent / 2, exchanges.count - 1) }
         return true
     }
 
@@ -71,6 +77,8 @@ struct ProviderClient: ModelClient {
             var reader = format.reader(for: exchanges)
             var hasDecided = false
             do {
+                // Asked for each time: it is good for an hour, and a task may last longer or be the next one.
+                if let plan { try await plan.attach(to: &request) }
                 try await stream(request) { data in
                     for event in try reader.read(data) {
                         hasDecided = hasDecided || event.isDecision

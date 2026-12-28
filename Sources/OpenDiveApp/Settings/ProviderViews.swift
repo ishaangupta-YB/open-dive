@@ -30,14 +30,14 @@ struct KeyRow: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        if desk.provider.isLocal {
-            LabeledContent("Key") { Text("None needed").foregroundStyle(.theme(.mutedForeground)) }
+        if desk.provider.isPlan { PlanRow(desk: desk) } else if desk.provider.isLocal {
+            LabeledContent("Key") { Text("None needed").foregroundStyle(.pane(.second)) }
         } else if case .environment(let name) = desk.origin {
-            LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.second.monospaced()))").foregroundStyle(.theme(.mutedForeground)) }
+            LabeledContent("Key") { Text("Taken from the environment, \(Text(name).font(.second.monospaced()))").foregroundStyle(.pane(.second)) }
         } else if desk.origin == .vault, !isReplacing {
             LabeledContent("Key") {
                 HStack {
-                    Text("In your Keychain").foregroundStyle(.theme(.mutedForeground))
+                    Text("In your Keychain").foregroundStyle(.pane(.second))
                     Button("Replace…") { isReplacing = true }.accessibilityLabel("Replace the key for \(desk.provider.name)")
                     Button("Delete", role: .destructive) { desk.deleteKey() }.accessibilityLabel("Delete the key for \(desk.provider.name)")
                 }
@@ -45,7 +45,7 @@ struct KeyRow: View {
         } else {
             LabeledContent("Key") {
                 HStack {
-                    SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(minWidth: 180, minHeight: 30).onField(isFocused: isFocused)
+                    SecureField("Key", text: $typed, prompt: Text("Paste your \(desk.provider.name) key").foregroundStyle(.pane(.second))).labelsHidden().frame(minWidth: 180).textFieldStyle(.roundedBorder)
                         .accessibilityLabel("API key for \(desk.provider.name)").onSubmit(save).focused($isFocused).onAppear { isFocused = takesFocus || isReplacing }
                     Button("Save", action: save).disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isReplacing { Button("Cancel") { (typed, isReplacing) = ("", false) } }
@@ -62,6 +62,32 @@ struct KeyRow: View {
     }
 }
 
+/// The person's own ChatGPT plan. The words follow https://developers.openai.com/siwc/ui-ux-guidelines, without OpenAI's logo.
+struct PlanRow: View {
+    @Bindable var desk: ModelDesk
+    private static let usage = URL(string: "https://chatgpt.com/settings/usage")!
+
+    var body: some View {
+        if desk.isSignedIn {
+            LabeledContent {
+                HStack {
+                    Link("Manage usage", destination: Self.usage).asLink()
+                    Button("Sign Out") { desk.signOut() }.accessibilityLabel("Sign out of ChatGPT")
+                }
+            } label: { Explained("Using ChatGPT plan", "Each request counts toward the limits of your plan, which all your apps share.") }
+                .alert("You’re using your ChatGPT plan", isPresented: $desk.saysPlanIsUsed) {
+                    Button("Got it") {}.keyboardShortcut(.defaultAction)
+                } message: { Text("Tasks of \(Brand.name) use your ChatGPT plan from now on. When its limit is reached the task stops, and nothing is charged to a key. You see and limit the usage in ChatGPT’s settings.") }
+        } else if desk.isSigningIn {
+            LabeledContent { HStack { ProgressView().controlSize(.small); Button("Cancel") { desk.cancelSignIn() } } } label: { Explained("Sign in in your browser", "It goes on here by itself once you are done there.") }
+        } else {
+            LabeledContent { Button("Continue with ChatGPT") { desk.signIn() }.isMainButton() } label: {
+                Explained("Use your ChatGPT plan", "You sign in at OpenAI in your browser. \(Brand.name) sees neither your password nor your chats. Voice is not part of it.")
+            }
+        }
+    }
+}
+
 /// The model by name, or typed in for one we do not know.
 struct ModelPicker: View {
     let desk: ModelDesk
@@ -69,7 +95,7 @@ struct ModelPicker: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let known = desk.provider.choices, isKnown = known.contains { $0.id == desk.spec.model }
+        let known = desk.choices, isKnown = known.contains { $0.id == desk.spec.model }
         if !known.isEmpty {
             Choice("Model", selection: Binding(get: { typed == nil && isKnown ? desk.spec.model : "" }, set: { id in
                 typed = id.isEmpty ? desk.spec.model : nil
@@ -77,8 +103,8 @@ struct ModelPicker: View {
             }), known.map { ($0.id, $0.label) } + [("", "Another model…")])
         }
         if known.isEmpty || typed != nil || !isKnown {
-            TextField("Model name", text: Binding(get: { typed ?? desk.spec.model }, set: { typed = $0 }), prompt: Text(desk.provider.isLocal ? "The name of a model you have installed" : "As \(desk.provider.name) writes it").foregroundStyle(.theme(.mutedForeground)))
-                .labelsHidden().padding(.horizontal, 10).frame(minHeight: 30).onField(isFocused: isFocused).focused($isFocused)
+            TextField("Model name", text: Binding(get: { typed ?? desk.spec.model }, set: { typed = $0 }), prompt: Text(desk.provider.isLocal ? "The name of a model you have installed" : "As \(desk.provider.name) writes it").foregroundStyle(.pane(.second)))
+                .labelsHidden().textFieldStyle(.roundedBorder).focused($isFocused)
                 .onSubmit { typed.map { desk.choose(model: $0) } }
                 .onChange(of: typed) { _, new in if let new { desk.choose(model: new) } }
         }
@@ -133,12 +159,12 @@ struct FactsView: View {
             row("Where", facts.region)
         }
         .font(.second)
-        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.small).foregroundStyle(.theme(.mutedForeground))
+        Text(facts.checked.map { "Read on \($0) on the provider's own pages. They can change." } ?? "Nobody has read the provider's pages for this app yet.").font(.small).foregroundStyle(.pane(.second))
     }
 
     private func row(_ name: String, _ fact: ProviderFacts.Fact) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.theme(.mutedForeground)).gridColumnAlignment(.trailing)
+            Text(name).foregroundStyle(.pane(.second)).gridColumnAlignment(.trailing)
             VStack(alignment: .leading, spacing: 1) {
                 Text(fact.text).fixedSize(horizontal: false, vertical: true)
                 Link(fact.source.host() ?? "Source", destination: fact.source).asLink().font(.small).accessibilityLabel("Source for \(name): \(fact.source.host() ?? "")")
@@ -158,14 +184,14 @@ struct Notice: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true).foregroundStyle(.theme(tone == .plain ? .mutedForeground : .foreground)).lineSpacing(1)
+            Text(text).fixedSize(horizontal: false, vertical: true).foregroundStyle(.pane(tone == .plain ? .second : .ink)).lineSpacing(1)
         }
         .font(.second)
         .accessibilityElement(children: .combine)
     }
 
     private var symbol: String { switch tone { case .plain: "info.circle"; case .good: "checkmark.circle.fill"; case .caution: "questionmark.circle.fill"; case .warning: "exclamationmark.triangle.fill" } }
-    private var color: Color { switch tone { case .plain: .theme(.mutedForeground); case .good, .caution: .theme(.link); case .warning: .theme(.failed) } }
+    private var color: Color { switch tone { case .plain: .pane(.second); case .good, .caution: .pane(.link); case .warning: .pane(.warning) } }
 }
 
 /// A warning that must not be overlooked.

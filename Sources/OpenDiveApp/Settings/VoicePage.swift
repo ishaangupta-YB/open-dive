@@ -1,5 +1,6 @@
 import OpenDiveCore
 import OpenDiveMac
+import OpenDiveVoice
 import SwiftUI
 
 /// Speaking and being answered. Everything happens on this Mac until they agree to something else, and that is asked for by itself.
@@ -10,6 +11,8 @@ struct VoicePage: View {
     @State private var typed = ""
     @State private var keyProblem: String?
     @State private var hasKey = false
+    @State private var engine: String?
+    @State private var voices: [SystemVoice] = []
     @FocusState private var isTyping: Bool
     private enum Wish: Hashable { case ears(SettingsModel.Ears), mouth }
 
@@ -35,6 +38,7 @@ struct VoicePage: View {
                 Section("Who understands you") {
                     Choice("Speech to text", hint: "With a service this Mac listens along, for “stop” and for when the service fails.",
                            selection: Binding(get: { model.ears }, set: { choose($0) }), [(.mac, "This Mac"), (.service, "A service"), (.conversation, "A conversation")])
+                    if let engine { Hint("On this Mac: \(engine).") }
                     if model.ears == .conversation { Hint("A model hears your voice itself and may answer small talk. It can do nothing on this Mac: what you ask for goes through the same steps and questions as always.") }
                     if model.ears != .mac { key }
                     if let problem = model.voiceProblem { Notice("The last sentence was understood on this Mac: \(problem).", .warning) }
@@ -45,10 +49,22 @@ struct VoicePage: View {
                 if model.preferences.replies != .off {
                     Choice("Voice", selection: Binding(get: { model.speaksElsewhere }, set: { if $0 { wish = .mouth } else { model.change(speaksElsewhere: false) } }), [(false, "This Mac"), (true, "A service")])
                     if model.speaksElsewhere, model.ears == .mac { key }
+                    if !model.speaksElsewhere, !voices.isEmpty {
+                        Choice("Which voice", selection: Binding(get: { model.preferences.speakingVoice }, set: { model.preferences.speakingVoice = $0; model.app.voice?.sample($0) }),
+                               [(nil, "The best one: \(voices[0].name)")] + voices.map { ($0.id, "\($0.name), \(Locale.current.localizedString(forIdentifier: $0.language) ?? $0.language)") })
+                        if SystemVoice.lacksGoodOne(voices, for: SystemVoice.language) {
+                            Hint("Only the small voices are on this Mac. Better ones are free: System Settings, Accessibility, Spoken Content, System Voice, Manage Voices. Take one marked Premium or Enhanced.")
+                            Button("Open Accessibility Settings…") { Permissions.open(Permissions.Page.voices) }
+                        }
+                    }
                 }
             }
         }
         .onAppear { hasKey = model.hasVoiceKey }
+        .task {
+            voices = SystemVoice.ranked(SystemVoice.installed, for: SystemVoice.language)
+            if model.usesVoice { engine = await model.app.voice?.engine() }
+        }
         .alert(title, isPresented: Binding(get: { wish != nil }, set: { if !$0 { wish = nil } }), presenting: wish) { wish in
             Button("Agree") { agree(wish) }
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
@@ -59,7 +75,7 @@ struct VoicePage: View {
         if hasKey { Hint("Costs well under a cent for a sentence, with your key for \(model.gateway.name).") } else {
             LabeledContent {
                 HStack {
-                    SecureField("Key", text: $typed, prompt: Text("Paste your key").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(width: 170).frame(minHeight: 30).onField(isFocused: isTyping)
+                    SecureField("Key", text: $typed, prompt: Text("Paste your key").foregroundStyle(.pane(.second))).labelsHidden().frame(width: 170).textFieldStyle(.roundedBorder)
                         .accessibilityLabel("API key for \(model.gateway.name)").onSubmit(save).focused($isTyping)
                     Button("Save", action: save).disabled(typed.allSatisfy(\.isWhitespace))
                 }

@@ -30,7 +30,7 @@ import Testing
             (p.consent, p.voiceConsent) = (.init(provider: "openrouter"), Date())
             change(&p)
             let key = ProcessInfo.processInfo.environment["VERCEL_API_KEY"]
-            voice = MacVoice(name: "Vercel AI Gateway") { [p] in CloudChoice(p, key: key) }
+            voice = MacVoice(name: "Vercel AI Gateway", cloud: { [p] in CloudChoice(p, key: key) })
             var parts = voice.parts
             // The pause has to be heard: without a key the app would take our own sound out of it.
             parts.source = Microphone(cancelsEcho: false)

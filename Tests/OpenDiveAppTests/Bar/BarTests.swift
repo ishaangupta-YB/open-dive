@@ -267,10 +267,10 @@ extension Live {
                 try shoot.run()
                 shoot.waitUntilExit()
                 let image = try #require(NSBitmapImageRep(data: Data(contentsOf: URL(filePath: file)))), scale = Double(image.pixelsWide) / Double(NSScreen.main?.frame.width ?? 1)
-                for (what, at, token) in [("the bar", CGPoint(x: now.bar.frame.minX + 6, y: now.bar.frame.midY), Theme.Token.popover), ("the question", CGPoint(x: now.question.frame.minX + 6, y: now.question.frame.midY), .popover),
-                                          ("settings", CGPoint(x: p.x + size.width - 30, y: p.y + size.height - 6), .background), ("its pages", CGPoint(x: p.x + 60, y: p.y + size.height - 20), .sidebar)] {
+                for (what, at, wanted) in [("the bar", CGPoint(x: now.bar.frame.minX + 6, y: now.bar.frame.midY), Theme.color(.popover, mode)), ("the question", CGPoint(x: now.question.frame.minX + 6, y: now.question.frame.midY), Theme.color(.popover, mode)),
+                                          ("settings", CGPoint(x: p.x + size.width - 30, y: p.y + size.height - 6), Pane.ground.color(mode)), ("its pages", CGPoint(x: p.x + 60, y: p.y + size.height - 20), Pane.side.color(mode))] {
                     // As it was drawn: turning it out of the profile of a virtual display adds an error of its own.
-                    let c = try #require(image.colorAt(x: Int(at.x * scale), y: Int(at.y * scale))), wanted = Theme.color(token, mode)
+                    let c = try #require(image.colorAt(x: Int(at.x * scale), y: Int(at.y * scale)))
                     let off = max(abs(c.redComponent - wanted.r), abs(c.greenComponent - wanted.g), abs(c.blueComponent - wanted.b)) * 255
                     #expect(off <= 2, "\(what) in \(mode) is off by \(off): \(c)")
                 }

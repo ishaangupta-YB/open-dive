@@ -92,12 +92,27 @@ import Testing
         #expect(bench.shelf.states.withLock { $0.contains { $0.label == "Trying a stronger model" } })
     }
 
+    /// A switch for measuring (P3B-F): first more thinking, which costs little, then the stronger model.
+    @Test func theSameModelThinksHarderBeforeTheStrongerOneIsAsked() async {
+        let opus = "openrouter:anthropic/claude-opus-5.6"
+        for solves in [true, false] {
+            let harder = ScriptedModel(solves ? [finish("I could not find it.")] : Array(repeating: Self.stuck, count: 9))
+            let bench = Bench(Array(repeating: Self.stuck, count: 9), harder: harder) { $0.strongerModel = opus }
+            let strong = bench.model([finish("There is no such app.")], for: opus)
+            let end = await bench.run("get the thing")
+            #expect(end.ending == .completed(solves ? "I could not find it." : "There is no such app."))
+            #expect(harder.calls.count == (solves ? 1 : 2) && strong.calls.count == (solves ? 0 : 1))
+            #expect(harder.calls[0].contains { if case .note(let n) = $0 { n.hasPrefix("You are stuck.") } else { false } })
+            #expect(bench.shelf.states.withLock { $0.contains { $0.label == "Thinking harder" } && $0.contains { $0.label == "Trying a stronger model" } == !solves })
+        }
+    }
+
     @Test func withoutAKeyOrConsentItSaysSoAndStays() async {
         for (spec, words) in [("openrouter:anthropic/claude-opus-5.6", "No API key"), ("anthropic:claude-opus-5.6", "not agreed that Anthropic"), ("openrouter:somebody/new", "price is unknown")] {
             let bench = Bench(Array(repeating: Self.stuck, count: 9)) { $0.strongerModel = spec }
             if spec.hasPrefix("anthropic") { _ = bench.model([finish("must not be asked")], for: spec) }
             let end = await bench.run("get the thing")
-            #expect(end.ending == .stalled("no progress after 4 attempts") && end.reply.contains("stronger model cannot help") && end.reply.contains(words), "\(end.reply)")
+            #expect(end.ending == .stalled("no progress after 4 attempts") && end.reply.answer.isEmpty && end.reply.notice.map { $0.contains("stronger model cannot help") && $0.contains(words) } == true, "\(end.reply)")
         }
     }
 
@@ -108,7 +123,7 @@ import Testing
             let bench = Bench(Array(repeating: { _ in [.usage(TokenUsage(input: 25_000, dollars: 0.01)), .action(.openApp("Nowhere"))] }, count: 9)) { $0.strongerModel = opus; $0.maxTaskDollars = cap }
             let strong = bench.model([finish("There is no such app.")], for: opus)
             let end = await bench.run("get the thing")
-            #expect(strong.calls.count == (comes ? 1 : 0) && end.reply.contains("not enough") == !comes, "\(end)")
+            #expect(strong.calls.count == (comes ? 1 : 0) && end.reply.remarks.contains { $0.contains("not enough") } == !comes, "\(end)")
         }
     }
 }

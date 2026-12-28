@@ -21,6 +21,8 @@ struct ModelSettings: Sendable, Hashable {
     var maxTokens = 8192
     /// The provider said that a request was too long: at most so much for the screens.
     var mostForScreens: Int?
+    /// The round in which that was learned: what the model thought before it belongs to a history that is no longer sent.
+    var learnedAt = 0
 
     /// Marks stored replies. Signed reasoning is only valid for the model and account that wrote it.
     var id: String { "\(provider.id):\(model)" }
@@ -111,6 +113,9 @@ struct ReplyState {
 }
 
 extension Screenshot {
+    var dataURL: String { "data:\(mimeType);base64,\(data.base64EncodedString())" }
+}
+extension SignSheet {
     var dataURL: String { "data:\(mimeType);base64,\(data.base64EncodedString())" }
 }
 

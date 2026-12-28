@@ -137,6 +137,15 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
         }
     }
 
+    /// A model on this Mac reads a picture for more than a minute before its first word.
+    @Test func aModelOnThisMacGetsTheTimeItNeeds() throws {
+        func head(_ name: String) throws -> Double {
+            let provider = try #require(Provider.named(name)), settings = ModelSettings(provider: provider, model: "m", info: nil, points: nil)
+            return ProviderClient(profile: ModelProfile(id: "m"), format: provider.format.make(settings), key: nil).patience.head
+        }
+        #expect(try head("ollama") >= 240 && head("lmstudio") >= 240 && head("openrouter") == 45)
+    }
+
     @Test(arguments: Dialect.all) func whatCannotBeDoneIsRejectedAndExplained(_ d: Dialect) async throws {
         for (call, why) in [
             (Dialect.Part.tool("set_value", #"{"id":"e2","text":"#), "not valid JSON"), (.tool("set_value", #"{"id":"e2"}"#), "text is missing"),
@@ -212,6 +221,58 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
         let foreign = ProviderTurn(format: "somebody:else", payload: Data("{}".utf8))
         let text = request(d, ask + [.modelTurn(foreign), .assistantText("On "), .assistantText("it."), .result(setTitle, .unverified), .observation(notes(8))])
         #expect(text.contains("On it.") && text.contains("set \"Title\" to \"Shopping\": No effect seen"))
+    }
+
+    /// The sheet goes along with its screen, in every format, and leaves with it.
+    @Test(arguments: Dialect.all) func theSheetOfSignsIsSentWithItsScreen(_ d: Dialect) throws {
+        var shown = notes(7, screenshot: picture)
+        #expect(!request(d, [.user("go"), .observation(shown)]).contains("second picture"))
+        shown.signs = SignSheet(data: Data("the signs".utf8), mimeType: "image/jpeg", size: Size(width: 100, height: 50))
+        let one = request(d, [.user("go"), .observation(shown)])
+        #expect(one.contains(Data("the signs".utf8).base64EncodedString()) && one.contains(picture.data.base64EncodedString()) && one.contains("second picture"))
+        var settings = d.client(port: 1).format.settings
+        settings.provider.maxImages = 2 // a picture and its sheet are two
+        var later = notes(8, title: "later", screenshot: picture)
+        later.signs = SignSheet(data: Data("new signs".utf8), mimeType: "image/jpeg", size: Size(width: 100, height: 50))
+        let history: [HistoryItem] = [.user("go"), .observation(shown), .modelTurn(try turn(d, [title], on: shown)), .result(.setValue(id(2), "Shopping"), .verified), .observation(later)]
+        let two = String(decoding: d.format.make(settings).body(for: Exchange.list(from: history)).data, as: UTF8.self)
+        #expect(two.contains(Data("new signs".utf8).base64EncodedString()) && !two.contains(Data("the signs".utf8).base64EncodedString()))
+    }
+
+    /// Claude signs what it thinks together with all that was sent before it, and refuses it under a changed history. This keeps
+    /// the server's book: which history each thought answered, and whether it is still what is sent in front of it.
+    @Test(arguments: [3, nil], [6, 8, 9]) func noThoughtIsSentBackUnderAnotherHistory(pictures: Int?, tooLongAt: Int) throws {
+        let d = try #require(Dialect.all.first { $0.format == .anthropic })
+        var settings = d.client(port: 1).format.settings
+        settings.provider.maxImages = pictures
+        func withoutThoughts(_ messages: [JSON]) -> Data {
+            JSON.array(messages.map { message in
+                var message = message
+                message["content"] = .array((message["content"]?.array ?? []).filter { $0["type"] != "thinking" })
+                return message
+            }).data
+        }
+        var history: [HistoryItem] = [.user("go")], signed: [String: Data] = [:], cuts = 0, kept = 0
+        for g in 1...13 {
+            history.append(.observation(notes(g, title: "v\(g)", screenshot: picture)))
+            if g == tooLongAt { // the provider says so, and the client learns half of what it sent
+                settings.mostForScreens = Exchange.list(from: history).reduce(0) { $0 + $1.screen.estimatedTokens } / 2
+                settings.learnedAt = g - 1
+            }
+            let sent = d.format.make(settings).body(for: Exchange.list(from: history))["messages"]!.array!
+            for (i, message) in sent.enumerated() {
+                #expect(message["content"]?.array?.isEmpty == false)
+                for block in message["content"]?.array ?? [] where block["type"] == "thinking" {
+                    kept += 1
+                    #expect(signed[block["thinking"]!.string!] == withoutThoughts(Array(sent[..<i])), "turn \(g) sends back a thought from another history")
+                }
+            }
+            if sent.count > 2, sent[sent.count - 2]["content"]?[0]?["type"] != "thinking" { cuts += 1 }
+            signed["thought \(g)"] = withoutThoughts(sent)
+            history.append(.modelTurn(try turn(d, [.thinking("thought \(g)"), title], on: notes(g))))
+            history.append(.result(.setValue(id(2, g), "Shopping"), .verified))
+        }
+        #expect(cuts > 0 && kept > 0, "\(cuts) cuts, \(kept) thoughts sent back")
     }
 
     /// Old pictures go in blocks, so that the cache breaks rarely, and the newest is always there.

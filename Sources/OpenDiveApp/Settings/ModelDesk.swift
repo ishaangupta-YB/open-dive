@@ -1,6 +1,7 @@
-import Foundation
+import AppKit
 import Observation
 import OpenDiveCore
+import OpenDiveMac
 import OpenDiveModels
 
 /// The person's choice of provider, key and model, their consent to it, and whether it was seen to work. Setup and settings
@@ -32,6 +33,13 @@ import OpenDiveModels
     /// What went wrong with the Keychain, for the person.
     private(set) var problem: String?
     @ObservationIgnored private var running: Task<Void, Never>?
+    /// The ChatGPT plan: whether somebody is signed in, whether the browser has the word, and what the account may use.
+    private(set) var isSignedIn = false
+    private(set) var isSigningIn = false
+    private(set) var planModels: [ModelChoice] = []
+    /// Once, after the first sign-in: from now on requests count toward the plan.
+    var saysPlanIsUsed = false
+    @ObservationIgnored private var signingIn: Task<Void, Never>?
     private static let store = "keyChecks"
 
     init(preferences: PreferenceStore, keys: KeyStore, make: @escaping Maker = { try ModelFactory.client($0, keys: $1) }) {
@@ -49,7 +57,8 @@ import OpenDiveModels
     var facts: ProviderFacts { provider.facts(model: spec.model) }
     var hasConsent: Bool { preferences.value.allows(provider: receiver.id) }
     /// Local servers need none.
-    var hasKey: Bool { provider.isLocal || origin != nil }
+    var hasKey: Bool { provider.isLocal || origin != nil || provider.isPlan && isSignedIn }
+    var choices: [ModelChoice] { provider.isPlan && !planModels.isEmpty ? planModels : provider.choices }
     var model: ModelChoice { ModelChoice(id: spec.model) }
     var isOnThisMac: Bool { provider.isOnThisMac(model: spec.model) }
     var warning: String? { provider.warning(model: spec.model) }
@@ -131,12 +140,51 @@ import OpenDiveModels
         isChecking = false
     }
 
+    // MARK: The ChatGPT plan
+
+    func signIn() {
+        guard let plan = keys.plan, !isSigningIn else { return }
+        (isSigningIn, problem) = (true, nil)
+        signingIn = Task {
+            do {
+                try await plan.signIn()
+                isSignedIn = true
+                if !preferences.defaults.bool(forKey: "planWasExplained") { saysPlanIsUsed = true; preferences.defaults.set(true, forKey: "planWasExplained") }
+                NSApp.activate() // the browser is in front
+                await readPlan()
+            } catch is CancellationError {} catch { problem = Self.sentence("\(error)") }
+            isSigningIn = false
+        }
+    }
+    func cancelSignIn() { signingIn?.cancel() }
+
+    func signOut() {
+        stop()
+        forgetChecks()
+        (isSignedIn, planModels) = (false, [])
+        Task { await keys.plan?.signOut() }
+    }
+
+    private func readPlan() async {
+        guard let plan = keys.plan else { return }
+        isSignedIn = await plan.isSignedIn
+        guard isSignedIn, planModels.isEmpty else { return }
+        do {
+            planModels = try await plan.models()
+            // What we suggest may not be part of this account.
+            if provider.isPlan, let first = planModels.first, !planModels.contains(where: { $0.id == spec.model }) { choose(model: first.id) }
+        } catch { problem = Self.sentence("\(error)") }
+    }
+
+    private static func sentence(_ s: String) -> String { let s = s.prefix(1).uppercased() + s.dropFirst(); return s.hasSuffix(".") ? s : s + "." }
+
     private func attempt(_ work: () throws -> Void) {
         do { try work(); problem = nil } catch { problem = "\(error)" }
         findKey()
     }
 
     private func findKey() {
+        if provider.isPlan { Task { await readPlan() } }
         do { origin = try keys.origin(for: provider) } catch { (origin, problem) = (nil, "\(error)") }
     }
 

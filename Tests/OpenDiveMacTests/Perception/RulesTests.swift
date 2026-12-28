@@ -246,6 +246,27 @@ extension Live { @Suite struct RuleTests {
         #expect(edges(end).above.count == 1 && edges(end).below.isEmpty, "\(edges(end))")
     }
 
+    /// Pages forget to name their signs, and still write in their code what they are.
+    @Test(arguments: ["Chrome", "Safari"]) func aSignWithoutANameSaysWhatThePageCallsIt(name: String) async throws {
+        let sign = "<svg width=20 height=20 aria-hidden=true><path d='M2 2h16v16z'/></svg>"
+        let server = try await PageServer("""
+            <!doctype html><title>Signs</title><style>button,a{display:inline-block;padding:6px}</style><p>
+            <button class="btn icon-trash">\(sign)</button><button id="archiveButton">\(sign)</button><button class="css-1x2">\(sign)</button>
+            <a href="/notifications">\(sign)</a><button class="icon-flag" title="Later">\(sign)</button>
+            """), desktop = MacDesktop()
+        let (pid, stop) = try await browser(name, "http://localhost:\(server.port)/")
+        defer { stop() }
+        let s = try await eventually("the page", within: .seconds(20)) {
+            let s = try await desktop.observe(.elements)
+            guard s.app.processID == pid, s.outline().contains("hint: \"archive\"") else { throw ConformanceFailure(s.outline(maxElements: 60)) }
+            return s
+        }
+        let hints = s.elements.filter { ["Button", "Link"].contains($0.role) && $0.label.isEmpty }.compactMap(\.hint)
+        print("METRIC web_hints_\(name) \(hints)")
+        for hint in ["trash", "archive", "notifications"] { #expect(hints.contains(hint), "\(hint): \(s.outline(maxElements: 60))") }
+        #expect(!s.outline().contains("flag"), "what has a help text needs no guess")
+    }
+
     /// Its address lies over the field as a text of its own. A voice order failed on it: "it is covered by another StaticText of Safari".
     @Test func safarisAddressFieldCanBeClicked() async throws {
         let server = try await PageServer("<!doctype html><title>Address</title><p>Words"), desktop = MacDesktop()
@@ -273,8 +294,15 @@ extension Live { @Suite struct RuleTests {
         }
         let top = try await look("the page") { $0.elements.contains { $0.label == "Entry 0" } }
         #expect(edges(top).above.isEmpty && edges(top).below.count == 1 && edges(top).below.first?.hasPrefix("Entry") == true, "\(edges(top))")
-        let entry = try #require(top.elements.first { $0.label == "Entry 4" }?.id)
-        try await desktop.perform(.scroll(.element(entry), dx: 0, dy: 600), in: top)
+        // Safari on the rented Mac drops a scroll now and then (board #100). The app says "No effect seen" then, and the model scrolls
+        // again. So does this test, and tells how often: what it is about is the list after a scroll.
+        var now = top, times = 0
+        while times < 4, now.elements.contains(where: { $0.label == "Entry 0" }) {
+            times += 1
+            try await desktop.perform(.scroll(.element(try #require(now.elements.first { $0.label == "Entry 4" }?.id)), dx: 0, dy: 600), in: now)
+            for _ in 0..<30 where now.elements.contains(where: { $0.label == "Entry 0" }) { try await Task.sleep(for: .milliseconds(100)); now = try await desktop.observe(.elements) }
+        }
+        print("METRIC long_page_\(name) scrolls=\(times)")
         let middle = try await look("scrolled") { s in !s.elements.contains { $0.label == "Entry 0" } && s.elements.contains { $0.label.hasPrefix("Entry") } }
         #expect(edges(middle).above.count == 1 && edges(middle).below.count == 1, "\(edges(middle))")
         try await desktop.perform(.scroll(.element(try #require(middle.elements.first { $0.label.hasPrefix("Entry") }?.id)), dx: 0, dy: 100_000), in: middle)

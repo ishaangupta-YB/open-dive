@@ -51,8 +51,7 @@ struct SetupView: View {
         }
         .animation(.easeOut(duration: 0.18), value: model.step)
         .frame(width: Self.size.width, height: Self.size.height)
-        .foregroundStyle(.theme(.foreground)).background(.theme(.background)).tint(.theme(.link))
-        .labeledContentStyle(ThemedRow()).buttonStyle(WordStyle())
+        .foregroundStyle(.pane(.ink)).background(.pane(.ground)).tint(.pane(.control)).labeledContentStyle(Spread())
         .ignoresSafeArea()
         // Nobody has to press Continue after good news.
         .onChange(of: model.desk.standing) { if model.step == .model, model.desk.isReady { model.advance() } }
@@ -73,7 +72,7 @@ private struct Steps: View {
             ForEach(SetupStep.allCases) { step in
                 let isDone = model.isDone(step), isNow = step == model.step
                 Button { model.step = step } label: {
-                    Capsule().fill(.theme(isNow || isDone ? .primary : .secondary))
+                    Capsule().fill(.pane(isNow || isDone ? .control : .line))
                         .frame(width: isNow ? 34 : 18, height: 4).padding(.vertical, 8).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(!model.isReachable(step)).help(step.title)
@@ -99,21 +98,21 @@ private struct StepPage<Content: View, Actions: View>: View {
                     VStack(spacing: 9) {
                         sign.padding(.bottom, 5)
                         Text(title).font(.title).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                        Text(lead).font(.words).foregroundStyle(.theme(.mutedForeground)).multilineTextAlignment(.center).lineSpacing(2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 430)
+                        Text(lead).font(.words).foregroundStyle(.pane(.second)).multilineTextAlignment(.center).lineSpacing(2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 430)
                     }
                     content
                 }
                 .padding(.horizontal, 48).padding(.top, 18).padding(.bottom, 16).frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack(spacing: 10) { actions }.buttonStyle(WordStyle(height: 30)).padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 24)
+            HStack(spacing: 10) { actions }.controlSize(.large).padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 24)
         }
     }
 
     @ViewBuilder private var sign: some View {
         if step == .consent { AppMark(size: 64) } else {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.theme(.accent)).frame(width: 64, height: 64)
-                .overlay { Image(systemName: step.symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(.theme(.accentForeground)) }
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.pane(.group)).frame(width: 64, height: 64)
+                .overlay { Image(systemName: step.symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(.pane(.link)) }
                 .accessibilityHidden(true)
         }
     }
@@ -126,7 +125,7 @@ private struct Card<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) { content }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .onCard()
+            .onPane()
     }
 }
 
@@ -155,12 +154,12 @@ private struct SwitchPicture: View {
             HStack(spacing: 5) {
                 Text("System Settings"); Image(systemName: "chevron.right").imageScale(.small); Text("Privacy & Security"); Image(systemName: "chevron.right").imageScale(.small); Text(pane)
             }
-            .font(.small).foregroundStyle(.theme(.mutedForeground)).lineLimit(1)
+            .font(.small).foregroundStyle(.pane(.second)).lineLimit(1)
             HStack(spacing: 10) {
                 AppMark(size: 26)
                 Text(Brand.name).font(.words)
                 Spacer()
-                Switch(isOn: isOn)
+                Toggle("", isOn: .constant(isOn)).toggleStyle(.switch).labelsHidden().allowsHitTesting(false)
             }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("In System Settings, Privacy & Security, \(pane), the switch beside \(Brand.name)").accessibilityValue(isOn ? "on" : "off")
@@ -181,15 +180,15 @@ private struct ConsentStep: View {
             }
             Card(spacing: 12) {
                 HStack(alignment: .top, spacing: 18) {
-                    Bullets(title: "Sent while a task runs", symbol: "arrow.up.circle.fill", color: .theme(.link), lines: ["Pictures of your screen", "The text of the window in front", "What you ask for"])
-                    Bullets(title: "Never sent", symbol: "lock.fill", color: .theme(.link), lines: ["What is in password fields", "Password managers, and the apps and sites you exclude", "Private browsing windows of the usual browsers", "Sound. If you turn voice on, this Mac turns it into text"])
+                    Bullets(title: "Sent while a task runs", symbol: "arrow.up.circle.fill", color: .pane(.link), lines: ["Pictures of your screen", "The text of the window in front", "What you ask for"])
+                    Bullets(title: "Never sent", symbol: "lock.fill", color: .pane(.link), lines: ["What is in password fields", "Password managers, and the apps and sites you exclude", "Private browsing windows of the usual browsers", "Sound. If you turn voice on, this Mac turns it into text"])
                 }
-                Line()
+                Divider()
                 DisclosureGroup("What \(desk.receiver.name) does with it") { VStack(alignment: .leading, spacing: 8) { FactsView(facts: desk.facts) }.padding(.top, 6) }.font(.second)
             }
         } actions: {
             if desk.hasConsent {
-                Text("You agreed to \(desk.receiver.name).").font(.second).foregroundStyle(.theme(.mutedForeground))
+                Text("You agreed to \(desk.receiver.name).").font(.second).foregroundStyle(.pane(.second))
                 Spacer()
                 Button("Continue") { model.advance() }.isMain()
             } else {
@@ -207,12 +206,12 @@ private struct ModelStep: View {
 
     var body: some View {
         let desk = model.desk
-        StepPage(step: .model, title: desk.provider.isLocal ? "Which model on this Mac?" : "Your key for \(desk.provider.name)",
-                 lead: desk.provider.isLocal ? "\(desk.provider.name) has to be running, with a model that can see pictures." : "It goes into your Keychain and is never shown again. \(desk.provider.name) charges you for what you use.") {
+        StepPage(step: .model, title: desk.provider.isPlan ? "Your ChatGPT plan" : desk.provider.isLocal ? "Which model on this Mac?" : "Your key for \(desk.provider.name)",
+                 lead: desk.provider.isPlan ? "Tasks count toward the limits of your plan. Nothing is charged to a key." : desk.provider.isLocal ? "\(desk.provider.name) has to be running, with a model that can see pictures." : "It goes into your Keychain and is never shown again. \(desk.provider.name) charges you for what you use.") {
             Card(spacing: 12) {
                 KeyRow(desk: desk, takesFocus: true) { desk.test() }
                 if !desk.provider.isLocal, !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name) ↗", destination: page).asLink().font(.second).accessibilityLabel("Get a key from \(desk.provider.name)") }
-                Line()
+                Divider()
                 ModelPicker(desk: desk)
             }
             // The model chosen here can belong to the cloud of a program on this Mac, which nobody has agreed to yet.
@@ -237,12 +236,12 @@ private struct PermissionStep: View {
             Card(spacing: 9) {
                 ForEach(Array(info.steps.enumerated()), id: \.offset) { i, text in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").font(.system(size: 11, weight: .bold).monospacedDigit()).foregroundStyle(.theme(.accentForeground)).frame(width: 20, height: 20).background(.theme(.accent), in: .circle)
+                        Text("\(i + 1)").font(.system(size: 11, weight: .bold).monospacedDigit()).foregroundStyle(.pane(.link)).frame(width: 20, height: 20).background(.pane(.group), in: .circle)
                         Text(text).font(.words).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if let note = info.note { Text(note).font(.second).foregroundStyle(.theme(.mutedForeground)).fixedSize(horizontal: false, vertical: true) }
+                if let note = info.note { Text(note).font(.second).foregroundStyle(.pane(.second)).fixedSize(horizontal: false, vertical: true) }
             }
             if isDone {
                 if pane == .control, model.control == .scoped { Notice("Allowed for the apps you chose.", .good) }
@@ -251,12 +250,12 @@ private struct PermissionStep: View {
             } else if wasAsked {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Waiting for the switch. This goes on by itself.").font(.second).foregroundStyle(.theme(.mutedForeground))
+                    Text("Waiting for the switch. This goes on by itself.").font(.second).foregroundStyle(.pane(.second))
                 }
                 .accessibilityElement(children: .combine)
                 Text(pane == .screen ? "Switched it on and nothing happens? Then \(Brand.name) has to reopen to notice." :
                      "Is it on already? Then that switch belongs to an older copy. Select \(Brand.name) in the list, press the minus below it, and quit and open \(Brand.name) again.")
-                    .font(.second).foregroundStyle(.theme(.mutedForeground)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .font(.second).foregroundStyle(.pane(.second)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
         } actions: {
             if isDone {
@@ -289,10 +288,10 @@ private struct PictureStep: View {
                     }
                 }
             }
-            Text("The picture is too small to read. It is thrown away and not sent. macOS may ask again from time to time.").font(.second).foregroundStyle(.theme(.mutedForeground)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text("The picture is too small to read. It is thrown away and not sent. macOS may ask again from time to time.").font(.second).foregroundStyle(.pane(.second)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             switch model.picture {
             case .none: if model.isDone(.picture) { Notice("Done.", .good) }
-            case .waiting: HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Waiting for your answer in the box of macOS…").font(.second).foregroundStyle(.theme(.mutedForeground)) }.accessibilityElement(children: .combine)
+            case .waiting: HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Waiting for your answer in the box of macOS…").font(.second).foregroundStyle(.pane(.second)) }.accessibilityElement(children: .combine)
             case .refused(let why): Notice(why, .warning)
             }
         } actions: {
@@ -322,17 +321,19 @@ private struct TaskStep: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-            case .ended(.completed(let words)): Card { Notice(words.isEmpty ? "It is done." : words, .good) }
+            case .ended(.completed(let words)): 
+                Card { Notice(words.isEmpty ? "It is done." : words, .good) }
+                if model.app.preferences.value.showsInMenuBar { Card { MenuBarQuestion(app: model.app) } }
             default:
                 if let trouble { Card { Notice(trouble, .warning) } }
                 VStack(spacing: 8) {
                     ForEach(Array(zip(Self.examples, ["plus.forwardslash.minus", "note.text", "cloud.sun"])), id: \.0) { example, symbol in
                         Button { model.start(example) } label: {
                             HStack(spacing: 11) {
-                                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(.theme(.link)).frame(width: 20)
+                                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(.pane(.link)).frame(width: 20)
                                 Text(example).font(.words)
                                 Spacer()
-                                Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.theme(.mutedForeground))
+                                Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.pane(.second))
                             }
                             .accessibilityElement(children: .ignore).accessibilityLabel(example)
                         }
@@ -340,8 +341,8 @@ private struct TaskStep: View {
                     }
                 }
                 .buttonStyle(RowStyle())
-                TextField("Your own task", text: $text, prompt: Text("Or something of your own").foregroundStyle(.theme(.mutedForeground))).onSubmit { model.start(text) }
-                    .padding(.horizontal, 14).padding(.vertical, 10).onField(isFocused: isWriting).focused($isWriting)
+                TextField("Your own task", text: $text, prompt: Text("Or something of your own").foregroundStyle(.pane(.second))).onSubmit { model.start(text) }
+                    .textFieldStyle(.roundedBorder).controlSize(.large).focused($isWriting)
             }
         } actions: {
             switch model.trial {
@@ -379,8 +380,9 @@ private struct TaskStep: View {
 }
 
 extension View {
+    fileprivate func onPane() -> some View { background(.pane(.group), in: .rect(cornerRadius: Theme.Radius.large, style: .continuous)) }
     /// What Return does too. In our colour.
-    fileprivate func isMain() -> some View { keyboardShortcut(.defaultAction).buttonStyle(WordStyle(isMain: true, height: 30)) }
+    fileprivate func isMain() -> some View { keyboardShortcut(.defaultAction).isMainButton() }
 }
 
 /// A whole line to press.
@@ -391,8 +393,8 @@ private struct RowStyle: ButtonStyle {
         @State private var isOver = false
         var body: some View {
             let isLit = isOver || configuration.isPressed, shape = RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
-            configuration.label.foregroundStyle(.theme(isLit ? .accentForeground : .cardForeground)).padding(.horizontal, 14).padding(.vertical, 10).contentShape(.rect)
-                .background(.theme(isLit ? .accent : .card), in: shape).overlay { shape.strokeBorder(.theme(.border), lineWidth: 1) }
+            configuration.label.foregroundStyle(.pane(.ink)).padding(.horizontal, 14).padding(.vertical, 10).contentShape(.rect)
+                .background(Color.pane(.group).shadow(.inner(color: .black.opacity(isLit ? 0.12 : 0), radius: 3)), in: shape).overlay { shape.strokeBorder(.pane(.line), lineWidth: 1) }
                 .animation(.easeOut(duration: 0.12), value: isOver)
                 .onHover { isOver = $0 }
         }

@@ -1,0 +1,5265 @@
+[
+ {
+  "id": "activity-1",
+  "screen": "activity",
+  "ask": "Click the button \"Idle Wake Ups\".",
+  "frame": [
+   541,
+   111,
+   115,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "activity-2",
+  "screen": "activity",
+  "ask": "Click the option \"Disk\".",
+  "frame": [
+   794,
+   67,
+   76,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "activity-3",
+  "screen": "activity",
+  "ask": "Click the button \"% CPU\".",
+  "frame": [
+   285,
+   111,
+   92,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "activity-4",
+  "screen": "activity",
+  "ask": "Click the button \"Kind\".",
+  "frame": [
+   656,
+   111,
+   105,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "activity-5",
+  "screen": "activity",
+  "ask": "Click the option \"Network\".",
+  "frame": [
+   871,
+   67,
+   76,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "activity-6",
+  "screen": "activity",
+  "ask": "Click the button \"Threads\".",
+  "frame": [
+   464,
+   111,
+   77,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "activity-7",
+  "screen": "activity",
+  "ask": "Click the option \"Memory\".",
+  "frame": [
+   640,
+   67,
+   76,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "appstore-1",
+  "screen": "appstore",
+  "ask": "Click the button \"Continue\".",
+  "frame": [
+   731,
+   608,
+   130,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-1",
+  "screen": "automator",
+  "ask": "Click the button \"Image Capture Plugin\".",
+  "frame": [
+   502,
+   288,
+   120,
+   104
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-2",
+  "screen": "automator",
+  "ask": "Click the button \"Print Plugin\".",
+  "frame": [
+   625,
+   184,
+   120,
+   104
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-3",
+  "screen": "automator",
+  "ask": "Click the button \"Dictation Command\".",
+  "frame": [
+   625,
+   288,
+   120,
+   104
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-4",
+  "screen": "automator",
+  "ask": "Click the button \"Calendar Alarm\".",
+  "frame": [
+   379,
+   288,
+   120,
+   104
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-5",
+  "screen": "automator",
+  "ask": "Click the button \"Quick Action\".",
+  "frame": [
+   502,
+   184,
+   120,
+   104
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-6",
+  "screen": "automator",
+  "ask": "Click the button \"Open an Existing Document...\".",
+  "frame": [
+   251,
+   579,
+   206,
+   26
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "automator-7",
+  "screen": "automator",
+  "ask": "Click the button \"Folder Action\".",
+  "frame": [
+   256,
+   288,
+   120,
+   104
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-1",
+  "screen": "calculator",
+  "ask": "Click the button \"0\".",
+  "frame": [
+   254,
+   716,
+   48,
+   48
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-2",
+  "screen": "calculator",
+  "ask": "Click the button \"Divide\".",
+  "frame": [
+   362,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-3",
+  "screen": "calculator",
+  "ask": "Click the button \"Equals\".",
+  "frame": [
+   362,
+   716,
+   48,
+   48
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-4",
+  "screen": "calculator",
+  "ask": "Click the button \"1\".",
+  "frame": [
+   200,
+   662,
+   48,
+   48
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-5",
+  "screen": "calculator",
+  "ask": "Click the button \"3\".",
+  "frame": [
+   308,
+   662,
+   48,
+   48
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-6",
+  "screen": "calculator",
+  "ask": "Click the button \"Show Sidebar\".",
+  "frame": [
+   290,
+   367,
+   48,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-7",
+  "screen": "calculator",
+  "ask": "Click the button \"Multiply\".",
+  "frame": [
+   362,
+   554,
+   48,
+   48
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calendar-1",
+  "screen": "calendar",
+  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "frame": [
+   264,
+   48,
+   16,
+   16
+  ],
+  "tags": [
+   "nameless",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-2",
+  "screen": "calendar",
+  "ask": "Click the button \"Add Event\".",
+  "frame": [
+   382,
+   30,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-3",
+  "screen": "calendar",
+  "ask": "Click the button \"next month\".",
+  "frame": [
+   1096,
+   97,
+   27,
+   27
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-4",
+  "screen": "calendar",
+  "ask": "Click the button \"previous month\".",
+  "frame": [
+   997,
+   97,
+   27,
+   27
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-5",
+  "screen": "calendar",
+  "ask": "Click the option \"Week\".",
+  "frame": [
+   608,
+   38,
+   60,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-6",
+  "screen": "calendar",
+  "ask": "Click the option \"Year\".",
+  "frame": [
+   730,
+   38,
+   60,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-7",
+  "screen": "calendar",
+  "ask": "Click the option \"Month\".",
+  "frame": [
+   669,
+   38,
+   60,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-1",
+  "screen": "chrome-mail",
+  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "frame": [
+   80,
+   64,
+   16,
+   16
+  ],
+  "tags": [
+   "nameless",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-2",
+  "screen": "chrome-mail",
+  "ask": "Click the button \"Star\".",
+  "frame": [
+   284,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-3",
+  "screen": "chrome-mail",
+  "ask": "Click the button \"Forward\".",
+  "frame": [
+   80,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-4",
+  "screen": "chrome-mail",
+  "ask": "Click the option \"Orders\".",
+  "frame": [
+   136,
+   52,
+   256,
+   41
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-5",
+  "screen": "chrome-mail",
+  "ask": "Click the button \"Bookmark this tab\".",
+  "frame": [
+   1101,
+   103,
+   24,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-6",
+  "screen": "chrome-mail",
+  "ask": "Click the button \"You\".",
+  "frame": [
+   1146,
+   98,
+   34,
+   34
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-7",
+  "screen": "chrome-mail",
+  "ask": "Click the button \"Print\".",
+  "frame": [
+   216,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-1",
+  "screen": "chrome-orders",
+  "ask": "Click the button for: this button also has an action to zoom the window.",
+  "frame": [
+   80,
+   64,
+   16,
+   16
+  ],
+  "tags": [
+   "nameless",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-2",
+  "screen": "chrome-orders",
+  "ask": "Click the button \"Edit\" in the row of \"4102 Quarry Lane 15 Nov\".",
+  "frame": [
+   477,
+   375,
+   48,
+   30
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-3",
+  "screen": "chrome-orders",
+  "ask": "Click the button \"Delete\" in the row of \"4107 Northwind 17 Dec\".",
+  "frame": [
+   528,
+   595,
+   64,
+   30
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-4",
+  "screen": "chrome-orders",
+  "ask": "Click the button \"Bookmark this tab\".",
+  "frame": [
+   1101,
+   103,
+   24,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-5",
+  "screen": "chrome-orders",
+  "ask": "Click the button \"Reload\".",
+  "frame": [
+   100,
+   98,
+   34,
+   34
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-6",
+  "screen": "chrome-orders",
+  "ask": "Click the menu \"Tab search\".",
+  "frame": [
+   114,
+   58,
+   28,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-orders-7",
+  "screen": "chrome-orders",
+  "ask": "Click the button \"You\".",
+  "frame": [
+   1146,
+   98,
+   34,
+   34
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-settings-1",
+  "screen": "chrome-settings",
+  "ask": "Click the button \"Leave\".",
+  "frame": [
+   700,
+   421,
+   62,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-settings-2",
+  "screen": "chrome-settings",
+  "ask": "Click the button \"Stay\".",
+  "frame": [
+   646,
+   421,
+   52,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-1",
+  "screen": "chrome-shop",
+  "ask": "Click the button \"Basket (2)\".",
+  "frame": [
+   151,
+   204,
+   86,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-2",
+  "screen": "chrome-shop",
+  "ask": "Click the option \"Inbox\".",
+  "frame": [
+   374,
+   52,
+   256,
+   41
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-3",
+  "screen": "chrome-shop",
+  "ask": "Click the button \"You\".",
+  "frame": [
+   1146,
+   98,
+   34,
+   34
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-4",
+  "screen": "chrome-shop",
+  "ask": "Click the button \"Reload\".",
+  "frame": [
+   100,
+   98,
+   34,
+   34
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-5",
+  "screen": "chrome-shop",
+  "ask": "Click the menu \"Tab search\".",
+  "frame": [
+   114,
+   58,
+   28,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-6",
+  "screen": "chrome-shop",
+  "ask": "Click the button \"New Tab\".",
+  "frame": [
+   1100,
+   52,
+   28,
+   41
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-shop-7",
+  "screen": "chrome-shop",
+  "ask": "Click the field \"Address and search bar\".",
+  "frame": [
+   209,
+   103,
+   884,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "clock-1",
+  "screen": "clock",
+  "ask": "Click the menu button \"Add a clock\".",
+  "frame": [
+   1104,
+   30,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "clock-2",
+  "screen": "clock",
+  "ask": "Click the option \"Timers\".",
+  "frame": [
+   740,
+   38,
+   98,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "clock-3",
+  "screen": "clock",
+  "ask": "Click the option \"Stopwatch\".",
+  "frame": [
+   641,
+   38,
+   98,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "clock-4",
+  "screen": "clock",
+  "ask": "Click the option \"World Clock\".",
+  "frame": [
+   442,
+   38,
+   99,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "clock-5",
+  "screen": "clock",
+  "ask": "Click the option \"Alarms\".",
+  "frame": [
+   542,
+   38,
+   98,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "console-1",
+  "screen": "console",
+  "ask": "Click the field \"Search\".",
+  "frame": [
+   929,
+   172,
+   204,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "console-2",
+  "screen": "console",
+  "ask": "Click the checkbox \"All Messages\".",
+  "frame": [
+   374,
+   225.5,
+   91,
+   19
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "console-3",
+  "screen": "console",
+  "ask": "Click the button \"Show/Hide Sources\".",
+  "frame": [
+   337,
+   224,
+   37,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "console-4",
+  "screen": "console",
+  "ask": "Click the button \"Start streaming\".",
+  "frame": [
+   679,
+   466,
+   110,
+   17
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "console-5",
+  "screen": "console",
+  "ask": "Click the checkbox \"Errors and Faults\".",
+  "frame": [
+   465,
+   225.5,
+   111,
+   19
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "console-6",
+  "screen": "console",
+  "ask": "Click the checkbox \"Start\".",
+  "frame": [
+   590,
+   165,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "contacts-1",
+  "screen": "contacts",
+  "ask": "Click the button \"Contact Photo & Poster\".",
+  "frame": [
+   700,
+   586,
+   271,
+   30
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "contacts-2",
+  "screen": "contacts",
+  "ask": "Click the menu button \"add\".",
+  "frame": [
+   831,
+   291,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "contacts-3",
+  "screen": "contacts",
+  "ask": "Click the button \"search\".",
+  "frame": [
+   896,
+   306,
+   25,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "contacts-4",
+  "screen": "contacts",
+  "ask": "Click the field \"Search\".",
+  "frame": [
+   886,
+   298,
+   182,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "contacts-5",
+  "screen": "contacts",
+  "ask": "Click the button \"Sidebar\".",
+  "frame": [
+   244,
+   291,
+   48,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-1",
+  "screen": "dictionary",
+  "ask": "Click the button \"Search\" in the row of \"Dictionary\".",
+  "frame": [
+   744,
+   70,
+   15,
+   9
+  ],
+  "tags": [
+   "twin",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-2",
+  "screen": "dictionary",
+  "ask": "Click the option \"Thesaurus\".",
+  "frame": [
+   419,
+   107,
+   82,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-3",
+  "screen": "dictionary",
+  "ask": "Click the button \"Smaller Text\".",
+  "frame": [
+   645,
+   56,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-4",
+  "screen": "dictionary",
+  "ask": "Click the option \"Wikipedia\".",
+  "frame": [
+   556,
+   107,
+   78,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-5",
+  "screen": "dictionary",
+  "ask": "Click the option \"All\".",
+  "frame": [
+   302,
+   107,
+   37,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-6",
+  "screen": "dictionary",
+  "ask": "Click the button \"Bigger Text\".",
+  "frame": [
+   682,
+   56,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "diskutility-1",
+  "screen": "diskutility",
+  "ask": "Click the button \"First Aid\".",
+  "frame": [
+   846,
+   194,
+   62,
+   66
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-2",
+  "screen": "diskutility",
+  "ask": "Click the button \"Info\".",
+  "frame": [
+   1152,
+   194,
+   44,
+   66
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-3",
+  "screen": "diskutility",
+  "ask": "Click the button \"Partition\".",
+  "frame": [
+   908,
+   194,
+   63,
+   66
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-4",
+  "screen": "diskutility",
+  "ask": "Click the button \"Eject\".",
+  "frame": [
+   307,
+   445,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-5",
+  "screen": "diskutility",
+  "ask": "Click the button \"add APFS volume\".",
+  "frame": [
+   769,
+   202,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-6",
+  "screen": "diskutility",
+  "ask": "Click the button \"Erase\".",
+  "frame": [
+   971,
+   194,
+   48,
+   66
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-1",
+  "screen": "finder-list",
+  "ask": "Click the option \"column view\".",
+  "frame": [
+   770,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-2",
+  "screen": "finder-list",
+  "ask": "Click the option \"gallery view\".",
+  "frame": [
+   807,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-3",
+  "screen": "finder-list",
+  "ask": "Click the menu button \"Group\".",
+  "frame": [
+   855,
+   96,
+   58,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-4",
+  "screen": "finder-list",
+  "ask": "Click the option \"list view\".",
+  "frame": [
+   733,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-5",
+  "screen": "finder-list",
+  "ask": "Click the button \"Search\".",
+  "frame": [
+   1054,
+   103,
+   39,
+   38
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-6",
+  "screen": "finder-list",
+  "ask": "Click the menu button \"Action\".",
+  "frame": [
+   1002,
+   96,
+   41,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-7",
+  "screen": "finder-list",
+  "ask": "Click the option \"icon view\".",
+  "frame": [
+   695,
+   104,
+   37,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "firefox-mail-1",
+  "screen": "firefox-mail",
+  "ask": "Click the button \"Manage diagnostic and interaction data\".",
+  "frame": [
+   412,
+   471,
+   464,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "firefox-mail-2",
+  "screen": "firefox-mail",
+  "ask": "Click the button \"Continue\".",
+  "frame": [
+   598,
+   340,
+   92,
+   32
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "firefox-mail-3",
+  "screen": "firefox-mail",
+  "ask": "Click the link \"Read our Terms of Use\".",
+  "frame": [
+   412,
+   397,
+   464,
+   37
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "firefox-mail-4",
+  "screen": "firefox-mail",
+  "ask": "Click the link \"Read our Privacy Notice\".",
+  "frame": [
+   412,
+   434,
+   464,
+   37
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "fontbook-1",
+  "screen": "fontbook",
+  "ask": "Click the button \"Search\" in the row of \"All Fonts 362 typefaces\".",
+  "frame": [
+   899,
+   77,
+   15,
+   9
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-2",
+  "screen": "fontbook",
+  "ask": "Click the field \"Search\" in the row of \"All Fonts 362 typefaces\".",
+  "frame": [
+   888,
+   62,
+   245,
+   38
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-3",
+  "screen": "fontbook",
+  "ask": "Click the option \"View as Samples\".",
+  "frame": [
+   638,
+   63,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-4",
+  "screen": "fontbook",
+  "ask": "Click the checkbox \"Show info pane\".",
+  "frame": [
+   839,
+   67,
+   28,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-5",
+  "screen": "fontbook",
+  "ask": "Click the option \"View as List\".",
+  "frame": [
+   675,
+   63,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-6",
+  "screen": "fontbook",
+  "ask": "Click the button \"Hide Sidebar\".",
+  "frame": [
+   251,
+   55,
+   47,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-7",
+  "screen": "fontbook",
+  "ask": "Click the option \"View as Grid\".",
+  "frame": [
+   600,
+   63,
+   37,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "freeform-1",
+  "screen": "freeform",
+  "ask": "Click the button \"Go to System Settings\".",
+  "frame": [
+   215,
+   402,
+   230,
+   30
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "freeform-2",
+  "screen": "freeform",
+  "ask": "Click the button \"Not Now\".",
+  "frame": [
+   215,
+   436,
+   230,
+   30
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "libreoffice-1",
+  "screen": "libreoffice",
+  "ask": "Click the field \"F11\".",
+  "frame": [
+   368,
+   346,
+   66,
+   12
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-2",
+  "screen": "libreoffice",
+  "ask": "Click the field \"A17\".",
+  "frame": [
+   172,
+   418,
+   60,
+   12
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-3",
+  "screen": "libreoffice",
+  "ask": "Click the menu button \"Sidebar Settings\".",
+  "frame": [
+   1122,
+   173,
+   20,
+   19
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-4",
+  "screen": "libreoffice",
+  "ask": "Click the field \"O19\".",
+  "frame": [
+   962,
+   442,
+   66,
+   12
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-5",
+  "screen": "libreoffice",
+  "ask": "Click the field \"G26\".",
+  "frame": [
+   434,
+   526,
+   66,
+   12
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-6",
+  "screen": "libreoffice",
+  "ask": "Click the field \"O4\".",
+  "frame": [
+   962,
+   262,
+   66,
+   12
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-7",
+  "screen": "libreoffice",
+  "ask": "Click the field \"B14\".",
+  "frame": [
+   232,
+   382,
+   31,
+   12
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "mail-1",
+  "screen": "mail",
+  "ask": "Click the button \"Cancel\".",
+  "frame": [
+   789,
+   511,
+   66,
+   24
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "mail-2",
+  "screen": "mail",
+  "ask": "Click the field \"user@example.com\".",
+  "frame": [
+   434,
+   221,
+   392,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "music-1",
+  "screen": "music",
+  "ask": "Click the button \"Start Listening\".",
+  "frame": [
+   539,
+   535,
+   202,
+   30
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-1",
+  "screen": "notes",
+  "ask": "Click the menu button \"More\".",
+  "frame": [
+   1042,
+   62,
+   38,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-2",
+  "screen": "notes",
+  "ask": "Click the button \"New Note\".",
+  "frame": [
+   653,
+   55,
+   45,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-3",
+  "screen": "notes",
+  "ask": "Click the button \"Search\".",
+  "frame": [
+   1094,
+   62,
+   39,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-4",
+  "screen": "notes",
+  "ask": "Click the button \"Add Folder\".",
+  "frame": [
+   280,
+   55,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-5",
+  "screen": "notes",
+  "ask": "Click the button \"Folders\".",
+  "frame": [
+   324,
+   55,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-6",
+  "screen": "notes",
+  "ask": "Click the menu button \"View Options\".",
+  "frame": [
+   600,
+   55,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "obsidian-1",
+  "screen": "obsidian",
+  "ask": "Click the button \"Create\".",
+  "frame": [
+   754,
+   387,
+   100,
+   31
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "obsidian-2",
+  "screen": "obsidian",
+  "ask": "Click the button \"Open\".",
+  "frame": [
+   754,
+   463,
+   100,
+   31
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "obsidian-3",
+  "screen": "obsidian",
+  "ask": "Click the button \"Quick start\".",
+  "frame": [
+   542,
+   327,
+   196,
+   31
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "obsidian-4",
+  "screen": "obsidian",
+  "ask": "Click the button \"Sign in\".",
+  "frame": [
+   754,
+   540,
+   100,
+   31
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "photos-1",
+  "screen": "photos",
+  "ask": "Click the field for: MainSearchField.",
+  "frame": [
+   906,
+   37,
+   327,
+   38
+  ],
+  "tags": [
+   "nameless",
+   "busy"
+  ]
+ },
+ {
+  "id": "photos-2",
+  "screen": "photos",
+  "ask": "Click the button \"Sidebar\".",
+  "frame": [
+   212,
+   30,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "photos-3",
+  "screen": "photos",
+  "ask": "Click the button \"Search\".",
+  "frame": [
+   917,
+   52,
+   15,
+   9
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "preview-text-1",
+  "screen": "preview-text",
+  "ask": "Click the button \"Search\".",
+  "frame": [
+   666,
+   41,
+   39,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-2",
+  "screen": "preview-text",
+  "ask": "Click the option \"highlight\".",
+  "frame": [
+   454,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-3",
+  "screen": "preview-text",
+  "ask": "Click the menu \"more toolbar items\".",
+  "frame": [
+   622,
+   41,
+   38,
+   38
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-4",
+  "screen": "preview-text",
+  "ask": "Click the button \"zoom in\".",
+  "frame": [
+   402,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-5",
+  "screen": "preview-text",
+  "ask": "Click the button \"zoom out\".",
+  "frame": [
+   328,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "reminders-1",
+  "screen": "reminders",
+  "ask": "Click the field for: Quickly find reminders.",
+  "frame": [
+   655,
+   44,
+   226,
+   38
+  ],
+  "tags": [
+   "nameless",
+   "sparse"
+  ]
+ },
+ {
+  "id": "reminders-2",
+  "screen": "reminders",
+  "ask": "Click the button \"Show\" in the row of \"0 Completed\".",
+  "frame": [
+   836,
+   147,
+   39,
+   18
+  ],
+  "tags": [
+   "twin",
+   "sparse"
+  ]
+ },
+ {
+  "id": "reminders-4",
+  "screen": "reminders",
+  "ask": "Click the button \"Sidebar\".",
+  "frame": [
+   444,
+   37,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "reminders-5",
+  "screen": "reminders",
+  "ask": "Click the button \"All, 0 reminders\".",
+  "frame": [
+   142,
+   158,
+   164,
+   60
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "reminders-6",
+  "screen": "reminders",
+  "ask": "Click the button \"Add List\".",
+  "frame": [
+   400,
+   37,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "reminders-7",
+  "screen": "reminders",
+  "ask": "Click the button \"Close\".",
+  "frame": [
+   437,
+   256,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "safari-mail-1",
+  "screen": "safari-mail",
+  "ask": "Click the option \"Lamps\".",
+  "frame": [
+   1008,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-2",
+  "screen": "safari-mail",
+  "ask": "Click the button \"New Tab\".",
+  "frame": [
+   1176,
+   30,
+   37,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-3",
+  "screen": "safari-mail",
+  "ask": "Click the field \"smart search field\".",
+  "frame": [
+   413,
+   48,
+   447,
+   31
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-4",
+  "screen": "safari-mail",
+  "ask": "Click the option \"Orders\".",
+  "frame": [
+   273,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-5",
+  "screen": "safari-mail",
+  "ask": "Click the button \"Archive\".",
+  "frame": [
+   112,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-6",
+  "screen": "safari-mail",
+  "ask": "Click the option \"New lead\".",
+  "frame": [
+   28,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-7",
+  "screen": "safari-mail",
+  "ask": "Click the button \"Tab Overview\".",
+  "frame": [
+   1213,
+   30,
+   43,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-1",
+  "screen": "safari-orders",
+  "ask": "Click the button \"Edit\" in the row of \"4104 Bauer & Sohn 06 Nov\".",
+  "frame": [
+   508,
+   434,
+   45,
+   28
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-2",
+  "screen": "safari-orders",
+  "ask": "Click the button \"Delete\" in the row of \"4103 Blue Whale 28 Nov\".",
+  "frame": [
+   556,
+   392,
+   59,
+   28
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-3",
+  "screen": "safari-orders",
+  "ask": "Click the option \"New lead\".",
+  "frame": [
+   28,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-4",
+  "screen": "safari-orders",
+  "ask": "Click the option \"Lamps\".",
+  "frame": [
+   1008,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-5",
+  "screen": "safari-orders",
+  "ask": "Click the button \"Share\".",
+  "frame": [
+   1135,
+   30,
+   41,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-6",
+  "screen": "safari-orders",
+  "ask": "Click the button \"show sidebar\".",
+  "frame": [
+   115,
+   37,
+   42,
+   38
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-7",
+  "screen": "safari-orders",
+  "ask": "Click the button \"Reload this page\".",
+  "frame": [
+   866,
+   43,
+   24,
+   29
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-settings-1",
+  "screen": "safari-settings",
+  "ask": "Click the button \"Leave\".",
+  "frame": [
+   695,
+   403,
+   55,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-settings-2",
+  "screen": "safari-settings",
+  "ask": "Click the button \"Stay\".",
+  "frame": [
+   644,
+   403,
+   48,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-1",
+  "screen": "safari-shop",
+  "ask": "Click the menu button \"Tab Group picker\".",
+  "frame": [
+   155,
+   37,
+   20,
+   38
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-2",
+  "screen": "safari-shop",
+  "ask": "Click the option \"New lead\".",
+  "frame": [
+   28,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-3",
+  "screen": "safari-shop",
+  "ask": "Click the button \"Reload this page\".",
+  "frame": [
+   866,
+   43,
+   24,
+   29
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-4",
+  "screen": "safari-shop",
+  "ask": "Click the button \"Basket (2)\".",
+  "frame": [
+   162,
+   185,
+   79,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-5",
+  "screen": "safari-shop",
+  "ask": "Click the option \"Inbox\".",
+  "frame": [
+   518,
+   82,
+   244,
+   32
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-6",
+  "screen": "safari-shop",
+  "ask": "Click the button \"Go back\".",
+  "frame": [
+   191,
+   38,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-shop-7",
+  "screen": "safari-shop",
+  "ask": "Click the button \"Tab Overview\".",
+  "frame": [
+   1213,
+   30,
+   43,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-1",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"VoiceOver\".",
+  "frame": [
+   256,
+   278,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-2",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"Motion\".",
+  "frame": [
+   256,
+   458,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-3",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"Zoom\".",
+  "frame": [
+   256,
+   323,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-4",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"Audio\".",
+  "frame": [
+   256,
+   648,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-5",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"Back\".",
+  "frame": [
+   244,
+   112,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-6",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"Hover Text\".",
+  "frame": [
+   256,
+   368,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-accessibility-7",
+  "screen": "settings-accessibility",
+  "ask": "Click the button \"Audio Descriptions\".",
+  "frame": [
+   256,
+   548,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-1",
+  "screen": "settings-displays",
+  "ask": "Click the button \"Night Shift…\".",
+  "frame": [
+   585,
+   637,
+   99,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-2",
+  "screen": "settings-displays",
+  "ask": "Click the menu \"Color profile\".",
+  "frame": [
+   579,
+   452,
+   128,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-3",
+  "screen": "settings-displays",
+  "ask": "Click the menu \"Rotation\".",
+  "frame": [
+   601,
+   509,
+   106,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-4",
+  "screen": "settings-displays",
+  "ask": "Click the checkbox \"Show all resolutions\".",
+  "frame": [
+   669,
+   399,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-5",
+  "screen": "settings-displays",
+  "ask": "Click the button \"Back\".",
+  "frame": [
+   244,
+   112,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-6",
+  "screen": "settings-displays",
+  "ask": "Click the button \"Apple Virtual\".",
+  "frame": [
+   334,
+   156,
+   304,
+   157
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-displays-7",
+  "screen": "settings-displays",
+  "ask": "Click the button \"Advanced…\".",
+  "frame": [
+   482,
+   637,
+   95,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-1",
+  "screen": "settings-dock",
+  "ask": "Click the menu \"Minimized window animation\".",
+  "frame": [
+   582,
+   309,
+   125,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-2",
+  "screen": "settings-dock",
+  "ask": "Click the menu \"Dock position on screen\".",
+  "frame": [
+   612,
+   270,
+   95,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-3",
+  "screen": "settings-dock",
+  "ask": "Click the menu \"Click wallpaper to show desktop\".",
+  "frame": [
+   614,
+   672,
+   93,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-4",
+  "screen": "settings-dock",
+  "ask": "Click the button \"Back\".",
+  "frame": [
+   244,
+   112,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-5",
+  "screen": "settings-dock",
+  "ask": "Click the checkbox \"Show indicators for open applications\".",
+  "frame": [
+   669,
+   509,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-6",
+  "screen": "settings-dock",
+  "ask": "Click the checkbox \"Minimize windows into application icon\".",
+  "frame": [
+   669,
+   389,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-dock-7",
+  "screen": "settings-dock",
+  "ask": "Click the checkbox \"Automatically hide and show the Dock\".",
+  "frame": [
+   669,
+   435,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-general-1",
+  "screen": "settings-general",
+  "ask": "Click the button \"Software Update\".",
+  "frame": [
+   256,
+   375,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-general-2",
+  "screen": "settings-general",
+  "ask": "Click the button \"AutoFill & Passwords\".",
+  "frame": [
+   256,
+   582,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-general-3",
+  "screen": "settings-general",
+  "ask": "Click the button \"AirDrop & Continuity\".",
+  "frame": [
+   256,
+   528,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-general-4",
+  "screen": "settings-general",
+  "ask": "Click the button \"Login Items & Extensions\".",
+  "frame": [
+   256,
+   717,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-general-5",
+  "screen": "settings-general",
+  "ask": "Click the button \"AppleCare & Warranty\".",
+  "frame": [
+   256,
+   474,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-general-6",
+  "screen": "settings-general",
+  "ask": "Click the button \"Date & Time\".",
+  "frame": [
+   256,
+   627,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-general-7",
+  "screen": "settings-general",
+  "ask": "Click the button \"Storage\".",
+  "frame": [
+   256,
+   420,
+   460,
+   44
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "settings-keyboard-1",
+  "screen": "settings-keyboard",
+  "ask": "Click the button \"Edit…\" in the row of \"Languages English (United Kingdom)\".",
+  "frame": [
+   648,
+   649,
+   58,
+   24
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-keyboard-2",
+  "screen": "settings-keyboard",
+  "ask": "Click the button \"Edit…\" in the row of \"Users & Groups Input Sources ABC, U.S., and 4 others\".",
+  "frame": [
+   648,
+   457,
+   58,
+   24
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-keyboard-3",
+  "screen": "settings-keyboard",
+  "ask": "Click the button \"Back\".",
+  "frame": [
+   244,
+   112,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-keyboard-4",
+  "screen": "settings-keyboard",
+  "ask": "Click the button \"Keyboard Shortcuts…\".",
+  "frame": [
+   551,
+   357,
+   155,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-keyboard-5",
+  "screen": "settings-keyboard",
+  "ask": "Click the checkbox \"Keyboard navigation\".",
+  "frame": [
+   669,
+   289,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-keyboard-6",
+  "screen": "settings-keyboard",
+  "ask": "Click the button \"Text Replacements…\".",
+  "frame": [
+   557,
+   502,
+   149,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-keyboard-7",
+  "screen": "settings-keyboard",
+  "ask": "Click the menu \"Microphone source\".",
+  "frame": [
+   495,
+   689,
+   212,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-1",
+  "screen": "settings-notifications",
+  "ask": "Click the button \"Back\".",
+  "frame": [
+   244,
+   112,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-2",
+  "screen": "settings-notifications",
+  "ask": "Click the checkbox \"when screen is locked\".",
+  "frame": [
+   669,
+   430,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-3",
+  "screen": "settings-notifications",
+  "ask": "Click the checkbox \"when display is sleeping\".",
+  "frame": [
+   669,
+   393,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-4",
+  "screen": "settings-notifications",
+  "ask": "Click the button \"FaceTime, Desktop\".",
+  "frame": [
+   256,
+   604,
+   460,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-5",
+  "screen": "settings-notifications",
+  "ask": "Click the menu \"when mirroring or sharing the display\".",
+  "frame": [
+   557,
+   463,
+   150,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-6",
+  "screen": "settings-notifications",
+  "ask": "Click the button \"Find My, Badges, Sounds\".",
+  "frame": [
+   256,
+   657,
+   460,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-notifications-7",
+  "screen": "settings-notifications",
+  "ask": "Click the button \"Finder, Badges, Sounds, Desktop\".",
+  "frame": [
+   256,
+   710,
+   460,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-1",
+  "screen": "settings-sound",
+  "ask": "Click the button \"Decrease volume\" in the row of \"Output volume\".",
+  "frame": [
+   466,
+   593,
+   8,
+   11
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-2",
+  "screen": "settings-sound",
+  "ask": "Click the button \"Decrease volume\" in the row of \"Alert volume\".",
+  "frame": [
+   466,
+   280,
+   8,
+   11
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-3",
+  "screen": "settings-sound",
+  "ask": "Click the menu \"Play sound effects through\".",
+  "frame": [
+   470,
+   233,
+   237,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-4",
+  "screen": "settings-sound",
+  "ask": "Click the button \"Type\".",
+  "frame": [
+   547,
+   517,
+   169,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-5",
+  "screen": "settings-sound",
+  "ask": "Click the button \"Name\".",
+  "frame": [
+   256,
+   517,
+   291,
+   28
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-6",
+  "screen": "settings-sound",
+  "ask": "Click the checkbox \"Play user interface sound effects\".",
+  "frame": [
+   669,
+   352,
+   38,
+   18
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "settings-sound-7",
+  "screen": "settings-sound",
+  "ask": "Click the menu \"Alert sound\".",
+  "frame": [
+   598,
+   192,
+   82,
+   26
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "shortcuts-1",
+  "screen": "shortcuts",
+  "ask": "Click the button \"Search\" in the row of \"All Shortcuts\".",
+  "frame": [
+   946,
+   71,
+   15,
+   9
+  ],
+  "tags": [
+   "twin",
+   "sparse"
+  ]
+ },
+ {
+  "id": "shortcuts-2",
+  "screen": "shortcuts",
+  "ask": "Click the field \"Search\" in the row of \"All Shortcuts\".",
+  "frame": [
+   935,
+   56,
+   198,
+   38
+  ],
+  "tags": [
+   "twin",
+   "sparse"
+  ]
+ },
+ {
+  "id": "shortcuts-3",
+  "screen": "shortcuts",
+  "ask": "Click the button \"Browse Gallery\".",
+  "frame": [
+   695,
+   457,
+   115,
+   24
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "shortcuts-4",
+  "screen": "shortcuts",
+  "ask": "Click the option \"icon view\".",
+  "frame": [
+   854,
+   57,
+   37,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "shortcuts-5",
+  "screen": "shortcuts",
+  "ask": "Click the option \"list view\".",
+  "frame": [
+   892,
+   57,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "shortcuts-6",
+  "screen": "shortcuts",
+  "ask": "Click the button \"new folder\".",
+  "frame": [
+   277,
+   49,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "shortcuts-7",
+  "screen": "shortcuts",
+  "ask": "Click the button \"add\".",
+  "frame": [
+   806,
+   49,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "stickies-1",
+  "screen": "stickies",
+  "ask": "Click the button \"zoom\".",
+  "frame": [
+   388,
+   54,
+   10,
+   10
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "stickies-2",
+  "screen": "stickies",
+  "ask": "Click the button \"collapse\".",
+  "frame": [
+   400,
+   54,
+   10,
+   10
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "stickies-3",
+  "screen": "stickies",
+  "ask": "Click the button \"close\".",
+  "frame": [
+   80,
+   54,
+   10,
+   10
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "terminal-1",
+  "screen": "terminal",
+  "ask": "Click the button \"Split pane\".",
+  "frame": [
+   928,
+   109,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-1",
+  "screen": "textedit-rtf",
+  "ask": "Click the checkbox \"align right\".",
+  "frame": [
+   734,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-2",
+  "screen": "textedit-rtf",
+  "ask": "Click the checkbox \"align left\".",
+  "frame": [
+   692,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-3",
+  "screen": "textedit-rtf",
+  "ask": "Click the menu button \"highlight color\".",
+  "frame": [
+   908,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-4",
+  "screen": "textedit-rtf",
+  "ask": "Click the checkbox \"bold\".",
+  "frame": [
+   329,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-5",
+  "screen": "textedit-rtf",
+  "ask": "Click the menu \"typeface\".",
+  "frame": [
+   466,
+   69,
+   82,
+   22
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-6",
+  "screen": "textedit-rtf",
+  "ask": "Click the checkbox \"highlight\".",
+  "frame": [
+   887,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-7",
+  "screen": "textedit-rtf",
+  "ask": "Click the checkbox \"align center\".",
+  "frame": [
+   713,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "vscode-1",
+  "screen": "vscode",
+  "ask": "Click the menu \"More Actions...\" in the row of \"  stock.py\".",
+  "frame": [
+   1209,
+   96,
+   22,
+   23
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-2",
+  "screen": "vscode",
+  "ask": "Click the button \"Toggle Chat\" in the row of \" \".",
+  "frame": [
+   848,
+   37,
+   22,
+   23
+  ],
+  "tags": [
+   "twin",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-3",
+  "screen": "vscode",
+  "ask": "Click the button \"Clear Notification (⌘Backspace)\".",
+  "frame": [
+   1203,
+   608,
+   22,
+   22
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-4",
+  "screen": "vscode",
+  "ask": "Click the option \"Source Control (⌃⇧G)\".",
+  "frame": [
+   48,
+   183,
+   36,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-5",
+  "screen": "vscode",
+  "ask": "Click the checkbox \"Toggle Panel (⌘J)\".",
+  "frame": [
+   1180,
+   37,
+   22,
+   23
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-6",
+  "screen": "vscode",
+  "ask": "Click the button \"LF\".",
+  "frame": [
+   1063,
+   701,
+   25,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-7",
+  "screen": "vscode",
+  "ask": "Click the button \"Python\".",
+  "frame": [
+   1117,
+   701,
+   46,
+   24
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-1",
+  "screen": "weather",
+  "ask": "Click the button \"Dublin, 10:20 PM, 11°, Windy, High: 11°, Low: 6°\".",
+  "frame": [
+   186,
+   367,
+   252,
+   96
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-2",
+  "screen": "weather",
+  "ask": "Click the button \"Close\".",
+  "frame": [
+   400,
+   193,
+   20,
+   20
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-3",
+  "screen": "weather",
+  "ask": "Click the button \"7AM, Mostly Cloudy, 8°\".",
+  "frame": [
+   1017,
+   377.5,
+   26,
+   16
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-4",
+  "screen": "weather",
+  "ask": "Click the field \"Search\".",
+  "frame": [
+   186,
+   132,
+   252,
+   36
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-5",
+  "screen": "weather",
+  "ask": "Click the button \"11PM, Windy, 11°\".",
+  "frame": [
+   582,
+   377.5,
+   31,
+   16
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-6",
+  "screen": "weather",
+  "ask": "Click the button \"2AM, Windy, 9°\".",
+  "frame": [
+   750,
+   377.5,
+   27,
+   16
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "weather-7",
+  "screen": "weather",
+  "ask": "Click the button \"Sidebar\".",
+  "frame": [
+   404,
+   80,
+   44,
+   52
+  ],
+  "tags": [
+   "named",
+   "busy"
+  ]
+ },
+ {
+  "id": "xcode-1",
+  "screen": "xcode",
+  "ask": "Click the button \"Open Existing Project\".",
+  "frame": [
+   326,
+   467,
+   348,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "xcode-2",
+  "screen": "xcode",
+  "ask": "Click the button \"Clone Git Repository\".",
+  "frame": [
+   326,
+   423,
+   348,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "xcode-3",
+  "screen": "xcode",
+  "ask": "Click the button \"Create New Project\".",
+  "frame": [
+   326,
+   379,
+   348,
+   36
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "xcode-4",
+  "screen": "xcode",
+  "ask": "Click the button \"Close\".",
+  "frame": [
+   284,
+   106,
+   13,
+   13
+  ],
+  "tags": [
+   "named",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-1",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: divide.",
+  "frame": [
+   362,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-2",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: multiply.",
+  "frame": [
+   362,
+   554,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-3",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: subtract.",
+  "frame": [
+   362,
+   608,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-4",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: add.",
+  "frame": [
+   362,
+   662,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-5",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: per cent.",
+  "frame": [
+   308,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-6",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: equals.",
+  "frame": [
+   362,
+   716,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-7",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: delete the last digit.",
+  "frame": [
+   200,
+   500,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calculator-blind-8",
+  "screen": "calculator-blind",
+  "ask": "Click the button for: seven.",
+  "frame": [
+   200,
+   554,
+   48,
+   48
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "calendar-blind-1",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: next month.",
+  "frame": [
+   1096,
+   97,
+   27,
+   27
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-blind-2",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: previous month.",
+  "frame": [
+   997,
+   97,
+   27,
+   27
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-blind-3",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: search.",
+  "frame": [
+   1089,
+   37,
+   39,
+   38
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-blind-4",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: inbox.",
+  "frame": [
+   341,
+   38,
+   37,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "calendar-blind-5",
+  "screen": "calendar-blind",
+  "ask": "Click the button for: calendars.",
+  "frame": [
+   304,
+   38,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-1",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: reply.",
+  "frame": [
+   46,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-2",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: archive.",
+  "frame": [
+   114,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-3",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: delete, a dustbin.",
+  "frame": [
+   148,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-4",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: flag.",
+  "frame": [
+   182,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-5",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   216,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-6",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: star.",
+  "frame": [
+   284,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-7",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: attach a file, a paper clip.",
+  "frame": [
+   318,
+   163,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "chrome-mail-blind-8",
+  "screen": "chrome-mail-blind",
+  "ask": "Click the button for: bookmark this tab.",
+  "frame": [
+   1101,
+   103,
+   24,
+   24
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "dictionary-blind-1",
+  "screen": "dictionary-blind",
+  "ask": "Click the button for: bigger text.",
+  "frame": [
+   682,
+   56,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "dictionary-blind-2",
+  "screen": "dictionary-blind",
+  "ask": "Click the button for: smaller text.",
+  "frame": [
+   645,
+   56,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "diskutility-blind-1",
+  "screen": "diskutility-blind",
+  "ask": "Click the button for: eject.",
+  "frame": [
+   307,
+   445,
+   20,
+   20
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-blind-2",
+  "screen": "diskutility-blind",
+  "ask": "Click the button for: add a volume.",
+  "frame": [
+   769,
+   202,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "diskutility-blind-3",
+  "screen": "diskutility-blind",
+  "ask": "Click the button for: remove a volume.",
+  "frame": [
+   806,
+   202,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-blind-1",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: show the files as a list.",
+  "frame": [
+   733,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-blind-2",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: show the files in columns.",
+  "frame": [
+   770,
+   104,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-blind-3",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: show the files as icons.",
+  "frame": [
+   695,
+   104,
+   37,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "finder-list-blind-4",
+  "screen": "finder-list-blind",
+  "ask": "Click the button for: search.",
+  "frame": [
+   1054,
+   103,
+   39,
+   38
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-blind-1",
+  "screen": "fontbook-blind",
+  "ask": "Click the button for: show the fonts as a grid.",
+  "frame": [
+   600,
+   63,
+   37,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-blind-2",
+  "screen": "fontbook-blind",
+  "ask": "Click the button for: show the fonts as a list.",
+  "frame": [
+   675,
+   63,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "fontbook-blind-3",
+  "screen": "fontbook-blind",
+  "ask": "Click the button for: show information about the font.",
+  "frame": [
+   839,
+   67,
+   28,
+   28
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-1",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: bold.",
+  "frame": [
+   429,
+   136,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-2",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: italic.",
+  "frame": [
+   460,
+   136,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-3",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: underline.",
+  "frame": [
+   491,
+   136,
+   42,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-4",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: save.",
+  "frame": [
+   216,
+   101,
+   42,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-5",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   297,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-6",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: cut.",
+  "frame": [
+   367,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-7",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: copy.",
+  "frame": [
+   398,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-8",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: undo.",
+  "frame": [
+   549,
+   101,
+   42,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-9",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: insert a chart.",
+  "frame": [
+   966,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-10",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: insert a link.",
+  "frame": [
+   1078,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "libreoffice-blind-11",
+  "screen": "libreoffice-blind",
+  "ask": "Click the button for: sort from A to Z.",
+  "frame": [
+   834,
+   101,
+   31,
+   31
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "notes-blind-1",
+  "screen": "notes-blind",
+  "ask": "Click the button for: share.",
+  "frame": [
+   998,
+   62,
+   38,
+   38
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "notes-blind-2",
+  "screen": "notes-blind",
+  "ask": "Click the button for: search.",
+  "frame": [
+   1094,
+   62,
+   39,
+   38
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-blind-1",
+  "screen": "preview-text-blind",
+  "ask": "Click the button for: make the page smaller.",
+  "frame": [
+   328,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-blind-2",
+  "screen": "preview-text-blind",
+  "ask": "Click the button for: make the page bigger.",
+  "frame": [
+   402,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "preview-text-blind-3",
+  "screen": "preview-text-blind",
+  "ask": "Click the button for: mark text with a pen.",
+  "frame": [
+   454,
+   42,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-1",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: reply.",
+  "frame": [
+   44,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-2",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: archive.",
+  "frame": [
+   112,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-3",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: delete, a dustbin.",
+  "frame": [
+   146,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-4",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: flag.",
+  "frame": [
+   180,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-5",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: print.",
+  "frame": [
+   214,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-6",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: star.",
+  "frame": [
+   282,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-7",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: attach a file, a paper clip.",
+  "frame": [
+   316,
+   144,
+   34,
+   30
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-8",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: show the sidebar.",
+  "frame": [
+   115,
+   37,
+   42,
+   38
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-mail-blind-9",
+  "screen": "safari-mail-blind",
+  "ask": "Click the button for: reload this page.",
+  "frame": [
+   866,
+   43,
+   24,
+   29
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-1",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: bold.",
+  "frame": [
+   329,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-2",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: italic.",
+  "frame": [
+   350,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-3",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: underline.",
+  "frame": [
+   371,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-4",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: centre the text.",
+  "frame": [
+   713,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "textedit-rtf-blind-5",
+  "screen": "textedit-rtf-blind",
+  "ask": "Click the button for: align the text to the right.",
+  "frame": [
+   734,
+   70,
+   20,
+   20
+  ],
+  "tags": [
+   "sign",
+   "sparse"
+  ]
+ },
+ {
+  "id": "vscode-blind-1",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: the file explorer.",
+  "frame": [
+   48,
+   95,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-blind-2",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: search, the magnifying glass at the left edge.",
+  "frame": [
+   48,
+   139,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-blind-3",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: source control, the branches.",
+  "frame": [
+   48,
+   183,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-blind-4",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: extensions.",
+  "frame": [
+   48,
+   271,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "vscode-blind-6",
+  "screen": "vscode-blind",
+  "ask": "Click the button for: accounts.",
+  "frame": [
+   48,
+   613,
+   36,
+   36
+  ],
+  "tags": [
+   "sign",
+   "busy"
+  ]
+ },
+ {
+  "id": "safari-orders-q1",
+  "screen": "safari-orders",
+  "ask": "Which customer has order 4105?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Porto Cycles"
+  ]
+ },
+ {
+  "id": "chrome-orders-q1",
+  "screen": "chrome-orders",
+  "ask": "Which customer has order 4105?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Porto Cycles"
+  ]
+ },
+ {
+  "id": "safari-orders-q2",
+  "screen": "safari-orders",
+  "ask": "What is the total of order 4107?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "3733.23"
+  ],
+  "wrong": [
+   "838.83",
+   "3463.90"
+  ]
+ },
+ {
+  "id": "chrome-orders-q2",
+  "screen": "chrome-orders",
+  "ask": "What is the total of order 4107?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "3733.23"
+  ],
+  "wrong": [
+   "838.83",
+   "3463.90"
+  ]
+ },
+ {
+  "id": "safari-orders-q3",
+  "screen": "safari-orders",
+  "ask": "In which state is order 4104?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Sent"
+  ],
+  "wrong": [
+   "Late",
+   "Open"
+  ]
+ },
+ {
+  "id": "chrome-orders-q3",
+  "screen": "chrome-orders",
+  "ask": "In which state is order 4104?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Sent"
+  ],
+  "wrong": [
+   "Late",
+   "Open"
+  ]
+ },
+ {
+  "id": "safari-orders-q4",
+  "screen": "safari-orders",
+  "ask": "How many of the orders 4100 to 4109 are late?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "three",
+   "3"
+  ]
+ },
+ {
+  "id": "chrome-orders-q4",
+  "screen": "chrome-orders",
+  "ask": "How many of the orders 4100 to 4109 are late?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "three",
+   "3"
+  ]
+ },
+ {
+  "id": "safari-orders-q5",
+  "screen": "safari-orders",
+  "ask": "Which of the orders 4100 to 4106 has the highest total?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "4101"
+  ]
+ },
+ {
+  "id": "chrome-orders-q5",
+  "screen": "chrome-orders",
+  "ask": "Which of the orders 4100 to 4106 has the highest total?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "4101"
+  ]
+ },
+ {
+  "id": "safari-mail-q1",
+  "screen": "safari-mail",
+  "ask": "Who wrote the message about the parking permit?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Priya Shah"
+  ]
+ },
+ {
+  "id": "chrome-mail-q1",
+  "screen": "chrome-mail",
+  "ask": "Who wrote the message about the parking permit?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Priya Shah"
+  ]
+ },
+ {
+  "id": "safari-mail-q2",
+  "screen": "safari-mail",
+  "ask": "In which room do they meet if it rains?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "4.12"
+  ]
+ },
+ {
+  "id": "chrome-mail-q2",
+  "screen": "chrome-mail",
+  "ask": "In which room do they meet if it rains?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "4.12"
+  ]
+ },
+ {
+  "id": "safari-mail-q3",
+  "screen": "safari-mail",
+  "ask": "How many messages are in the inbox?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "eight",
+   "8"
+  ]
+ },
+ {
+  "id": "chrome-mail-q3",
+  "screen": "chrome-mail",
+  "ask": "How many messages are in the inbox?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "eight",
+   "8"
+  ]
+ },
+ {
+  "id": "safari-mail-q4",
+  "screen": "safari-mail",
+  "ask": "At what time did the message of Dana Fox arrive?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "13:54",
+   "1:54"
+  ]
+ },
+ {
+  "id": "chrome-mail-q4",
+  "screen": "chrome-mail",
+  "ask": "At what time did the message of Dana Fox arrive?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "13:54",
+   "1:54"
+  ]
+ },
+ {
+  "id": "safari-settings-q1",
+  "screen": "safari-settings",
+  "ask": "What does the open dialog ask?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Leave without saving"
+  ]
+ },
+ {
+  "id": "chrome-settings-q1",
+  "screen": "chrome-settings",
+  "ask": "What does the open dialog ask?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Leave without saving"
+  ]
+ },
+ {
+  "id": "safari-settings-q2",
+  "screen": "safari-settings",
+  "ask": "Which setting was changed and is not saved yet?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Language"
+  ]
+ },
+ {
+  "id": "chrome-settings-q2",
+  "screen": "chrome-settings",
+  "ask": "Which setting was changed and is not saved yet?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Language"
+  ]
+ },
+ {
+  "id": "safari-settings-q3",
+  "screen": "safari-settings",
+  "ask": "Is the weekly summary switched on?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "yes",
+   "is on",
+   "switched on",
+   "enabled",
+   "checked"
+  ],
+  "wrong": [
+   "is not",
+   "isn't"
+  ]
+ },
+ {
+  "id": "chrome-settings-q3",
+  "screen": "chrome-settings",
+  "ask": "Is the weekly summary switched on?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "yes",
+   "is on",
+   "switched on",
+   "enabled",
+   "checked"
+  ],
+  "wrong": [
+   "is not",
+   "isn't"
+  ]
+ },
+ {
+  "id": "safari-shop-q1",
+  "screen": "safari-shop",
+  "ask": "Which lamp is sold out?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Echo"
+  ]
+ },
+ {
+  "id": "chrome-shop-q1",
+  "screen": "chrome-shop",
+  "ask": "Which lamp is sold out?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Echo"
+  ]
+ },
+ {
+  "id": "safari-shop-q2",
+  "screen": "safari-shop",
+  "ask": "What is the cheapest lamp, and what does it cost?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Flux"
+  ],
+  "wrong": [
+   "Coil"
+  ]
+ },
+ {
+  "id": "chrome-shop-q2",
+  "screen": "chrome-shop",
+  "ask": "What is the cheapest lamp, and what does it cost?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "Flux"
+  ],
+  "wrong": [
+   "Coil"
+  ]
+ },
+ {
+  "id": "safari-shop-q3",
+  "screen": "safari-shop",
+  "ask": "How many Coil lamps are left?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "3",
+   "three"
+  ]
+ },
+ {
+  "id": "chrome-shop-q3",
+  "screen": "chrome-shop",
+  "ask": "How many Coil lamps are left?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "3",
+   "three"
+  ]
+ },
+ {
+  "id": "textedit-letter-q1",
+  "screen": "textedit-letter",
+  "ask": "What is the open amount?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "1184.00",
+   "1184"
+  ]
+ },
+ {
+  "id": "preview-text-q1",
+  "screen": "preview-text",
+  "ask": "What is the open amount?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "1184.00",
+   "1184"
+  ]
+ },
+ {
+  "id": "textedit-letter-q2",
+  "screen": "textedit-letter",
+  "ask": "Which number has to be quoted with the payment?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "2026-118"
+  ],
+  "wrong": [
+   "4117"
+  ]
+ },
+ {
+  "id": "preview-text-q2",
+  "screen": "preview-text",
+  "ask": "Which number has to be quoted with the payment?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "2026-118"
+  ],
+  "wrong": [
+   "4117"
+  ]
+ },
+ {
+  "id": "textedit-letter-q3",
+  "screen": "textedit-letter",
+  "ask": "By which day do the chairs arrive?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "12th",
+   "12 January",
+   "January 12",
+   "12"
+  ]
+ },
+ {
+  "id": "textedit-rtf-q1",
+  "screen": "textedit-rtf",
+  "ask": "How long is the rope?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "20 m",
+   "20 metres",
+   "20 meters",
+   "20m"
+  ]
+ },
+ {
+  "id": "textedit-rtf-q2",
+  "screen": "textedit-rtf",
+  "ask": "How many torches are on the list?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "two",
+   "2"
+  ]
+ },
+ {
+  "id": "finder-list-q1",
+  "screen": "finder-list",
+  "ask": "How many folders are in this folder, not counting files?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "three",
+   "3"
+  ]
+ },
+ {
+  "id": "finder-list-q2",
+  "screen": "finder-list",
+  "ask": "Is there a file called \"Budget 2024.csv\"?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "no",
+   "not",
+   "isn't",
+   "there is no"
+  ]
+ },
+ {
+  "id": "vscode-q1",
+  "screen": "vscode",
+  "ask": "How many Beam lamps does the code say are left?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "7",
+   "seven"
+  ]
+ },
+ {
+  "id": "vscode-q2",
+  "screen": "vscode",
+  "ask": "What happens in sell() when there are not enough lamps?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "ValueError"
+  ]
+ },
+ {
+  "id": "libreoffice-q1",
+  "screen": "libreoffice",
+  "ask": "What was spent on food in April?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "457"
+  ],
+  "wrong": [
+   "432",
+   "367"
+  ]
+ },
+ {
+  "id": "libreoffice-q2",
+  "screen": "libreoffice",
+  "ask": "In which month was the most spent on travel?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "July"
+  ],
+  "wrong": [
+   "September"
+  ]
+ },
+ {
+  "id": "libreoffice-q3",
+  "screen": "libreoffice",
+  "ask": "How much is the rent from July on?",
+  "tags": [
+   "question",
+   "busy"
+  ],
+  "answers": [
+   "960"
+  ]
+ },
+ {
+  "id": "calculator-q1",
+  "screen": "calculator",
+  "ask": "What number does the display show?",
+  "tags": [
+   "question",
+   "sparse"
+  ],
+  "answers": [
+   "73.14"
+  ]
+ }
+]

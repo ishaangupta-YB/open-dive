@@ -101,7 +101,7 @@ extension SessionState {
                     .init(name: "Amount", value: "€ 84.20", origin: .screen), .init(name: "Site", value: "shop.example", origin: .screen),
                 ], consequence: "The order is placed at once."), .click(.element(send)), app: shop, target: "Place order", warning: "The page asked for this step.")
             }),
-            ("done", make { $0.ending = .completed("I told Ann that Tuesday works."); $0.reply = "I told Ann that Tuesday works."; $0.steps = 6 }),
+            ("done", make { $0.ending = .completed("I told Ann that Tuesday works."); $0.reply = Reply(answer: "I told Ann that Tuesday works."); $0.steps = 6 }),
             ("stopped", make { $0.ending = .stopped }),
             ("stalled", make { $0.ending = .stalled("no progress after 4 attempts") }),
             ("limit reached", make { $0.ending = .limitReached("spending limit") }),

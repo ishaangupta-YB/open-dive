@@ -203,7 +203,7 @@ import Testing
             await bench.until { $0.question?.id != question.id }
         }
         let end = await bench.until { !$0.hasTask }
-        #expect(end.ending == .stalled("you said no three times") && end.reply.hasSuffix("What would you like me to do instead?"))
+        #expect(end.ending == .stalled("you said no three times") && end.reply.answer.hasSuffix("What would you like me to do instead?"))
         #expect(await bench.desk.performed.isEmpty)
     }
 

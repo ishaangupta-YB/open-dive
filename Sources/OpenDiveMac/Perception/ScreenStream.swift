@@ -50,7 +50,8 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     private init(_ setup: Setup) { self.setup = setup }
 
     /// Throws `cannotHide` rather than starting when something that must stay private could be seen.
-    static func start(_ setup: Setup) async throws -> ScreenStream {
+    /// `leavesOut` is false only in a test, which plays a macOS that puts private windows into the picture all the same.
+    static func start(_ setup: Setup, leavesOut: Bool = true) async throws -> ScreenStream {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == setup.display }) else { throw CaptureError.noFrame }
         let apps = content.applications.filter { setup.apps.contains($0.processID) }
@@ -58,7 +59,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         let present = Set(WindowServer.windows().map(\.processID))
         guard Set(apps.map(\.processID)).isSuperset(of: setup.apps.intersection(present)) else { throw CaptureError.cannotHide }
 
-        let me = ScreenStream(setup), filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: windows)
+        let me = ScreenStream(setup), filter = SCContentFilter(display: display, excludingApplications: leavesOut ? apps : [], exceptingWindows: leavesOut ? windows : [])
         let area = Rect<ScreenSpace>(display.frame), scale = Double(filter.pointPixelScale)
         let size = Viewport.fittedImageSize(for: Size(width: area.size.width * scale, height: area.size.height * scale),
                                             maxLongEdge: setup.limits.maxLongEdge, maxPixels: setup.limits.maxPixels)
@@ -185,8 +186,10 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 
 /// Decides when a capture runs: from the first request until a few seconds after the last one.
 actor ScreenCapture {
-    /// Longer than most models think between two looks. A restart costs about a tenth of a second.
-    private static let idle: UInt64 = 3_000
+    /// Longer than most models think between two looks. A restart costs about a tenth of a second, and with Chrome open on a slow Mac
+    /// seconds: with three of them nearly every turn of a model began anew, and often without a picture.
+    static let idle: UInt64 = 10_000
+    private let idle: UInt64
     private var stream: ScreenStream?
     /// Never more than one. While macOS asks the person whether the screen may be seen, starting does not return,
     /// and every further start puts another box with the same question on the screen.
@@ -205,7 +208,7 @@ actor ScreenCapture {
     private var failures = 0
     private var retryAt = Moment(nanoseconds: 0)
 
-    init(start: @escaping @Sendable (ScreenStream.Setup) async throws -> ScreenStream = { try await ScreenStream.start($0) }) { self.start = start }
+    init(idle: UInt64 = ScreenCapture.idle, start: @escaping @Sendable (ScreenStream.Setup) async throws -> ScreenStream = { try await ScreenStream.start($0) }) { (self.idle, self.start) = (idle, start) }
 
     var isRunning: Bool { stream.map { !$0.isStopped } ?? false }
 
@@ -313,7 +316,7 @@ actor ScreenCapture {
         starting = nil
         switch result {
         case .success(let new):
-            guard done.isWanted, Moment.now < lastUse + Self.idle else { return new.stop() }
+            guard done.isWanted, Moment.now < lastUse + idle else { return new.stop() }
             stream = new
             failures = 0
             Task { [weak self] in while await self?.stopIfIdle() == false { try? await Task.sleep(for: .milliseconds(500)) } }
@@ -333,7 +336,7 @@ actor ScreenCapture {
 
     private func stopIfIdle() -> Bool {
         guard let stream, !stream.isStopped else { return true }
-        guard Moment.now > lastUse + Self.idle else { return false }
+        guard Moment.now > lastUse + idle else { return false }
         stop()
         return true
     }

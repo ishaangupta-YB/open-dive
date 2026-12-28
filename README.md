@@ -10,7 +10,7 @@ An open-source Mac agent that sees your screen, takes instructions by voice or t
 
 ![The command bar in light and dark](docs/screens/bar.png)
 
-![Settings in light and dark](docs/screens/setup-and-settings.png)
+![Home, History, the six pages of Settings and setup, in light and dark](docs/screens/setup-and-settings.png)
 
 ## Try it
 

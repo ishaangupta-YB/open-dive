@@ -18,7 +18,7 @@ import OpenDiveVoice
         let folder = URL.applicationSupportDirectory.appending(path: Brand.bundleID)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let gateway = Provider.named(Gateway.provider)!
-        let voice = MacVoice(name: gateway.name) { CloudChoice(await preferences.value, key: (try? keys.key(for: gateway)) ?? nil) }
+        let voice = MacVoice(name: gateway.name, voice: { await preferences.value.speakingVoice }) { CloudChoice(await preferences.value, key: (try? keys.key(for: gateway)) ?? nil) }
         engine = LiveSession(SessionParts(driver: desktop, watcher: MacWatcher(), keys: keys, preferences: { await preferences.value }, folder: folder, voice: voice.parts))
         app = AppContext(session: Session(engine), preferences: preferences, keys: keys, desktop: desktop, history: engine, voice: voice)
     }
@@ -36,7 +36,7 @@ import OpenDiveVoice
     private func start() {
         app.launch()
         // Whoever starts an app wants to see that it runs. Setup is there by itself while something is missing.
-        if !hasWindow { app.show(.settings(.home)) }
+        if !hasWindow { app.show(.main()) }
         follow({ [app] in app.session.state.hasTask }) { if $0 { Self.stepBack() } }
     }
 
@@ -48,14 +48,14 @@ import OpenDiveVoice
 
     /// The icon in the Dock was clicked, or the app was opened again in Finder.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasWindow, !app.parts.isEmpty { app.show(.settings(.home)) }
+        if !hasWindow, !app.parts.isEmpty { app.show(.main()) }
         return true
     }
 
     /// ⌘Tab brings an app forward without a word to it. When another app quits, macOS brings us forward too, and then nothing opens.
     func applicationDidBecomeActive(_ notification: Notification) {
         guard !app.parts.isEmpty, !hasWindow, CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .flagsChanged) < 0.5 else { return }
-        app.show(.settings(.home))
+        app.show(.main())
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {

@@ -168,16 +168,20 @@ private final class Fixed: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// `patch <x> <y> <width> <height> [plain]`: a window in the leak colour at global top-left points, the
+/// `patch <x> <y> <width> <height> [plain] [framed]`: a window in the leak colour at global top-left points, the
 /// coordinates our own code uses. AppKit counts from the bottom left of the primary display.
 @MainActor private func patchScene(_ arguments: [String]) {
     let n = arguments.compactMap(Double.init)
     let main = CGDisplayBounds(CGMainDisplayID()).height
-    let made = Fixed(contentRect: NSRect(x: n[0], y: main - n[1] - n[3], width: n[2], height: n[3]), styleMask: .borderless, backing: .buffered, defer: false)
+    let place = NSRect(x: n[0], y: main - n[1] - n[3], width: n[2], height: n[3])
+    // An ordinary window, with the way macOS closes, hides and minimises one.
+    let made = arguments.contains("framed") ? NSWindow(contentRect: place, styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        : Fixed(contentRect: place, styleMask: .borderless, backing: .buffered, defer: false)
     made.title = "Patch"
     made.backgroundColor = arguments.contains("plain") ? .white : leak
     made.contentView?.addSubview(NSTextField(labelWithString: "Patch"))
     made.hidesOnDeactivate = false
+    made.isReleasedWhenClosed = false
     made.makeKeyAndOrderFront(nil)
     retained.append(made)
 }

@@ -169,9 +169,10 @@ extension Live { @Suite struct PerceptionTests {
         }
     }
 
-    @Test func passwordsInBrowsersStayHidden() async throws {
+    /// One after the other, but each by itself: when Safari cannot draw, Chrome is looked at all the same.
+    @Test(arguments: ["safari", "chrome"] + (isFullRun ? ["electron"] : [])) func passwordsInBrowsersStayHidden(browser: String) async throws {
         let page = try loginPage()
-        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome)] + (isFullRun ? [("electron", TestApp.electron)] : []) {
+        for (name, start) in [("safari", TestApp.safari), ("chrome", TestApp.chrome), ("electron", TestApp.electron)] where name == browser {
             let begun = uptime(), app = try start(page)
             defer { app.stop(); if name == "safari" { quit("com.apple.Safari") } }
             var waited = false
@@ -229,9 +230,9 @@ extension Live { @Suite struct PerceptionTests {
             print("METRIC capture_indicator_before=\(!isWitness)")
             print("METRIC capture_indicator_running=\(Self.indicator)")
             let start = uptime()
-            _ = try await eventually("the capture stops by itself") { await perception.capture.isRunning ? nil : true }
+            _ = try await eventually("the capture stops by itself", within: .seconds(15)) { await perception.capture.isRunning ? nil : true }
             print("METRIC capture_idle_stop_ms=\(milliseconds(since: start))")
-            #expect(milliseconds(since: start) < 4_500)
+            #expect(milliseconds(since: start) < Double(ScreenCapture.idle) + 1_500)
             _ = try await perception.observe(.full())
             #expect(await perception.capture.isRunning)
             DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.apple.screenIsLocked"), object: nil, deliverImmediately: true)

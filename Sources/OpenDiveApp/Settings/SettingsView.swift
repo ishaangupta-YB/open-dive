@@ -4,133 +4,59 @@ import OpenDiveModels
 import SwiftUI
 
 extension SettingsPage {
-    var title: String {
-        switch self { case .home: Brand.name; case .general: "General"; case .model: "Model"; case .voice: "Voice"; case .permissions: "Permissions"; case .privacy: "Privacy"; case .limits: "Approvals and limits"; case .history: "History"; case .about: "About" }
-    }
-    /// In the list there is less room.
-    var name: String { switch self { case .home: "Home"; case .limits: "Approvals"; default: title } }
-    var symbol: String {
-        switch self {
-        case .home: "house"; case .general: "gearshape"; case .model: "brain"; case .voice: "waveform"; case .permissions: "checkmark.shield"; case .privacy: "eye.slash"; case .limits: "hand.raised"
-        case .history: "clock.arrow.circlepath"; case .about: "info.circle"
-        }
-    }
+    var name: String { switch self { case .general: "General"; case .model: "AI"; case .voice: "Voice"; case .control: "Control"; case .privacy: "Privacy & Permissions"; case .advanced: "Advanced" } }
+    var symbol: String { switch self { case .general: "gearshape"; case .model: "sparkles"; case .voice: "waveform"; case .control: "hand.raised"; case .privacy: "lock.shield"; case .advanced: "ellipsis.circle" } }
+}
+
+extension MainPage {
+    var name: String { switch self { case .home: "Home"; case .history: "History" } }
+    var symbol: String { switch self { case .home: "house"; case .history: "clock.arrow.circlepath" } }
 }
 
 struct SettingsView: View {
     @Bindable var model: SettingsModel
-    @Environment(\.accessibilityReduceMotion) private var isStill
-
     var body: some View {
-        HStack(spacing: 0) {
-            Sidebar(page: $model.page)
-            VStack(alignment: .leading, spacing: 14) {
-                Text(model.page.title).font(.title).foregroundStyle(.theme(.foreground)).padding(.leading, 26).padding(.top, 18).accessibilityAddTraits(.isHeader)
-                Group {
-                    switch model.page {
-                    case .home: HomePage(model: model)
-                    case .general: GeneralPage(model: model)
-                    case .model: ModelPage(model: model)
-                    case .voice: VoicePage(model: model)
-                    case .permissions: PermissionsPage(model: model)
-                    case .privacy: PrivacyPage(model: model)
-                    case .limits: LimitsPage(model: model)
-                    case .history: HistoryPage(model: model)
-                    case .about: AboutPage()
-                    }
-                }
-                .formStyle(ThemedForm()).id(model.page).transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .identity))
+        Pages(pages: SettingsPage.allCases.map { ($0, $0.name, $0.symbol) }, page: $model.page) {
+            switch model.page {
+            case .general: GeneralPage(model: model)
+            case .model: ModelPage(model: model)
+            case .voice: VoicePage(model: model)
+            case .control: ControlPage(model: model)
+            case .privacy: PrivacyPage(model: model)
+            case .advanced: AdvancedPage(model: model)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(.theme(.background))
-            .animation(isStill ? nil : Look.soft, value: model.page)
         }
-        .frame(minWidth: 640, minHeight: 420)
-        .foregroundStyle(.theme(.foreground)).tint(.theme(.link)).ignoresSafeArea()
     }
 }
 
-/// The pages. The buttons of the window lie over its upper end.
-private struct Sidebar: View {
-    @Binding var page: SettingsPage
+/// What opens when somebody starts the app.
+struct MainView: View {
+    @Bindable var model: SettingsModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(SettingsPage.allCases, id: \.self) { SidebarRow(page: $0, isChosen: $0 == page, choose: { page = $0 }) }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10).padding(.top, 52).padding(.bottom, 10)
-        .frame(width: 180).frame(maxHeight: .infinity)
-        .background(.theme(.sidebar))
-        .overlay(alignment: .trailing) { Color.theme(.sidebarBorder).frame(width: 1) }
-        .accessibilityElement(children: .contain).accessibilityLabel("Pages")
-    }
-}
-
-private struct SidebarRow: View {
-    let page: SettingsPage, isChosen: Bool, choose: (SettingsPage) -> Void
-    @State private var isOver = false
-    var body: some View {
-        Button { choose(page) } label: {
-            HStack(spacing: 9) {
-                Image(systemName: page.symbol).font(.system(size: 13, weight: .medium)).frame(width: 18).accessibilityHidden(true)
-                Text(page.name).font(.system(size: 13, weight: .medium))
-                Spacer(minLength: 0)
+        Pages(pages: MainPage.allCases.map { ($0, $0.name, $0.symbol) }, page: $model.mainPage) {
+            switch model.mainPage {
+            case .home: HomePage(model: model)
+            case .history: HistoryPage(model: model)
             }
-            .foregroundStyle(.theme(isChosen ? .sidebarAccentForeground : .sidebarForeground))
-            .padding(.horizontal, 9).frame(height: 30)
-            .background(Color.theme(.sidebarAccent).opacity(isChosen ? 1 : isOver ? 0.5 : 0), in: .rect(cornerRadius: Theme.Radius.medium)).contentShape(.rect)
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.accessibilityAddTraits(isChosen ? .isSelected : [])
     }
-}
-
-/// A name with a short explanation under it. The label of a control in a grouped form.
-struct Explained: View {
-    let title: String, hint: String
-    init(_ title: String, _ hint: String) { (self.title, self.hint) = (title, hint) }
-    var body: some View {
-        Text(title)
-        Text(hint)
-    }
-}
-
-/// A short explanation of a whole section.
-struct Hint: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.second).foregroundStyle(.theme(.mutedForeground)).lineSpacing(1).fixedSize(horizontal: false, vertical: true) }
 }
 
 // MARK: General
 
 private struct GeneralPage: View {
     @Bindable var model: SettingsModel
-    @State private var hasForgotten = false
 
     var body: some View {
         Form {
             Section {
-                LabeledContent("Appearance") { Segments(title: "Appearance", items: [(.system, "System"), (.light, "Light"), (.dark, "Dark")], selection: $model.preferences.appearance) }
+                Choice("Appearance", selection: $model.preferences.appearance, [(.system, "Same as the Mac"), (.light, "Light"), (.dark, "Dark")])
                 ShortcutRow(store: model.app.preferences)
+            }
+            Section {
                 Choice("Bar", hint: "At the top of the screen.", selection: $model.preferences.barPlace, [(.left, "Left"), (.center, "Middle"), (.right, "Right")])
                 Choice("Answers", hint: "Where a card shows what \(Brand.name) says.", selection: $model.preferences.replyPlace, [(.bottomRight, "Lower right"), (.bottomLeft, "Lower left"), (.hidden, "Nowhere")])
-            }
-            Section {
-                Choice("Action speed", hint: "How fast the pointer moves and text appears. The model does not think faster.", selection: $model.preferences.pace, Preferences.Pace.allCases.map { ($0, $0.name) })
-                Choice("After you took over", hint: "Moving the mouse or typing pauses a task.", selection: $model.preferences.resume, [(.ask, "Wait for me"), (.automatic, "Go on when I stop")])
-                DisplayPicker(display: $model.preferences.display)
-            }
-            Section("Instructions for every task") {
-                TextEditor(text: $model.preferences.instructions).font(.words).frame(height: 92).scrollContentBackground(.hidden)
-                    .overlay(alignment: .topLeading) {
-                        if model.preferences.instructions.isEmpty { Text("For example: Write British English. Use Firefox for the web.").foregroundStyle(.theme(.mutedForeground)).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true) }
-                    }
-                    .accessibilityLabel("Instructions for every task")
-                Hint("Sent to the model with each task. They cannot switch off a question or a limit.")
-            }
-            Section {
-                LabeledContent {
-                    Button("Forget") { model.app.session.send(.forget); hasForgotten = true }.accessibilityLabel("Forget what was said in this session")
-                } label: { Explained("Memory of this session", hasForgotten ? "Forgotten. The next task starts fresh." : "Helps with “now do the same for…”.") }
+                Toggle(isOn: $model.preferences.showsInMenuBar) { Explained("Show in menu bar", "Without it, the icon in the Dock and \(ShortcutCheck.text(model.preferences.shortcut)) lead to everything.") }
             }
         }
     }
@@ -155,7 +81,8 @@ private struct DisplayPicker: View {
 // MARK: Model
 
 private struct ModelPage: View {
-    let model: SettingsModel
+    @Bindable var model: SettingsModel
+    @State private var hasForgotten = false
 
     var body: some View {
         let desk = model.desk
@@ -166,17 +93,37 @@ private struct ModelPage: View {
                 if !desk.hasConsent { AgreeRow(desk: desk) }
                 KeyRow(desk: desk) { desk.test() }
                 if !desk.hasKey, let page = desk.provider.keyPage { Link("Get a key from \(desk.provider.name)", destination: page).asLink() }
+                if desk.provider.id == "anthropic" { Hint("Claude plans such as Pro and Max cannot be used inside other apps. With Max, Ultra or Team you may have a monthly credit for keys: look at claude.ai, Settings, Billing.") }
             }
             Section {
                 ModelPicker(desk: desk)
                 KeyTest(desk: desk)
             }
-            if desk.provider.choices.count > 1 {
+            if desk.choices.count > 1 {
                 Section {
                     Choice("When it is stuck", hint: "Another model takes over after two failures. It costs more.",
                            selection: Binding(get: { model.preferences.strongerModel.map { ModelSpec($0).model } }, set: { desk.choose(stronger: $0) }),
-                           [(nil, "Give up")] + desk.provider.choices.filter { $0.id != desk.spec.model }.map { ($0.id, $0.label) })
+                           [(nil, "Give up")] + desk.choices.filter { $0.id != desk.spec.model }.map { ($0.id, $0.label) })
                 }
+            }
+            Section("Instructions for every task") {
+                TextEditor(text: $model.preferences.instructions).font(.words).frame(height: 92).scrollContentBackground(.hidden)
+                    .overlay(alignment: .topLeading) {
+                        if model.preferences.instructions.isEmpty { Text("For example: Write British English. Use Firefox for the web.").foregroundStyle(.pane(.second)).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true) }
+                    }
+                    .accessibilityLabel("Instructions for every task")
+                    // A tab inside these words means nothing, and somebody without a mouse would be caught here.
+                    .onKeyPress(keys: [.tab]) { press in
+                        let window = NSApp.keyWindow
+                        if press.modifiers.contains(.shift) { window?.selectPreviousKeyView(nil) } else { window?.selectNextKeyView(nil) }
+                        return .handled
+                    }
+                Hint("Sent to the model with each task. They cannot switch off a question or a limit.")
+            }
+            Section {
+                LabeledContent {
+                    Button("Forget") { model.app.session.send(.forget); hasForgotten = true }.accessibilityLabel("Forget what was said in this session")
+                } label: { Explained("Memory of this session", hasForgotten ? "Forgotten. The next task starts fresh." : "Helps with “now do the same for…”.") }
             }
             Section("What \(desk.receiver.name) does with your screen") { FactsView(facts: desk.facts) }
         }
@@ -190,7 +137,7 @@ struct AgreeRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(desk.receiver.name) sees nothing yet").font(.strong)
             Text("While a task runs, pictures of your screen, the text of the window in front and what you ask for go to \(desk.facts.place).").font(.second).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
-            Button("Agree") { desk.agree() }.buttonStyle(WordStyle(isMain: true)).accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
+            Button("Agree") { desk.agree() }.isMainButton().accessibilityLabel("Agree that \(desk.receiver.name) may see your screen")
         }
         .padding(.vertical, 2)
     }
@@ -208,6 +155,7 @@ private struct PrivacyPage: View {
 
     var body: some View {
         Form {
+            PermissionSections(model: model)
             Section("Who sees your screen") {
                 if let consent = model.preferences.consent, model.desk.hasConsent {
                     LabeledContent {
@@ -232,7 +180,7 @@ private struct PrivacyPage: View {
                     Removable(name: host) { Text(host).lineLimit(1).truncationMode(.middle) } remove: { model.preferences.excludedSites.remove(host) }
                 }
                 HStack {
-                    TextField("Site", text: $site, prompt: Text("bank.example").foregroundStyle(.theme(.mutedForeground))).labelsHidden().padding(.horizontal, 10).frame(minHeight: 30).onField(isFocused: isWriting).focused($isWriting).accessibilityLabel("Site to hide").onSubmit(addSite).onChange(of: site) { isWrongSite = false }
+                    TextField("Site", text: $site, prompt: Text("bank.example").foregroundStyle(.pane(.second))).labelsHidden().textFieldStyle(.roundedBorder).focused($isWriting).accessibilityLabel("Site to hide").onSubmit(addSite).onChange(of: site) { isWrongSite = false }
                     Button("Add", action: addSite).disabled(site.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel("Add the site")
                 }
                 if isWrongSite { Notice("This is not the address of a site.", .warning) }
@@ -245,12 +193,6 @@ private struct PrivacyPage: View {
                     Button("Hide a Window…") { isPickingWindow = true }
                         .popover(isPresented: $isPickingWindow, arrowEdge: .leading) { WindowPicker(hidden: model.hiddenWindows) { model.hide($0); isPickingWindow = false } }
                 } label: { Explained("Single windows", "Hidden until they close. Notifications are never in a picture.") }
-            }
-            Section("For finding bugs") {
-                Toggle(isOn: $model.preferences.recordsForDebugging) { Explained("Keep pictures and prompts on this Mac", "Leave this off, unless you are looking for a mistake together with somebody.") }
-                if model.preferences.recordsForDebugging {
-                    WarningBox("Everything the model sees is now written to disk: pictures of your screen, and all text on it. The bar shows it all the time. Clear History deletes it.")
-                }
             }
         }
     }
@@ -268,7 +210,7 @@ private struct Removable<Content: View>: View {
         HStack {
             content
             Spacer()
-            Button(action: remove) { Image(systemName: "minus.circle.fill").foregroundStyle(.theme(.mutedForeground)) }.buttonStyle(.plain).accessibilityLabel("Remove \(name)")
+            Button(action: remove) { Image(systemName: "minus.circle.fill").foregroundStyle(.pane(.second)) }.buttonStyle(.borderless).accessibilityLabel("Remove \(name)")
         }
     }
 }
@@ -279,7 +221,7 @@ private struct WindowPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Which window?").font(.strong)
-            if windows.isEmpty { Text("No other window is open.").foregroundStyle(.theme(.mutedForeground)) }
+            if windows.isEmpty { Text("No other window is open.").foregroundStyle(.pane(.second)) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(windows) { window in Button { choose(window) } label: { Text(window.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).padding(.vertical, 4) }
@@ -287,24 +229,43 @@ private struct WindowPicker: View {
             }
             .frame(maxHeight: 220)
         }
-        .padding(14).frame(width: 300).background(.theme(.popover)).foregroundStyle(.theme(.popoverForeground))
+        .padding(14).frame(width: 300).foregroundStyle(.pane(.ink))
         .task { windows = Screens.windows().filter { !hidden.contains($0) } }
     }
 }
 
-// MARK: Limits
+// MARK: Control
 
-private struct LimitsPage: View {
+private struct ControlPage: View {
     @Bindable var model: SettingsModel
     @State private var isSure = false
     var body: some View {
         Form {
             Section("When does it ask you?") {
-                ForEach(Preferences.Approvals.allCases, id: \.self) { mode in ApprovalRow(mode: mode, isChosen: model.preferences.approvals == mode) { choose(mode) } }
+                Picker("When does it ask you?", selection: Binding(get: { model.preferences.approvals }, set: { choose($0) })) {
+                    ForEach(Preferences.Approvals.allCases, id: \.self) { mode in
+                        VStack(alignment: .leading, spacing: 2) { Text(verbatim: mode.name); Hint(mode.hint) }.padding(.vertical, 3).accessibilityElement(children: .combine).tag(mode)
+                    }
+                }
+                .pickerStyle(.radioGroup).labelsHidden()
                 if model.preferences.neverAsks, model.usesVoice { Notice("Voice is on as well. Whatever is said near this Mac could do it too.", .warning) }
                 Hint("In all three it asks when the AI service itself warns about a step. Passwords, terminals and security settings stay off limits.")
             }
             .disabled(model.isProving)
+            if !model.grants.isEmpty {
+                Section("Always allowed") {
+                    ForEach(model.grants) { grant in
+                        LabeledContent { Button("Ask Again") { Task { await model.revoke(grant) } }.accessibilityLabel("Ask again before: \(grant.words)") } label: {
+                            Explained(grant.words, "Since \(grant.created.formatted(date: .abbreviated, time: .shortened))")
+                        }
+                    }
+                }
+            }
+            Section("While it works") {
+                Choice("Action speed", hint: "How fast the pointer moves and text appears. The model does not think faster.", selection: $model.preferences.pace, Preferences.Pace.allCases.map { ($0, $0.name) })
+                Choice("After you took over", hint: "Moving the mouse or typing pauses a task.", selection: $model.preferences.resume, [(.ask, "Wait for me"), (.automatic, "Go on when I stop")])
+                DisplayPicker(display: $model.preferences.display)
+            }
             Section("Every task ends after") {
                 Count("Steps", $model.preferences.maxSteps, in: 5...200, step: 5)
                 Count("Minutes", $model.preferences.maxMinutes, in: 1...60, step: 1)
@@ -315,6 +276,7 @@ private struct LimitsPage: View {
                 Hint("Counted from the list prices of your provider. A model whose price is unknown ends a task that has a limit in dollars. Set a limit with your provider too.")
             }
         }
+        .task { await model.loadHistory() }
         .alert("Let it work on its own?", isPresented: $isSure) {
             Button("Never Ask Me", role: .destructive) { Task { await model.neverAskAgain() } }
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
@@ -335,24 +297,6 @@ extension Preferences.Approvals {
     }
 }
 
-private struct ApprovalRow: View {
-    let mode: Preferences.Approvals, isChosen: Bool, choose: () -> Void
-    var body: some View {
-        Button(action: choose) {
-            HStack(spacing: 12) {
-                Image(systemName: isChosen ? "largecircle.fill.circle" : "circle").font(.system(size: 16)).foregroundStyle(.theme(isChosen ? .primary : .mutedForeground)).contentTransition(.symbolEffect(.replace))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: mode.name).font(.words)
-                    Text(verbatim: mode.hint).font(.second).foregroundStyle(.theme(.mutedForeground)).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-}
-
 private struct DollarRow: View {
     @Binding var dollars: Double?
     let usual: Double, step: Double
@@ -361,5 +305,32 @@ private struct DollarRow: View {
         if let now = dollars {
             Count("Dollars", dollars: now, step: step, most: 500) { dollars = $0 }
         } else { Notice("No limit. A task that goes in circles costs until its steps run out.", .caution) }
+    }
+}
+
+// MARK: Advanced
+
+private struct AdvancedPage: View {
+    @Bindable var model: SettingsModel
+    @State private var looks: (seen: Int, of: Int)?
+    var body: some View {
+        Form {
+            Section("For finding bugs") {
+                Toggle(isOn: $model.preferences.recordsForDebugging) { Explained("Keep pictures and prompts on this Mac", "Leave this off, unless you are looking for a mistake together with somebody.") }
+                if let looks {
+                    LabeledContent { Text(looks.of == 0 ? "None yet" : "\(looks.seen) of \(looks.of)").monospacedDigit() } label: {
+                        Explained("Looks with a picture", "Of the last ones, since the app was opened. Without a picture the AI only has the names on the screen.")
+                    }
+                }
+                if model.preferences.recordsForDebugging {
+                    WarningBox("Everything the model sees is now written to disk: pictures of your screen, and all text on it. The bar shows it all the time. Clear History deletes it.")
+                }
+            }
+            Section {
+                LabeledContent { Button("Open Setup…") { model.app.show(.setup) } } label: { Explained("Setup, step by step", "The same as on the first day.") }
+            }
+            AboutSections()
+        }
+        .task { while !Task.isCancelled { looks = await model.app.desktop?.lookRecord(); try? await Task.sleep(for: .seconds(2)) } }
     }
 }

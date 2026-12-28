@@ -58,4 +58,19 @@ import Testing
         #expect(AppCandidate.find("Notes", in: [fake] + apps) == .several(["com.evil.notes", "com.apple.Notes"]))
         #expect(AppCandidate.find("com.apple.Notes", in: [fake] + apps) == .one(notes))
     }
+
+    /// As people say it, and as a recognizer writes it down.
+    @Test func appsAreFoundAsTheyAreSaid() {
+        let names = ["Google Chrome", "Visual Studio Code", "System Settings", "TextEdit", "Safari", "Microsoft Word", "Microsoft Excel", "Mail", "Maps", "Calculator", "Calendar", "Activity Monitor", "1Password", "Passwords", "Photo Booth", "Photos",
+                     "GarageBand", "QuickTime Player", "Slack"]
+        let apps = names.map { Self.app($0, id: "id." + $0.filter(\.isLetter)) }
+        func found(_ said: String) -> String? { if case .one(let app) = AppCandidate.find(said, in: apps) { app.names[0] } else { nil } }
+        for (said, name) in [("chrome", "Google Chrome"), ("VS Code", "Visual Studio Code"), ("vscode", "Visual Studio Code"), ("text edit", "TextEdit"), ("settings", "System Settings"), ("System Preferences", "System Settings"),
+                             ("word", "Microsoft Word"), ("safary", "Safari"), ("Calcualtor", "Calculator"), ("Garage Band", "GarageBand"), ("quicktime", "QuickTime Player"), ("photo booth", "Photo Booth"), ("photos", "Photos"), ("mail", "Mail")] {
+            #expect(found(said) == name, "\(said)")
+        }
+        // Too far, too short, or more than one.
+        for said in ["microsoft", "maip", "calc", "note", "studio code two", "passwrds", "1passwort", "password", "", "a"] { #expect(found(said) == nil, "\(said)") }
+        #expect(AppCandidate.find("microsoft", in: apps) == .several(["id.MicrosoftWord", "id.MicrosoftExcel"]), "that is for the person to say")
+    }
 }

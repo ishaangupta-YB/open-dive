@@ -29,14 +29,19 @@ struct AnthropicFormat: WireFormat {
 
     private func messages(for exchanges: [Exchange]) -> [JSON] {
         var messages: [JSON] = []
-        for round in Round.list(exchanges, settings: settings) {
+        // Claude's thinking is signed together with everything that was sent before it. Once old screens are left out, thinking from
+        // before that is refused with a 400. It may be taken away from the front, and what comes after stays valid.
+        let thoughtsFrom = max(settings.limits.cut(exchanges).since, settings.learnedAt)
+        for (i, round) in Round.list(exchanges, settings: settings).enumerated() {
             var content: [JSON] = []
             var screen = [Self.text(round.screen)]
             if let shot = round.shot {
                 screen.append(["type": "image", "source": ["type": "base64", "media_type": .string(shot.mimeType), "data": .string(shot.data.base64EncodedString())]])
             }
+            if let signs = round.signs { screen.append(["type": "image", "source": ["type": "base64", "media_type": .string(signs.mimeType), "data": .string(signs.data.base64EncodedString())]]) }
             if let previous = round.previous {
-                messages.append(["role": "assistant", "content": .array(round.reply?.items ?? [Self.text(previous.retold)])])
+                let kept = round.reply?.items.filter { i > thoughtsFrom || !Self.isThought($0) } ?? []
+                messages.append(["role": "assistant", "content": .array(kept.isEmpty ? [Self.text(previous.retold)] : kept)])
                 content = results(of: round.reply?.items ?? [], in: previous)
                 // Anthropic checks what tools return for injected instructions, so the screen goes there.
                 // A result marked as an error may only hold text.
@@ -51,6 +56,7 @@ struct AnthropicFormat: WireFormat {
         return messages
     }
 
+    private static func isThought(_ block: JSON) -> Bool { block["type"] == "thinking" || block["type"] == "redacted_thinking" }
     private static func text(_ s: String) -> JSON { ["type": "text", "text": .string(s)] }
 
     private func results(of blocks: [JSON], in exchange: Exchange) -> [JSON] {

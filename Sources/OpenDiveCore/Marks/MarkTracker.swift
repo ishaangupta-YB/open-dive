@@ -97,7 +97,7 @@ public struct MarkTracker: Sendable {
     public mutating func look(_ screen: Snapshot, at now: ContinuousClock.Instant = .now) {
         guard latest.map({ $0.takenAt <= screen.takenAt }) ?? true else { return }
         var screen = screen
-        screen.screenshot = nil // large, and not needed
+        (screen.screenshot, screen.signs) = (nil, nil) // large, and not needed
         // Most looks find nothing new, and then nothing has to be searched for.
         let same = latest.flatMap { $0.looksSame(as: screen) ? $0.generation : nil }
         latest = screen
@@ -133,6 +133,7 @@ public struct MarkTracker: Sendable {
         lastID += 1
         var new = Item(mark: mark, until: until, anchor: anchor)
         new.anchor?.screen.screenshot = nil
+        new.anchor?.screen.signs = nil
         new.mark.id = lastID
         new.mark.color = color
         // The model may have looked at an older screen than the one that is there by now.

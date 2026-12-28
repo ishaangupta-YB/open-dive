@@ -65,6 +65,15 @@ public actor FakeDesktop: DesktopDriver {
         return snapshot
     }
 
+    /// Drawn for every screen once set, with the numbers it was asked with.
+    public var drawsSigns = false
+    public private(set) var signNumbers: [[Int]] = []
+    public func signs(in snapshot: Snapshot) async -> SignSheet? {
+        guard drawsSigns, let plan = SignSheet.layout(of: snapshot) else { return nil }
+        signNumbers.append(plan.cells.map(\.number))
+        return SignSheet(data: Data("signs".utf8), mimeType: "image/jpeg", size: Size(width: plan.width, height: plan.height))
+    }
+
     public func fingerprint() async throws -> Fingerprint? {
         pixels.flatMap { Fingerprint(area: Rect(x: 0, y: 0, width: Double($0.count), height: 1), columns: $0.count, rows: 1, cells: $0) }
     }

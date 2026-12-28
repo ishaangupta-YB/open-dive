@@ -184,7 +184,8 @@ import Testing
         for case let file as URL in FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" {
             files += 1
             let text = try String(contentsOf: file, encoding: .utf8)
-            for word in banned { #expect(!text.contains(word), "\(file.lastPathComponent) mentions \(word)") }
+            // The one place for signing in to ChatGPT in the way OpenAI offers it to others (ADR-0004). Nothing of Codex or Claude is in it either.
+            for word in banned where !(word == "auth.openai.com" && file.lastPathComponent == "ChatGPTAccount.swift") { #expect(!text.contains(word), "\(file.lastPathComponent) mentions \(word)") }
         }
         #expect(files > 20)
     }
@@ -246,6 +247,8 @@ import Testing
         (403, #"{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}"#, .regionBlocked(provider: "P")),
         (400, #"[{"error":{"message":"User location is not supported for the API use."}}]"#, .regionBlocked(provider: "P")),
         (400, #"{"error":{"message":"prompt is too long: 1000001 tokens > 1000000 maximum"}}"#, .tooLong(provider: "P")),
+        // Ollama and llama.cpp, 0.3.1 on 28 December: the task ended instead of going on with a shorter history.
+        (400, #"{"error":{"code":400,"message":"request (16582 tokens) exceeds the available context size (16384 tokens), try increasing it","type":"exceed_context_size_error"}}"#, .tooLong(provider: "P")),
         (529, #"{"error":{"type":"overloaded_error","message":"Overloaded"}}"#, .overloaded(provider: "P", status: 529)),
         (502, "<html>Bad gateway</html>", .overloaded(provider: "P", status: 502)),
         (400, #"{"error":{"code":"safety","message":"Request blocked"}}"#, .declined(provider: "P", reason: "Request blocked")),
@@ -265,5 +268,19 @@ import Testing
         #expect(ModelError.from(URLError(.notConnectedToInternet), provider: "P", isLocal: false) as? ModelError == .offline)
         #expect("\(ModelError.from(URLError(.cannotConnectToHost), provider: "Ollama", isLocal: true))" == "Ollama is not running on this Mac")
         #expect(ModelError.from(URLError(.cancelled), provider: "P", isLocal: false) is CancellationError)
+    }
+
+    /// ADR-0012: what is opened while the person speaks says nothing about them, and not even which model is meant.
+    @Test func openingTheConnectionSaysNothing() async throws {
+        let server = try MiniServer([.init(steps: [])])
+        var provider = try #require(Provider.named("openrouter"))
+        provider.url = "http://127.0.0.1:\(server.port)/api/v1/chat/completions"
+        await ModelFactory.greet("openrouter:a/secret-model", over: HTTPStream(), to: provider)
+        let request = try #require(server.requests.first)
+        #expect(server.requests.count == 1 && request.line == "HEAD / HTTP/1.1" && request.body.isEmpty)
+        #expect(request.headers["authorization"] == nil && request.headers["x-api-key"] == nil && !"\(request)".contains("secret-model"))
+        // Nobody listens there: it only gives up.
+        provider.url = "http://127.0.0.1:1/x"
+        await ModelFactory.greet("openrouter:a/secret-model", over: HTTPStream(), to: provider)
     }
 }

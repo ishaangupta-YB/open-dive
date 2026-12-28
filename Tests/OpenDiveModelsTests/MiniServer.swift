@@ -19,7 +19,7 @@ final class MiniServer: @unchecked Sendable {
         }
         static func error(_ status: Int, _ body: String = "", headers: [String: String] = [:]) -> Reply { Reply(status: status, headers: headers, steps: [.send(Data(body.utf8))]) }
     }
-    struct Request: Sendable { var headers: [String: String], body: Data }
+    struct Request: Sendable { var line = ""; var headers: [String: String], body: Data }
 
     let port: UInt16
     private let listener: Int32
@@ -90,16 +90,17 @@ final class MiniServer: @unchecked Sendable {
 
     private func read(_ client: Int32) -> Request? {
         var data = Data(), buffer = [UInt8](repeating: 0, count: 65_536)
-        var headers: [String: String]?
+        var headers: [String: String]?, line = ""
         while true {
             if headers == nil, let end = data.range(of: Data("\r\n\r\n".utf8)) {
-                let lines = String(decoding: data[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n").dropFirst()
-                headers = Dictionary(lines.compactMap { line in
+                let lines = String(decoding: data[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
+                line = lines.first ?? ""
+                headers = Dictionary(lines.dropFirst().compactMap { line in
                     line.firstIndex(of: ":").map { (line[..<$0].lowercased(), line[line.index(after: $0)...].trimmingCharacters(in: .whitespaces)) }
                 }) { a, _ in a }
                 data = Data(data[end.upperBound...])
             }
-            if let headers, data.count >= Int(headers["content-length"] ?? "") ?? 0 { return Request(headers: headers, body: data) }
+            if let headers, data.count >= Int(headers["content-length"] ?? "") ?? 0 { return Request(line: line, headers: headers, body: data) }
             let n = recv(client, &buffer, buffer.count, 0)
             guard n > 0 else { return nil }
             data += buffer[..<n]

@@ -8,6 +8,8 @@ import OpenDiveCore
 struct Picture {
     let viewport: Viewport
     private let context: CGContext
+    /// In points, and rather too round than not enough: windows with a toolbar have about 26.
+    private static let corner = 32.0
 
     init?(_ frame: Frame) {
         viewport = frame.viewport
@@ -25,13 +27,14 @@ struct Picture {
     }
 
     /// Paints over an area, except where `front` windows hide it anyway. One pixel more on every side
-    /// covers blurred edges.
+    /// covers blurred edges. A window has round corners, and what is behind shows through beside them.
     func cover(_ area: Rect<ScreenSpace>, behind front: [Rect<ScreenSpace>] = [], gray: Double = 0) {
         context.saveGState()
         defer { context.restoreGState() }
         for window in front {
             context.addRect(CGRect(x: 0, y: 0, width: context.width, height: context.height))
-            context.addRect(viewport.toImage(window))
+            let area = viewport.toImage(window), round = Self.corner * area.width / max(window.size.width, 1)
+            context.addPath(CGPath(roundedRect: area, cornerWidth: min(round, area.width / 2), cornerHeight: min(round, area.height / 2), transform: nil))
             context.clip(using: .evenOdd)
         }
         context.setFillColor(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: 1))
@@ -65,9 +68,26 @@ struct Picture {
         return [UInt8](UnsafeRawBufferPointer(start: data, count: columns * rows))
     }
 
-    func screenshot() -> Screenshot? {
+    /// All of it, with what is covered.
+    func whole() -> CGImage? { context.makeImage() }
+
+    /// `limits` makes it smaller, if it is larger than that.
+    func screenshot(within limits: ImageLimits? = nil) -> Screenshot? {
         let data = NSMutableData()
-        guard let image = context.makeImage(), let out = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
+        guard var image = context.makeImage() else { return nil }
+        var viewport = viewport
+        if let limits {
+            let size = Viewport.fittedImageSize(for: viewport.image, maxLongEdge: limits.maxLongEdge, maxPixels: limits.maxPixels)
+            if size.width < viewport.image.width {
+                guard let smaller = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: context.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: context.bitmapInfo.rawValue), let new = Viewport(screen: viewport.screen, image: size) else { return nil }
+                smaller.interpolationQuality = .high
+                smaller.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+                guard let small = smaller.makeImage() else { return nil }
+                (image, viewport) = (small, new)
+            }
+        }
+        guard let out = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
         guard CGImageDestinationFinalize(out) else { return nil }
         return Screenshot(data: data as Data, mimeType: "image/jpeg", viewport: viewport)

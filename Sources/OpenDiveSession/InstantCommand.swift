@@ -121,7 +121,7 @@ struct InstantModel: ModelClient {
         }
         guard requests == 1, let screen = screens.last else { return nil } // a correction may mean anything
         // One step for every look so far, all of which worked.
-        guard results.count == screens.count - 1, results.allSatisfy({ $0 == .verified }) else { return nil }
+        guard results.count == screens.count - 1, results.allSatisfy(\.worked) else { return nil }
         return results.isEmpty ? start(on: screen) : goOn(from: screens[screens.count - 2], to: screen, steps: results.count)
     }
 

@@ -39,6 +39,7 @@ enum Words {
     static func outcome(_ outcome: StepOutcome) -> String {
         switch outcome {
         case .verified: "Done"
+        case .changed(let effect): effect.isCertain ? "Done" : "Something changed"
         case .unverified: "No effect seen"
         case .interrupted: "Interrupted, part of it may have happened"
         case .refused(let why): "Refused: \(why)"
@@ -48,7 +49,7 @@ enum Words {
 
     static func ending(_ result: TaskResult) -> String {
         switch result {
-        case .completed(let summary): summary.isEmpty ? "Done" : "Done: \(summary)"
+        case .completed(let summary): summary.isEmpty ? "Done" : AnswerText.beginsWithNo(summary) ? "Answered: \(summary)" : "Done: \(summary)"
         case .stopped: "Stopped by the user"
         case .stalled(let why): "Gave up: \(why)"
         case .limitReached(let which): "Ended: \(which) reached"
@@ -88,7 +89,7 @@ enum Words {
 
     /// Short enough to listen to.
     static func aloud(_ text: String) -> String {
-        let text = ScreenText.clean(text)
+        let text = ScreenText.clean(Markdown(AnswerText.clean(text)).opening)
         guard text.count > 240 else { return text }
         let start = text.prefix(240)
         return start.lastIndex(where: ".!?".contains).map { String(start[...$0]) } ?? start + "…"

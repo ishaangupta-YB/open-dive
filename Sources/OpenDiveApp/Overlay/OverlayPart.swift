@@ -7,7 +7,7 @@ final class OverlayPart: AppPart {
     private(set) var overlay: Overlay?
     /// What it says stands in a corner. Its marks stay where they point.
     private(set) var card: ReplyCard?
-    private var timer = ReplyTimer(), wake: Task<Void, Never>?
+    private var timer = CardTimer(), wake: Task<Void, Never>?
 
     init(_ app: AppContext) { self.app = app }
 
@@ -22,17 +22,14 @@ final class OverlayPart: AppPart {
     func show(_ place: AppPlace) -> Bool { false }
 
     private func watch() {
-        let state = withObservationTracking { _ = (app.preferences.value.replyPlace, bar?.model.form); return app.session.state } onChange: { [weak self] in Task { @MainActor in self?.watch() } }
+        let state = withObservationTracking { _ = (app.preferences.value.replyPlace, app.session.activity, bar?.model.form); return app.session.state } onChange: { [weak self] in Task { @MainActor in self?.watch() } }
         update(state)
     }
 
     private func update(_ state: SessionState) {
-        if state.reply.isEmpty, state.ending == nil { timer.reset() }
-        var content = OverlayContent(state)
-        tell(state, content.reply)
-        content.reply = nil
         overlay?.pace = app.preferences.value.pace
-        overlay?.show(content)
+        overlay?.show(OverlayContent(state))
+        tell(state)
         wake?.cancel()
         wake = timer.next().map { end in
             Task { [weak self] in
@@ -42,14 +39,11 @@ final class OverlayPart: AppPart {
         }
     }
 
-    /// How a task ended is said here too, unless the bar already says it.
-    private func tell(_ state: SessionState, _ reply: OverlayLayout.Reply?) {
-        let face = state.phase == .idle ? state.ending.map(Face.init) : nil, isInBar = face != nil && bar?.model.form == .full
-        let text = face.flatMap { state.ending == .stopped ? nil : $0.title } ?? reply?.text
-        let shown = isInBar ? nil : timer.show(text.map { .init(text: $0, color: nil) })
-        // A long task says many things. Only the newest is news, and the bar and the history have the rest.
-        let words = (shown?.text ?? (card?.isRead ?? false ? text : nil)).map { face == nil ? Face.lines($0).split(separator: "\n").last.map(String.init) ?? $0 : $0 }
-        card?.show(words.map(Face.lines), face, at: app.preferences.value.replyPlace, canClose: !state.hasTask, cursor: state.hasTask ? state.cursor?.at : nil)
+    /// Everything is said in one place: in the bar while that is open, else here.
+    private func tell(_ state: SessionState) {
+        let isInBar = bar?.model.form == .full && bar?.bar.isThere == true
+        let content = timer.show(isInBar ? nil : CardContent(state, activity: app.session.activity), isRead: card?.isRead ?? false)
+        card?.show(content, at: app.preferences.value.replyPlace, canClose: !state.hasTask, cursor: state.hasTask ? state.cursor?.at : nil)
     }
     private var bar: BarPart? { app.parts.lazy.compactMap { $0 as? BarPart }.first }
 

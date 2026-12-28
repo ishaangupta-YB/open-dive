@@ -1,4 +1,5 @@
 import Foundation
+import OpenDiveCore
 
 /// Takes out of a text what has no place in a file.
 ///
@@ -36,6 +37,19 @@ enum Redaction {
             (#"\+?\d(?:[ ().-]{0,2}\d){3,}"#, "[number]"),
             // What somebody puts in quotes is usually what is to be written.
         ] + (isOurs ? [] : [(#""[^"\n]*"|“[^”\n]*”|„[^“”\n]*[“”]|«[^»\n]*»"#, "[text]")]))
+    }
+
+    /// For an answer that is kept whole: line by line, so that its form stays. The same goes as in the rest of the log.
+    static func answer(_ text: String) -> String {
+        let text = AnswerText.clean(text), most = 20_000
+        return text.prefix(most).split(separator: "\n", omittingEmptySubsequences: false).map { $0.count < 8 ? String($0) : whole(String($0)) }.joined(separator: "\n") + (text.count > most ? "…" : "")
+    }
+    /// A very long line in pieces that `replace` takes.
+    private static func whole(_ line: String) -> String {
+        guard line.count > longest else { return log(line, isOurs: true) }
+        let head = line.prefix(longest), cut = head.lastIndex(where: \.isWhitespace) ?? head.endIndex
+        guard cut > line.startIndex else { return log(line, isOurs: true) }
+        return log(String(line[..<cut]), isOurs: true) + whole(String(line[cut...]))
     }
 
     /// Several times what a line of the log or the memory holds.

@@ -19,3 +19,10 @@ Drafts run in shadow mode first, made and counted and never used. They go live o
 - The gain is a calculation so far: from about 1.1 to 1.3 s after the key to about 0.2 to 0.7 s, if the draft had enough time. Most people may let go of the key too early for that.
 - Drafts cost extra requests; at most three a sentence.
 - The consent text has to name what is sent early.
+
+## Measured on 2026-12-28: no drafts
+300 sentences, read by five voices of macOS and heard by Apple's recognizer on the test Mac (`eval/voice/partials.json`, `early.py`). All the words of a sentence were there only 15 ms (median, p90 103 ms) before its end was confirmed. Of 281 drafts, sent whenever the words had stood for 300 ms, 1 could have been used, and it came 38 ms earlier. By the rule above drafts are not built, and there is no switch for them. A person who holds the key for a while after the last word would give a draft that much more time; that was not measured, because no recordings of a person are here.
+
+Opening an app early (point 2): it began in 93 of 95 sentences that ask for it, 545 ms before the end (median). Unwanted: 0 of 200 ordinary sentences, 21 of 100 hard ones. The plan allowed 3. All 21 were taken back after the name had been said.
+
+**So the limit for hard sentences is not met, and opening apps early stays on all the same** (the watching session's decision on 2026-12-28; the owner is told the numbers and may switch it off): it is as old as 0.2.2, the only thing that begins early, never wrong on the 200 ordinary sentences, and the worst it does is to bring an app forward that nobody wants any more. One doubt about the 15 ms: they are Apple's engine and voices of a computer, which end crisply. An engine that gives its partial results sooner may leave a draft more time.

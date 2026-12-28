@@ -43,7 +43,9 @@ extension Live { @Suite struct ConsentTests {
     /// What ScreenCaptureKit has written in this process since then.
     private func captures(since date: Date) throws -> [String] {
         let store = try OSLogStore(scope: .currentProcessIdentifier)
-        return try store.getEntries(at: store.position(date: date)).compactMap { $0 as? OSLogEntryLog }.filter { $0.sender == "ScreenCaptureKit" }.map(\.composedMessage)
+        return try store.getEntries(at: store.position(date: date)).compactMap { $0 as? OSLogEntryLog }
+            // The store begins somewhere near the date and not at it, so every line is held against the clock.
+            .filter { $0.sender == "ScreenCaptureKit" && $0.date >= date }.map { "+\(Int($0.date.timeIntervalSince(date) * 1000)) ms \($0.composedMessage)" }
     }
 
     @Test @MainActor func nothingIsCapturedOrSentBeforeTheYes() async throws {
@@ -58,7 +60,12 @@ extension Live { @Suite struct ConsentTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "consent-\(UUID().uuidString)")
         let engine = LiveSession(SessionParts(driver: CountingDriver(desktop: desktop, looks: looks), watcher: MacWatcher(), keys: keys, preferences: { await store.value }, folder: folder))
         let app = AppContext(session: Session(engine), preferences: store, keys: keys, desktop: desktop, history: engine)
-        try await Task.sleep(for: .milliseconds(300)) // what an earlier test started
+        // Whatever still looks although its test is over would be a fault of the app: its capture has to end by itself, 3 s after the
+        // last look. So it gets that time once, is not waited for any longer, and what is seen then is told.
+        let earlier = Date()
+        try await Task.sleep(for: .seconds(4))
+        let leftOver = try captures(since: earlier)
+        print("METRIC consent left_over_from_earlier_tests=\(leftOver.count) \(leftOver.prefix(3))")
         let start = Date()
 
         app.launch()
@@ -68,6 +75,10 @@ extension Live { @Suite struct ConsentTests {
         #expect(setup.window?.isVisible == true && setup.model.step == .consent, "the first run did not open setup")
         for page in SettingsPage.allCases {
             app.show(.settings(page))
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        for page in MainPage.allCases {
+            app.show(.main(page))
             try await Task.sleep(for: .milliseconds(150))
         }
         app.show(.setup)

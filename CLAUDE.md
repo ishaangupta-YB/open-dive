@@ -36,8 +36,11 @@ Native Swift 6 Mac agent. Read `plan/PROTOCOL.md` before changing anything. `scr
 - An app in the Dock gets a bare menu from macOS. Without our own there is no ⌘V.
 - macOS ends a program that asks for the microphone when the app that started it has no text for that question.
 - Keyboard layout functions must run on the main actor.
-- Swift 6.4 leaves objects stale when a type inside a used type grows. `Package.swift` switches that off (`-disable-incremental-imports`). A crash in `swift_retain` after a new field means it is back: `rm -rf .build`. After a removed enum case two equal values were "not equal" in spite of the switch, so `make-dmg.sh` always compiles everything.
+- Swift 6.4 leaves objects stale when a type inside a used type grows. `Package.swift` switches that off (`-disable-incremental-imports`). The compiler on the test Mac ignores that option as obsolete and only warns, so there it protects nothing: after a change to a type in Core, `rm -rf .build` before believing a test or a crash. A crash in `swift_retain` after a new field means it is back: `rm -rf .build`. After a removed enum case two equal values were "not equal" in spite of the switch, so `make-dmg.sh` always compiles everything, and so does a whole run of the tests on the Mac. The stage that "never said ready" and is gone at once is this too: look for a crash report.
 - Swift 6.4 gives two closures in one `static let a = …, b = …` of a type (or two stored properties on one line) the same body. One declaration each.
 - A switch in System Settings belongs to one signature. After an ad hoc rebuild it stays on and does nothing: remove it with the minus, or sign with `scripts/make-identity.sh`.
 - After hours of tests the graphics driver of a rented Mac can hang: programs then stop at `IOServiceOpen` while they make their first window, and tests say "never said ready". It goes away by itself. Such a run counts for nothing.
 - A person at the Mac's screen spoils every test that uses the mouse. When clicks go missing, look whether somebody is there.
+- Chrome answers "what lies at this place" from memory, fills in the names of a page's menu late, and closes that menu without a choice when pressed too soon. Look again instead of asking the place.
+- A list that scrolls inside a page still names all its entries, at places where something else is drawn.
+- A pink petal in the Photos widget on the desktop has the colour by which our tests know a leak. Hide the widgets on a test Mac.

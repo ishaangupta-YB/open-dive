@@ -25,6 +25,9 @@ public protocol DesktopDriver: Sendable {
     /// report. Nil when unavailable, including whenever a screenshot would be withheld.
     func fingerprint() async throws -> Fingerprint?
 
+    /// Cuts the controls without a name out of the snapshot's own picture. Asked for after the elements have their numbers.
+    func signs(in snapshot: Snapshot) async -> SignSheet?
+
     /// Takes what concerns it from the person's choices: what must stay hidden, which display, how fast to move.
     /// Called before each task and whenever they change. Until the first call nothing extra is hidden.
     func apply(_ preferences: Preferences) async
@@ -34,6 +37,7 @@ extension DesktopDriver {
     public func apply(_ preferences: Preferences) async {}
     public func approach(_ place: Rect<ScreenSpace>) async throws {}
     public func fingerprint() async throws -> Fingerprint? { nil }
+    public func signs(in snapshot: Snapshot) async -> SignSheet? { nil }
 }
 
 public enum ObservationDetail: Sendable, Hashable {
@@ -156,6 +160,8 @@ public enum HistoryItem: Sendable, Hashable {
 public enum StepOutcome: Sendable, Hashable, Codable {
     /// The screen shows the effect.
     case verified
+    /// Posted, and something is different now. What it hit and what changed tells the model whether it was the right thing.
+    case changed(Effect)
     /// Posted, but no effect could be seen. Never reported to the model as success.
     case unverified
     /// Cut off partway by a stop, a correction or the person. Some of it may have happened.
