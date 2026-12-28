@@ -342,6 +342,7 @@ public actor MacDesktop: DesktopDriver {
             try await Task.sleep(for: input.pace.withLock { $0 }.typing)
             // Chrome goes on to the month by itself once the day is full. Only within the same date.
             if isPart {
+                try await Task.sleep(for: .milliseconds(60))
                 let now = TargetCheck.focused(in: check.app, mustBeInFront: check.mustBeInFront)
                 if Self.partRoles.contains(now.role), let a = now.element, let b = check.element, let c = AXTree.element(a, "AXParent"), let d = AXTree.element(b, "AXParent"), CFEqual(c, d) { check = now }
             }
