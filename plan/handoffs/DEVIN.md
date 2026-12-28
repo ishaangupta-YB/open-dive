@@ -5,7 +5,7 @@ The work moves from Claude sessions to Devin, which has a macOS machine of its o
 ## In one minute
 Open Dive is a Mac app that sees the screen, takes instructions by voice or text and does the work, with one gate for everything risky. The owner wants it to be as good as OpenAI's Skydive, free and open source.
 - **Newest version the owner has: 0.3.3**, build 819, commit 7b891aa, `download/Open-Dive-0.3.3.dmg`, SHA-256 `e5a1838af18c9b863477174b4e92e6c1c2fb86bd229a194836e6eaa44768008d`. The owner has not tested it yet. Their list is `plan/LOOK-FIRST.md`.
-- **Newest code:** branch `claude/beautiful-cray-9l26jd`. It holds everything of `claude/phase-3b`. `main` is at 0.2.2 (3039a62) and an ancestor of it, until the owner says that it may be moved.
+- **Newest code: `main`**, moved up on 2026-12-28 with the owner's yes. It holds everything of all work branches. Work on a branch of your own; `main` moves only when the owner says so.
 - **In the code and in no version yet:** a number field that was given "02" and shows "2" counts as done (`Witness.swift`). Tested on Linux only.
 - Tests: 756 pass on Linux. On the rented Mac 0.3.1 had 989 of 989, 0.3.2 984 of 991. **0.3.3 had no clean whole run**: `eval/results/build-0.3.3-2026-12-28.md`.
 
@@ -71,9 +71,8 @@ Built, off and not measured: `isSharp` (signs at full size), `parts.harder`, `pa
 ## Branches and leftovers
 | | |
 |---|---|
-| `claude/beautiful-cray-9l26jd` | Everything. Go on from here |
-| `claude/phase-3b`, `claude/finder-sorting`, `claude/practical-davinci-2w9vg1` | Fully contained in it |
+| `main` | Everything. Go on from here |
+| `claude/beautiful-cray-9l26jd`, `claude/phase-3b`, `claude/finder-sorting`, `claude/practical-davinci-2w9vg1`, `claude/sleepy-dirac-9gjum6`, `claude/tender-wozniak-40na26` | Fully contained in it |
 | `claude/great-shannon-op3dlq` | One commit more: the very first test image. Not needed |
-| `claude/sleepy-dirac-9gjum6`, `claude/tender-wozniak-40na26` | Phase 1 before its history was written anew. Not needed |
 
 Nothing was deleted; that is the owner's to say. Also: `cache/*.json` is data of a web page that came in with 472149d, used by nothing. `download/` holds test images; take them out before the repository becomes public. No scheduled task and no session goes on.
