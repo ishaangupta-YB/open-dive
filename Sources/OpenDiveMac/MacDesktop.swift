@@ -457,9 +457,29 @@ public actor MacDesktop: DesktopDriver {
         let value: CFTypeRef = if AXTree.copy(element, "AXValue") is NSNumber, let n = Double(text) { n as CFNumber } else { text as CFString }
         try check.readyToPress()
         let error = try input.effect { AXUIElementSetAttributeValue(element, "AXValue" as CFString, value) }
+        // Browsers say yes to a new value for a slider and leave it where it was. Its two steps they do take.
+        if check.role == "Slider", error != .cannotComplete, let wanted = Double(text) { return try await slide(element, to: wanted, check) }
         guard error != .success, error != .cannotComplete else { return }
         try TargetCheck.refuse(error, check.app)
         throw DriverError.unsupported("this field cannot be set directly")
+    }
+
+    /// One step after the other, as with the arrow keys, until it is there or as near as its steps allow.
+    private func slide(_ slider: AXUIElement, to wanted: Double, _ check: TargetCheck) async throws {
+        func now() -> Double? { (AXTree.copy(slider, "AXValue") as? NSNumber)?.doubleValue }
+        guard var at = now() else { throw DriverError.unsupported("this slider does not say where it stands") }
+        for _ in 0..<200 where at != wanted {
+            let step = at < wanted ? "AXIncrement" : "AXDecrement"
+            try check.readyToPress()
+            guard try input.effect({ AXUIElementPerformAction(slider, step as CFString) }) == .success else { break }
+            guard let next = try await wait({ now().flatMap { $0 == at ? nil : $0 } }) else { break }
+            // Its steps are too large to meet it. Nearest is best.
+            let isPast = (at < wanted) != (next < wanted) && next != wanted
+            if isPast, abs(next - wanted) >= abs(at - wanted) { _ = try input.effect { AXUIElementPerformAction(slider, (step == "AXIncrement" ? "AXDecrement" : "AXIncrement") as CFString) }; return }
+            at = next
+            if isPast { return }
+        }
+        guard at == wanted else { throw DriverError.partlyDone("the slider stands at \(at.formatted(.number.grouping(.never))) and goes no further; drag it or use the arrow keys") }
     }
 
     /// Opens a pop-up and presses the entry with exactly this name, as a person would. Anything else closes it again.
