@@ -47,5 +47,5 @@
   {"name": "vscode", "app": "com.microsoft.VSCode", "open": ["-a", "Visual Studio Code", "/tmp/divemac/code/stock.py"], "wait": 8, "press": ["Continue without Signing In"]},
   {"name": "obsidian", "app": "md.obsidian", "open": ["-a", "Obsidian"], "wait": 6},
   {"name": "vlc", "app": "org.videolan.vlc", "open": ["-a", "VLC"], "wait": 4},
-  {"name": "libreoffice", "app": "org.libreoffice.script", "open": ["-a", "/Users/lume/od/LibreOffice.app", "/tmp/divemac/Budget.csv", "--args", "--norestore", "--nologo"], "wait": 9, "press": ["OK"]}
+  {"name": "libreoffice", "app": "org.libreoffice.script", "open": ["-a", "~/od/LibreOffice.app", "/tmp/divemac/Budget.csv", "--args", "--norestore", "--nologo"], "wait": 9, "press": ["OK"]}
 ]

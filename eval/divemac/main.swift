@@ -32,7 +32,7 @@ func say(_ s: String) { FileHandle.standardOutput.write(Data((s + "\n").utf8)) }
 func open(_ arguments: [String]) throws {
     let p = Process()
     p.executableURL = URL(filePath: "/usr/bin/open")
-    p.arguments = arguments
+    p.arguments = arguments.map { $0.hasPrefix("~/") ? ($0 as NSString).expandingTildeInPath : $0 }
     try p.run()
     p.waitUntilExit()
 }

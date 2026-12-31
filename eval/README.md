@@ -1,14 +1,18 @@
 # Evaluation
 
-Real tasks on a real desktop, judged by code. The agent is the product's own `TaskRunner`, policy and model adapters; the desktop is a Chromium window in a Daytona sandbox.
+Real tasks judged by code. The agent is the product's own `TaskRunner`, policy and model adapters; live desktop runs use Chromium in a Daytona sandbox. Building needs no keys:
 
 ```sh
-swift build --product opendive-eval && alias e=.build/debug/opendive-eval   # needs DAYTONA_API_KEY and a model key
-e solutions                                   # every task can be solved, and doing nothing fails it (no model, about 1.5 min)
-e run --model openrouter:anthropic/claude-haiku-5.5 --tasks gate --runs 3 --budget 0.50
-e compare before.jsonl after.jsonl
-e grid                                        # the driver alone: 60 seconds of clicking targets
+swift build --product opendive-eval && alias e=.build/debug/opendive-eval
 ```
+
+| Command | What it needs |
+|---|---|
+| `e compare before.jsonl after.jsonl` | Two local results files. No keys or network. |
+| `e solutions` | `DAYTONA_API_KEY` only. Proves each task can be solved and that doing nothing fails. |
+| `e grid` | `DAYTONA_API_KEY` only. Measures the driver clicking targets. |
+| `e screens --model <provider:model> --folder <saved-screens> --items <items.json>` | Saved screens, an items JSON file, and access to the selected model. No Daytona. |
+| `e run --model openrouter:anthropic/claude-haiku-5.5 --tasks gate --runs 3 --budget 0.50` | `DAYTONA_API_KEY` and access to the selected model. |
 
 Results go to `eval/results/`: `.jsonl` holds the plan and one line per run, `.json` and `.md` are computed from it.
 
@@ -26,7 +30,7 @@ Results go to `eval/results/`: `.jsonl` holds the plan and one line per run, `.j
 ## Adding a task
 Add it to `Sources/OpenDiveEval/Tasks.swift` with a solution and at least one plausible mistake, then run `swift test` and `e solutions --tasks <id>`. Quote exact text in the instruction and name one thing only. Never change a task because a model fails it, unless the instruction was ambiguous or the page hides the result; write down which.
 
-Daytona allows this account 10 GiB of sandboxes at once, which is why `--parallel` stops at 6 of 1 GiB each.
+`--parallel` is capped at six workers.
 
 ## Voice
 `eval/voice` puts the same recordings into every engine and compares the words, after research/notes/06. Recordings are made on a Mac and stay out of the repository.

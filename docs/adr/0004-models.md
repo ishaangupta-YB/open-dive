@@ -29,21 +29,21 @@
 Reasons to distrust that: this was built and judged by a Claude model, and the prompt was adjusted while watching Haiku. Repeat with a larger, unseen set before release.
 
 ### Free and open models, 2026-12-26
-Same tasks, one run each, on a desktop in our own container instead of Daytona (where the scripted solutions solve 59 of all 63 tasks). Not to be compared closely with the table above.
+Same tasks, one run each, on a desktop in our own container instead of Daytona (where the scripted solutions solve 59 of all 63 tasks). Not to be compared closely with the table above. Credits and free routes describe what was available for this benchmark, not current offers.
 
 | Model and route | Right | First action, median | What stops it |
 |---|---|---|---|
-| **DeepSeek V4.1 Flash, Vercel's free credit** | 39 of 40 | 0.9 s | $5 a month; the 40 tasks cost $0.14 |
-| Qwen 4 35B, Vercel's free credit | 20 of 21 | 1.3 s | the same, and a limit per minute that ended 1 more task |
+| **DeepSeek V4.1 Flash, Vercel credit at the time** | 39 of 40 | 0.9 s | The 40 tasks cost $0.14 against the credit |
+| Qwen 4 35B, Vercel credit at the time | 20 of 21 | 1.3 s | A rate limit ended 1 more task |
 | Gemma 4 31B, OpenRouter, paid | 16 of 16, 1 more was ended by our spending limit | 0.6 s | nothing: $0.0017 a task |
 | Gemma 4 31B, OpenRouter, free | no answer | | busy in all of 12 tries over 40 minutes |
 | Particle-1, OpenRouter, free | the live test passed | 6 to 11 s with waiting | 50 requests a day; trains on what it gets |
 | Nemotron 3.5 Super VL | no: never pointed at what only the picture shows | | NVIDIA asks not to send personal data to the free one |
 | DeepSeek V4.1 Flash, Sandbase, free | the live test passed | 10 s with waiting | "overloaded" most of the time; no word about data |
 
-**Free: DeepSeek through Vercel's monthly credit.** The default stays Haiku: a free account ends in the middle of a month, and Vercel leaves out Claude, GPT and Gemini. Models that cost nothing by themselves are for trying. Vultr has a free DeepSeek with 30 requests a minute, no daily limit named and no training, which would be the better one; nobody has tried it with a key.
+**Default stays Haiku.** DeepSeek through Vercel was a lower-cost option in this run; check current pricing and terms before trying it. The Vultr adapter was not tested with a key.
 
-**Llama:** the Llama family has been superseded by Meta's Muse models, and Llama 4's licence excludes EU-based users from its vision features. Any model Ollama or llama.cpp can serve still works.
+**Llama:** the Llama family has been superseded by Meta's Muse models, and Llama 4's licence excludes EU-based users from its vision features. Ollama and llama.cpp have adapters, but local tasks are unverified. Ollama accepted the request format on a virtual Mac; the model crashed on virtual graphics and timed out on CPU.
 
 **Diffusion models: no.**
 - Inception's Mercury API shuts down on 28 December 2026.

@@ -34,14 +34,14 @@ Five agents in parallel, no dependencies between them.
 | Planted faults | 11 of 11 noticed, 7 of them again in this run |
 | Everything together | 364 of 364 tests, among them passwords in native fields, Safari and Chrome, and displays at 1x and 2x. In a run of their own 122 of 123 controls in 20 stock apps |
 
-**Not shown by any of this:** how models do on a real Mac, macOS 27.3, a Mac with a real graphics chip, direct calls to OpenAI, Anthropic, Google, DeepSeek and Ollama.
+**Not shown by any of this:** how models do on a physical Mac, macOS 27.3, or direct API-key calls to OpenAI, Anthropic, Google and DeepSeek.
 
 ## Phase 2: It feels like Skydive
 P2-A command bar · P2-B overlay · P2-C onboarding and settings · P2-D session and instant local commands
 
 **Gate:** a new user finishes a first task within 3 minutes. The sorting, form-filling and spreadsheet tasks from the Skydive reviews pass 10 of 10.
 
-**Built and measured, but this gate is not met.** On 2026-12-26 the three tasks ran seven times each on the Mac (Claude Haiku 5.5 through OpenRouter, which had credit for no more): form 7 of 7, pivot 6 of 7, sorting 5 of 7. In one sorting run it dropped a file on Documents in Finder's sidebar instead of the folder of that name in the list, after a question, and said at the end that the file was missing. In the other it dragged the folder Images along into Tables and **reported success**: the check of the summary did not notice. Rows in Finder's list have no names in the outline ("a control"), which is where to begin. Three of the seven rounds ran after the runner was changed so that the pointer arrives before the last check.
+**Built and measured, but this gate is not met.** On 2026-12-26 the three tasks ran seven times each on the Mac (Claude Haiku 5.5 through OpenRouter): form 7 of 7, pivot 6 of 7, sorting 5 of 7. In one sorting run it dropped a file on Documents in Finder's sidebar instead of the folder of that name in the list, after a question, and said at the end that the file was missing. In the other it dragged the folder Images along into Tables and **reported success**: the check of the summary did not notice. Rows in Finder's list have no names in the outline ("a control"), which is where to begin. Three of the seven rounds ran after the runner was changed so that the pointer arrives before the last check.
 
 | Gate | Measured (macOS 26.6.2, Daytona, Claude Haiku 5.5) | |
 |---|---|---|
@@ -64,10 +64,12 @@ P3-A listening · P3-B conversation · P3-C speaking and cloud voice · P3-D bak
 
 P3B-A look at the user's Mac · P3B-B answers · P3B-C honest steps · P3B-D real Mac suite · P3B-E seeing · P3B-F thinking · P3B-G hearing and speaking · P3B-H working while you speak · P3B-I ChatGPT plan · P3B-J look
 
-**Gate:** in PHASE-3B.md. Time to a correct, finished task is what counts. P3-D is done as part of P3B-G, and P5-C may be taken up after P3B-I.
+**Gate:** in PHASE-3B.md. Time to a correct, finished task is what counts. The P3-D real-Mac bake-off is still due as part of P3B-G, and P5-C may be taken up after P3B-I.
 
 ## Phase 4: It runs locally, and faster
 P4-A local models · P4-B grounding · P4-C latency · P4-D input methods
+
+Ollama accepted the request format on the virtual Mac, but the model crashed on virtual graphics and timed out on CPU (board #93). Local tasks still need testing on a physical Mac.
 
 **Gate:** a 36 GB Mac completes ≥ 70% of the fixture tasks offline. Local overhead ≤ 150 ms per step.
 
@@ -82,7 +84,7 @@ P5-A attacks · P5-B soak and faults · P5-C command line and MCP · P5-D releas
 |---|---|
 | A Daytona Mac as below, for a day or two | The end of Phase 2 and every later phase |
 | A physical Mac on 27.3 | Per-app access in Phase 2, voice in Phase 3. A virtual Mac has no real microphone, notch or Touch ID |
-| Your own OpenAI, Anthropic, Google or DeepSeek key, or a Mac with Ollama | To test direct calls, which so far ran only through gateways (board #29) |
+| Your own OpenAI, Anthropic, Google or DeepSeek key, or a Mac with Ollama | To test direct API-key calls and tasks with a local model (board #29 and #93) |
 | A new product name | Before the first public build |
 | Apple Developer ID, $99 a year | Phase 5 |
 

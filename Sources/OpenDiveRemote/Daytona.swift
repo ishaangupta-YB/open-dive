@@ -31,7 +31,7 @@ public struct Daytona: Sendable {
     struct Sandbox: Decodable, Sendable { var id: String, state: String?, toolboxProxyUrl: String? }
     struct Link: Decodable, Sendable { var url: String, token: String? }
 
-    /// The smallest snapshot, with one core and 1 GiB. The account may use 10 GiB at once, so bigger ones cost parallel runs.
+    /// The smallest snapshot, with one core and 1 GiB.
     func create(snapshot: String = "daytona-small", minutes: Int = 30) async throws -> Sandbox {
         struct Body: Encodable { var snapshot: String, labels: [String: String], autoStopInterval: Int, autoDeleteInterval: Int }
         // Deleted as soon as it stops, so a crash here cannot leave one running up a bill.

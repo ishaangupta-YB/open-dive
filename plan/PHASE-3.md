@@ -9,7 +9,7 @@ The user, 2026-12-26: "continue with the voice build perfectly and start with ph
 - [x] **2. Echo and other voices** (P3-B; F-30, S-23). Voice processing of macOS for the open microphone, with a way back. While another app plays sound through the speakers, an open microphone obeys nothing but "stop" and "wait".
 - [x] **3. Before the end, and corrections** (P3-B; F-08, F-35). An app is opened while the person still speaks, after three partials that agree, through the same gate. "No, the second one" changes the next action. What is dictated is written and not obeyed.
 - [x] **4. Speaking and cloud voice** (P3-C; F-44). Replies: off, key updates, full. Cloud voice by choice and with a consent of its own, since then sound leaves the Mac.
-- [x] **5. Bake-off** (P3-D). A harness in `eval/voice/` after `research/notes/06`. A winner from a virtual Mac is provisional.
+- [ ] **5. Bake-off** (P3-D). The harness exists in `eval/voice/`; the real-Mac bake-off has not run. A winner from a virtual Mac is provisional.
 - [x] **6. Measure and review.** The gate both ways (key and pause), full runs on Linux and the Mac, planted faults for every new safety rule, pictures in light and dark, a review by somebody else, then board #96 and #97.
 
 ## Only the user can settle, on a real Mac
