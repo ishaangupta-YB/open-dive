@@ -28,7 +28,7 @@ Steps 3 and 4 need no Mac.
 ## Signing: read before you give a build to the owner
 macOS ties permissions to the app's signature. If the signing identity changes, remove Open Dive from the Accessibility and Screen & System Audio Recording lists in System Settings and add it again.
 
-A build to give out: raise `VERSION`, commit everything, full history (`git rev-parse --is-shallow-repository` says false), `./scripts/make-dmg.sh`, install it from the image and use it, a line in `RELEASES`, a page in `docs/notes/`. The next version is 0.3.4.
+A build to give out: raise `VERSION`, commit everything, full history (`git rev-parse --is-shallow-repository` says false), `./scripts/make-dmg.sh`, install it from the image and use it, a line in `RELEASES`, a page in `docs/notes/`, then `./scripts/draft-release.sh` for a draft release that the owner publishes. The next version is 0.3.5.
 
 ## Model tests
 Use made-up content only with Sybil; it is for tests and is not offered in the app. Get approval before running paid models.
