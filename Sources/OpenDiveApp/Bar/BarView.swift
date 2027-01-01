@@ -49,7 +49,7 @@ struct BarView: View {
             if state.input == .voice, state.hearing == nil, state.understanding == nil { Late { GettingReadyRow { model.switchInput() } } }
             if state.hasTask, state.hearing != nil || state.understanding != nil { HearingRow(hearing: state.hearing, understood: state.understanding) { model.switchInput() } }
             if let problem = state.voiceProblem, model.notice == nil {
-                NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
+                NoticeRow(notice: .init(text: problem.text, button: problem.remedy.map { ($0, { @MainActor in Permissions.open(problem) }) })) { model.app.session.send(.dismiss) }
             }
             if let notice = model.notice, model.showsField { NoticeRow(notice: notice) { notice.refused(); model.notice = nil } }
             if state.phase == .idle ? state.ending != nil : state.hasTask && state.phase != .review && !state.reply.answer.isEmpty { EndingRow(state: state, steps: model.steps) { model.dismiss() } }

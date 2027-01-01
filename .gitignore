@@ -3,6 +3,7 @@
 *.xcodeproj
 DerivedData/
 dist/
+/pictures/
 .DS_Store
 .env
 .env.*

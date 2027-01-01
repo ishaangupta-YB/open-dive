@@ -56,7 +56,7 @@ Use **Refresh models** to reload the [models listed for your account](https://de
 
 ### Package a disk image
 
-Start with a clean working tree. Live tests can leave an untracked `pictures/` directory; move it outside the checkout before packaging. The dirty-tree guard runs before the version check.
+Start with a clean working tree. The dirty-tree guard runs before the version check.
 
 ```bash
 ./scripts/make-dmg.sh
