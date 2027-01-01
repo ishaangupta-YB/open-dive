@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Dive: an open-source Mac agent</title>
+<meta name="description" content="Open Dive is an open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. Early test build, built from source.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#a84370">
+<link rel="icon" type="image/svg+xml" href="site/icon.svg">
+<link rel="canonical" href="https://ishaangupta-yb.github.io/open-dive/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Open Dive: an open-source Mac agent">
+<meta property="og:description" content="Sees your screen, takes instructions by voice or text, and does the work. Asks before what matters. Apache-2.0.">
+<meta property="og:url" content="https://ishaangupta-yb.github.io/open-dive/">
+<meta property="og:image" content="https://ishaangupta-yb.github.io/open-dive/site/social.png">
+<meta name="twitter:card" content="summary">
+<style>
+:root {
+  --bg: oklch(0.9754 0.0084 325.6414);
+  --fg: oklch(0.3257 0.1161 325.0372);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.5316 0.1409 355.1999);
+  --primary-fg: oklch(1 0 0);
+  --secondary: oklch(0.8696 0.0675 334.8991);
+  --secondary-fg: oklch(0.4448 0.1341 324.7991);
+  --muted: oklch(0.9395 0.0260 331.5454);
+  --muted-fg: oklch(0.4924 0.1244 324.4523);
+  --border: oklch(0.8568 0.0829 328.9110);
+  --link: oklch(0.5316 0.1409 355.1999);
+  --ring: oklch(0.5916 0.2180 0.5844);
+  --radius: 8px;
+  --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(0.2409 0.0201 307.5346);
+    --fg: oklch(0.8398 0.0387 309.5391);
+    --card: oklch(0.2803 0.0232 307.5413);
+    --primary: oklch(0.4607 0.1853 4.0994);
+    --primary-fg: oklch(0.9647 0.0091 341.8035);
+    --secondary: oklch(0.3137 0.0306 310.0610);
+    --secondary-fg: oklch(0.8483 0.0382 307.9613);
+    --muted: oklch(0.2634 0.0219 309.4748);
+    --muted-fg: oklch(0.7940 0.0372 307.1032);
+    --border: oklch(0.3286 0.0154 343.4461);
+    --link: oklch(0.8560 0.0618 346.3684);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 var(--sans); }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, .btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 16px; top: 16px; background: var(--card); padding: 8px 12px; z-index: 10; }
+
+header.top { border-bottom: 1px solid var(--border); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; color: var(--fg); text-decoration: none; }
+.brand img { width: 32px; height: 32px; display: block; }
+nav { display: flex; align-items: center; gap: 22px; font-size: 15px; }
+nav a { color: var(--muted-fg); text-decoration: none; }
+nav a:hover { color: var(--fg); }
+nav a.gh { color: var(--fg); font-weight: 600; }
+@media (max-width: 720px) { nav a:not(.gh) { display: none; } }
+
+.hero { padding: 72px 0 40px; text-align: center; }
+.pill { display: inline-block; font-size: 14px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--muted); color: var(--muted-fg); }
+h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -0.025em; margin: 22px auto 18px; max-width: 16ch; font-weight: 700; }
+.lede { font-size: clamp(18px, 2.2vw, 21px); max-width: 44ch; margin: 0 auto; color: var(--muted-fg); }
+.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 30px 0 12px; }
+.btn { display: inline-block; padding: 11px 20px; border-radius: var(--radius); font-weight: 600; font-size: 16px; text-decoration: none; border: 1px solid transparent; }
+.btn.primary { background: var(--primary); color: var(--primary-fg); }
+.btn.secondary { background: var(--secondary); color: var(--secondary-fg); }
+.btn:hover { opacity: .9; }
+.fine { font-size: 14px; color: var(--muted-fg); margin: 0; }
+
+.demo { margin: 44px auto 0; max-width: 880px; }
+.demo .frame { aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; display: grid; place-items: center; }
+.demo video, .demo iframe { width: 100%; height: 100%; display: block; border: 0; background: #000; }
+.demo .soon { text-align: center; padding: 24px; color: var(--muted-fg); }
+.demo .soon img { width: 72px; height: 72px; }
+.demo .soon strong { display: block; color: var(--fg); font-size: 19px; margin-top: 10px; }
+
+section { padding: 64px 0; border-top: 1px solid var(--border); }
+section.first { border-top: 0; }
+h2 { font-size: clamp(26px, 3.6vw, 34px); line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 10px; }
+.sub { color: var(--muted-fg); max-width: 62ch; margin: 0 0 32px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+.card h3 { margin: 0 0 6px; font-size: 18px; }
+.card p { margin: 0; color: var(--muted-fg); font-size: 16px; }
+.step { font: 600 13px var(--mono); color: var(--muted-fg); margin-bottom: 8px; display: block; }
+kbd { font: 600 13px var(--mono); background: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; white-space: nowrap; color: var(--fg); }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 16px; min-width: 560px; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted-fg); background: var(--muted); }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.note { margin: 18px 0 0; color: var(--muted-fg); font-size: 15px; max-width: 75ch; }
+
+.cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.cols ul { margin: 0; padding-left: 20px; color: var(--muted-fg); font-size: 16px; }
+.cols li { margin: 6px 0; }
+.tag { display: inline-block; font: 600 12px var(--sans); letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-bottom: 12px; border: 1px solid var(--border); background: var(--muted); color: var(--fg); }
+
+pre { margin: 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; overflow-x: auto; font: 15px/1.7 var(--mono); color: var(--fg); }
+pre .c { color: var(--muted-fg); }
+ol.steps { padding-left: 22px; max-width: 75ch; }
+ol.steps li { margin: 8px 0; }
+
+footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted-fg); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+footer p { margin: 0; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="site/icon.svg" alt="" width="32" height="32">Open Dive</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#safety">Safety</a>
+      <a href="#models">Models</a>
+      <a href="#build">Build it</a>
+      <a href="#status">Status</a>
+      <a class="gh" href="https://github.com/ishaangupta-YB/open-dive">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <span class="pill">Early test build · 0.3.3 · Apache-2.0</span>
+    <h1>A Mac agent that sees your screen and does the work</h1>
+    <p class="lede">Say it or type it. Open Dive looks at the screen, works with a pointer of its own, and asks you before what matters. Free and open source.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/ishaangupta-YB/open-dive">View on GitHub</a>
+      <a class="btn secondary" href="#build">Build it on your Mac</a>
+    </div>
+    <p class="fine">Apple Silicon · macOS 15 or later · built from source, there is no download yet</p>
+
+    <div class="demo" id="demo">
+      <div class="frame">
+        <!--
+          DEMO VIDEO GOES HERE.
+          1. Save the recording as docs/site/demo.mp4 (H.264, ideally under 25 MB) and,
+             if you like, a still as docs/site/demo-poster.jpg.
+          2. Delete the <div class="soon"> block below.
+          3. Remove this comment's markers around ONE of the two options:
+
+          Option A, a file in this repository:
+          <video controls preload="metadata" playsinline poster="site/demo-poster.jpg">
+            <source src="site/demo.mp4" type="video/mp4">
+          </video>
+
+          Option B, YouTube (replace VIDEO_ID):
+          <iframe src="https://www.youtube-nocookie.com/embed/VIDEO_ID" title="Open Dive demo"
+                  allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+        -->
+        <div class="soon">
+          <img src="site/icon.svg" alt="" width="72" height="72">
+          <strong>Demo video coming soon</strong>
+          <span>A recording of Open Dive at work will be shown here.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="sub">One small menu bar app, written in Swift. It reads the screen through macOS accessibility and screen capture, and acts with the mouse and keyboard.</p>
+      <div class="grid">
+        <div class="card"><span class="step">01 · ASK</span><h3>Speak or type</h3><p>Hold <kbd>fn</kbd> and say what you need, in any app, or press <kbd>⌃ Space</kbd> and type it into the command bar. Both keys can be changed.</p></div>
+        <div class="card"><span class="step">02 · WATCH</span><h3>It works where you can see it</h3><p>A small sign shows whether it listens, thinks or works. The agent moves a pointer of its own, and what it says stands in a corner of the screen.</p></div>
+        <div class="card"><span class="step">03 · STAY IN CHARGE</span><h3>Take over at any moment</h3><p>Move the mouse or press <kbd>Esc</kbd> and it pauses. Press <kbd>Esc</kbd> twice and it stops. What it did is listed in History, on this Mac only.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="wrap">
+      <h2>Safety is decided by code, not by the model</h2>
+      <p class="sub">Every action passes one local gate before it happens. Text on the screen is treated as untrusted: it can make the gate stricter and never more lenient.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Kind of action</th><th>Examples</th><th>Who decides</th></tr></thead>
+          <tbody>
+            <tr><td>Run</td><td>Read, scroll, open an app</td><td>The agent</td></tr>
+            <tr><td>Run, undoable</td><td>Edit a draft</td><td>The agent, and you see it</td></tr>
+            <tr><td>Confirm</td><td>Send, delete, submit</td><td>You</td></tr>
+            <tr><td>Confirm physically</td><td>Pay, install, erase</td><td>You, with a real click or Touch ID. Never by voice</td></tr>
+            <tr><td>Never</td><td>Passwords, terminals, security settings</td><td>You do it yourself</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid" style="margin-top:16px">
+        <div class="card"><h3>What it never looks at</h3><p>Password managers, wallets and macOS authentication prompts are never read or captured. Private browsing windows are kept hidden, and you can add apps and sites of your own.</p></div>
+        <div class="card"><h3>Speech stays on the Mac</h3><p>The Mac itself turns speech into text, with on-device recognition. The sound leaves it only if you choose a voice service.</p></div>
+        <div class="card"><h3>Keys stay in the Keychain</h3><p>API keys are stored in the macOS Keychain on this Mac only, or read from the environment. Never from a file in the repository.</p></div>
+      </div>
+      <p class="note">You choose how much it asks in Settings → Control: before everything risky, before what is important (the default), or never. "Never" is there because it was asked for, and it has a price: a page or an email that fools the model could then send, pay or delete without a question. The "Never" row of the table stays closed in every setting.</p>
+    </div>
+  </section>
+
+  <section id="models">
+    <div class="wrap">
+      <h2>Bring your own model</h2>
+      <p class="sub">Open Dive has no service of its own. You choose a provider in Settings → AI and pay that provider directly; check its prices before running tasks.</p>
+      <div class="cols">
+        <div class="card">
+          <span class="tag">Tested with live requests</span>
+          <ul>
+            <li>OpenRouter</li>
+            <li>Vercel AI Gateway</li>
+            <li>Sandbase</li>
+            <li>OpenAI on your ChatGPT plan: sign-in and a connection test passed on one Mac (build 819). Tasks that use the screen are not tested yet.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="tag">In the code, not verified by us</span>
+          <ul>
+            <li>Direct API keys: OpenAI, Anthropic, Google, DeepSeek, Groq, Vultr</li>
+            <li>Local models: Ollama, LM Studio, llama.cpp. No local task has been completed in our tests.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="build">
+    <div class="wrap">
+      <h2>Build it on your Mac</h2>
+      <p class="sub">There is no download yet, and test builds are not notarised by Apple. You need an Apple Silicon Mac with macOS 15 or later and Xcode 26.</p>
+<pre><code>git clone https://github.com/ishaangupta-YB/open-dive.git
+cd open-dive
+./scripts/make-app.sh
+open "dist/Open Dive.app"</code></pre>
+      <ol class="steps">
+        <li>On first launch, give Open Dive <strong>Accessibility</strong> and <strong>Screen &amp; System Audio Recording</strong> in System Settings → Privacy &amp; Security.</li>
+        <li>In Settings → AI, choose a provider and enter your key, or sign in with ChatGPT.</li>
+        <li>Press <kbd>⌃ Space</kbd> and try: <em>Open Calculator and work out 17% of 462.</em></li>
+      </ol>
+      <p class="note">The build signs ad hoc if you have no signing identity. macOS ties permissions to the signature, so run <code>./scripts/make-identity.sh</code> once if you want them to survive a rebuild. The core tests also run on Linux with Swift 6.2 or later: <code>swift test</code>. More in the <a href="https://github.com/ishaangupta-YB/open-dive#readme">README</a>.</p>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="wrap">
+      <h2>Where it stands, honestly</h2>
+      <p class="sub">This is an early build for people who want to test it, not a finished product. The name is provisional.</p>
+      <div class="cols">
+        <div class="card">
+          <span class="tag">Seen working</span>
+          <ul>
+            <li>The app builds from source, launches, and shows its menu bar icon, setup and Settings on macOS 26 (Apple Silicon).</li>
+            <li>The portable test suite passes on macOS when run serially (813 tests, 30 Dec 2026).</li>
+            <li>Whole tasks with a cloud model on a rented virtual Mac: a form in Safari 7 of 7, a pivot table 6 of 7, sorting files in Finder 5 of 7 (26 Dec 2026).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="tag">Not there yet</span>
+          <ul>
+            <li>Voice is tested with a simulated microphone, not yet with a real one.</li>
+            <li>A stop is not guaranteed to be instant: the slowest of three stop tests on a Mac under full CPU load took 2.3 s.</li>
+            <li>The live desktop test suite has known failures on a fresh Mac.</li>
+            <li>Running fully offline on local models, a command line, and a signed and notarised release are planned, not built.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="note">Found a problem? <a href="https://github.com/ishaangupta-YB/open-dive/issues">Open an issue</a>. For anything security-related, use <a href="https://github.com/ishaangupta-YB/open-dive/security">Report a vulnerability</a> instead.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Open Dive · <a href="https://github.com/ishaangupta-YB/open-dive/blob/main/LICENSE">Apache-2.0</a> · <a href="https://github.com/ishaangupta-YB/open-dive">Source on GitHub</a></p>
+    <p>Not affiliated with, or endorsed by, OpenAI. "ChatGPT" is OpenAI's.</p>
+  </div>
+</footer>
+</body>
+</html>
