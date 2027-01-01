@@ -97,7 +97,7 @@ struct FileDrag: Sendable {
     private static func chosen(around file: AXUIElement) -> Set<URL> {
         for place in file.ancestors {
             guard ["AXOutline", "AXList", "AXTable"].contains(AXTree.copy(place, "AXRole") as? String) else { continue }
-            let rows = ["AXSelectedRows", "AXSelectedChildren"].lazy.compactMap { AXTree.copy(place, $0) as? [AXUIElement] }.first
+            let rows = AXTree.firstRead(["AXSelectedRows", "AXSelectedChildren"]) { AXTree.copy(place, $0) as? [AXUIElement] }
             // A section of the icons is a list as well, and knows nothing about it.
             guard let rows else { continue }
             return Set(rows.compactMap(url))

@@ -388,11 +388,18 @@ enum AXTree {
         return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
     }
 
+    static func firstRead<S: Sequence, Value>(_ candidates: S, _ read: (S.Element) -> Value?) -> Value? {
+        for candidate in candidates {
+            if let answer = read(candidate) { return answer }
+        }
+        return nil
+    }
+
     /// The first answer from an element or what is in it, a few levels down.
     static func first(_ name: String, in e: AXUIElement) -> CFTypeRef? {
         var level = [e]
         for _ in 0..<4 {
-            if let hit = level.lazy.compactMap({ copy($0, name) }).first { return hit }
+            if let hit = firstRead(level, { copy($0, name) }) { return hit }
             level = level.flatMap { copy($0, "AXChildren") as? [AXUIElement] ?? [] }
         }
         return nil
@@ -633,7 +640,7 @@ enum Finder {
     static func addressByNeighbours(of e: AXUIElement, named name: String) -> URL? {
         guard !name.contains("/"), let cell = AXTree.element(e, "AXParent"), ["AXCell", "AXGroup"].contains(AXTree.copy(cell, "AXRole") as? String),
               let list = e.ancestors.first(where: { ["AXOutline", "AXList"].contains(AXTree.copy($0, "AXRole") as? String) }) else { return nil }
-        let rows = ["AXVisibleRows", "AXVisibleChildren"].lazy.compactMap { AXTree.copy(list, $0) as? [AXUIElement] }.first ?? []
+        let rows = AXTree.firstRead(["AXVisibleRows", "AXVisibleChildren"]) { AXTree.copy(list, $0) as? [AXUIElement] } ?? []
         let folders = Set(rows.prefix(60).compactMap { AXTree.first("AXURL", in: $0) as? URL }.map { $0.deletingLastPathComponent() })
         guard folders.count == 1, let folder = folders.first else { return nil }
         var info = stat()

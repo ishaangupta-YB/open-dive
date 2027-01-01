@@ -43,7 +43,7 @@ Use an Apple Silicon Mac with macOS 15 or later and Xcode 26. The build defaults
 open "dist/Open Dive.app"
 ```
 
-The app bundle is `dist/Open Dive.app`. To make a disk image, start with a clean working tree. Live tests can leave an untracked `pictures/` directory; move it outside the checkout before packaging. The dirty-tree guard runs before the version check.
+The app bundle is `dist/Open Dive.app`. To make a disk image, start with a clean working tree. The dirty-tree guard runs before the version check.
 
 ```bash
 ./scripts/make-dmg.sh

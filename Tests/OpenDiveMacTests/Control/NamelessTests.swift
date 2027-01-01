@@ -5,6 +5,31 @@ import OpenDiveCore
 import OpenDiveTestKit
 import Testing
 
+@Suite struct FinderReadTests {
+    @Test func keepsAnAnswerThatWouldDisappearOnASecondRead() {
+        var reads: [Int] = []
+        let answer = AXTree.firstRead([1, 2, 3]) { candidate -> String? in
+            reads.append(candidate)
+            return reads == [1, 2] ? "answer" : nil
+        }
+        #expect(answer == "answer")
+        #expect(reads == [1, 2])
+    }
+
+    @Test func returnsNilWhenNoCandidateAnswers() {
+        let answer = AXTree.firstRead([1, 2]) { _ -> String? in nil }
+        #expect(answer == nil)
+    }
+
+    @Test func doesNotReadAnEmptyList() {
+        let answer = AXTree.firstRead([Int]()) { _ -> String? in
+            Issue.record("Read an empty list")
+            return nil
+        }
+        #expect(answer == nil)
+    }
+}
+
 extension Live.FinderTests {
     /// Found by the gate, twice: after folders were made and named in a list, the row of some other file had no address any more.
     @Test func recycledRowsKeepTheirNames() async throws {
