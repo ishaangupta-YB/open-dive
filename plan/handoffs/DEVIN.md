@@ -4,7 +4,7 @@ The work moves from Claude sessions to Devin, which has a macOS machine of its o
 
 ## In one minute
 Open Dive is a Mac app that sees the screen, takes instructions by voice or text and does the work, with one gate for everything risky. The owner wants it to be as good as OpenAI's Skydive, free and open source.
-- **Newest version the owner has: 0.3.3**, build 819, commit 7b891aa, `download/Open-Dive-0.3.3.dmg`, SHA-256 `e5a1838af18c9b863477174b4e92e6c1c2fb86bd229a194836e6eaa44768008d`. The owner has not tested it yet. Their list is `plan/LOOK-FIRST.md`.
+- **Newest version the owner has: 0.3.3**, build 819, commit 7b891aa. ChatGPT sign-in and a synthetic model connection test passed on their Mac. See `plan/LOOK-FIRST.md` for what remains.
 - **Newest code: `main`**, moved up on 2026-12-28 with the owner's yes. It holds everything of all work branches. Work on a branch of your own; `main` moves only when the owner says so.
 - **In the code and in no version yet:** a number field that was given "02" and shows "2" counts as done (`Witness.swift`). Tested on Linux only.
 - Tests: 756 pass on Linux. On the rented Mac 0.3.1 had 989 of 989, 0.3.2 984 of 991. **0.3.3 had no clean whole run**: `eval/results/build-0.3.3-2026-12-28.md`.
@@ -12,7 +12,7 @@ Open Dive is a Mac app that sees the screen, takes instructions by voice or text
 ## The first day, in this order
 1. `scripts/identity.sh`, then `scripts/plan-check.py`. Read `CLAUDE.md` and `plan/PROTOCOL.md`.
 2. **On macOS: a whole test run** of the newest commit (below). It is the first on a Mac since the last changes, and the first ever for Safari with 0.3.3's way of waiting for pictures. A failure alone and repeated is worth more than a red whole run.
-3. **SkyBench baseline** with the free model (`plan/SKYBENCH.md`, step 1). Nothing is repaired before it. Everything for it stands and is proven without a model.
+3. **SkyBench baseline** (`plan/SKYBENCH.md`, step 1). Nothing is repaired before it. Everything for it stands and is proven without a model.
 4. **The 92 signs** (`eval/divemac/fresh/run.sh <opendive-eval> <folder>`). They decide whether the sheet of signs stays in the app.
 5. The owner's answers to `plan/LOOK-FIRST.md`, as they come. What they found goes before everything here.
 
@@ -44,10 +44,11 @@ In the order I would take it. The briefs come from `scripts/plan-check.py <task>
 | **P3B-E** seeing | Sheet of signs, web hints, patience for pictures | The 92 signs; the window in front instead of the whole screen; a zoom |
 | **P3B-A** the owner's Mac | List is ready | Their answers. The icon in the menu bar is the oldest open fault |
 | **P3B-G** voice | Settings and engine done | The bake-off with their 48 recordings |
-| **P3B-I** ChatGPT plan | Built, tried only with a pretended OpenAI | Their live test |
+| **P3B-I** ChatGPT plan | Sign-in and synthetic connection test passed on the owner's Mac in build 819 | Screen-driven tasks and the Chrome sign-in chooser in newer source builds |
 | **P3B-H, P3B-J** | Ready for review, accepted by me. `tasks.json` still says todo, because what they depend on is not entered as done | Cards in light mode are pale: macOS draws them itself, see `P3B-J.md` |
 | P2-A, P2-C, P3-A, P3-B, P3-C | Wait for a real Mac, microphone and loudspeaker | Come with P3B-A |
-| P3-D, P4, P5 | Not begun | After Phase 3B. P5-D needs the owner: the final name, an Apple Developer ID |
+| P3-D | Harness exists; real-Mac bake-off not run | Two Macs and real voices |
+| P4, P5 | Open | After Phase 3B. P5-D needs the owner: the final name, an Apple Developer ID |
 
 Built, off and not measured: `isSharp` (signs at full size), `parts.harder`, `parts.guide`, `effort=`. Turn one on only after a paired measurement.
 
@@ -68,4 +69,4 @@ Built, off and not measured: `isSharp` (signs at full size), `parts.harder`, `pa
 | `claude/beautiful-cray-9l26jd`, `claude/phase-3b`, `claude/finder-sorting`, `claude/practical-davinci-2w9vg1`, `claude/sleepy-dirac-9gjum6`, `claude/tender-wozniak-40na26` | Fully contained in it |
 | `claude/great-shannon-op3dlq` | One commit more: the very first test image. Not needed |
 
-Nothing was deleted; that is the owner's to say. Also: `cache/*.json` is data of a web page that came in with 472149d, used by nothing. `download/` holds test images; take them out before the repository becomes public. No scheduled task and no session goes on.
+No scheduled task and no session goes on.

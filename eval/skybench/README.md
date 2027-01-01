@@ -2,6 +2,16 @@
 
 [SkyBench](https://github.com/0xtigerclaw/skybench), unchanged and pinned to one commit, against `TaskRunner`, policy and prompt as the app has them, on a Linux desktop in a container. It says something about our core. It says nothing about the Mac app's own eyes and hands. The rules we hold ourselves to are in `plan/SKYBENCH.md`.
 
+Clone SkyBench and check out the pin before running the examples:
+
+```bash
+export SKYBENCH="${SKYBENCH:-/tmp/skybench}"
+git clone https://github.com/0xtigerclaw/skybench "$SKYBENCH"
+git -C "$SKYBENCH" checkout --detach 2517af99e969f0f025d735310642f2d8e6c460af
+```
+
+`run.sh` rejects a different commit or a dirty checkout, except for changes under `results/local`.
+
 ```bash
 swift build --product opendive-eval
 SOLVE=1 eval/skybench/run.sh 1                    # no model: proves that our driver can fill the form
