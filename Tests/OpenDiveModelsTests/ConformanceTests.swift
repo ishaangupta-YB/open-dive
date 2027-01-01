@@ -8,6 +8,7 @@ private let picture = Screenshot(data: Data("a picture".utf8), mimeType: "image/
 private let screen = notes(7, screenshot: picture)
 private func id(_ index: Int, _ generation: Int = 7) -> ElementID { ElementID(generation: generation, index: index) }
 private let ask: [HistoryItem] = [.user("Write the note"), .observation(screen)]
+private var question: [HistoryItem] { ask }
 private let title = Dialect.Part.tool("set_value", #"{"id":"e2","text":"Shopping"}"#), body = Dialect.Part.tool("set_value", #"{"id":"e3","text":"milk \"2%\" }"}"#)
 private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setValue(id(3), #"milk "2%" }"#)
 
@@ -127,6 +128,29 @@ private let setTitle = Action.setValue(id(2), "Shopping"), setBody = Action.setV
             await #expect { try await collect(d.client(port: server.port).next(ask)) } throws: { "\($0)".hasPrefix(message) }
             #expect(server.requests.count == tries, "\(message)")
         }
+    }
+
+    /// Only a key that was turned down is remembered, and only until it is another one or works after all.
+    @Test func aKeyThatWasTurnedDownIsRemembered() async throws {
+        let d = Dialect.all[0], provider = Provider(id: "test", name: "Testing", format: d.format, url: "http://127.0.0.1:1/v1", keys: ["TEST_KEY"])
+        let keys = KeyStore(environment: ["TEST_KEY": "old-key"])
+        func ask(_ reply: MiniServer.Reply) async throws {
+            let server = try MiniServer([reply])
+            var client = d.client(port: server.port, key: "old-key")
+            client.onKey = { if $0 { keys.accept(by: provider) } else { keys.refuse("old-key", by: provider) } }
+            _ = try? await collect(client.next(question))
+            #expect(!server.requests.isEmpty)
+        }
+        try await ask(.error(402))
+        #expect(!keys.isRefused(by: provider))
+        try await ask(.error(401))
+        #expect(keys.isRefused(by: provider))
+        #expect("\(keys)" == "KeyStore")
+        try await ask(.stream(d.reply([title])))
+        #expect(!keys.isRefused(by: provider))
+
+        keys.refuse("another-key", by: provider)
+        #expect(!keys.isRefused(by: provider), "the key that is there now was never turned down")
     }
 
     @Test(arguments: Dialect.all) func silenceEndsInATimeout(_ d: Dialect) async throws {

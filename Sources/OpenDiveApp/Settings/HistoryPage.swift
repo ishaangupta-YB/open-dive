@@ -6,12 +6,6 @@ struct HistoryPage: View {
     @Bindable var model: SettingsModel
     @State private var isAsking = false
 
-    /// The steps of one request, as they followed each other.
-    private struct Entry: Identifiable { var id: UUID, instruction: String, date: Date, steps: [ActionRecord]
-        /// A line of it says how the task ended already.
-        var answer: String? { steps.lazy.compactMap(\.answer).last.flatMap { $0.count > 120 || $0.contains("\n") ? $0 : nil } }
-    }
-
     var body: some View {
         Form {
             Section {
@@ -46,11 +40,12 @@ struct HistoryPage: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
-                        if let answer = entry.answer { AnswerRow(text: answer) }
+                        if let answer = entry.longAnswer { AnswerRow(text: answer) }
                     } header: {
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.instruction).lineLimit(2)
                             Spacer()
+                            if let dollars = entry.dollars { Text(verbatim: Face.money(dollars)).font(.small.monospacedDigit()).foregroundStyle(.pane(.second)).help("What this task cost") }
                             Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.small).foregroundStyle(.pane(.second))
                         }
                     }
@@ -64,14 +59,13 @@ struct HistoryPage: View {
         } message: { Text("Also everything that was kept for finding bugs. This cannot be undone.") }
     }
 
-    /// The latest 400 lines, by request. Newest request first, its steps in the order they happened.
-    private var entries: [Entry] {
-        var all: [Entry] = []
-        for record in model.records.prefix(400) {
-            if all.last?.instruction == record.instruction { all[all.count - 1].steps.insert(record, at: 0) } else { all.append(Entry(id: record.id, instruction: record.instruction, date: record.date, steps: [record])) }
-        }
-        return all
-    }
+    /// The latest 400 lines, by task. Newest task first, its steps in the order they happened.
+    private var entries: [HistoryEntry] { HistoryEntry.entries(from: model.records.prefix(400)) }
+}
+
+private extension HistoryEntry {
+    /// A line of it says how the task ended already.
+    var longAnswer: String? { steps.lazy.compactMap(\.answer).last.flatMap { $0.count > 120 || $0.contains("\n") ? $0 : nil } }
 }
 
 /// What a task answered, folded away until somebody wants to read it again.

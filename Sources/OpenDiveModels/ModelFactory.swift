@@ -36,7 +36,12 @@ public enum ModelFactory {
         let profile = ModelProfile(id: spec, trust: provider.isLocal ? .strict : info?.trust ?? .strict)
         // One for the whole task: a client may be made anew for every turn.
         let learned = ProviderClient.Learned()
-        let make = { @Sendable [key] in ProviderClient(profile: profile, format: provider.format.make($0), key: key, plan: provider.isPlan ? keys.plan : nil, learned: learned) }
+        let make = { @Sendable [key] in
+            var client = ProviderClient(profile: profile, format: provider.format.make($0), key: key, plan: provider.isPlan ? keys.plan : nil, learned: learned)
+            // A task with a key that was turned down ends before the screen is looked at.
+            if let key { client.onKey = { works in if works { keys.accept(by: provider) } else { keys.refuse(key.value, by: provider) } } }
+            return client
+        }
         // Native computer tools document how they count. Our own tools leave it to the model.
         guard provider.format == .chat, settings.points == nil else { return make(settings) }
         return CalibratingClient(profile: profile, settings: settings, make: make)

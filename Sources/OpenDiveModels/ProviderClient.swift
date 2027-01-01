@@ -29,6 +29,8 @@ struct ProviderClient: ModelClient {
     var plan: ChatGPTAccount?
     var patience = Patience()
     var http = HTTPStream.shared
+    /// Told what the provider made of the key: whether it answered, or turned the key down.
+    var onKey: (@Sendable (Bool) -> Void)?
     /// What a request that was too long has taught us. Kept for the turns after it, or each would fail once first.
     private let learned: Learned
     final class Learned: Sendable { let screens = Mutex<(most: Int, at: Int)?>(nil) }
@@ -60,8 +62,12 @@ struct ProviderClient: ModelClient {
             let task = Task {
                 do {
                     try await reply(to: Exchange.list(from: history), emit: { out.yield($0) }, finish: { out.finish() })
+                    onKey?(true)
                     out.finish()
-                } catch { out.finish(throwing: error) }
+                } catch {
+                    if case ModelError.badKey = error { onKey?(false) }
+                    out.finish(throwing: error)
+                }
             }
             // After a normal end the connection is left to close by itself, which lets the next turn use it.
             out.onTermination = { if case .cancelled = $0 { task.cancel() } }
