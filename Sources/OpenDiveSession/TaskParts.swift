@@ -8,20 +8,25 @@ final class SessionPolicy: ActionPolicy {
     private let base: StandardPolicy
     /// May change in the middle of a task, when the person corrects it.
     let showsOnly: Mutex<Bool>
+    /// The person said not to act. Holds for the whole task once said: nothing they say later is taken for permission by guessing.
+    let keepsHandsOff: Mutex<Bool>
 
-    init(ownBundleID: String, showsOnly: Bool) {
+    init(ownBundleID: String, showsOnly: Bool, keepsHandsOff: Bool = false) {
         base = StandardPolicy(ownBundleID: ownBundleID)
         self.showsOnly = Mutex(showsOnly)
+        self.keepsHandsOff = Mutex(keepsHandsOff)
     }
 
     func assess(_ action: Action, in snapshot: Snapshot, for task: TaskContext) -> RiskAssessment {
-        if case .wait = action {} else if showsOnly.withLock({ $0 }) { return .init(.never, "the user asked to be shown, not to have it done. Point it out instead") }
+        if case .wait = action {} else if keepsHandsOff.withLock({ $0 }) { return .init(.never, "the user said not to act. Answer from what is on the screen now, or say that it cannot be seen there") }
+        else if showsOnly.withLock({ $0 }) { return .init(.never, "the user asked to be shown, not to have it done. Point it out instead") }
         return base.assess(action, in: snapshot, for: task)
     }
 
     static let doNote = "Now the user wants it done, and no longer only shown."
     /// The prompt says that a person confirms every risky step, which is not so then.
     static let unaskedNote = "The user has chosen not to be asked before a step. Nobody checks what you send, pay, delete, install or share before it happens, so do it only if the user's own words call for exactly that. If you are unsure of the recipient, the amount or what will be lost, finish and say what you need to know."
+    static let handsOffNote = "The user said not to act. Change nothing: no clicks, no typing, no scrolling, no opening, no switching apps. Answer from what is on the screen now and finish. If the answer is not there, say so."
     static let showNote = "The user wants to be shown, not to have it done. Change nothing: no clicks, no typing, no scrolling, no opening. Point things out with the draw tool on what is on the screen now, explain in a few words, and finish."
 }
 
@@ -113,6 +118,6 @@ final class Job {
 
     init(_ text: String, showsOnly: Bool, ownBundleID: String) {
         said = [text]
-        policy = SessionPolicy(ownBundleID: ownBundleID, showsOnly: showsOnly)
+        policy = SessionPolicy(ownBundleID: ownBundleID, showsOnly: showsOnly, keepsHandsOff: Words.forbidsActing(text))
     }
 }

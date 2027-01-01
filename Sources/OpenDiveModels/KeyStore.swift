@@ -1,5 +1,6 @@
 import Foundation
 import OpenDiveCore
+import Synchronization
 #if canImport(Security)
 import Security
 #endif
@@ -18,6 +19,8 @@ public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
     private let vault: (any KeyVault)?
     /// The person's ChatGPT plan. One for the whole app: two of them could renew the same token at once, and OpenAI ends both.
     public let plan: ChatGPTAccount?
+    /// The keys a provider has turned down since the app started, as digests and only in memory. Shared by every copy.
+    private let refused = Refused()
 
     public init(environment: [String: String] = [:], vault: (any KeyVault)? = nil) {
         self.environment = environment
@@ -38,6 +41,23 @@ public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
         return try provider.keys.first.flatMap { try vault?.read($0) } == nil ? nil : .vault
     }
 
+    /// The provider answered that it does not take this key. Until the key is another one, or works after all, nothing is sent with it.
+    public func refuse(_ key: String, by provider: Provider) {
+        guard let account = provider.keys.first else { return }
+        refused.keys.withLock { $0[account] = Digest.sha256(Data(key.utf8)) }
+    }
+
+    public func accept(by provider: Provider) {
+        guard let account = provider.keys.first else { return }
+        refused.keys.withLock { $0[account] = nil }
+    }
+
+    /// Whether the key that is there now is the one the provider turned down.
+    public func isRefused(by provider: Provider) -> Bool {
+        guard let account = provider.keys.first, let digest = refused.keys.withLock({ $0[account] }), let key = try? key(for: provider) else { return false }
+        return Digest.sha256(Data(key.utf8)) == digest
+    }
+
     private func variable(for provider: Provider) -> String? { provider.keys.first { value(of: $0) != nil } }
     private func value(of name: String) -> String? {
         environment[name].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
@@ -55,6 +75,9 @@ public struct KeyStore: Sendable, CustomStringConvertible, CustomReflectable {
 
     public func delete(for provider: Provider) throws { try provider.keys.first.map { try vault?.delete($0) } }
 }
+
+/// Digests of refused keys, by the name the key is kept under.
+private final class Refused: Sendable { let keys = Mutex<[String: Data]>([:]) }
 
 public struct KeyStoreError: Error, Hashable, Sendable, CustomStringConvertible {
     public let description: String

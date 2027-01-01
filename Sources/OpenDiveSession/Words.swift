@@ -67,6 +67,17 @@ enum Words {
     private static func quoted(_ label: String?) -> String? { label.map(name).flatMap { $0.isEmpty ? nil : "“\($0)”" } }
     private static func characters(_ text: String) -> String { text.count == 1 ? "1 character" : "\(text.count) characters" }
 
+    /// "No actions", "don't click anything", "without doing anything": the person wants an answer and nothing touched.
+    /// "Do nothing else" and the like only limit a task, and a "no" about one thing ("don't send it") is left to the model.
+    static func forbidsActing(_ sentence: String) -> Bool {
+        let text = ScreenText.clean(sentence).replacingOccurrences(of: "’", with: "'").lowercased()
+        let thing = #/(?:act\b|acting\b|(?:do|doing|click|clicking|touch|touching|change|changing|press|pressing|open|opening) (?:on )?anything\b|(?:take|taking|perform|performing) (?:any )?actions?\b)(?! else| more| other| further)/#
+        return text.contains(#/\bno (?:actions?|clicks?|clicking)\b(?! else| other| more| further)/#)
+            || text.contains(#/\b(?:take|taking|perform|performing) no actions?\b(?! else| other| more| further)/#)
+            || text.contains(#/\bdo nothing\b(?! else| more| other| further| but| except)/#)
+            || text.matches(of: #/\b(?:do not|don't|dont|never|without) /#).contains { text[$0.range.upperBound...].prefixMatch(of: thing) != nil }
+    }
+
     /// A spoken answer to a question, when it is nothing but a yes or a no. "OK, no" is a no.
     static func answer(_ sentence: String) -> Bool? {
         let words = ScreenText.clean(sentence, limit: 60).replacingOccurrences(of: "’", with: "'").lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)

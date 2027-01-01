@@ -227,9 +227,11 @@ public actor LiveSession: SessionEngine, ActionHistory {
     private func correct(_ job: Job, _ text: String, showsOnly: Bool, isSpoken: Bool = false) async {
         job.said.append(text)
         change { $0.instruction = text }
+        let handsOff = Words.forbidsActing(text)
+        if handsOff { job.policy.keepsHandsOff.withLock { $0 = true } }
         // Whatever was decided under the old rule is gone before the new one counts, if that allows more.
         let onlyShowed = job.policy.showsOnly.withLock { rule in defer { if showsOnly { rule = true } }; return rule }
-        var notes = showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []
+        var notes = (showsOnly ? [SessionPolicy.showNote] : onlyShowed ? [SessionPolicy.doNote] : []) + (handsOff ? [SessionPolicy.handsOffNote] : [])
         if isSpoken, !job.isSpoken { job.isSpoken = true; notes.append(SpeechNote.spoken) }
         if let runner = job.runner {
             job.hearing += 1
@@ -276,7 +278,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             try? log.add(times)
         }
         let answer: String? = if case .completed(let text) = result { text } else { nil }
-        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / "), answer: answer), for: job)
+        note(ActionRecord(app: "", step: "Finished", outcome: Words.ending(result), instruction: job.said.joined(separator: " / "), answer: answer, task: job.id, dollars: job.usage.dollars), for: job)
         guard self.job == nil else { return } // the next one has begun, and the state is about that
         guard !job.isEarly else {
             return change {
@@ -757,6 +759,8 @@ public actor LiveSession: SessionEngine, ActionHistory {
             guard let settled else { throw Problem("the spending limit cannot be kept, because the price of an earlier task is unknown. Start \(Brand.name) again, or remove the limit in Settings") }
             guard settled < cap else { throw Problem("this session has reached its spending limit of $\(String(format: "%.2f", cap)). Raise it in Settings to go on") }
         }
+        // A key the provider has already turned down would only take a picture of the screen along to be turned down again.
+        if let provider = Provider.named(ModelSpec(preferences.model).provider), parts.keys.isRefused(by: provider) { throw Problem("\(ModelError.badKey(provider: provider.name))") }
         let model: any ModelClient
         do { model = try parts.model(preferences.model, parts.keys, preferences.instructions) } catch { throw Problem("\(error)") }
         job.trust = model.profile.trust
@@ -780,13 +784,14 @@ public actor LiveSession: SessionEngine, ActionHistory {
 
         let showsOnly = job.policy.showsOnly.withLock { $0 }
         let watched: any ModelClient = job.isEarly ? NoModel(profile: model.profile) : self.watched(model, for: receiver, id)
-        let command = showsOnly || !job.corrections.isEmpty ? nil : InstantCommand(job.said[0])
+        let handsOff = job.policy.keepsHandsOff.withLock { $0 }
+        let command = showsOnly || handsOff || !job.corrections.isEmpty ? nil : InstantCommand(job.said[0])
         let (events, out) = AsyncStream.makeStream(of: RunnerEvent.self)
         let runner = TaskRunner(driver: parts.driver, model: command.map { InstantModel(command: $0, model: watched) } ?? watched, policy: job.policy,
                                 approver: Asker(session: self, id: id), limits: limits, firstLook: command == nil ? nil : .elements,
                                 onEvent: { out.yield($0) }, relief: { [weak self] in await self?.relieve(id) }, helpers: parts.harder == nil ? 1 : 2, guide: parts.guide)
         let speech = (job.isSpoken ? [SpeechNote.spoken] : []) + (job.doneEarly.map { [SpeechNote.opened($0)] } ?? [])
-        let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
+        let notes = speech + [memory.note].compactMap(\.self) + (showsOnly ? [SessionPolicy.showNote] : handsOff ? [SessionPolicy.handsOffNote] : preferences.neverAsks ? [SessionPolicy.unaskedNote] : [])
         remember(job, ending: nil)
         job.runner = runner
         attend(isSpokenTo)
@@ -965,7 +970,7 @@ public actor LiveSession: SessionEngine, ActionHistory {
             let words = Words.done(action, on: label)
             if outcome.worked { job.did.append(app.isEmpty ? words : "\(words) in \(ScreenText.clean(app, limit: 30))") }
             note(ActionRecord(app: app, step: words, outcome: Words.outcome(outcome) + (job.asked == nil || job.step == nil ? "" : job.wentUnasked ? ", without asking you" : ", after you agreed"),
-                              instruction: job.said.joined(separator: " / ")), for: job)
+                              instruction: job.said.joined(separator: " / "), task: job.id), for: job)
             (job.step, job.asked) = (nil, nil)
         case .show(let drawing, let screen):
             tracker.draw(drawing, on: screen)

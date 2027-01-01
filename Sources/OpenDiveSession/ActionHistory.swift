@@ -25,8 +25,15 @@ public struct ActionRecord: Sendable, Hashable, Identifiable, Codable {
     public var instruction: String
     /// What a finished task answered, in Markdown and whole. Only in the line that tells how it ended.
     public var answer: String?
+    /// The task it belongs to. Nil in lines written before tasks were told apart.
+    public var task: UUID?
+    /// What the task cost, when the price is known. Only in the line that tells how it ended.
+    public var dollars: Double?
+    /// The line that tells how a task ended.
+    public var isEnding: Bool { app.isEmpty && step == "Finished" }
 
-    public init(id: UUID = UUID(), date: Date = Date(), app: String, step: String, outcome: String, instruction: String, answer: String? = nil) {
+    public init(id: UUID = UUID(), date: Date = Date(), app: String, step: String, outcome: String, instruction: String, answer: String? = nil, task: UUID? = nil, dollars: Double? = nil) {
+        (self.task, self.dollars) = (task, dollars)
         self.id = id
         self.date = date
         self.app = app
@@ -34,6 +41,25 @@ public struct ActionRecord: Sendable, Hashable, Identifiable, Codable {
         self.outcome = outcome
         self.instruction = instruction
         self.answer = answer
+    }
+}
+
+/// One task in the history: its steps as they followed each other, and what it cost.
+public struct HistoryEntry: Identifiable, Sendable, Hashable {
+    public var id: UUID, instruction: String, date: Date, steps: [ActionRecord]
+    public var dollars: Double? { steps.lazy.compactMap(\.dollars).last }
+
+    /// By task, from lines that are newest first. The same words asked twice are two tasks: older lines name no task,
+    /// and there the line that tells how one ended is where the one before it stops.
+    public static func entries(from records: some Sequence<ActionRecord>) -> [HistoryEntry] {
+        var all: [HistoryEntry] = []
+        for record in records {
+            let isSame = all.last.map { last in
+                if let a = last.steps[0].task, let b = record.task { a == b } else { last.instruction == record.instruction && !record.isEnding }
+            } ?? false
+            if isSame { all[all.count - 1].steps.insert(record, at: 0) } else { all.append(HistoryEntry(id: record.id, instruction: record.instruction, date: record.date, steps: [record])) }
+        }
+        return all
     }
 }
 
