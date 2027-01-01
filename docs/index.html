@@ -130,7 +130,7 @@ footer p { margin: 0; }
       <a href="#how">How it works</a>
       <a href="#safety">Safety</a>
       <a href="#models">Models</a>
-      <a href="#build">Build it</a>
+      <a href="#build">Install</a>
       <a href="#status">Status</a>
       <a class="gh" href="https://github.com/ishaangupta-YB/open-dive">GitHub</a>
     </nav>
@@ -139,14 +139,14 @@ footer p { margin: 0; }
 
 <main id="main">
   <div class="wrap hero">
-    <span class="pill">Early test build · 0.3.3 · Apache-2.0</span>
+    <span class="pill">Early test build · 0.3.4 · Apache-2.0</span>
     <h1>A Mac agent that sees your screen and does the work</h1>
     <p class="lede">Say it or type it. Open Dive looks at the screen, works with a pointer of its own, and asks you before what matters. Free and open source.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/ishaangupta-YB/open-dive">View on GitHub</a>
-      <a class="btn secondary" href="#build">Build it on your Mac</a>
+      <a class="btn primary" href="https://github.com/ishaangupta-YB/open-dive/releases/latest">Download for Mac</a>
+      <a class="btn secondary" href="https://github.com/ishaangupta-YB/open-dive">View on GitHub</a>
     </div>
-    <p class="fine">Apple Silicon · macOS 15 or later · built from source, there is no download yet</p>
+    <p class="fine">Apple Silicon · macOS 15 or later · not notarised, see <a href="#build">how to install</a></p>
 
     <div class="demo" id="demo">
       <div class="frame">
@@ -239,8 +239,13 @@ footer p { margin: 0; }
 
   <section id="build">
     <div class="wrap">
-      <h2>Build it on your Mac</h2>
-      <p class="sub">There is no download yet, and test builds are not notarised by Apple. You need an Apple Silicon Mac with macOS 15 or later and Xcode 26.</p>
+      <h2>Install it on your Mac</h2>
+      <p class="sub">You need an Apple Silicon Mac with macOS 15 or later. Test builds are not notarised by Apple, so macOS asks before it opens one the first time.</p>
+      <ol class="steps">
+        <li><a href="https://github.com/ishaangupta-YB/open-dive/releases/latest">Download the disk image</a>, open it and drag <strong>Open Dive</strong> onto <strong>Applications</strong>.</li>
+        <li>Open it from Applications. macOS refuses the first time: click <strong>Done</strong>, then choose <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security.</li>
+      </ol>
+      <p class="sub">Or build it from source, which also needs Xcode 26:</p>
 <pre><code>git clone https://github.com/ishaangupta-YB/open-dive.git
 cd open-dive
 ./scripts/make-app.sh
@@ -250,7 +255,7 @@ open "dist/Open Dive.app"</code></pre>
         <li>In Settings → AI, choose a provider and enter your key, or sign in with ChatGPT.</li>
         <li>Press <kbd>⌃ Space</kbd> and try: <em>Open Calculator and work out 17% of 462.</em></li>
       </ol>
-      <p class="note">The build signs ad hoc if you have no signing identity. macOS ties permissions to the signature, so run <code>./scripts/make-identity.sh</code> once if you want them to survive a rebuild. The core tests also run on Linux with Swift 6.2 or later: <code>swift test</code>. More in the <a href="https://github.com/ishaangupta-YB/open-dive#readme">README</a>.</p>
+      <p class="note">The download and a plain source build are signed ad hoc. macOS ties permissions to the signature, so after a newer build remove Open Dive from the permission lists and add it again, or run <code>./scripts/make-identity.sh</code> once for source builds. The core tests also run on Linux with Swift 6.2 or later: <code>swift test</code>. More in the <a href="https://github.com/ishaangupta-YB/open-dive#readme">README</a>.</p>
     </div>
   </section>
 

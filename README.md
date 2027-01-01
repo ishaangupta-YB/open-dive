@@ -2,7 +2,7 @@
 
 An open-source Mac agent that sees your screen, takes instructions by voice or text, and does the work. It aims to match what OpenAI's Skydive can do. The name is provisional.
 
-**Status: phase 3B, a test version.** The source is public so that anyone can build it and try it. There is no public release and no download yet: you build the app yourself on a Mac, and the build is not notarised. Expect rough edges, and read [What is not tested](#what-is-not-tested) before you rely on it.
+**Status: phase 3B, a test version.** The source is public so that anyone can build it and try it. You can [download a test build](https://github.com/ishaangupta-YB/open-dive/releases/latest) or build the app yourself on a Mac. Neither is notarised by Apple. Expect rough edges, and read [What is not tested](#what-is-not-tested) before you rely on it.
 
 <!-- The demo video goes here. -->
 
@@ -23,7 +23,19 @@ While a task runs, pictures of your screen, the text of the window in front and 
 
 ## Try it
 
-You need an Apple Silicon Mac with macOS 15 or later and Xcode 26.
+You need an Apple Silicon Mac with macOS 15 or later.
+
+### Download
+
+1. Download `Open-Dive-<version>.dmg` from the [latest release](https://github.com/ishaangupta-YB/open-dive/releases/latest).
+2. Open it and drag **Open Dive** onto **Applications**.
+3. Open **Open Dive** from Applications. The build is not notarised, so macOS refuses the first time: click **Done**, go to System Settings → Privacy & Security, scroll to **Open Anyway** next to "Open Dive", and confirm with your password.
+
+The download is signed ad hoc. After you replace it with a newer download, a permission switch in System Settings can stay on and do nothing: remove Open Dive from the list with the minus and add it again.
+
+### Build from source
+
+This also needs Xcode 26.
 
 ```bash
 git clone https://github.com/ishaangupta-YB/open-dive.git
@@ -31,6 +43,8 @@ cd open-dive
 ./scripts/make-app.sh
 open "dist/Open Dive.app"
 ```
+
+### First launch
 
 1. Setup asks for **Accessibility** and **Screen Recording**, and for the **Microphone** if you want to speak. Grant them in System Settings → Privacy & Security.
 2. macOS may ask once more about bypassing the private window picker. Allow it: the box covers the middle of the screen until it is answered.
@@ -62,7 +76,9 @@ Start with a clean working tree. The dirty-tree guard runs before the version ch
 ./scripts/make-dmg.sh
 ```
 
-If `RELEASES` lists the version for a different commit, `make-dmg.sh` refuses it. `RELEASES` lists `0.3.3` already, so raise `VERSION` first for a build you plan to share, and add it to `RELEASES` after sharing. The same commit can be rebuilt, and `hdiutil -ov` overwrites an existing output image. The image is not notarised: on first opening, macOS needs **Open Anyway** in System Settings → Privacy & Security.
+If `RELEASES` lists the version for a different commit, `make-dmg.sh` refuses it. Raise `VERSION` first for a build you plan to share, and add it to `RELEASES`. The same commit can be rebuilt, and `hdiutil -ov` overwrites an existing output image. The image is not notarised: on first opening, macOS needs **Open Anyway** in System Settings → Privacy & Security.
+
+`./scripts/draft-release.sh` uploads the image as a draft release with the GitHub CLI. The owner publishes it; the download links point at the latest published release.
 
 ## Tests
 
